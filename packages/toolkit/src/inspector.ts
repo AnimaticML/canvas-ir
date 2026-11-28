@@ -108,7 +108,7 @@ export class BoardFeed {
   private readonly panels = new Set<Panel>();
 
   constructor(
-    private readonly board: Board,
+    board: Board,
     private readonly keep = 200,
   ) {
     board.on("selected", (ids) => {

@@ -75,7 +75,6 @@ export const buildMachine = (scene: Scene, shadows: ShadowGenerator, o: MachineO
   const wood = color(scene, "wood", "#d6a56b");
   const rail = color(scene, "rail", "#8b5e34");
   const metal = color(scene, "metal", "#64748b");
-  const red = color(scene, "red", "#e11d48");
   const meshes: Mesh[] = [];
   const statics: PhysicsAggregate[] = [];
   const add = (mesh: Mesh, material: StandardMaterial): Mesh => {

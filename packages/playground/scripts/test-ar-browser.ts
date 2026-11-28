@@ -150,7 +150,7 @@ try {
       shape[8]=[-.003,0,0];shape[4]=[pinched?.004:.055,0,0];shape[5]=[.035,-.025,0];shape[17]=[-.035,-.025,0];shape[0]=[0,.045,.004];shape[9]=[0,-.035,.004];
       const rot=shape.map(([x,y,z])=>[Math.cos(turn)*x-Math.sin(turn)*y,Math.sin(turn)*x+Math.cos(turn)*y,z] as V3);
       const camera=rot.map(v=>[v[0]/metric+cam[0]/metric,v[1]/metric+cam[1]/metric,v[2]/metric+cam[2]/metric] as V3);
-      const result={landmarks:[camera.map(v=>({x:(k.fx*v[0]/v[2]+k.cx)/k.width,y:(k.fy*v[1]/v[2]+k.cy)/k.height,z:0}))],worldLandmarks:[rot.map(v=>({x:v[0]/metric,y:v[1]/metric,z:v[2]/metric}))],handedness:[[{categoryName:"Right",displayName:"Right",score:1,index:0}]]};
+      const result={landmarks:[camera.map(v=>({x:(k.fx*v[0]/v[2]+k.cx)/k.width,y:(k.fy*v[1]/v[2]+k.cy)/k.height,z:0,visibility:1}))],worldLandmarks:[rot.map(v=>({x:v[0]/metric,y:v[1]/metric,z:v[2]/metric,visibility:1}))],handedness:[[{categoryName:"Right",displayName:"Right",score:1,index:0}]],handednesses:[]};
       ar.replayHand(result,performance.now());
     },{pinched,lift,turn});
   };
@@ -183,7 +183,7 @@ try {
       const shape:V3[]=Array.from({length:21},(_,j)=>[(j%5-2)*.012,(Math.floor(j/5)-2)*.018,(j%3)*.004]);
       shape[8]=[0,0,0];shape[4]=[.06,0,0];shape[5]=[.035,-.025,0];shape[17]=[-.035,-.025,0];shape[0]=[0,.045,.004];shape[9]=[0,-.035,.004];
       const camera=shape.map(v=>[(v[0]+c[0])/metric,(v[1]+c[1])/metric,(v[2]+c[2])/metric] as V3);
-      ar.replayHand({landmarks:[camera.map(v=>({x:(k.fx*v[0]/v[2]+k.cx)/k.width,y:(k.fy*v[1]/v[2]+k.cy)/k.height,z:0}))],worldLandmarks:[shape.map(v=>({x:v[0]/metric,y:v[1]/metric,z:v[2]/metric}))],handedness:[[{categoryName:"Right",displayName:"Right",score:1,index:0}]]},performance.now()-ageMs);
+      ar.replayHand({landmarks:[camera.map(v=>({x:(k.fx*v[0]/v[2]+k.cx)/k.width,y:(k.fy*v[1]/v[2]+k.cy)/k.height,z:0,visibility:1}))],worldLandmarks:[shape.map(v=>({x:v[0]/metric,y:v[1]/metric,z:v[2]/metric,visibility:1}))],handedness:[[{categoryName:"Right",displayName:"Right",score:1,index:0}]],handednesses:[]},performance.now()-ageMs);
     },{point,ageMs});
   };
   for(const kind of ["crate","ball"]){
@@ -223,7 +223,7 @@ try {
   await replayTip(await sliderPoint(100));await page.waitForTimeout(320);
   await replayTip(await sliderPoint(370));await page.waitForTimeout(100);
   const bounce=await page.evaluate(()=>[...window.canvasIrAR.scene.original.things.values()][0]!.body.shape.material.restitution);
-  assert(Math.abs(bounce-(370-24)/432)<.025,`slider remains captured across slow/noisy frames: restitution ${bounce}`);
+  assert(Math.abs((bounce??NaN)-(370-24)/432)<.025,`slider remains captured across slow/noisy frames: restitution ${bounce}`);
   }else{await page.evaluate(()=>{document.querySelector<HTMLVideoElement>("#video")!.pause();window.canvasIrAR.hand.metricScale=1;});}
   // New diagnostics live inside the original scene; references never get Havok bodies.
   await page.locator('#menu').click();await page.locator('#reference-settings').click();await page.locator('#reference-add').click();
@@ -262,7 +262,7 @@ try {
     const s=window.canvasIrAR.scene,f=s.field,table=s.original.floor.table;
     const point:V3=[.27,.03,-.17],round=s.table(s.room(point));
     s.camera.getViewMatrix(true);const m=s.camera.getViewMatrix().multiply(s.camera.getProjectionMatrix()).m,p=window.canvasIrAR.snapshot().pose,k=window.canvasIrAR.snapshot().intrinsics,q=s.room(point),w=q.x*m[3]!+q.y*m[7]!+q.z*m[11]!+m[15]!;
-    const projected=[((q.x*m[0]!+q.y*m[4]!+q.z*m[8]!+m[12]!)/w+1)*k.width/2,(1-(q.x*m[1]!+q.y*m[5]!+q.z*m[9]!+m[13]!)/w)*k.height/2],cam=p.r.map(()=>0);
+    const projected=[((q.x*m[0]!+q.y*m[4]!+q.z*m[8]!+m[12]!)/w+1)*k.width/2,(1-(q.x*m[1]!+q.y*m[5]!+q.z*m[9]!+m[13]!)/w)*k.height/2];
     const camera=[0,1,2].map(i=>p.r[i*3]!*point[0]+p.r[i*3+1]!*point[1]+p.r[i*3+2]!*point[2]+p.t[i]!);
     const error=Math.hypot(projected[0]!-(k.fx*camera[0]!/camera[2]!+k.cx),projected[1]!-(k.fy*camera[1]!/camera[2]!+k.cy));
     const action=s.hand(Array.from({length:21},()=>point),true,performance.now(),0);

@@ -262,7 +262,7 @@ export const layoutText = (text: RichText, options: LayoutOptions): TextLayout =
     const fontsOf = paragraph.runs.map((run) => runFont(run, paragraph, theme));
     const sizesOf = paragraph.runs.map((run) => run.size ?? paragraph.size);
     // Pretext needs at least one item; empty runs are dropped and mapped back by index.
-    const kept = paragraph.runs.map((run, i) => i).filter((i) => paragraph.runs[i]!.text.length > 0);
+    const kept = paragraph.runs.map((_, i) => i).filter((i) => paragraph.runs[i]!.text.length > 0);
     const prepared: PreparedRichInline | null =
       kept.length > 0 ? prepareRichInline(kept.map((i) => ({ text: paragraph.runs[i]!.text, font: fontsOf[i]! }))) : null;
     const strut = inlineBox(paragraph.font, paragraph.size);

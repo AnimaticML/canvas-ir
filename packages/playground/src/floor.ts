@@ -288,7 +288,7 @@ export class Floor {
   constructor(
     readonly page: FloorPage,
     scene: BabylonScene,
-    private readonly world: World,
+    world: World,
   ) {
     const b = page.bounds() ?? { x: 0, y: 0, width: 2000, height: 1500 };
     this.origin = { x: b.x + b.width / 2, y: b.y + b.height / 2 };

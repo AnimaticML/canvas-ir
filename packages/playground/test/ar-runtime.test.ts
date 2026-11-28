@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { HandRuntime, type Delegate, type HandModel } from "../src/ar/hand-runtime";
-const empty={landmarks:[],worldLandmarks:[],handedness:[]};
+const empty={landmarks:[],worldLandmarks:[],handedness:[],handednesses:[]};
 const model=():HandModel=>({detectForVideo:()=>empty,close:()=>{}});
 
 describe("MediaPipe GPU lifecycle",()=>{

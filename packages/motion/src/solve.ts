@@ -10,7 +10,7 @@ import { FINGERS, H, type Landmark, P } from "./landmarks";
 import { BONES, BONE_NAMES, BONE_PARENT, type BoneName, JOINTS, type JointName, type Joints, type Proportions, boneLength, proportionsFor, restPose } from "./skeleton";
 import { SETUPS, type Setup, type SetupId } from "./setups";
 import type { CameraInfo, Frame, HandObservation, Take } from "./take";
-import { type Quat, type Vec3, add, conjugate, cross, distance, dot, frame, length, lerp, median, mid, normalize, qmul, scale, slerp, sub, v } from "./vec";
+import { type Quat, type Vec3, add, conjugate, cross, distance, dot, frame, length, lerp, median, mid, normalize, qmul, scale, sub, v } from "./vec";
 
 export interface SolveOptions {
   readonly setup: SetupId;

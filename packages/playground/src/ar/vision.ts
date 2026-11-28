@@ -1,4 +1,4 @@
-import { markerCorners, onTable, project, sub, length, median, toTable, type Intrinsics, type Pixel, type Pose, type V3 } from "./geometry";
+import { markerCorners, project, sub, length, median, toTable, type Intrinsics, type Pixel, type Pose, type V3 } from "./geometry";
 
 // OpenCV's npm declarations omit the contrib ArUco bindings. Keep the untyped
 // WASM boundary here, and expose typed observations and poses to the application.

@@ -12,12 +12,6 @@ const folder = process.argv[2];
 if (!folder) throw new Error("usage: bun scripts/build-map.ts <folder of Natural Earth .geojson files>");
 
 type Ring = number[]; // x0, y0, x1, y1, ... in Web Mercator, 0 to 1 across the world
-interface Feature {
-  readonly rings: Ring[];
-  readonly minZoom: number;
-  readonly index: number;
-}
-
 /** The map's layers, in drawing order; the renderer keeps the same list. */
 // No coastlines: the land's fill against the sea draws them.
 const LAYERS = ["countries", "urban", "lakes", "states", "borders", "rivers", "roads"] as const;

@@ -2,7 +2,7 @@ import { expect,test } from 'bun:test';
 import cvModule from '@techstark/opencv-js';
 import { MarkerMap,Vision } from '../src/ar/vision';
 import { intrinsics,markerCorners,project,toCamera,toTable,type Pose } from '../src/ar/geometry';
-import { compose,correctionPose,defaultCorrection,fieldCorners,readSettings,sideM,validSizes,yaw } from '../src/ar/settings';
+import { compose,correctionPose,defaultCorrection,fieldCorners,readSettings,sideM,validSizes,yaw,type SavedAR } from '../src/ar/settings';
 import { crc32,DiagnosticStore,zip } from '../src/ar/diagnostic';
 test('mixed marker sides learn metric layout and recover from each ID alone',async()=>{
  const cv=await cvModule,vision=new Vision(cv),k=intrinsics(800,600,60),pose:Pose={r:[1,0,0,0,-.4,Math.sqrt(.84),0,-Math.sqrt(.84),-.4],t:[.01,.02,.6]};
@@ -14,7 +14,7 @@ test('field extends beyond markers; correction is rigid and does not mutate esti
  const raw:Pose={r:yaw(12),t:[.1,.2,.7]},copy=JSON.stringify(raw),applied=compose(raw,correctionPose({enabled:true,pitch:13,roll:-9}));const p:[number,number,number]=[.4,.05,-.2];toTable(applied,toCamera(applied,p)).forEach((v,i)=>expect(v).toBeCloseTo(p[i]!,8));expect(JSON.stringify(raw)).toBe(copy);expect(compose(raw,correctionPose(defaultCorrection()))).toEqual(raw);
 });
 test('settings round trip with per ID sizes, map and associated field; reject corrupt settings',()=>{
- const value={version:1,sizes:{defaultCm:3,byId:{'2':6}},mapId:'system-a',map:[[0,markerCorners(.03)]],field:{width:.8,depth:.5,x:.1,z:-.1,angle:31},correction:defaultCorrection()};
+ const value:SavedAR={version:1,sizes:{defaultCm:3,byId:{'2':6}},mapId:'system-a',map:[[0,markerCorners(.03)]],field:{width:.8,depth:.5,x:.1,z:-.1,angle:31},correction:defaultCorrection()};
  expect(readSettings(JSON.stringify(value))).toEqual(value);expect(sideM(value.sizes,2)).toBe(.06);expect(sideM(value.sizes,1)).toBe(.03);expect(validSizes({defaultCm:3,byId:{'50':4}})).toBe(false);expect(readSettings(JSON.stringify({...value,field:{...value.field,width:-1}}))).toBeNull();expect(readSettings('{')).toBeNull();
 });
 test('ZIP links images, capture times and frame metadata; bounds retained snapshots',()=>{

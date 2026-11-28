@@ -105,7 +105,7 @@ test("the One Euro filter smooths a still signal and follows a moving one", () =
 describe("calibrating", () => {
   test("a 14-inch 16:10 screen's canvas is its real size, with the webcam above its top edge", () => {
     // 1512 by 945 CSS pixels over 14 inches: about 4247 pixels a meter; the canvas below a 90-pixel toolbar.
-    const g = screenGeometry({ diagonalInches: 14, screen: { width: 1512, height: 945 }, canvas: { left: 0, top: 90, width: 1512, height: 855 }, bezel: 0.008 });
+    const g = screenGeometry({ diagonalInches: 14, screen: { width: 1512, height: 945 }, canvas: { left: 0, top: 90, width: 1512, height: 855 }, webcam: { x: 0, y: 0.008 } });
     expect(g.width).toBeCloseTo(0.3016, 3);
     expect(g.camera.x).toBeCloseTo(0, 6);
     // From the canvas's middle up to the screen's top, then the bezel.

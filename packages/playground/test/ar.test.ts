@@ -117,13 +117,13 @@ describe("production hand-to-table pipeline",()=>{
     const positions=shape.map(p=>[p[0],p[1]+height,p[2]] as V3);
     const cameraPoints=positions.map(p=>toCamera(camera,p));
     const origin=toCamera(camera,[0,height,0]);
-    const world=cameraPoints.map(p=>({x:(p[0]-origin[0])/metricScale,y:(p[1]-origin[1])/metricScale,z:(p[2]-origin[2])/metricScale}));
-    return {landmarks:[positions.map(p=>{const v=project(camera,k,p);return{x:v.x/k.width,y:v.y/k.height,z:0};})],worldLandmarks:[world],handedness:[[{categoryName:"Right",displayName:"Right",index:0,score:.9}]]};
+    const world=cameraPoints.map(p=>({x:(p[0]-origin[0])/metricScale,y:(p[1]-origin[1])/metricScale,z:(p[2]-origin[2])/metricScale,visibility:1}));
+    return {landmarks:[positions.map(p=>{const v=project(camera,k,p);return{x:v.x/k.width,y:v.y/k.height,z:0,visibility:1};})],worldLandmarks:[world],handedness:[[{categoryName:"Right",displayName:"Right",index:0,score:.9}]],handednesses:[]};
   };
   test("touch calibrates scale, survives missed frames/handedness flicker and camera movement",()=>{
     const tracking=new HandTracking();tracking.calibrate(0);
     for(let i=0;i<14;i++){
-      const result=i===4?{landmarks:[],worldLandmarks:[],handedness:[]}:synthetic(overhead,0);
+      const result=i===4?{landmarks:[],worldLandmarks:[],handedness:[],handednesses:[]}:synthetic(overhead,0);
       if(i===8&&result.handedness[0])result.handedness[0][0]!.categoryName="Left";
       tracking.update(result,overhead,k,vision,i*90);
     }
@@ -146,9 +146,9 @@ describe("production hand-to-table pipeline",()=>{
   });
   test("failed calibration reports a concrete reason and can be retried",()=>{
     const tracking=new HandTracking();tracking.calibrate(0);
-    tracking.update({landmarks:[],worldLandmarks:[],handedness:[]},overhead,k,vision,100);
+    tracking.update({landmarks:[],worldLandmarks:[],handedness:[],handednesses:[]},overhead,k,vision,100);
     expect(tracking.collecting).toBe(true);
-    tracking.update({landmarks:[],worldLandmarks:[],handedness:[]},overhead,k,vision,6000);
+    tracking.update({landmarks:[],worldLandmarks:[],handedness:[],handednesses:[]},overhead,k,vision,6000);
     expect(tracking.status).toBe("insufficient-stable-samples");
     tracking.calibrate(7000);expect(tracking.collecting).toBe(true);
   });
@@ -178,7 +178,7 @@ describe("tracking with imperfect real marker maps",()=>{
 
 test("hand reprojection acceptance is invariant to camera image rotation",()=>{
   const source=realHand as import("@mediapipe/tasks-vision").HandLandmarkerResult;
-  const rotated={landmarks:source.landmarks.map(ps=>ps.map(p=>({...p,x:1-p.y,y:p.x}))),worldLandmarks:source.worldLandmarks.map(ps=>ps.map(p=>({...p,x:-p.y,y:p.x}))),handedness:source.handedness};
+  const rotated={landmarks:source.landmarks.map(ps=>ps.map(p=>({...p,x:1-p.y,y:p.x}))),worldLandmarks:source.worldLandmarks.map(ps=>ps.map(p=>({...p,x:-p.y,y:p.x}))),handedness:source.handedness,handednesses:source.handednesses};
   const p:Pose={r:[0,0,-1,1,0,0,0,-1,0],t:[0,0,.6]};
   const portrait={...k,width:k.height,height:k.width,cx:k.height-k.cy,cy:k.cx};
   const normal=new HandTracking().update(source,overhead,k,vision,0),turned=new HandTracking().update(rotated,p,portrait,vision,0);
