@@ -1,42 +1,40 @@
 # Toolkit
 
-`@canvas-ir/toolkit` (`packages/toolkit`) holds the editor and interaction mechanisms that apps built on CanvasIR were each writing for themselves, taken out of the playground so the next app starts from them. It follows [the toolkit proposal](proposal-world-runtime-toolkit.md). This page records:
+`@canvas-ir/toolkit` (`packages/toolkit`) holds the editor and interaction mechanisms that apps built on CanvasIR were each writing for themselves, taken out of the playground so the next app starts from them. The [Toolkit issue](https://github.com/AnimaticML/canvas-ir/issues/7) records the completed extraction. This page records:
 
-- the comparison of the playground with two apps that do the same things, Harmonica and ML Painter;
+- the comparison of the playground with Harmonica;
 - what the toolkit holds, and its host contract;
-- how those two apps would use it, as examples of usage;
+- how a music editor could use it;
 - what stays in the playground, and what to take out next.
 
 The toolkit decides what the pointers did, how the view moves and when to draw. The app decides what that means, keeps its document and history, and draws its own content. The toolkit has no document model, undo stack or collaboration.
 
-## What the three apps repeat
+## Shared editor mechanisms
 
-These were checked against Playground at `a174b16`, Harmonica at [`5bad403`](https://github.com/alexandr-panchenko/harmonica/tree/5bad4032ef2577edfd63c1dcb3b93b0a2286ee1b) and ML Painter at [`f02d20d`](https://github.com/AnimaticML/ml-painter/tree/f02d20de14bb30599d5051f8537ce966e3fe6e33). The three apps share responsibilities, not copied code.
+These were checked against Playground at `a174b16` and Harmonica at [`5bad403`](https://github.com/alexandr-panchenko/harmonica/tree/5bad4032ef2577edfd63c1dcb3b93b0a2286ee1b).
 
-| Mechanism | Playground | Harmonica (`canvas-workbench/InfiniteCanvasBoard.tsx`) | ML Painter | Differences in policy |
-| --- | --- | --- | --- | --- |
-| **View: pan, zoom about a point, limits** | `main.ts`: a `view` matrix; wheel zoom by `exp(-dy·0.0015)` about the pointer; pan in `dragstart`/`drag`; `setView` callers fly and fit. | A `camera` `{x, y, zoom}` in React state; `toWorld()`; wheel steps ×1.1/×0.9, limited to 0.45–2.4, **about the origin, not the pointer**; pan from a drag. Every camera change rebuilds the whole scene, renderer, router and accessibility layer, because `camera` is in the effect's dependencies. | Three copies. `main.ts`: `scaleCanvas()` and `clampPan()`, limited 8× and centered at the least zoom. `gallery.ts`: `zoom()` and `galleryPan()`. `paint-editor.ts`: `zoomPlane()`, panned about the plane's middle and kept within it. | Limits, bounds and centering differ per app. Zooming about a point is the same arithmetic in all five. |
-| **Pointers to gestures: tap vs drag, pinch, cancel** | The router's drag threshold (3 px). No pinch. | `dragState` kinds: note, card, pan. No pinch, no cancel handling. | Three copies of a pointer map, a moved flag past 6 px, a `multi`/`pinched` flag. All three apply the rule that the finger left after a pinch must not resume a tap or drag. Cancel suppresses activation. | What a drag moves (card, note, palette wheel, dock, corner) is each app's own. |
-| **Wheel units** | Lines ×33, pages ×height. | Sign only. | `exp(-dy·0.001)` and `exp(-dy·0.002)`, in pixels as delivered. | |
-| **Canvas host: device pixels, frame scheduling, resize** | `draw()` sizes three canvases to the device ratio, coalesces frames, and draws a part for the 3D host's capture. | Sized once per effect, at the device ratio, from the container. | Three copies of DPR sizing capped at 2, `requestAnimationFrame` coalescing, and a resize listener on `innerWidth`/`innerHeight`. | The ratio cap and what is measured differ. |
-| **Actions by id, shared with the accessibility mirror** | `AccessibilityLayer.onActivate` presses the control as a click would. | `AccessibilityLayer` with no activation. | `main.ts` and `paint-editor.ts` each keep an `actions` map and run it from both a click and `onActivate`. | |
-| **Card frames and dragging** | `ui/cards.ts` (`CardLayer`), `ui/window.ts` (`windowFrame`). | Frame and title bar drawn per card. A title-bar drag calls `collabDoc.moveBoardCard()` on every move. | None. | Harmonica commits each move to its Codec document; the playground commits on drag end. |
-| **Connectors** | `connectors.ts`: `edgePoint`, `route`, `drawArrow`, with ends that hold on to what they join. | `drawConnectorArrow()`: from the dominant axis's edge, a quadratic curve, a dashed line and a label. | None. | Style, routing and labels differ. |
-| **Drawing tools** | `tools.ts` with `ToolHost`: preview, snapping, commit. | None. | None. | Only the playground has these so far. |
-
-All three already use CanvasIR's `Scene`, `Renderer`, `EventRouter` and `AccessibilityLayer`. What they repeat is the wiring around those, not the primitives themselves.
+| Mechanism | Playground | Harmonica (`canvas-workbench/InfiniteCanvasBoard.tsx`) |
+| --- | --- | --- |
+| **View: pan, zoom about a point, limits** | `main.ts`: a `view` matrix; wheel zoom by `exp(-dy·0.0015)` about the pointer; pan in `dragstart`/`drag`; `setView` callers fly and fit. | A `camera` `{x, y, zoom}` in React state; `toWorld()`; wheel steps ×1.1/×0.9, limited to 0.45–2.4, **about the origin, not the pointer**; pan from a drag. Every camera change rebuilds the whole scene, renderer, router and accessibility layer, because `camera` is in the effect's dependencies. |
+| **Pointers to gestures: tap vs drag, pinch, cancel** | The router's drag threshold (3 px). No pinch. | `dragState` kinds: note, card, pan. No pinch, no cancel handling. |
+| **Wheel units** | Lines ×33, pages ×height. | Sign only. |
+| **Canvas host: device pixels, frame scheduling, resize** | `draw()` sizes three canvases to the device ratio, coalesces frames, and draws a part for the 3D host's capture. | Sized once per effect, at the device ratio, from the container. |
+| **Actions by id, shared with the accessibility mirror** | `AccessibilityLayer.onActivate` presses the control as a click would. | `AccessibilityLayer` with no activation. |
+| **Card frames and dragging** | `ui/cards.ts` (`CardLayer`), `ui/window.ts` (`windowFrame`). | Frame and title bar drawn per card. A title-bar drag calls `collabDoc.moveBoardCard()` on every move. |
+| **Connectors** | `connectors.ts`: `edgePoint`, `route`, `drawArrow`, with ends that hold on to what they join. | `drawConnectorArrow()`: from the dominant axis's edge, a quadratic curve, a dashed line and a label. |
+| **Drawing tools** | `tools.ts` with `ToolHost`: preview, snapping, commit. | None. |
 
 ## What the toolkit holds
 
 It came out in four steps:
-1. The view and input mechanisms, in all three apps (five copies), came first.
+1. The view and input mechanisms, came first.
 2. The playground's reusable board UI came out whole: cards, window parts, connectors, drawing tools and controls, which only it had built in full.
 3. The board itself, which wires them together, came out of the playground's `main.ts`.
 4. Its toolbar and inspector came out of `ui/chrome.ts`, as panels any board can have.
 
 ### View, gestures, canvas host and actions
 
-- **`Viewport`** is a uniform zoom and a translation, with `matrix` for a router or the accessibility layer and `device(ratio)` for a renderer. It has `toWorld`/`toScreen`, `panBy`, `zoomAt(factor, anchor)`, `zoomTo`, `fit`, `setMatrix` for hosts that keep a matrix, and `onChange`. Zoom limits and a `clamp(view)` are applied on every change, which covers Painter's bounds, Harmonica's limits and centering at the least zoom. It is pure, with no DOM.
+- **`Viewport`** is a uniform zoom and a translation, with `matrix` for a router or the accessibility layer and `device(ratio)` for a renderer. It has `toWorld`/`toScreen`, `panBy`, `zoomAt(factor, anchor)`, `zoomTo`, `fit`, `setMatrix` for hosts that keep a matrix, and `onChange`. Zoom limits and a `clamp(view)` are applied on every change, which covers host-specific bounds, zoom limits and centering at the least zoom. It is pure, with no DOM.
 - **`wheelPixels(event, pageHeight)`** normalizes wheel deltas. **`WheelGesture`** chooses pan or zoom on the first event and keeps that choice until 100 ms of idle time or a Ctrl modifier change. Unknown input pans. Learned vertical notch multiples and Ctrl+wheel zoom through **`wheelZoom(dy)`**.
 - **`Gestures`** takes pointer down, move, up and cancel by id and reports `press`, `hover`, `dragStart`/`drag`/`dragEnd` (with `delta` and `total`), `tap`, `pinchStart`/`pinch`/`pinchEnd` (with `scale`, `center`, `pan`, and the fingers' `angle` and `twist`, the turn since the last event, taken the short way round with `wrapAngle`) and `cancel`. It enforces the rules each app wrote by hand:
   - a slop before a drag (6 px by default);
@@ -202,24 +200,18 @@ Its document is a plain object with a history. A drag previews as it goes and co
 - Run them with `bun run --cwd packages/toolkit example`.
 - `bun run --cwd packages/toolkit check` builds them, opens them in Chromium and drives each of those interactions, including touch through pointer events. It runs in CI.
 
-## Usage in Harmonica and ML Painter
+## Usage in Harmonica
 
-These two apps are here as concrete examples of what the toolkit has to serve, not as work to do in their repositories. In each, using it would be local to the app's input code:
+A music editor could integrate the public APIs in its input handlers.
 
-- **Harmonica**:
-  - Replace `camera`, `toWorld` and the wheel handler with a `Viewport({ minZoom: 0.45, maxZoom: 2.4 })`, and keep the scene, renderer, router and accessibility layer across view changes. A pan or zoom then calls `renderer.setView` and redraws, instead of re-recording the whole board. Zoom also follows the pointer.
-  - Card frames and connectors: `Card`'s frame with `onMove` (or a drag preview committed per move), and `route()` with `drawArrow()` in the clean look (dashed, with its label on the line) in place of `drawConnectorArrow()`.
-  - `Gestures` replaces `dragState`:
-    - `press` hit tests for a note, a title bar or empty board;
-    - `drag` calls `collabDoc.moveBoardCard` or `viewport.panBy`;
-    - `dragEnd` on a note applies the pitch step.
+- Replace `camera`, `toWorld` and the wheel handler with a `Viewport({ minZoom: 0.45, maxZoom: 2.4 })`, and keep the scene, renderer, router and accessibility layer across view changes. A pan or zoom then calls `renderer.setView` and redraws, instead of re-recording the whole board. Zoom also follows the pointer.
+- Card frames and connectors: `Card`'s frame with `onMove` (or a drag preview committed per move), and `route()` with `drawArrow()` in the clean look (dashed, with its label on the line) in place of `drawConnectorArrow()`.
+- `Gestures` replaces `dragState`:
+  - `press` hit tests for a note, a title bar or empty board;
+  - `drag` calls `collabDoc.moveBoardCard` or `viewport.panBy`;
+  - `dragEnd` on a note applies the pitch step.
 
-    Pinch zoom comes with it. Whether a card move becomes one Codec operation per move or one at drag end stays Harmonica's choice.
-- **ML Painter**:
-  - In `gallery.ts`, `Viewport({ minZoom, maxZoom, clamp: galleryPan })` and `Gestures` (`tap` activates, `drag` pans, `pinch` zooms) replace the pointer map, the `pinched` flag and `zoom()`.
-  - In `paint-editor.ts`, a second `Viewport` with a clamp inside the plane replaces `zoomPlane()`.
-  - In `main.ts`, `scaleCanvas()`/`clampPan()` become a viewport whose clamp centers at the least zoom. `Gestures` handles the pinch and the post-pinch finger, while the drag targets (palette wheel, dock, corners, artwork) stay Painter's.
-  - `mountCanvas({ maxPixelRatio: 2 })` replaces the three resize and frame loops. `Actions` replaces both action maps.
+  Pinch zoom comes with it. Whether a card move becomes one Codec operation per move or one at drag end stays Harmonica's choice.
 
 ## What stays in the playground, for now
 

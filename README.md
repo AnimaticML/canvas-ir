@@ -10,25 +10,16 @@ Experimental **[AR mode of the original Babylon demo](docs/ar-table.md)** (`ar.h
 
 
 **[Toolkit](docs/toolkit.md)** (`packages/toolkit`): what apps built on CanvasIR were each writing around it, taken out of the playground: a viewport that pans and zooms about a point within limits, pointers made into taps, drags and pinches, a canvas kept at device pixels and drawn once a frame, actions shared by clicks and the accessibility mirror, cards of controls over the board, window parts, connectors that hold on to what they join, drawing tools, and a `Board` that puts them together (picking, outlines, dragging with snapping, the lasso, the tools, arrows, pinch, wheel pan and zoom, the frame loop), with a toolbar and an inspector made of panels any board can have, with the document and its meaning left to the app. A host can pass in its own text input and theme, and every part disposes what it put on the page. Each part can be imported on its own (`@canvas-ir/toolkit/playback`), and `@canvas-ir/toolkit/react` gives a React hook that makes a board when its stage mounts and disposes it when it unmounts. The playground is a host of a `Board`, and `packages/toolkit/example` has pages built only on its public exports: cards with a document of their own, a board with its own document and undo, and a board in a React app.
-## World and runtime proposals
 
-The `proposal-world-runtime-` series records owner-requested research and
-integration handoffs. The direction is to keep world authoring, simulation and
-reusable execution in this workspace while preserving the independent recording,
-geometry and rendering core. These are proposals; package names and APIs remain
-to be established by the worked examples.
+## World documents and simulation
 
-- [World document, time and shared execution](docs/proposal-world-runtime-document-and-execution.md).
-- [Runtime observation and source identity](docs/proposal-world-runtime-observation.md).
-- [Toolkit extraction and an independent consumer example](docs/proposal-world-runtime-toolkit.md).
+[Build the editable world and simulation library](https://github.com/AnimaticML/canvas-ir/issues/8) tracks the planned authoring format, execution library and worked examples.
 
-These three topics own separate responsibilities and can progress independently.
-Toolkit compares existing Playground, Harmonica and ML Painter implementations;
-the handoff names source files and repeated mechanisms. A standalone test
-application provides an additional check of the extracted public API.
+- [World document schema and Codec integration](https://github.com/AnimaticML/canvas-ir/issues/4)
+- [Clocks, event delivery and simulation advancement](https://github.com/AnimaticML/canvas-ir/issues/5)
+- [Runtime observation and source identity](https://github.com/AnimaticML/canvas-ir/issues/6)
 
-Each handoff links the full seven-document series across Canvas IR, Video, Codec
-and Shell. Find local files with `rg --files | rg '(^|/)proposal-world-runtime-'`.
+The [editor Toolkit](docs/toolkit.md) is available today.
 
 ## Status
 
