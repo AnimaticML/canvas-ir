@@ -46,7 +46,7 @@ describe("playback", () => {
   test("following another clock keeps it playing, and every change is said", () => {
     const playback = new Playback({ duration: 1000 });
     const said: string[] = [];
-    playback.onChange((t, playing) => said.push(`${t} ${playing}`));
+    playback.onChange((t, playing) => said.push(`${String(t)} ${String(playing)}`));
     playback.play();
     playback.follow(250);
     playback.pause();

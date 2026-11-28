@@ -25,22 +25,23 @@ import {
   v,
 } from "../src";
 import type { BoneName, Body, JointName } from "../src";
+import { nth } from "../src/nth";
 
 const script = (name: string) => SCRIPTS.find((script) => script.name === name)!;
 
 /** Only frames where the bone's far end was seen: a bone that wasn't seen has nothing to be right about. */
 const seenOnly = (bodies: readonly Body[]) => (bone: BoneName, i: number) =>
-  bodies[i]!.joints[BONES[bone][1] as JointName].source === "seen";
+  nth(bodies, i).joints[BONES[bone][1] as JointName].source === "seen";
 
 describe("takes", () => {
   test("save and load keep every frame, to a tenth of a millimeter", () => {
     const { take } = synthesize(script("Wave"));
     const back = loadTake(saveTake(take));
     expect(back.frames.length).toBe(take.frames.length);
-    const landmarkA = take.frames[10]!.pose!.world[15]!;
-    const landmarkB = back.frames[10]!.pose!.world[15]!;
+    const landmarkA = nth(nth(take.frames, 10).pose!.world, 15);
+    const landmarkB = nth(nth(back.frames, 10).pose!.world, 15);
     expect(Math.abs(landmarkA.x - landmarkB.x)).toBeLessThan(1e-4);
-    expect(back.frames[10]!.hands.length).toBe(take.frames[10]!.hands.length);
+    expect(nth(back.frames, 10).hands.length).toBe(nth(take.frames, 10).hands.length);
     expect(() => loadTake("{}")).toThrow();
   });
 });
@@ -110,8 +111,8 @@ describe("solving scripted takes", () => {
     // It is seen again once the hand is back in view.
     expect(sources.lastIndexOf("seen")).toBeGreaterThan(gone);
     // A desk webcam doesn't see the legs: they are assumed seated, not left where noise put them.
-    expect(bodies[60]!.joints.leftKnee.source).toBe("assumed");
-    expect(bodies[60]!.joints.leftKnee.p.z).toBeGreaterThan(0.3);
+    expect(nth(bodies, 60).joints.leftKnee.source).toBe("assumed");
+    expect(nth(bodies, 60).joints.leftKnee.p.z).toBeGreaterThan(0.3);
   });
 
   test("smoothing takes out most of the shake for a frame or two of lag", () => {
@@ -126,7 +127,7 @@ describe("solving scripted takes", () => {
     const { take, truth } = synthesize(script("Squat"));
     const bodies = solveTake(take);
     const errors = bodies.map((body, i) =>
-      body.root ? distance(body.root, truth[i]!.root) : Infinity,
+      body.root ? distance(body.root, nth(truth, i).root) : Infinity,
     );
     expect(errors.reduce((valueA, valueB) => valueA + valueB, 0) / errors.length).toBeLessThan(
       0.05,
@@ -135,14 +136,14 @@ describe("solving scripted takes", () => {
 
   test("a noiseless root comes out exact", () => {
     const { take, truth } = synthesize(script("Wave"), { worldNoise: 0, imageNoise: 0 });
-    const frame = take.frames[20]!;
+    const frame = nth(take.frames, 20);
     const body = frame.pose!.world.map((landmark) => ({
       x: landmark.x,
       y: -landmark.y,
       z: -landmark.z,
     }));
     const vec = placeRoot(frame.pose!.image, body, take.camera, SETUPS[take.setup])!;
-    expect(distance(vec, truth[20]!.root)).toBeLessThan(1e-6);
+    expect(distance(vec, nth(truth, 20).root)).toBeLessThan(1e-6);
   });
 
   test("tells a pinch from an open hand", () => {
@@ -153,7 +154,7 @@ describe("solving scripted takes", () => {
     expect(pinches[0]).toBeGreaterThan(0.6);
     expect(Math.min(...pinches.filter((value) => !Number.isNaN(value)))).toBeLessThan(0.3);
     const joust = solveTake(synthesize(script("Joust")).take);
-    expect(joust[40]!.hands.right!.curl.index).toBeGreaterThan(0.5);
+    expect(nth(joust, 40).hands.right!.curl.index).toBeGreaterThan(0.5);
   });
 
   test("reports what it saw", () => {
@@ -196,8 +197,10 @@ describe("random movements", () => {
     const synthA = synthesize(randomScript(1), { fps: 5 });
     const synthB = synthesize(randomScript(1), { fps: 5 });
     const synthC = synthesize(randomScript(2), { fps: 5 });
-    expect(synthA.truth[10]!.joints.leftWrist).toEqual(synthB.truth[10]!.joints.leftWrist);
-    expect(synthA.truth[10]!.joints.leftWrist).not.toEqual(synthC.truth[10]!.joints.leftWrist);
+    expect(nth(synthA.truth, 10).joints.leftWrist).toEqual(nth(synthB.truth, 10).joints.leftWrist);
+    expect(nth(synthA.truth, 10).joints.leftWrist).not.toEqual(
+      nth(synthC.truth, 10).joints.leftWrist,
+    );
     for (const quat of synthA.truth) {
       for (const vec of Object.values(quat.joints)) {
         expect(Number.isFinite(vec.x + vec.y + vec.z)).toBe(true);

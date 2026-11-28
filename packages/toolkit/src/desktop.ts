@@ -200,7 +200,7 @@ export class Desktop {
           icon.draw(ctx, view);
           ctx.restore();
         }
-        ctx.font = `600 ${Math.round(size * 0.147)}px ${FONT}`;
+        ctx.font = `600 ${String(Math.round(size * 0.147))}px ${FONT}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
         ctx.fillStyle = this.options.ink ?? k.text;
@@ -208,14 +208,16 @@ export class Desktop {
         // The name wraps to lines no wider than the space between icons.
         const lines: string[] = [];
         for (const word of icon.name.split(" ")) {
-          const line = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+          const line = lines.length ? `${String(lines[lines.length - 1])} ${word}` : word;
           if (lines.length && ctx.measureText(line).width <= labelWidth) {
             lines[lines.length - 1] = line;
           } else {
             lines.push(word);
           }
         }
-        lines.forEach((line, i) => ctx.fillText(line, size / 2, size + 12 + i * lineHeight));
+        lines.forEach((line, i) => {
+          ctx.fillText(line, size / 2, size + 12 + i * lineHeight);
+        });
         // An open window shows as a dot under the name, as a dock does.
         if (icon.open?.()) {
           ctx.beginPath();

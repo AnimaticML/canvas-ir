@@ -20,6 +20,7 @@ import {
   slider,
   wheelZoom,
 } from "@canvas-ir/toolkit";
+import { nth } from "../src/nth";
 
 interface Card {
   readonly id: string;
@@ -143,7 +144,7 @@ const record = (doc: Doc) => {
     ctx.endGroup();
     ctx.fillStyle = "#4a4d4a";
     ctx.font = "13px system-ui, sans-serif";
-    ctx.fillText(`Pressed ${cardC.count} times`, cardC.x + 12, cardC.y + BAR + 28);
+    ctx.fillText(`Pressed ${String(cardC.count)} times`, cardC.x + 12, cardC.y + BAR + 28);
     ctx.beginGroup({
       id: `card:${cardC.id}/add`,
       meta: { role: "button", label: `Press ${cardC.title}` },
@@ -184,11 +185,12 @@ const bindActions = (document: Doc): void => {
   for (const card of document.cards) {
     actions.set(`board/card:${card.id}/add`, {
       label: `Press ${card.title}`,
-      run: () =>
+      run: () => {
         commit({
           ...doc,
           cards: doc.cards.map((x) => (x.id === card.id ? { ...x, count: x.count + 1 } : x)),
-        }),
+        });
+      },
     });
   }
 };
@@ -220,13 +222,13 @@ const controls = layer.card({
         text: "Add a card",
         look: "primary",
         onClick: () => {
-          const id = `new${++added}`;
-          const last = doc.cards[doc.cards.length - 1]!;
+          const id = `new${String(++added)}`;
+          const last = nth(doc.cards, doc.cards.length - 1);
           commit({
             ...doc,
             cards: [
               ...doc.cards,
-              { id, title: `Card ${added}`, x: last.x + 40, y: last.y + 140, count: 0 },
+              { id, title: `Card ${String(added)}`, x: last.x + 40, y: last.y + 140, count: 0 },
             ],
             links: [...doc.links, { from: last.id, to: id }],
           });
@@ -244,7 +246,9 @@ const controls = layer.card({
         step: 0.05,
         value: doc.bend,
         format: (value) => value.toFixed(2),
-        onChange: (bend) => commit({ ...doc, bend }, "bend"),
+        onChange: (bend) => {
+          commit({ ...doc, bend }, "bend");
+        },
       }),
     );
     // The same value as a knob, and a round button that straightens it: the toolkit's behaviours with this page's own
@@ -262,7 +266,9 @@ const controls = layer.card({
         relative: true,
         cursor: "ns-resize",
         valueAt: (event) => -card.local(event).y / 100,
-        onChange: (bend) => commit({ ...doc, bend }, "bend"),
+        onChange: (bend) => {
+          commit({ ...doc, bend }, "bend");
+        },
         draw: (ctx, state, view) => {
           const k = card.colors;
           ctx.beginPath();
@@ -292,7 +298,9 @@ const controls = layer.card({
         id: "straighten",
         label: "Straighten",
         state: null,
-        onPress: () => commit({ ...doc, bend: 0 }),
+        onPress: () => {
+          commit({ ...doc, bend: 0 });
+        },
         draw: (ctx, _s, view) => {
           const k = card.colors;
           ctx.beginPath();
@@ -311,7 +319,9 @@ const controls = layer.card({
     );
     return 158;
   },
-  onMove: (x, y) => commit({ ...doc, controls: { x, y } }),
+  onMove: (x, y) => {
+    commit({ ...doc, controls: { x, y } });
+  },
 });
 
 function draw(doc: Doc): void {
@@ -341,7 +351,9 @@ const host = mountCanvas(canvas, {
   },
 });
 
-viewport.onChange(() => host.schedule());
+viewport.onChange(() => {
+  host.schedule();
+});
 
 // The groups under a screen point, innermost first.
 const groupsAt = (screen: Point): readonly string[] =>

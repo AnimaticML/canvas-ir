@@ -1264,9 +1264,6 @@
     }
   },
   "packages/motion/src/compare.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
-    },
     "max-depth": {
       "count": 3
     },
@@ -1276,7 +1273,7 @@
   },
   "packages/motion/src/correct.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 28
+      "count": 1
     },
     "complexity": {
       "count": 1
@@ -1288,11 +1285,6 @@
       "count": 1
     }
   },
-  "packages/motion/src/filter.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    }
-  },
   "packages/motion/src/landmarks.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 2
@@ -1300,13 +1292,10 @@
   },
   "packages/motion/src/retarget.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 10
+      "count": 3
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 6
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "complexity": {
       "count": 2
@@ -1334,13 +1323,10 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 47
+      "count": 3
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
     },
     "complexity": {
       "count": 7
@@ -1369,13 +1355,10 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 18
+      "count": 3
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
     },
     "complexity": {
       "count": 2
@@ -1397,9 +1380,6 @@
     }
   },
   "packages/motion/src/take.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 11
-    },
     "max-nested-callbacks": {
       "count": 2
     }
@@ -1407,17 +1387,11 @@
   "packages/motion/src/vec.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
     }
   },
   "packages/motion/test/correct.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 29
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 3
@@ -1428,10 +1402,7 @@
   },
   "packages/motion/test/retarget.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 10
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
+      "count": 8
     },
     "max-nested-callbacks": {
       "count": 1
@@ -1439,7 +1410,7 @@
   },
   "packages/motion/test/solve.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 25
+      "count": 8
     },
     "max-depth": {
       "count": 8
@@ -3718,9 +3689,6 @@
     }
   },
   "packages/toolkit/example/board-main.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
@@ -3737,9 +3705,6 @@
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 4
     },
     "max-depth": {
       "count": 2
@@ -3759,10 +3724,7 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 17
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 8
+      "count": 13
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 7
@@ -3782,9 +3744,6 @@
     "@typescript-eslint/restrict-plus-operands": {
       "count": 10
     },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 11
-    },
     "max-lines": {
       "count": 1
     },
@@ -3793,22 +3752,13 @@
     },
     "max-params": {
       "count": 2
-    },
-    "prefer-const": {
-      "count": 1
     }
   },
   "packages/toolkit/example/main.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 1
     },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 6
-    },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
-    "@typescript-eslint/restrict-template-expressions": {
       "count": 3
     },
     "max-lines": {
@@ -3825,9 +3775,6 @@
     }
   },
   "packages/toolkit/example/react-main.tsx": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 3
     },
@@ -3842,9 +3789,6 @@
     }
   },
   "packages/toolkit/src/behaviours.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -3856,23 +3800,11 @@
     "@typescript-eslint/naming-convention": {
       "count": 1
     },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 12
-    },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 9
-    },
-    "@typescript-eslint/no-unnecessary-boolean-literal-compare": {
-      "count": 1
+      "count": 8
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 6
     },
     "@typescript-eslint/unified-signatures": {
       "count": 1
@@ -3903,9 +3835,6 @@
     }
   },
   "packages/toolkit/src/cards.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     },
@@ -3928,14 +3857,8 @@
     }
   },
   "packages/toolkit/src/controls.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 6
-    },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
+      "count": 1
     },
     "complexity": {
       "count": 2
@@ -3957,13 +3880,7 @@
     }
   },
   "packages/toolkit/src/desktop.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "@typescript-eslint/restrict-template-expressions": {
       "count": 2
     },
     "complexity": {
@@ -3983,9 +3900,6 @@
     }
   },
   "packages/toolkit/src/dom.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
-    },
     "@typescript-eslint/no-invalid-void-type": {
       "count": 1
     },
@@ -4014,23 +3928,11 @@
     }
   },
   "packages/toolkit/src/images.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    },
     "max-params": {
       "count": 1
     }
   },
   "packages/toolkit/src/inspector.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 8
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -4056,12 +3958,6 @@
     }
   },
   "packages/toolkit/src/playback.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "complexity": {
       "count": 1
     },
@@ -4073,12 +3969,6 @@
     "@typescript-eslint/no-invalid-void-type": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -4087,14 +3977,8 @@
     }
   },
   "packages/toolkit/src/tools.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 7
     },
     "complexity": {
       "count": 2
@@ -4115,9 +3999,6 @@
     }
   },
   "packages/toolkit/src/wheel.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "complexity": {
       "count": 2
     }
@@ -4145,10 +4026,7 @@
   },
   "packages/toolkit/test/desktop.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
+      "count": 4
     },
     "@typescript-eslint/unbound-method": {
       "count": 1
@@ -4161,17 +4039,11 @@
     "@typescript-eslint/naming-convention": {
       "count": 2
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "max-nested-callbacks": {
       "count": 4
     }
   },
   "packages/toolkit/test/fit-text.test.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -4194,9 +4066,6 @@
     }
   },
   "packages/toolkit/test/playback.test.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -4207,9 +4076,6 @@
   "packages/toolkit/test/toolkit.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 10
     },
     "max-lines-per-function": {
       "count": 2

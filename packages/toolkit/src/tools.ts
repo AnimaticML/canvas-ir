@@ -46,7 +46,8 @@ export interface Style {
 let count = 0;
 
 /** Drawings get ids no earlier visit's drawings, kept on the board, already have. */
-const nextId = (kind: string): string => `drawn-${kind}-${Date.now().toString(36)}-${count++}`;
+const nextId = (kind: string): string =>
+  `drawn-${kind}-${Date.now().toString(36)}-${String(count++)}`;
 
 export class Tools {
   current: ToolName = "select";
@@ -142,7 +143,8 @@ export class Tools {
         (link.from !== null && link.from === link.over) ||
         Math.hypot(pointB.x - pointA.x, pointB.y - pointA.y) < 8 * this.host.pixel()
       ) {
-        return this.host.redraw();
+        this.host.redraw();
+        return;
       }
       this.host.connect({ key: link.from, point: pointA }, { key: link.over, point: pointB });
       return;
@@ -158,7 +160,8 @@ export class Tools {
     const { fill, stroke, lineWidth } = this.style;
     if (this.current === "pen") {
       if (points.length < 2) {
-        return this.host.redraw();
+        this.host.redraw();
+        return;
       }
       // Thin the freehand points, then fit as few curves as stay within a screen pixel or so.
       const pixelX = this.host.pixel();
@@ -174,7 +177,7 @@ export class Tools {
         ctx.stroke();
       });
       this.host.log(
-        `pen: ${points.length} points, simplified to ${simple.length}, fitted with ${pieces.length} curves`,
+        `pen: ${String(points.length)} points, simplified to ${String(simple.length)}, fitted with ${String(pieces.length)} curves`,
       );
       return;
     }
@@ -183,7 +186,8 @@ export class Tools {
     const w = Math.abs(to.x - from.x);
     const h = Math.abs(to.y - from.y);
     if (w < 1 && h < 1) {
-      return this.host.redraw();
+      this.host.redraw();
+      return;
     }
     this.host.commit(id, (ctx) => {
       ctx.fillStyle = fill;
@@ -270,7 +274,7 @@ export class Tools {
       const { world, value, caret } = this.editor;
       const k = Math.hypot(device.a, device.b);
       const pointQQ = applyToPoint(device, world.x, world.y);
-      ctx.font = `${18 * k}px system-ui, sans-serif`;
+      ctx.font = `${String(18 * k)}px system-ui, sans-serif`;
       ctx.textBaseline = "top";
       const lines = value === "" ? [""] : value.split("\n");
       const width = Math.max(160 * k, ...lines.map((text) => ctx.measureText(text).width + 8 * k));
@@ -283,7 +287,9 @@ export class Tools {
       if (value === "") {
         ctx.fillText("Type, then Enter", pointQQ.x, pointQQ.y);
       } else {
-        lines.forEach((line, i) => ctx.fillText(line, pointQQ.x, pointQQ.y + i * 24 * k));
+        lines.forEach((line, i) => {
+          ctx.fillText(line, pointQQ.x, pointQQ.y + i * 24 * k);
+        });
       }
       const before = value.slice(0, caret).split("\n");
       const row = before.length - 1;
@@ -349,10 +355,12 @@ export class Tools {
         ctx.font = "18px system-ui, sans-serif";
         ctx.fillStyle = this.style.stroke;
         ctx.textBaseline = "top";
-        lines.forEach((line, i) => ctx.fillText(line, world.x, world.y + i * 24));
+        lines.forEach((line, i) => {
+          ctx.fillText(line, world.x, world.y + i * 24);
+        });
       });
       this.host.log(
-        `text "${lines[0]}"${lines.length > 1 ? ` and ${lines.length - 1} more lines` : ""}`,
+        `text "${String(lines[0])}"${lines.length > 1 ? ` and ${String(lines.length - 1)} more lines` : ""}`,
       );
     };
     const box = this.host.stage.getBoundingClientRect();

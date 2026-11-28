@@ -31,7 +31,12 @@ const App = () => {
     <>
       <header>
         <strong>Toolkit in React</strong>
-        <button id="toggle" onClick={() => setOpen((flag) => !flag)}>
+        <button
+          id="toggle"
+          onClick={() => {
+            setOpen((flag) => !flag);
+          }}
+        >
           {open ? "Close the board" : "Open the board"}
         </button>
       </header>

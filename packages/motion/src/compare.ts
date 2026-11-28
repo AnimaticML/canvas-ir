@@ -5,6 +5,7 @@ import type { BoneName, JointName } from "./skeleton";
 import type { Body } from "./solve";
 import { angleBetween, conjugate, length, qmul, rotate, sub, v } from "./vec";
 import type { Quat } from "./vec";
+import { nth } from "./nth";
 
 export interface BoneDifference {
   /** Mean and largest angle between the two bodies' bones, in degrees. */
@@ -51,7 +52,7 @@ export const boneDifference = (
     const frames = [];
     for (let i = 0; i < n; i++) {
       if (!only || only(bone, i)) {
-        frames.push(differenceOf(first[i]!.bones[bone], second[i]!.bones[bone]));
+        frames.push(differenceOf(nth(first, i).bones[bone], nth(second, i).bones[bone]));
       }
     }
     out[bone] = {
@@ -74,7 +75,7 @@ export const jitter = (bodies: readonly Body[]): Record<JointName, number> => {
     let sum = 0;
     let count = 0;
     for (let i = 2; i < bodies.length; i++) {
-      const [bodyA, bodyB, bodyC] = [bodies[i - 2]!, bodies[i - 1]!, bodies[i]!];
+      const [bodyA, bodyB, bodyC] = [nth(bodies, i - 2), nth(bodies, i - 1), nth(bodies, i)];
       if ([bodyA, bodyB, bodyC].some((x) => x.joints[name].source !== "seen")) {
         continue;
       }
@@ -121,7 +122,7 @@ export const lag = (
     let err = 0;
     let count = 0;
     for (let i = Math.max(0, -shift); i < Math.min(bodyA.length, bodyB.length - shift); i++) {
-      err += length(sub(bodyA[i]!.joints[joint].p, bodyB[i + shift]!.joints[joint].p)) ** 2;
+      err += length(sub(nth(bodyA, i).joints[joint].p, nth(bodyB, i + shift).joints[joint].p)) ** 2;
       count++;
     }
     if (count && err / count < bestErr) {

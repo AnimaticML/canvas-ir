@@ -351,7 +351,8 @@ export class Card implements Surface {
       // Clipped to the part of the content that shows, which hit tests follow too.
       draw: (ctx, state, view) => {
         if (this.options.height === undefined) {
-          return draw(ctx, state, view);
+          draw(ctx, state, view);
+          return;
         }
         ctx.save();
         ctx.beginPath();
@@ -478,7 +479,9 @@ export class Card implements Surface {
         }
       },
       on: {
-        dragstart: (event) => event.stopPropagation(),
+        dragstart: (event) => {
+          event.stopPropagation();
+        },
         drag: (event) => {
           event.stopPropagation();
           const point = event.delta!;

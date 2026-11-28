@@ -3,6 +3,7 @@
 // so every page that replays a take, an animation or a recording scrubs and plays the same way, by pointer and by key.
 import type { ComponentSpec, ComponentUi, RecordingContext, RouterEvent } from "canvas-ir";
 import { pressable } from "./behaviours";
+import { nth } from "./nth";
 
 export interface PlaybackOptions {
   readonly duration?: number;
@@ -91,14 +92,15 @@ export class Playback {
   /** Steps to the next frame (or `n` frames on, or back when negative), pausing; without frames, by a 30th of a second. */
   step(n = 1): void {
     if (this.frames.length === 0) {
-      return this.seek(this.time + (n * 1000) / 30);
+      this.seek(this.time + (n * 1000) / 30);
+      return;
     }
     // The frame now: the last that starts at or before the time.
     let i = 0;
-    while (i + 1 < this.frames.length && this.frames[i + 1]! <= this.time) {
+    while (i + 1 < this.frames.length && nth(this.frames, i + 1) <= this.time) {
       i++;
     }
-    this.seek(this.frames[Math.max(0, Math.min(this.frames.length - 1, i + n))]!);
+    this.seek(nth(this.frames, Math.max(0, Math.min(this.frames.length - 1, i + n))));
   }
 
   /** Moves time on by `dt` milliseconds while playing; at the end it loops or stops. Called once a frame. */
@@ -175,7 +177,9 @@ export const scrubber = (options: {
         event.stopPropagation();
         playback.seek(options.timeAt(event));
       },
-      dragstart: (event) => event.stopPropagation(),
+      dragstart: (event) => {
+        event.stopPropagation();
+      },
       drag: (event) => {
         event.stopPropagation();
         playback.seek(options.timeAt(event));
@@ -212,6 +216,8 @@ export const playButton = (options: {
     id: options.id,
     state: { playing: options.playback.playing },
     label: (state) => (state.playing ? "Pause" : "Play"),
-    onPress: () => options.playback.toggle(),
+    onPress: () => {
+      options.playback.toggle();
+    },
     draw: options.draw,
   });

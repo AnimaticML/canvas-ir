@@ -1,4 +1,5 @@
 // Small vector and rotation math, kept here so the package needs no engine. Plain objects in, new objects out.
+import { nth } from "./nth";
 
 export interface Vec3 {
   readonly x: number;
@@ -191,5 +192,7 @@ export const median = (values: readonly number[]): number => {
   }
   const valuesS = [...values].sort((valueA, valueB) => valueA - valueB);
   const value = valuesS.length >> 1;
-  return valuesS.length % 2 ? valuesS[value]! : (valuesS[value - 1]! + valuesS[value]!) / 2;
+  return valuesS.length % 2
+    ? nth(valuesS, value)
+    : (nth(valuesS, value - 1) + nth(valuesS, value)) / 2;
 };

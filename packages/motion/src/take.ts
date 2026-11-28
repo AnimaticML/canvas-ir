@@ -3,6 +3,7 @@
 // be judged on the same movements every time. The video, when kept, is a file beside the take.
 import type { Landmark } from "./landmarks";
 import type { SetupId } from "./setups";
+import { nth } from "./nth";
 
 export interface HandObservation {
   /** Which of the person's hands, when the tracker or the body says; the tracker's own guess can be mirrored. */
@@ -106,7 +107,7 @@ export const imageAt = (take: Take, t: number): TakeImage | undefined => {
   let high = images.length - 1;
   while (low < high) {
     const value = (low + high + 1) >> 1;
-    if (images[value]!.t <= t) {
+    if (nth(images, value).t <= t) {
       low = value;
     } else {
       high = value - 1;
@@ -116,19 +117,19 @@ export const imageAt = (take: Take, t: number): TakeImage | undefined => {
 };
 
 export const duration = (take: Take): number =>
-  take.frames.length ? take.frames[take.frames.length - 1]!.t : 0;
+  take.frames.length ? nth(take.frames, take.frames.length - 1).t : 0;
 
 /** The index of the last frame at or before `t`, or 0. */
 export const frameIndexAt = (take: Take, t: number): number => {
   const frames = take.frames;
   let low = 0;
   let high = frames.length - 1;
-  if (high < 0 || t <= frames[0]!.t) {
+  if (high < 0 || t <= nth(frames, 0).t) {
     return 0;
   }
   while (low < high) {
     const value = (low + high + 1) >> 1;
-    if (frames[value]!.t <= t) {
+    if (nth(frames, value).t <= t) {
       low = value;
     } else {
       high = value - 1;
@@ -155,8 +156,8 @@ const pack = (landmark: Landmark, places: number): number[] => {
 
 const unpack = (values: readonly number[]): Landmark =>
   values.length > 3
-    ? { x: values[0]!, y: values[1]!, z: values[2]!, visibility: values[3]! }
-    : { x: values[0]!, y: values[1]!, z: values[2]! };
+    ? { x: nth(values, 0), y: nth(values, 1), z: nth(values, 2), visibility: nth(values, 3) }
+    : { x: nth(values, 0), y: nth(values, 1), z: nth(values, 2) };
 
 /** A take as JSON text, its landmarks as short arrays rounded to a tenth of a millimeter or a hundred-thousandth of the image. */
 export const saveTake = (take: Take): string =>

@@ -127,7 +127,7 @@ export class ImageRegistry {
     let key = this.keys.get(img);
     if (key === undefined) {
       const src = (img as { src?: unknown }).src;
-      key = typeof src === "string" && src !== "" ? src : `image-${this.next++}`;
+      key = typeof src === "string" && src !== "" ? src : `image-${String(this.next++)}`;
       this.byKey.set(key, img as CanvasImageSource);
       this.keys.set(img, key);
     }

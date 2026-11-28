@@ -2,6 +2,7 @@
 // and less as it speeds up, where lag shows most. Its two knobs are the trade between them: `minCutoff` (Hz) is how
 // much a still point is smoothed, lower is steadier; `beta` is how fast smoothing lets go as the point moves, higher
 // lags less. Per action, the right trade differs: a cursor wants steadiness, a sword swing wants no lag.
+import { nth } from "./nth";
 
 export interface FilterOptions {
   readonly minCutoff: number;
@@ -63,9 +64,9 @@ export class PointsFilter {
     }
     return points.map((sample, i) => ({
       ...sample,
-      x: this.filters[i * 3]!.next(sample.x, time),
-      y: this.filters[i * 3 + 1]!.next(sample.y, time),
-      z: this.filters[i * 3 + 2]!.next(sample.z, time),
+      x: nth(this.filters, i * 3).next(sample.x, time),
+      y: nth(this.filters, i * 3 + 1).next(sample.y, time),
+      z: nth(this.filters, i * 3 + 2).next(sample.z, time),
     }));
   }
 

@@ -24,7 +24,9 @@
     "./images": "./src/images.ts",
     "./desktop": "./src/desktop.ts",
     "./playback": "./src/playback.ts",
-    "./react": "./src/react.ts"
+    "./react": "./src/react.ts",
+    "./nth": "./src/nth.ts",
+    "./snap-controls": "./src/snap-controls.ts"
   },
   "scripts": {
     "example": "bun example/index.html example/board.html example/react.html",

@@ -40,6 +40,7 @@ import {
   v,
 } from "./vec";
 import type { Quat, Vec3 } from "./vec";
+import { nth } from "./nth";
 
 export interface SolveOptions {
   readonly setup: SetupId;
@@ -318,7 +319,7 @@ export class Solver {
         continue;
       }
       known[key] = median(list);
-      ratios.push(known[key]! / this.base[key]);
+      ratios.push(known[key] / this.base[key]);
     }
     const k = ratios.length ? median(ratios) : 1;
     const out = {} as Record<Measure, number>;
@@ -342,7 +343,7 @@ export class Solver {
         : tracked.map(toBody)
       : null;
     const seenAt = (i: number): number => frame.pose?.world[i]?.visibility ?? (frame.pose ? 1 : 0);
-    const WIDTH = (i: number): Vec3 => world![i]!;
+    const WIDTH = (i: number): Vec3 => nth(world!, i);
     const both = (valueA: number, valueB: number): number =>
       Math.min(seenAt(valueA), seenAt(valueB));
 
@@ -410,7 +411,10 @@ export class Solver {
     const hands = this.matchHands(frame);
     for (const h of Object.values(hands)) {
       if (h && h.score > 0.6) {
-        this.measure("hand", distance(toBody(h.world[H.wrist]!), toBody(h.world[H.middleMcp]!)));
+        this.measure(
+          "hand",
+          distance(toBody(nth(h.world, H.wrist)), toBody(nth(h.world, H.middleMcp))),
+        );
       }
     }
     this.updateProportions();
@@ -484,8 +488,8 @@ export class Solver {
         const halfWidthHw = hand.world.map(toBody);
         observe(
           `${side5}Hand`,
-          () => halfWidthHw[H.wrist]!,
-          () => halfWidthHw[H.middleMcp]!,
+          () => nth(halfWidthHw, H.wrist),
+          () => nth(halfWidthHw, H.middleMcp),
           hand.score,
         );
       } else {
@@ -563,7 +567,7 @@ export class Solver {
     let root: Vec3 | null = null;
     if (world && frame.pose) {
       const vecRR = placeRoot(frame.pose.image, world, camera, this.setup, vis, tracked);
-      root = vecRR && this.rootFilter ? this.rootFilter.next([vecRR], t)[0]! : vecRR;
+      root = vecRR && this.rootFilter ? nth(this.rootFilter.next([vecRR], t), 0) : vecRR;
     }
 
     // Depth from the image: each seen bone, nearest the hips first, laid along the ray to where its far end was seen.
@@ -583,7 +587,7 @@ export class Solver {
         if (vecD.source !== "seen") {
           return;
         }
-        const depth = -(root!.z + near.z);
+        const depth = -(root.z + near.z);
         if (!(depth > 0.05)) {
           return;
         }
@@ -613,7 +617,7 @@ export class Solver {
         dirs[bone] = { ...vecD, dir: best };
         this.last.set(bone, { dir: best, t, seen: true });
       };
-      const midOf = (valueA: number, valueB: number) => mid(img[valueA]!, img[valueB]!);
+      const midOf = (valueA: number, valueB: number) => mid(nth(img, valueA), nth(img, valueB));
       lift(
         "hips",
         j.hips,
@@ -625,7 +629,7 @@ export class Solver {
       dirs.chest = dirs.hips;
       forward();
       for (const side4 of ["left", "right"] as const) {
-        const LENGTHL = (n: string) => img[P[`${side4}${n}` as keyof typeof P]]!;
+        const LENGTHL = (n: string) => nth(img, P[`${side4}${n}` as keyof typeof P]);
         lift(
           `${side4}UpperArm`,
           j[`${side4}Shoulder`],
@@ -643,7 +647,7 @@ export class Solver {
       }
       forward();
       for (const side3 of ["left", "right"] as const) {
-        const LENGTH = (n: string) => img[P[`${side3}${n}` as keyof typeof P]]!;
+        const LENGTH = (n: string) => nth(img, P[`${side3}${n}` as keyof typeof P]);
         lift(
           `${side3}Forearm`,
           j[`${side3}Elbow`],
@@ -702,17 +706,20 @@ export class Solver {
       const halfWidth = filter ? filter.next(obs.world.map(toBody), t) : obs.world.map(toBody);
       const k =
         proportions.hand /
-        (distance(halfWidth[H.wrist]!, halfWidth[H.middleMcp]!) || proportions.hand);
+        (distance(nth(halfWidth, H.wrist), nth(halfWidth, H.middleMcp)) || proportions.hand);
       const points = halfWidth.map((vec) =>
-        add(j[`${sideS}Wrist`], scale(sub(vec, halfWidth[H.wrist]!), k)),
+        add(j[`${sideS}Wrist`], scale(sub(vec, nth(halfWidth, H.wrist)), k)),
       );
-      palmAcross[sideS] = normalize(sub(points[H.indexMcp]!, points[H.pinkyMcp]!), v(0, 0, 1));
+      palmAcross[sideS] = normalize(
+        sub(nth(points, H.indexMcp), nth(points, H.pinkyMcp)),
+        v(0, 0, 1),
+      );
       // The hand's tip follows its own points, so the hand bone and the hand agree.
-      j[`${sideS}HandTip`] = points[H.middleMcp]!;
+      j[`${sideS}HandTip`] = nth(points, H.middleMcp);
       handStates[sideS] = {
         side: sideS,
         points,
-        pinch: distance(points[H.thumbTip]!, points[H.indexTip]!) / proportions.hand,
+        pinch: distance(nth(points, H.thumbTip), nth(points, H.indexTip)) / proportions.hand,
         curl: curls(points),
       };
     }
@@ -773,9 +780,9 @@ export class Solver {
     for (const h of frame.hands) {
       let side = h.side;
       if (img) {
-        const w = h.image[H.wrist]!;
-        const valueDl = Math.hypot(w.x - img[P.leftWrist]!.x, w.y - img[P.leftWrist]!.y);
-        const valueDr = Math.hypot(w.x - img[P.rightWrist]!.x, w.y - img[P.rightWrist]!.y);
+        const w = nth(h.image, H.wrist);
+        const valueDl = Math.hypot(w.x - nth(img, P.leftWrist).x, w.y - nth(img, P.leftWrist).y);
+        const valueDr = Math.hypot(w.x - nth(img, P.rightWrist).x, w.y - nth(img, P.rightWrist).y);
         if (Math.min(valueDl, valueDr) < 0.15) {
           side = valueDl < valueDr ? "left" : "right";
         }
@@ -799,11 +806,11 @@ const curls = (points: readonly Vec3[]): HandState["curl"] => {
     keyof typeof FINGERS,
     readonly number[],
   ][]) {
-    const pts = [points[H.wrist]!, ...chain.map((i) => points[i]!)];
+    const pts = [nth(points, H.wrist), ...chain.map((i) => nth(points, i))];
     let bend = 0;
     for (let i = 1; i < pts.length - 1; i++) {
-      const vecA = normalize(sub(pts[i]!, pts[i - 1]!));
-      const vecB = normalize(sub(pts[i + 1]!, pts[i]!));
+      const vecA = normalize(sub(nth(pts, i), nth(pts, i - 1)));
+      const vecB = normalize(sub(nth(pts, i + 1), nth(pts, i)));
       bend += Math.acos(Math.max(-1, Math.min(1, dot(vecA, vecB))));
     }
     // A fist bends a finger about 250° along its joints; the thumb, less.
@@ -835,20 +842,20 @@ export const placeRoot = (
   const row = (valueA0: number, valueA1: number, valueA2: number, valueB: number) => {
     const values = [valueA0, valueA1, valueA2];
     for (let i = 0; i < 3; i++) {
-      valuesR[i]! += values[i]! * valueB;
+      valuesR[i]! += nth(values, i) * valueB;
       for (let k = 0; k < 3; k++) {
-        valuesM[i * 3 + k]! += values[i]! * values[k]!;
+        valuesM[i * 3 + k]! += nth(values, i) * nth(values, k);
       }
     }
     rows++;
   };
   for (let i = 0; i < Math.min(image.length, body.length); i++) {
-    if ((raw?.[i]?.visibility ?? image[i]!.visibility ?? 1) < visible) {
+    if ((raw?.[i]?.visibility ?? nth(image, i).visibility ?? 1) < visible) {
       continue;
     }
-    const JOINTS = body[i]!;
-    const valueU = image[i]!.x - 0.5;
-    const valueA = (image[i]!.y - 0.5) * aspect;
+    const JOINTS = nth(body, i);
+    const valueU = nth(image, i).x - 0.5;
+    const valueA = (nth(image, i).y - 0.5) * aspect;
     row(focalX, 0, valueU, -valueU * JOINTS.z - focalX * JOINTS.x);
     row(0, focalX, -valueA, valueA * JOINTS.z - focalX * JOINTS.y);
   }
@@ -890,7 +897,9 @@ const solve3 = (valuesM: number[], valuesB: number[]): Vec3 | null => {
     valueA * valueE - valueB1 * valueD,
   ];
   const x = (k: number) =>
-    (inv[k * 3]! * valuesB[0]! + inv[k * 3 + 1]! * valuesB[1]! + inv[k * 3 + 2]! * valuesB[2]!) /
+    (nth(inv, k * 3) * nth(valuesB, 0) +
+      nth(inv, k * 3 + 1) * nth(valuesB, 1) +
+      nth(inv, k * 3 + 2) * nth(valuesB, 2)) /
     det;
   return v(x(0), x(1), x(2));
 };

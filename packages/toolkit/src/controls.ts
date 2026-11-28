@@ -12,6 +12,7 @@ import type {
   RouterEvent,
 } from "canvas-ir";
 import { checkable, pressable, ranged } from "./behaviours";
+import { nth } from "./nth";
 
 /** The page's colors, read from its CSS custom properties so the chrome follows light and dark. */
 export interface Palette {
@@ -58,7 +59,9 @@ export const systemTheme = (): Theme => ({
     }
     const query = matchMedia("(prefers-color-scheme: dark)");
     query.addEventListener("change", listener);
-    return () => query.removeEventListener("change", listener);
+    return () => {
+      query.removeEventListener("change", listener);
+    };
   },
 });
 
@@ -155,7 +158,7 @@ export const fitText = (
   const value = options.lineHeight ?? 1.25;
   const was = ctx.font;
   const at = (size: number): FittedText => {
-    ctx.font = `${options.weight ? `${options.weight} ` : ""}${size}px ${family}`;
+    ctx.font = `${options.weight ? `${options.weight} ` : ""}${String(size)}px ${family}`;
     const lines = options.wrap === false ? text.split("\n") : wrap(ctx, text, box.width);
     const wide = Math.max(0, ...lines.map((text) => ctx.measureText(text).width));
     return {
@@ -200,9 +203,9 @@ export const fillFitted = (
   ctx.textAlign = center ? "center" : "left";
   ctx.textBaseline = "middle";
   const top = center ? box.y + (box.height - t.lines.length * t.lineHeight) / 2 : box.y;
-  t.lines.forEach((line, i) =>
-    ctx.fillText(line, center ? box.x + box.width / 2 : box.x, top + (i + 0.5) * t.lineHeight),
-  );
+  t.lines.forEach((line, i) => {
+    ctx.fillText(line, center ? box.x + box.width / 2 : box.x, top + (i + 0.5) * t.lineHeight);
+  });
   ctx.restore();
   return t;
 };
@@ -283,8 +286,8 @@ export class TextSink implements TextInput {
     this.owner = null;
     previous?.onBlur();
     this.element.value = value;
-    this.element.style.left = `${at.x}px`;
-    this.element.style.top = `${at.y}px`;
+    this.element.style.left = `${String(at.x)}px`;
+    this.element.style.top = `${String(at.y)}px`;
     this.owner = owner;
     this.element.focus({ preventScroll: true });
     this.element.setSelectionRange(value.length, value.length);
@@ -345,7 +348,9 @@ const hitArea = (ctx: RecordingContext, box: Box, fill: string): void => {
 export const label = (id: string, draw: (c: RecordingContext) => void): ComponentSpec<null> => ({
   id,
   state: null,
-  draw: (ctx) => draw(ctx),
+  draw: (ctx) => {
+    draw(ctx);
+  },
 });
 
 export type ButtonLook = "plain" | "primary" | "accent";
@@ -377,7 +382,9 @@ export const button = (options: {
     state: { active: options.active ?? false, text: options.text },
     label: (state) => (options.title ? `${state.text}: ${options.title}` : state.text),
     pressed: (state) => state.active,
-    onPress: () => options.onClick(),
+    onPress: () => {
+      options.onClick();
+    },
     draw:
       options.draw ??
       ((ctx, state, view) => {
@@ -597,8 +604,8 @@ export const swatches = (options: {
         if (i < 0) {
           return;
         }
-        self.setState({ value: options.colors[i]! });
-        options.onChange(options.colors[i]!);
+        self.setState({ value: nth(options.colors, i) });
+        options.onChange(nth(options.colors, i));
       },
     },
   };
@@ -780,7 +787,9 @@ export const textField = (options: {
             }
             return false;
           },
-          onBlur: () => self.setState({ editing: false }),
+          onBlur: () => {
+            self.setState({ editing: false });
+          },
         },
       );
     },
@@ -811,7 +820,9 @@ export const section = (
       ctx.textBaseline = "top";
       ctx.fillText(title.toUpperCase(), x, y + 2);
       ctx.font = `12px ${FONT}`;
-      lines.forEach((line, i) => ctx.fillText(line, x, y + 24 + i * 17));
+      lines.forEach((line, i) => {
+        ctx.fillText(line, x, y + 24 + i * 17);
+      });
     }),
   };
 };

@@ -15,6 +15,7 @@ import { boneFrames } from "./solve";
 import type { Body } from "./solve";
 import { add, conjugate, frame, normalize, qmul, rotate, sub } from "./vec";
 import type { Quat, Vec3 } from "./vec";
+import { nth } from "./nth";
 
 export interface RigBone {
   readonly name: string;
@@ -54,7 +55,7 @@ const SEGMENT_POINTS = (finger: FingerSegment): [number, number] => {
   const name = finger.slice(0, -1) as keyof typeof FINGERS;
   const i = Number(finger.slice(-1)) - 1;
   const chain = FINGERS[name];
-  return [chain[i]!, chain[Math.min(i + 1, chain.length - 1)]!];
+  return [nth(chain, i), nth(chain, Math.min(i + 1, chain.length - 1))];
 };
 
 export class Retarget {
@@ -149,7 +150,7 @@ export class Retarget {
           : parent
             ? sub(bone.rest.p, parent.rest.p)
             : { x: 0, y: 1, z: 0 };
-        this.mapped.set(node, { rest: frame(dir, acr!), source: { side, segment } });
+        this.mapped.set(node, { rest: frame(dir, acr), source: { side, segment } });
       }
     }
   }
@@ -182,8 +183,10 @@ export class Retarget {
           const hand = body.hands[quat.source.side];
           if (hand) {
             const [valueA, valueC] = SEGMENT_POINTS(quat.source.segment);
-            const across = normalize(sub(hand.points[H.indexMcp]!, hand.points[H.pinkyMcp]!));
-            now = frame(sub(hand.points[valueC]!, hand.points[valueA]!), across);
+            const across = normalize(
+              sub(nth(hand.points, H.indexMcp), nth(hand.points, H.pinkyMcp)),
+            );
+            now = frame(sub(nth(hand.points, valueC), nth(hand.points, valueA)), across);
           }
         }
         w = now

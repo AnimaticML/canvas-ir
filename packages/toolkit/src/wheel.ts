@@ -1,3 +1,5 @@
+import { nth } from "./nth";
+
 /** A wheel delta in a consistent unit throughout a gesture. */
 export interface WheelDelta {
   readonly deltaX: number;
@@ -103,7 +105,7 @@ export class WheelGesture {
   private learn(): void {
     if (!this.horizontal && this.vertical.length === 1) {
       // A mouse can deliver isolated clicks separated by more than the idle gap.
-      this.isolated.push(this.vertical[0]!);
+      this.isolated.push(nth(this.vertical, 0));
       if (this.isolated.length > 3) {
         this.isolated.shift();
       }

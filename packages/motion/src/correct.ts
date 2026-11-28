@@ -11,6 +11,7 @@ import type { Landmark } from "./landmarks";
 import type { CameraInfo } from "./take";
 import { add, length, normalize, scale, sub, v } from "./vec";
 import type { Vec3 } from "./vec";
+import { nth } from "./nth";
 
 /** A correction's weights, as the trainer writes them. Arrays of numbers are little-endian float32, base64. */
 export interface CorrectionWeights {
@@ -91,55 +92,58 @@ export class Correction {
     }));
     const avg = (list: readonly number[], at: (i: number) => Vec3): Vec3 =>
       scale(list.map(at).reduce(add, v(0, 0, 0)), 1 / list.length);
-    const hipW = avg([23, 24], (i) => WIDTH[i]!);
-    const at2 = (i: number) => v(point[i]!.x, point[i]!.y, 0);
+    const hipW = avg([23, 24], (i) => nth(WIDTH, i));
+    const at2 = (i: number) => v(nth(point, i).x, nth(point, i).y, 0);
     const hipI = avg([23, 24], at2);
     const number = length(sub(avg([11, 12], at2), hipI)) + 1e-6;
     const seen = bones.map((options) =>
       normalize(
         sub(
-          avg(options.to, (i) => WIDTH[i]!),
-          avg(options.from, (i) => WIDTH[i]!),
+          avg(options.to, (i) => nth(WIDTH, i)),
+          avg(options.from, (i) => nth(WIDTH, i)),
         ),
       ),
     );
     const x: number[] = [];
     for (const i of points) {
-      x.push(WIDTH[i]!.x - hipW.x, WIDTH[i]!.y - hipW.y, WIDTH[i]!.z - hipW.z);
+      x.push(nth(WIDTH, i).x - hipW.x, nth(WIDTH, i).y - hipW.y, nth(WIDTH, i).z - hipW.z);
     }
     for (const i of points) {
-      x.push((point[i]!.x - hipI.x) / number, (point[i]!.y - hipI.y) / number);
+      x.push((nth(point, i).x - hipI.x) / number, (nth(point, i).y - hipI.y) / number);
     }
     for (const i of points) {
-      x.push(image[i]!.visibility ?? 1);
+      x.push(nth(image, i).visibility ?? 1);
     }
     x.push(hipI.x, hipI.y, number);
     for (const vector of seen) {
       x.push(vector.x, vector.y, vector.z);
     }
-    let h = Float32Array.from(x, (value, i) => (value - this.mean[i]!) / this.spread[i]!);
+    let h = Float32Array.from(x, (value, i) => (value - nth(this.mean, i)) / nth(this.spread, i));
     this.layers.forEach((layer, k) => {
       const out = Float32Array.from(layer.b);
       for (let i = 0; i < layer.inputs; i++) {
-        const high = h[i]!;
+        const high = nth(h, i);
         if (high === 0) {
           continue;
         }
         const row = i * layer.outputs;
         for (let amount = 0; amount < layer.outputs; amount++) {
-          out[amount]! += high * layer.w[row + amount]!;
+          out[amount]! += high * nth(layer.w, row + amount);
         }
       }
       if (k < this.layers.length - 1) {
         for (let value = 0; value < layer.outputs; value++) {
-          out[value] = Math.max(0, out[value]!);
+          out[value] = Math.max(0, nth(out, value));
         }
       }
       h = out;
     });
     // The network says how far to turn each of the tracker's directions.
     const corrected = seen.map((vec, k) =>
-      normalize(v(vec.x + h[3 * k]!, vec.y + h[3 * k + 1]!, vec.z + h[3 * k + 2]!), vec),
+      normalize(
+        v(vec.x + nth(h, 3 * k), vec.y + nth(h, 3 * k + 1), vec.z + nth(h, 3 * k + 2)),
+        vec,
+      ),
     );
     return { seen, corrected };
   }
@@ -156,9 +160,14 @@ export class Correction {
   ): Landmark[] {
     const { corrected } = this.directions(image, world, camera);
     const out = world.map((landmark) => ({ ...landmark }));
-    const vector = (i: number): Vec3 => v(out[i]!.x, -out[i]!.y, -out[i]!.z);
+    const vector = (i: number): Vec3 => v(nth(out, i).x, -nth(out, i).y, -nth(out, i).z);
     const move = (i: number, vec: Vec3) => {
-      out[i] = { ...out[i]!, x: out[i]!.x + vec.x, y: out[i]!.y - vec.y, z: out[i]!.z - vec.z };
+      out[i] = {
+        ...nth(out, i),
+        x: nth(out, i).x + vec.x,
+        y: nth(out, i).y - vec.y,
+        z: nth(out, i).z - vec.z,
+      };
     };
     const avg = (list: readonly number[]): Vec3 =>
       scale(list.map(vector).reduce(add, v(0, 0, 0)), 1 / list.length);
@@ -175,7 +184,7 @@ export class Correction {
       }
       const near = avg(options.from);
       const far = avg(options.to);
-      const vec = sub(add(near, scale(corrected[k]!, length(sub(far, near)))), far);
+      const vec = sub(add(near, scale(nth(corrected, k), length(sub(far, near)))), far);
       const moved = new Set<number>();
       for (const i of options.to) {
         for (const j of [i, ...(CARRIED[i] ?? [])]) {

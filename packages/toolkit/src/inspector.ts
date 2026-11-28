@@ -2,43 +2,19 @@
 // and boxes showing the selection, the last redraw, the accessibility tree and a log. `BoardFeed` keeps that text from
 // what the board does and refreshes the panels showing it. A host puts these in its own panels, among its own
 // controls, or takes `boardPanels` for a toolbar and an inspector as they come.
-import type { AccessibleNode, SnapKind } from "canvas-ir";
-import type { Board, SnapSettings } from "./board";
+import type { AccessibleNode } from "canvas-ir";
+import type { Board } from "./board";
 import type { CardLayer } from "./cards";
 import type { ButtonLook } from "./controls";
 import { Panel } from "./panel";
 import type { PanelItem } from "./panel";
 import type { ToolName } from "./tools";
+import { nth } from "./nth";
+import type { SnapControls } from "./snap-controls";
 
-/** What the snapping controls set: grouped kinds a person can tell apart. */
-export interface SnapControls {
-  on: boolean;
-  /** In screen pixels. */
-  radius: number;
-  kinds: Set<"points" | "bounds" | "path">;
-  text: boolean;
-}
+export { snapControls, snapSettings } from "./snap-controls";
 
-export const snapControls = (): SnapControls => ({
-  on: true,
-  radius: 8,
-  kinds: new Set(["points", "bounds", "path"]),
-  text: false,
-});
-
-const KIND_GROUPS: Record<"points" | "bounds" | "path", readonly SnapKind[]> = {
-  points: ["vertex", "intersection", "center", "midpoint", "extreme", "baseline"],
-  bounds: ["bounds"],
-  path: ["path"],
-};
-
-/** What the board reads from the snapping controls. */
-export const snapSettings = (controls: SnapControls): SnapSettings => ({
-  on: controls.on,
-  radius: controls.radius,
-  kinds: [...controls.kinds].flatMap((k) => KIND_GROUPS[k]),
-  text: controls.text,
-});
+export type { SnapControls } from "./snap-controls";
 
 export interface ToolEntry {
   readonly name: ToolName;
@@ -69,7 +45,9 @@ export const toolItems = (board: Board, tools: readonly ToolEntry[] = TOOLS): Pa
     id: `tool-${t.name}`,
     text: t.text,
     title: `${t.text} (${t.key})`,
-    onClick: () => board.useTool(t.name),
+    onClick: () => {
+      board.useTool(t.name);
+    },
     active: () => board.tools.current === t.name,
   })),
 });
@@ -78,7 +56,7 @@ export const toolItems = (board: Board, tools: readonly ToolEntry[] = TOOLS): Pa
 export const actionItems = (actions: readonly ActionEntry[]): PanelItem => ({
   kind: "buttons",
   buttons: actions.map((actionEntry, i) => ({
-    id: `action-${i}`,
+    id: `action-${String(i)}`,
     text: actionEntry.text,
     onClick: actionEntry.onClick,
     ...(actionEntry.look ? { look: actionEntry.look } : {}),
@@ -120,7 +98,7 @@ export const styleItems = (
       min: 1,
       max: 16,
       value: () => style.lineWidth,
-      format: (value) => `${value}px`,
+      format: (value) => `${String(value)}px`,
       onChange: (value) => (style.lineWidth = value),
     },
   ];
@@ -142,7 +120,7 @@ export const snapItems = (controls: SnapControls): PanelItem[] => [
     min: 2,
     max: 30,
     value: () => controls.radius,
-    format: (value) => `${value}px`,
+    format: (value) => `${String(value)}px`,
     onChange: (value) => (controls.radius = value),
   },
   ...(
@@ -170,7 +148,7 @@ export const snapItems = (controls: SnapControls): PanelItem[] => [
 /** The accessibility tree as indented lines: role, label and value. */
 export const outlineOf = (nodes: readonly AccessibleNode[], depth = 0): string[] =>
   nodes.flatMap((n) => [
-    `${"  ".repeat(depth)}${n.role}${n.label ? ` "${n.label.length > 48 ? `${n.label.slice(0, 47)}…` : n.label}"` : ""}${n.value !== undefined ? ` = ${n.value}` : ""}`,
+    `${"  ".repeat(depth)}${n.role}${n.label ? ` "${n.label.length > 48 ? `${n.label.slice(0, 47)}…` : n.label}"` : ""}${n.value !== undefined ? ` = ${String(n.value)}` : ""}`,
     ...outlineOf(n.children, depth + 1),
   ]);
 
@@ -195,19 +173,21 @@ export class BoardFeed {
         ids.length === 0
           ? "Click something on the board."
           : ids.length === 1
-            ? board.describe(ids[0]!)
-            : `${ids.length} objects\n${ids.join(", ")}`;
+            ? board.describe(nth(ids, 0))
+            : `${String(ids.length)} objects\n${ids.join(", ")}`;
       this.refresh("selection");
     });
     board.on("drawn", (stats, value) => {
-      this.stats = `${stats.mode} redraw: ${stats.ops} of ${board.scene.document.ops.length} ops in ${value.toFixed(1)} ms${stats.rects.length > 0 ? `, ${stats.rects.length} rect${stats.rects.length > 1 ? "s" : ""}` : ""}`;
+      this.stats = `${stats.mode} redraw: ${String(stats.ops)} of ${String(board.scene.document.ops.length)} ops in ${value.toFixed(1)} ms${stats.rects.length > 0 ? `, ${String(stats.rects.length)} rect${stats.rects.length > 1 ? "s" : ""}` : ""}`;
       this.refresh("render-stats");
     });
     board.on("mirror", (tree) => {
       this.mirror = outlineOf(tree).join("\n");
       this.refresh("a11y");
     });
-    board.on("log", (line) => this.log(line));
+    board.on("log", (line) => {
+      this.log(line);
+    });
     board.on("tool", () => {
       for (const panel of this.panels) {
         panel.refresh();

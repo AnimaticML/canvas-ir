@@ -37,7 +37,9 @@ const cards = new CardLayer(document.getElementById("cards") as HTMLCanvasElemen
       canvas.style.cursor = cursor ?? "default";
     }
   },
-  onFocus: () => board.keysToCardsLayer(),
+  onFocus: () => {
+    board.keysToCardsLayer();
+  },
 });
 
 // The application's document and its history: what is on the board, as the board's own documents.
@@ -75,12 +77,14 @@ const board: Board = new Board({
   renderer: () => ({ images: images.resolve }),
   snap: () => snapSettings(snap),
   hooks: {
-    changed: ({ kind }) => commit(kind),
+    changed: ({ kind }) => {
+      commit(kind);
+    },
   },
 });
 
 // A few shapes and arrows to start with: drawn on the board, then taken as the first document.
-const shape = (id: string, x: number, y: number, fill: string, round = false) =>
+const shape = (id: string, x: number, y: number, fill: string, round = false) => {
   board.drawGroup(id, (ctx) => {
     ctx.beginPath();
     if (round) {
@@ -94,6 +98,7 @@ const shape = (id: string, x: number, y: number, fill: string, round = false) =>
     ctx.lineWidth = 2;
     ctx.stroke();
   });
+};
 
 shape("idea", 80, 80, "#fde68a");
 
@@ -109,7 +114,7 @@ void images.load("pin", PIN).then(() => {
   commit("drawn");
 });
 
-const arrow = (id: string, from: string, to: string, more: Partial<Connector> = {}) =>
+const arrow = (id: string, from: string, to: string, more: Partial<Connector> = {}) => {
   board.drawConnector(id, {
     kind: "arrow",
     from: { key: `board:${from}`, x: 0, y: 0 },
@@ -119,6 +124,7 @@ const arrow = (id: string, from: string, to: string, more: Partial<Connector> = 
     seed: id.length * 97,
     ...more,
   });
+};
 
 // One hand-drawn, one clean: dashed, in right angles, with a dot for a tail and a label on the line.
 arrow("idea-sketch", "idea", "sketch");

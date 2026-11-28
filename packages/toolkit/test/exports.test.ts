@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import pkg from "../package.json";
+import { nth } from "../src/nth";
 
 const src = new URL("../src/", import.meta.url).pathname;
 
@@ -23,7 +24,7 @@ describe("subpath exports", () => {
       external: ["canvas-ir"],
     });
     expect(out.success).toBe(true);
-    const code = await out.outputs[0]!.text();
+    const code = await nth(out.outputs, 0).text();
     expect(code).toContain("class Playback");
     expect(code).not.toContain("class Board");
     expect(code).not.toContain("class CardLayer");

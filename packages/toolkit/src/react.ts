@@ -74,7 +74,7 @@ export const useBoard = (options: UseBoardOptions = {}): UseBoard => {
     setMade({ board, layer });
     return () => {
       undo?.();
-      board!.dispose();
+      board.dispose();
       layer.dispose();
       own?.dispose();
       setMade(null);

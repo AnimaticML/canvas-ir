@@ -2,6 +2,7 @@
 // pointer and with the keyboard on the accessibility mirror, pans, zooms with the wheel and with two fingers, lets a
 // second finger cancel a drag, undoes, and uses the controls card over the board. Run with `bun run --cwd packages/toolkit check`.
 import { chromium } from "playwright-core";
+import { nth } from "../src/nth";
 
 const out = new URL("./dist/", import.meta.url).pathname;
 
@@ -38,7 +39,7 @@ const errors: string[] = [];
 
 page.on("pageerror", (error) => errors.push(String(error)));
 
-await page.goto(`http://localhost:${server.port}/`);
+await page.goto(`http://localhost:${String(server.port)}/`);
 
 await page.waitForFunction(() => "example" in window);
 
@@ -185,11 +186,11 @@ const touch = (type: string, id: number, x: number, y: number) =>
     ([type, id, x, y]) => {
       const element = document.getElementById("board")!;
       element.dispatchEvent(
-        new PointerEvent(type as string, {
-          pointerId: id as number,
+        new PointerEvent(type, {
+          pointerId: id,
           pointerType: "touch",
-          clientX: x as number,
-          clientY: y as number,
+          clientX: x,
+          clientY: y,
           bubbles: true,
           isPrimary: id === 1,
         }),
@@ -294,7 +295,7 @@ await page.evaluate(() => (window as any).example.viewport.set({ zoom: 1, x: 40,
 
 await page.waitForTimeout(50);
 
-let snapshotM = await more();
+const snapshotM = await more();
 
 const valueH1 = (await state()).history;
 
@@ -359,7 +360,7 @@ const sliderNow = await page.evaluate(
 
 expect(
   Math.abs(down40 - 0.1) < 1e-9 && Math.abs(up20 - 0.3) < 1e-9 && sliderNow === up20,
-  `the knob turns by how far it is dragged, from where it was (${down40}, then ${up20}), and the slider follows`,
+  `the knob turns by how far it is dragged, from where it was (${String(down40)}, then ${String(up20)}), and the slider follows`,
 );
 
 await click(snapshotM.controls.x + 196 - 40 + 12, snapshotM.controls.y + 38 + 122);
@@ -386,7 +387,7 @@ snapshotM2 = await more();
 
 expect(
   Math.abs(snapshotM2.bend - 0.3) < 1e-9 && (await state()).history === valueHk,
-  `undo puts back what the knob set (${snapshotM2.bend})`,
+  `undo puts back what the knob set (${String(snapshotM2.bend)})`,
 );
 
 // The card's frame drags it over the board; the move is committed when the drag ends, and undo puts it back.
@@ -445,7 +446,7 @@ expect(
 // The board example: a toolkit Board with a document of its own.
 await page.setViewportSize({ width: 1400, height: 800 });
 
-await page.goto(`http://localhost:${server.port}/board.html`);
+await page.goto(`http://localhost:${String(server.port)}/board.html`);
 
 await page.waitForFunction(() => "boardExample" in window);
 
@@ -481,11 +482,11 @@ const pin = await page.evaluate(() => {
 
 expect(
   pin.src === "pin" && pin.outline && pin.committed,
-  `board: a picture loaded through the image registry is recorded by its key, with its outline, and committed (${pin.src})`,
+  `board: a picture loaded through the image registry is recorded by its key, with its outline, and committed (${String(pin.src)})`,
 );
 
 expect(
-  pin.px[0]! > 200 && pin.px[1]! < 80,
+  nth(pin.px, 0) > 200 && nth(pin.px, 1) < 80,
   `board: the renderer draws it from the registry (${pin.px.join(",")})`,
 );
 
@@ -678,11 +679,11 @@ const t = (type: string, id: number, x: number, y: number) =>
   page.evaluate(
     ([type, id, x, y]) => {
       document.getElementById("board")!.dispatchEvent(
-        new PointerEvent(type as string, {
-          pointerId: id as number,
+        new PointerEvent(type, {
+          pointerId: id,
           pointerType: "touch",
-          clientX: x as number,
-          clientY: y as number,
+          clientX: x,
+          clientY: y,
           bubbles: true,
         }),
       );
@@ -781,13 +782,13 @@ expect(
 
 expect(
   gone0.mirrors === 0 && gone0.sinks === 0,
-  `board: disposing takes the mirrors and the text input off the page (${gone0.mirrors} mirrors, ${gone0.sinks} textareas)`,
+  `board: disposing takes the mirrors and the text input off the page (${String(gone0.mirrors)} mirrors, ${String(gone0.sinks)} textareas)`,
 );
 
 // The board in React: made when its stage mounts, with what the app's setup drew; gone when it unmounts, again on a remount.
 await page.setViewportSize({ width: 900, height: 600 });
 
-await page.goto(`http://localhost:${server.port}/react.html`);
+await page.goto(`http://localhost:${String(server.port)}/react.html`);
 
 await page
   .waitForFunction(() => !!(window as any).reactExample?.board, null, { timeout: 5000 })
@@ -837,7 +838,7 @@ expect(
 );
 
 expect(
-  blue[2]! > 200 && blue[0]! < 80,
+  nth(blue, 2) > 200 && nth(blue, 0) < 80,
   `react: the board draws what the setup put on it (${blue.join(",")})`,
 );
 
@@ -853,7 +854,7 @@ expect(
     snapshotRr.canvases === 0 &&
     snapshotRr.mirrors === 0 &&
     snapshotRr.sinks === 0,
-  `react: unmounting runs the cleanup and disposes the board (${snapshotRr.mirrors} mirrors, ${snapshotRr.sinks} textareas)`,
+  `react: unmounting runs the cleanup and disposes the board (${String(snapshotRr.mirrors)} mirrors, ${String(snapshotRr.sinks)} textareas)`,
 );
 
 await page.click("#toggle");

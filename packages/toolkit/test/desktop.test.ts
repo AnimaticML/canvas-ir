@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Components, EventRouter, RecordingContext, Scene } from "canvas-ir";
 import type { TextMeasure } from "canvas-ir";
 import { Desktop, Windows, fixedTheme } from "../src/index";
+import { nth } from "../src/nth";
 
 const measureText = (text: string): TextMeasure => ({
   width: text.length * 6,
@@ -31,7 +32,7 @@ describe("desktop", () => {
       layer: layerL,
       colors,
       redraw: () => {},
-      onToggle: (id, opened) => toggled.push(`${id} ${opened}`),
+      onToggle: (id, opened) => toggled.push(`${id} ${String(opened)}`),
     });
     desktop.add({
       id: "map",
@@ -111,7 +112,7 @@ describe("windows", () => {
     expect(followed.sort()).toEqual(["demo", "demo-button", "demo:window"]);
     expect(board.scene.bounds("demo")!.x).toBeCloseTo(110);
     // The close button, at the title bar's left end.
-    const box = windows.list()[0]!.box;
+    const box = nth(windows.list(), 0).box;
     board.router.pointerDown({ x: box.x + 24, y: box.y + 20, button: 0 });
     board.router.pointerUp({ x: box.x + 24, y: box.y + 20, button: 0 });
     expect(closed).toBe(1);

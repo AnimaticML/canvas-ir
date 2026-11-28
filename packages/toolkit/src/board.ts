@@ -40,6 +40,7 @@ import { Tools } from "./tools";
 import type { ToolName } from "./tools";
 import { Viewport, wheelPixels, wheelZoom } from "./viewport";
 import { WheelGesture } from "./wheel";
+import { nth } from "./nth";
 
 /** How the board snaps a dragged thing or a tool's point, read each time it does. */
 export interface SnapSettings {
@@ -297,7 +298,9 @@ export class Board {
         this.router.pointerDown({ x: point.x, y: point.y, button: 0 });
         this.router.pointerUp({ x: point.x, y: point.y, button: 0 });
       },
-      onChange: (tree) => this.emit("mirror", tree),
+      onChange: (tree) => {
+        this.emit("mirror", tree);
+      },
     });
     this.tools = new Tools({
       scene: () => this.scene,
@@ -316,7 +319,9 @@ export class Board {
       },
       keyAt: (screen) => this.keyAt(screen),
       boxOf: (key) => this.boxOf(key),
-      connect: (from, to) => this.connect(from, to),
+      connect: (from, to) => {
+        this.connect(from, to);
+      },
       commit: (id, draw) => {
         this.drawGroup(id, draw);
         this.select([id]);
@@ -324,9 +329,13 @@ export class Board {
       },
       recorder: options.recorder ?? {},
       stage: options.stage,
-      redraw: () => this.render(),
+      redraw: () => {
+        this.render();
+      },
       text: () => this.text,
-      log: (line) => this.emit("log", line),
+      log: (line) => {
+        this.emit("log", line);
+      },
     });
     // Two fingers on the board pinch it: the press the first began is let go, and the board zooms and pans with them.
     this.fingers = new Gestures({
@@ -339,7 +348,9 @@ export class Board {
         this.viewport.panBy(pan.x, pan.y);
       },
     });
-    this.viewport.onChange(() => this.viewChanged());
+    this.viewport.onChange(() => {
+      this.viewChanged();
+    });
     this.listen();
     this.wire(false);
   }
@@ -392,7 +403,7 @@ export class Board {
       if (group.meta) {
         lines.push(`meta ${JSON.stringify(group.meta)}`);
       }
-      lines.push(`${scene.groupOps(id).length} ops`);
+      lines.push(`${String(scene.groupOps(id).length)} ops`);
     } else {
       const op = scene.get(id);
       if (!op) {
@@ -445,7 +456,7 @@ export class Board {
     const sources = recorder.getSources();
     const doc = recorder.getDocument();
     this.scene.replaceGroup(id, doc).forEach((opId, i) => {
-      const source = sources.get(doc.ops[i]!.id);
+      const source = sources.get(nth(doc.ops, i).id);
       if (source !== undefined) {
         this.hooks.recorded?.(opId, source);
       }
@@ -485,7 +496,7 @@ export class Board {
       version: 1,
       groups: all.filter((group) => inside.has(group.id)),
       ops: this.scene.document.ops.filter((op) => op.group !== undefined && inside.has(op.group)),
-    } as IRDocument;
+    };
   }
 
   /** The board's outermost groups, each as a document of its own: what a host keeps for undo or saves. */
@@ -569,23 +580,7 @@ export class Board {
   /** Draws a connector, from where its ends are now, into its group, and keeps it following what it holds. */
   drawConnector(id: string, connector: Connector): void {
     if (connector.kind === "ring") {
-      const box = connector.from.key ? this.boxOf(connector.from.key) : null;
-      const bounds = box ?? {
-        x: connector.from.x - 75,
-        y: connector.from.y - 75,
-        width: 150,
-        height: 150,
-      };
-      const kept: Connector = {
-        ...connector,
-        from: {
-          ...connector.from,
-          x: bounds.x + bounds.width / 2,
-          y: bounds.y + bounds.height / 2,
-        },
-      };
-      this.drawGroup(id, (ctx) => drawRing(ctx, bounds, connector), { connector: toMeta(kept) });
-      this.connectors.set(id, JSON.stringify(bounds));
+      this.drawRingConnector(id, connector);
       return;
     }
     const ends = route(connector, (key) => this.boxOf(key));
@@ -595,10 +590,31 @@ export class Board {
       from: { ...connector.from, x: from.x, y: from.y },
       to: { ...(connector.to ?? connector.from), x: to.x, y: to.y },
     };
-    this.drawGroup(id, (ctx) => drawArrow(ctx, ends, connector), {
-      connector: toMeta(kept),
-    });
+    this.drawGroup(
+      id,
+      (ctx) => {
+        drawArrow(ctx, ends, connector);
+      },
+      { connector: toMeta(kept) },
+    );
     this.connectors.set(id, JSON.stringify([from, to]));
+  }
+
+  /** A ring goes around what it holds, or a fixed size around its point when it holds nothing. */
+  private drawRingConnector(id: string, connector: Connector): void {
+    const { from } = connector;
+    const box = from.key ? this.boxOf(from.key) : null;
+    const bounds = box ?? { x: from.x - 75, y: from.y - 75, width: 150, height: 150 };
+    const middle = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+    const kept: Connector = { ...connector, from: { ...from, ...middle } };
+    this.drawGroup(
+      id,
+      (ctx) => {
+        drawRing(ctx, bounds, connector);
+      },
+      { connector: toMeta(kept) },
+    );
+    this.connectors.set(id, JSON.stringify(bounds));
   }
 
   /** Starts following the connectors already in the scene, as after it was loaded. */
@@ -620,7 +636,7 @@ export class Board {
     from: { key: string | null; point: Point },
     to: { key: string | null; point: Point },
   ): void {
-    const id = `drawn-arrow-${Date.now().toString(36)}-${this.connectorCount++}`;
+    const id = `drawn-arrow-${Date.now().toString(36)}-${String(this.connectorCount++)}`;
     const end = (event: typeof from) =>
       event.key
         ? { key: event.key, x: event.point.x, y: event.point.y }
@@ -786,7 +802,9 @@ export class Board {
   /** Draws the board at the next frame, once however many changes come before it. */
   render(): void {
     if (!this.frame && !this.disposed) {
-      this.frame = requestAnimationFrame(() => this.draw());
+      this.frame = requestAnimationFrame(() => {
+        this.draw();
+      });
     }
   }
 
@@ -820,7 +838,7 @@ export class Board {
       view,
     );
     // The board redraws only what changed since the last frame; outlines and marks go on the overlay, redrawn whole.
-    const key = `${canvas.width}x${canvas.height} ${Object.values(device).join(",")}`;
+    const key = `${String(canvas.width)}x${String(canvas.height)} ${Object.values(device).join(",")}`;
     if (key !== this.viewKey) {
       this.renderer.setView(device, canvas.width, canvas.height);
       this.a11y.setView(view);
@@ -908,7 +926,7 @@ export class Board {
       ctx.moveTo(pointQ.x + value, pointQ.y - value);
       ctx.lineTo(pointQ.x - value, pointQ.y + value);
       ctx.stroke();
-      ctx.font = `${11 * view}px system-ui, sans-serif`;
+      ctx.font = `${String(11 * view)}px system-ui, sans-serif`;
       ctx.fillStyle = "#e11d48";
       ctx.fillText(this.snapMark.kind, pointQ.x + value + 2 * view, pointQ.y - value);
     }
@@ -925,7 +943,9 @@ export class Board {
       ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.textBaseline = "top";
-      lines.forEach((text, i) => ctx.fillText(text, tip.x + 8, tip.y + 5 + i * 16));
+      lines.forEach((text, i) => {
+        ctx.fillText(text, tip.x + 8, tip.y + 5 + i * 16);
+      });
     }
   }
 
@@ -1039,7 +1059,7 @@ export class Board {
     this.components.bind(scene, this.router);
     const router = this.router;
     const shift = (event: RouterEvent): boolean =>
-      "shiftKey" in event.input && event.input.shiftKey === true;
+      "shiftKey" in event.input && event.input.shiftKey;
     const snapping = (event: RouterEvent): boolean =>
       !("ctrlKey" in event.input && (event.input.ctrlKey || event.input.metaKey));
     router.on("*", "wheel", () => {
@@ -1139,7 +1159,7 @@ export class Board {
           picked.add(scene.groupChain(opId).at(-1) ?? opId);
         }
         this.select([...picked]);
-        this.emit("log", `lasso picked ${picked.size}`);
+        this.emit("log", `lasso picked ${String(picked.size)}`);
       }
       const drag = this.dragging;
       if (drag && (drag.moved.x !== 0 || drag.moved.y !== 0)) {
@@ -1345,9 +1365,13 @@ export class Board {
       this.router.keyDown(keys);
     });
     if (typeof ResizeObserver !== "undefined") {
-      const observer = new ResizeObserver(() => this.render());
+      const observer = new ResizeObserver(() => {
+        this.render();
+      });
       observer.observe(stage);
-      this.undo.push(() => observer.disconnect());
+      this.undo.push(() => {
+        observer.disconnect();
+      });
     }
   }
 
@@ -1378,7 +1402,9 @@ export class Board {
   ): void {
     const handler = listener as EventListener;
     target.addEventListener(type, handler, options);
-    this.undo.push(() => target.removeEventListener(type, handler, options));
+    this.undo.push(() => {
+      target.removeEventListener(type, handler, options);
+    });
   }
 
   /**

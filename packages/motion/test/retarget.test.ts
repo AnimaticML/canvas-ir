@@ -15,7 +15,8 @@ import {
   sub,
   synthesize,
 } from "../src";
-import type { BoneName, JointName, Quat, Rig, RigMap, Vec3 } from "../src";
+import type { JointName, Quat, Rig, RigMap, Vec3 } from "../src";
+import { nth } from "../src/nth";
 
 /** A turn every which way, different for each `i`. */
 const odd = (i: number): Quat => {
@@ -110,9 +111,13 @@ describe("retargeting", () => {
     const { take } = synthesize(SCRIPTS.find((script) => script.name === "Joust")!);
     const bodies = solveTake(take, { filter: false });
     const node = (j: JointName) => map.joints[j] as string;
-    for (const body of [bodies[5]!, bodies[Math.floor(bodies.length / 2)]!, bodies.at(-5)!]) {
+    for (const body of [
+      nth(bodies, 5),
+      nth(bodies, Math.floor(bodies.length / 2)),
+      bodies.at(-5)!,
+    ]) {
       const world = forward(rig, retarget.pose(body));
-      for (const bone of BONE_NAMES as BoneName[]) {
+      for (const bone of BONE_NAMES) {
         const [jointA, jointC] = BONES[bone];
         const want = normalize(sub(body.joints[jointC].p, body.joints[jointA].p));
         const got = normalize(sub(world.get(node(jointC))!.p, world.get(node(jointA))!.p));

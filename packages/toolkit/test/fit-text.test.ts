@@ -83,6 +83,6 @@ describe("fitText", () => {
     for (const op of texts) {
       expect((op as { x: number }).x).toBe(110);
     }
-    expect(t.font).toBe(`600 ${t.size}px system-ui`);
+    expect(t.font).toBe(`600 ${String(t.size)}px system-ui`);
   });
 });

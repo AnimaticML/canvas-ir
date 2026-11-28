@@ -11,6 +11,7 @@ import { boneFrames } from "./solve";
 import type { Frame, HandObservation, Take } from "./take";
 import { add, axisAngle, cross, normalize, rotate, scale, sub, v } from "./vec";
 import type { Quat, Vec3 } from "./vec";
+import { nth } from "./nth";
 
 /** What a script says the body does at a moment. */
 export interface ScriptPose {
@@ -166,23 +167,23 @@ export const handPoints = (
     const amount = value === 0 ? grip * 0.5 : grip;
     // Each joint of the finger bends by a share of the curl, toward the palm, about the axis across the hand.
     for (let i = 0; i < chain.length - 1; i++) {
-      const pivot = local[chain[i]!]!;
+      const pivot = nth(local, chain[i]!);
       const quat = axisAngle(v(1, 0, 0), -palm * amount * (Math.PI / 2.4));
       for (let n = i + 1; n < chain.length; n++) {
-        local[chain[n]!] = add(pivot, rotate(quat, sub(local[chain[n]!]!, pivot)));
+        local[nth(chain, n)] = add(pivot, rotate(quat, sub(nth(local, chain[n]!), pivot)));
       }
     }
   }
   if (pinch > 0) {
     // The thumb and index tips meet halfway, the joints before them following part of the way.
-    const meet = scale(add(local[H.thumbTip]!, local[H.indexTip]!), 0.5);
+    const meet = scale(add(nth(local, H.thumbTip), nth(local, H.indexTip)), 0.5);
     for (const [tip, chain] of [
       [H.thumbTip, CHAINS[0]],
       [H.indexTip, CHAINS[1]],
     ] as const) {
-      const shift = scale(sub(meet, local[tip]!), pinch);
+      const shift = scale(sub(meet, nth(local, tip)), pinch);
       chain.forEach(
-        (idx, i) => (local[idx] = add(local[idx]!, scale(shift, i / (chain.length - 1)))),
+        (idx, i) => (local[idx] = add(nth(local, idx), scale(shift, i / (chain.length - 1)))),
       );
     }
   }
@@ -215,9 +216,9 @@ const poseLandmarks = (j: Joints, hands: { left: Vec3[]; right: Vec3[] }, turn: 
     out[LENGTH("Shoulder")] = j[`${side}Shoulder`];
     out[LENGTH("Elbow")] = j[`${side}Elbow`];
     out[LENGTH("Wrist")] = j[`${side}Wrist`];
-    out[LENGTH("Pinky")] = hands[side][H.pinkyMcp]!;
-    out[LENGTH("Index")] = hands[side][H.indexMcp]!;
-    out[LENGTH("Thumb")] = hands[side][H.thumbIp]!;
+    out[LENGTH("Pinky")] = nth(hands[side], H.pinkyMcp);
+    out[LENGTH("Index")] = nth(hands[side], H.indexMcp);
+    out[LENGTH("Thumb")] = nth(hands[side], H.thumbIp);
     out[LENGTH("Hip")] = j[`${side}Hip`];
     out[LENGTH("Knee")] = j[`${side}Knee`];
     out[LENGTH("Ankle")] = j[`${side}Ankle`];
@@ -294,7 +295,7 @@ export const synthesize = (script: Script, options: SynthOptions = {}): Synth =>
       ),
     };
     const across = (side: "left" | "right") =>
-      normalize(sub(hands[side][H.indexMcp]!, hands[side][H.pinkyMcp]!));
+      normalize(sub(nth(hands[side], H.indexMcp), nth(hands[side], H.pinkyMcp)));
     const ear = normalize(sub(j.leftShoulder, j.rightShoulder));
     truth.push({
       joints: j,
@@ -324,7 +325,7 @@ export const synthesize = (script: Script, options: SynthOptions = {}): Synth =>
         x: noisy(vec.x, amount * off),
         y: noisy(-vec.y, amount * off),
         z: noisy(-vec.z, amount * off),
-        visibility: image[k]!.visibility!,
+        visibility: nth(image, k).visibility!,
       });
     });
     const handObs: HandObservation[] = [];
@@ -544,15 +545,15 @@ export const randomScript = (seed: number, setup: SetupId = "phone-stand", secon
   const mix = (valueA: number, valueB: number, k: number) => valueA + (valueB - valueA) * k;
   const home = SETUPS[setup];
   return {
-    name: `Random ${seed}`,
+    name: `Random ${String(seed)}`,
     setup,
     seconds,
-    notes: `A made-up movement, seed ${seed}.`,
+    notes: `A made-up movement, seed ${String(seed)}.`,
     at: (t) => {
       const i = Math.min(keys - 2, Math.floor(t));
       const k = ease(Math.min(1, t - i));
-      const vecA = poses[i]!;
-      const vecB = poses[i + 1]!;
+      const vecA = nth(poses, i);
+      const vecB = nth(poses, i + 1);
       const torso = dir(
         Math.sin(mix(vecA.side, vecB.side, k)),
         1,

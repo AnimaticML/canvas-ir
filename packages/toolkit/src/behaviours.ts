@@ -150,7 +150,9 @@ export const ranged = (options: RangeOptions): ComponentSpec<{ value: number }> 
           set(self, options.valueAt(event));
         }
       },
-      dragstart: (event) => event.stopPropagation(),
+      dragstart: (event) => {
+        event.stopPropagation();
+      },
       drag: (event, self) => {
         event.stopPropagation();
         if (options.relative && from) {

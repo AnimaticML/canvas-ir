@@ -18,12 +18,12 @@ const vertical = (values: number[]): WheelDelta[] =>
 for (const step of [3, 53.25, 100, 120, 144, 240]) {
   fixtures.push(
     {
-      name: `repeated notches at ${step}`,
+      name: `repeated notches at ${String(step)}`,
       samples: vertical([step, step, -step]),
       source: "mouse",
     },
     {
-      name: `coalesced notches at ${step}`,
+      name: `coalesced notches at ${String(step)}`,
       samples: vertical([step * 3, -step * 2, step * 4]),
       source: "mouse",
     },
@@ -118,13 +118,13 @@ for (const engine of [chromium, firefox, webkit]) {
       if (mismatches.length) {
         failures.push(...mismatches.map((error) => `${name}: ${error}`));
       } else {
-        console.log(`${name} ${browser.version()}: ${fixtures.length + 2} cases passed`);
+        console.log(`${name} ${browser.version()}: ${String(fixtures.length + 2)} cases passed`);
       }
     } finally {
       await browser.close();
     }
   } catch (error) {
-    failures.push(`${name}: ${error}`);
+    failures.push(`${name}: ${String(error)}`);
   }
 }
 

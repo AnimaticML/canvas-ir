@@ -176,13 +176,15 @@ export const bindGestures = (
     const point = at(event);
     options.raw?.(event, point);
     if (claimed.has(event.pointerId)) {
-      return above!.move(point, event);
+      above!.move(point, event);
+      return;
     }
     if (above && gestures.active === 0) {
       const hit = above.hits(point);
       if (hit) {
         over = true;
-        return above.move(point, event);
+        above.move(point, event);
+        return;
       }
       if (over) {
         over = false;
@@ -195,14 +197,16 @@ export const bindGestures = (
     const point = at(event);
     options.raw?.(event, point);
     if (claimed.delete(event.pointerId)) {
-      return above!.up(point, event);
+      above!.up(point, event);
+      return;
     }
     gestures.up(event.pointerId, point);
   };
   const cancel = (event: PointerEvent): void => {
     options.raw?.(event, at(event));
     if (claimed.delete(event.pointerId)) {
-      return above!.cancel();
+      above!.cancel();
+      return;
     }
     gestures.cancel(event.pointerId);
   };

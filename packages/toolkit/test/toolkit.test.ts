@@ -71,13 +71,15 @@ const recorder = () => {
   const said: string[] = [];
   const h: GestureHandlers = {
     press: () => said.push("press"),
-    tap: (point) => said.push(`tap ${point.x},${point.y}`),
-    dragStart: (event) => said.push(`dragStart ${event.start.x},${event.start.y}`),
-    drag: (event) => said.push(`drag ${event.total.x},${event.total.y}`),
-    dragEnd: (event) => said.push(`dragEnd ${event.total.x},${event.total.y}`),
+    tap: (point) => said.push(`tap ${String(point.x)},${String(point.y)}`),
+    dragStart: (event) => said.push(`dragStart ${String(event.start.x)},${String(event.start.y)}`),
+    drag: (event) => said.push(`drag ${String(event.total.x)},${String(event.total.y)}`),
+    dragEnd: (event) => said.push(`dragEnd ${String(event.total.x)},${String(event.total.y)}`),
     pinchStart: () => said.push("pinchStart"),
     pinch: (event) =>
-      said.push(`pinch ${event.scale.toFixed(2)} ${event.center.x},${event.center.y}`),
+      said.push(
+        `pinch ${event.scale.toFixed(2)} ${String(event.center.x)},${String(event.center.y)}`,
+      ),
     pinchEnd: () => said.push("pinchEnd"),
     cancel: () => said.push("cancel"),
     hover: () => said.push("hover"),
