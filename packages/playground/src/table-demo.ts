@@ -18,7 +18,7 @@ import { origin } from "./collage";
 
 export const TABLE_ID = "million-rows";
 
-export const TABLE_AT = origin("table");
+const TABLE_AT = origin("table");
 
 const ROWS = 1_000_000;
 

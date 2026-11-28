@@ -11,7 +11,7 @@ import { origin } from "./collage";
 
 export const DECLARATION_ID = "human-rights";
 
-export const DECLARATION_AT = origin("declaration");
+const DECLARATION_AT = origin("declaration");
 
 export const declaration: ReaderSpec = {
   id: DECLARATION_ID,

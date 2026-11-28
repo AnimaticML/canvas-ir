@@ -10,6 +10,15 @@ Experimental **[AR mode of the original Babylon demo](docs/ar-table.md)** (`ar.h
 
 **[Toolkit](docs/toolkit.md)** (`packages/toolkit`): what apps built on CanvasIR were each writing around it, taken out of the playground: a viewport that pans and zooms about a point within limits, pointers made into taps, drags and pinches, a canvas kept at device pixels and drawn once a frame, actions shared by clicks and the accessibility mirror, cards of controls over the board, window parts, connectors that hold on to what they join, drawing tools, and a `Board` that puts them together (picking, outlines, dragging with snapping, the lasso, the tools, arrows, pinch, wheel pan and zoom, the frame loop), with a toolbar and an inspector made of panels any board can have, with the document and its meaning left to the app. A host can pass in its own text input and theme, and every part disposes what it put on the page. Each part can be imported on its own (`@canvas-ir/toolkit/playback`), and `@canvas-ir/toolkit/react` gives a React hook that makes a board when its stage mounts and disposes it when it unmounts. The playground is a host of a `Board`, and `packages/toolkit/example` has pages built only on its public exports: cards with a document of their own, a board with its own document and undo, and a board in a React app.
 
+## Development
+
+Bun 1.4.4 (`.bun-version`) and Node 22. `bun install --frozen-lockfile`, then:
+
+- `bun run check`: the full gate (types, lint, architecture, unused code, formatting, tests, browser checks, build), with a report in `local-artifacts/check-report.json`; `bun run check:core` skips the browser stage.
+- `bun test` while working; `bun run lint`, `bun run format`, `bun run typecheck` one at a time.
+
+What is enforced and the debt still recorded: [docs/quality.md](docs/quality.md). Design principles: [docs/code-style.md](docs/code-style.md).
+
 ## World documents and simulation
 
 [Build the editable world and simulation library](https://github.com/AnimaticML/canvas-ir/issues/8) tracks the planned authoring format, execution library and worked examples.

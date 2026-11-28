@@ -6,13 +6,44 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "bun test",
+    "typecheck": "tsc -p packages/core && tsc -p packages/text && tsc -p packages/vectorize && tsc -p packages/pixel && tsc -p packages/physics && tsc -p packages/three && tsc -p packages/babylon && tsc -p packages/motion && tsc -p packages/toolkit && tsc -p packages/playground && tsc -p tsconfig.json",
+    "lint": "eslint . --max-warnings 0 --format ./tools/formatter.ts",
+    "lint:baseline": "eslint . --suppress-all --format ./tools/formatter.ts",
+    "lint:prune": "eslint . --prune-suppressions --format ./tools/formatter.ts",
+    "architecture": "bun tools/architecture.ts",
+    "unused": "node node_modules/knip/bin/knip.js",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "bun tools/test.ts all",
+    "test:unit": "bun tools/test.ts unit",
+    "test:tooling": "bun tools/test.ts tooling",
+    "test:dev": "bun test",
+    "test:browser": "bun run --cwd packages/toolkit check && bun run --cwd packages/pixel test",
     "test:pixel": "bun run --cwd packages/pixel test",
     "bench": "bun run packages/core/bench/geometry.ts && bun run packages/text/bench/wrap.ts",
-    "typecheck": "tsc -p packages/core && tsc -p packages/text && tsc -p packages/vectorize && tsc -p packages/pixel && tsc -p packages/physics && tsc -p packages/three && tsc -p packages/babylon && tsc -p packages/motion && tsc -p packages/toolkit && tsc -p packages/playground"
+    "build": "bun run typecheck && bun run build:bundle",
+    "build:bundle": "bun run --cwd packages/playground build",
+    "check": "bun tools/check.ts",
+    "check:core": "bun tools/check.ts --core"
   },
   "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@stylistic/eslint-plugin": "5.10.0",
     "@types/bun": "1.2.17",
-    "typescript": "5.8.3"
+    "@typescript-eslint/rule-tester": "8.74.0",
+    "@typescript-eslint/utils": "8.74.0",
+    "dependency-cruiser": "17.4.3",
+    "eslint": "9.39.5",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "jiti": "2.7.0",
+    "knip": "5.88.1",
+    "prettier": "3.10.1",
+    "typescript": "5.8.3",
+    "typescript-eslint": "8.74.0"
+  },
+  "packageManager": "bun@1.4.4",
+  "engines": {
+    "bun": ">=1.4.4"
   }
 }

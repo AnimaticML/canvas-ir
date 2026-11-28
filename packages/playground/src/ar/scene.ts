@@ -25,7 +25,7 @@ export interface InteractionResult {
   pinch?: number;
 }
 
-export const rotationMatrix = (r: number[]): Matrix =>
+const rotationMatrix = (r: number[]): Matrix =>
   Matrix.FromValues(
     r[0]!,
     r[3]!,

@@ -8,7 +8,7 @@ import { origin } from "./collage";
 
 export const PHYSICS_ID = "physics";
 
-export const PHYSICS_AT = origin("physics");
+const PHYSICS_AT = origin("physics");
 
 const W = 620;
 

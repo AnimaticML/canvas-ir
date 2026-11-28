@@ -238,7 +238,7 @@ export const eyeFrom = (
 };
 
 /** How far apart the eyes' outer corners are in most adults, in meters, until it's learned for this face. */
-export const SPAN = 0.09;
+const SPAN = 0.09;
 
 /** The webcam's horizontal field of view, in degrees, from how big an iris looks (pixels) at a known distance (meters) in an image so wide. */
 export const fovFromIris = (iris: number, distance: number, width: number): number => {

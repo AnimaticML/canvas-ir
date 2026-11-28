@@ -1,0 +1,74 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "includeEntryExports": true,
+  "workspaces": {
+    ".": {
+      "entry": ["tools/*.ts", "tools/**/*.test.ts"],
+      "project": ["tools/**/*.ts", "*.ts"]
+    },
+    "packages/core": {
+      "entry": ["bench/*.ts", "test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts", "bench/**/*.ts"],
+      "includeEntryExports": false
+    },
+    "packages/text": {
+      "entry": ["bench/*.ts", "test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts", "bench/**/*.ts"],
+      "includeEntryExports": false
+    },
+    "packages/vectorize": {
+      "entry": ["test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"],
+      "includeEntryExports": false
+    },
+    "packages/physics": {
+      "entry": ["test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"],
+      "includeEntryExports": false
+    },
+    "packages/three": {
+      "entry": ["test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"],
+      "includeEntryExports": false
+    },
+    "packages/babylon": {
+      "entry": ["test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"],
+      "includeEntryExports": false
+    },
+    "packages/motion": {
+      "entry": ["test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"],
+      "includeEntryExports": false
+    },
+    "packages/pixel": {
+      "entry": [],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/toolkit": {
+      "entry": [
+        "src/*.ts",
+        "example/{main,board-main,check,check-wheel}.ts",
+        "example/react-main.tsx",
+        "test/**/*.test.ts",
+        "test/fixtures/*.ts"
+      ],
+      "project": ["src/**/*.ts", "test/**/*.ts", "example/**/*.{ts,tsx}"],
+      "includeEntryExports": false
+    },
+    "packages/playground": {
+      "entry": [
+        "src/{main,ar-main,babylon-main,game-main,space-main,motion-main,motion-bench}.ts",
+        "bench/*.ts",
+        "scripts/*.ts",
+        "test/**/*.test.ts"
+      ],
+      "project": ["src/**/*.ts", "test/**/*.ts", "bench/**/*.ts", "scripts/**/*.ts"]
+    }
+  },
+  "ignoreExportsUsedInFile": {
+    "interface": true,
+    "type": true
+  },
+  "ignore": ["tools/fixtures/**"]
+}

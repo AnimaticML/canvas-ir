@@ -1,25 +1,45 @@
 name: CI
 
+# One job runs the full gate (docs/quality.md) on the pushed commit, then the performance benches. Budget: one
+# ubuntu-24.04 runner at 1x, about 10 minutes a run with a 25 minute cap; a newer push to the same branch cancels the
+# older run, so pushes in a burst cost one run.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test:
+  gate:
     # Playwright installs its browser's system packages on releases it knows; ubuntu-latest moved to 26.04.
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.2
+          bun-version-file: .bun-version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - run: bun install --frozen-lockfile
-      - run: bun run typecheck
-      - run: bun test
-      - run: bun run bench
-      - run: bun run --cwd packages/playground build
       - run: bun run --cwd packages/pixel install-browser
-      - run: bun run test:pixel
-      - run: bun run --cwd packages/toolkit check
+      - run: bun run check
+      - run: bun run bench
       - run: bun run --cwd packages/playground bench
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-report-${{ github.sha }}
+          path: local-artifacts/
+          retention-days: 14
+          if-no-files-found: warn

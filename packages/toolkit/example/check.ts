@@ -671,17 +671,15 @@ const z = (await b()).zoom;
 const t = (type: string, id: number, x: number, y: number) =>
   page.evaluate(
     ([type, id, x, y]) => {
-      document
-        .getElementById("board")!
-        .dispatchEvent(
-          new PointerEvent(type as string, {
-            pointerId: id as number,
-            pointerType: "touch",
-            clientX: x as number,
-            clientY: y as number,
-            bubbles: true,
-          }),
-        );
+      document.getElementById("board")!.dispatchEvent(
+        new PointerEvent(type as string, {
+          pointerId: id as number,
+          pointerType: "touch",
+          clientX: x as number,
+          clientY: y as number,
+          bubbles: true,
+        }),
+      );
     },
     [type, id, x, y] as const,
   );

@@ -39,7 +39,7 @@ const LEAF_ROLES = new Set([
 ]);
 
 /** Roles the keyboard can reach. */
-export const INTERACTIVE_ROLES = new Set([
+const INTERACTIVE_ROLES = new Set([
   "button",
   "link",
   "checkbox",

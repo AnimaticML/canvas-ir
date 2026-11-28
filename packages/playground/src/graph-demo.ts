@@ -17,7 +17,7 @@ import { origin } from "./collage";
 
 export const GRAPH_ID = "graph";
 
-export const GRAPH_AT = origin("graph");
+const GRAPH_AT = origin("graph");
 
 const W = 560;
 

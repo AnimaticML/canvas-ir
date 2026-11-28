@@ -18,7 +18,7 @@ import { scaleBand, scaleLinear } from "d3-scale";
 import { arc, area, curveMonotoneX, line, pie } from "d3-shape";
 import { RecordingContext, RecordingPath2D, applyToPoint, invert, replayDocument } from "canvas-ir";
 import type { JsonValue, Point, Scene } from "canvas-ir";
-import type { Sample } from "./samples";
+import type { Sample } from "./sample";
 
 Chart.register(
   BarController,
@@ -152,7 +152,7 @@ export const d3Chart: Sample = {
 };
 
 /** Chart.js instances on the board, by the id of the group holding their drawing, with where they were drawn. */
-export const chartInstances = new Map<string, { chart: Chart; at: Point }>();
+const chartInstances = new Map<string, { chart: Chart; at: Point }>();
 
 /**
  * Chart.js, unchanged, drawing into a recorder it takes for a canvas: its

@@ -4,7 +4,7 @@
 // font's own underline position, so this holds the fallback to the browser.
 import { decorationMetrics } from "@canvas-ir/text";
 import type { Browser } from "playwright-core";
-import { textFixtures } from "../../text/test/fixtures";
+import { textFixtures } from "@canvas-ir/text/fixtures";
 
 export interface DecorationResult {
   readonly family: string;
@@ -23,7 +23,7 @@ const CSS = {
   overline: "overline",
 } as const;
 
-export const DECORATION_SIZES = [11, 12, 14, 15, 16, 17, 20, 24, 28, 32, 40, 48];
+const DECORATION_SIZES = [11, 12, 14, 15, 16, 17, 20, 24, 28, 32, 40, 48];
 
 export const checkDecorations = async (browser: Browser): Promise<DecorationResult[]> => {
   const families = [

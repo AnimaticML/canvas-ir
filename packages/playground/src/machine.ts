@@ -16,7 +16,7 @@ import { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
 import type { Scene } from "@babylonjs/core/scene";
 
 /** Physics steps per second while the machine runs: fixed, whatever the screen's frame rate, so a run repeats. */
-export const STEPS_PER_SECOND = 60;
+const STEPS_PER_SECOND = 60;
 
 /** Steps physics at a fixed rate from now on, `STEPS_PER_SECOND` a second of time passed, however often frames come. */
 export const fixedSteps = (scene: Scene): void =>

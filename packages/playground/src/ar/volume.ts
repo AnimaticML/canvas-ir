@@ -10,10 +10,22 @@ import { CreateLines } from "@babylonjs/core/Meshes/Builders/linesBuilder";
 import type { LinesMesh } from "@babylonjs/core/Meshes/linesMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
-import type { ARScene } from "./scene";
+import type { BabylonRuntime } from "../babylon";
+import type { Field } from "./settings";
 import { capsulePrism, FINGER_BONES, referencePolygon, volumeDefaults } from "./reference-geometry";
 import type { Reference, VolumeOptions, DistanceWitness } from "./reference-geometry";
 import type { V3 } from "./geometry";
+
+/** What the diagnostics need from the AR scene they draw in. */
+export interface VolumeHost {
+  readonly scene: BabylonRuntime["scene"];
+  readonly original: BabylonRuntime;
+  readonly layout: { readonly scale: number };
+  readonly field: Field;
+  readonly holding: string;
+  room(p: V3): Vector3;
+  table(p: Vector3): V3;
+}
 
 export class VolumeDiagnostics {
   references: Reference[] = [];
@@ -66,7 +78,7 @@ export class VolumeDiagnostics {
       })
     | null = null;
 
-  constructor(private ar: ARScene) {
+  constructor(private ar: VolumeHost) {
     const scene = ar.scene;
     scene.setRenderingAutoClearDepthStencil(1, false);
     scene.setRenderingAutoClearDepthStencil(2, false);

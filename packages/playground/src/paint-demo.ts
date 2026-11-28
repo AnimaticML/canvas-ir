@@ -11,7 +11,7 @@ import { origin } from "./collage";
 
 export const PAINT_ID = "paint-by-numbers";
 
-export const PAINT_AT = origin("paint");
+const PAINT_AT = origin("paint");
 
 const W = 240;
 
@@ -155,7 +155,7 @@ export const pictureSource = (
 };
 
 /** Vectorizes a source as regions: the fixed palette as is, or `colors` k-means clusters, smoothed, with specks merged. */
-export const preparePaint = (source: PaintSource, colors: number): PaintDemo => {
+const preparePaint = (source: PaintSource, colors: number): PaintDemo => {
   const { width, height } = source.canvas;
   const pixels = source.canvas.getContext("2d")!.getImageData(0, 0, width, height);
   const minArea = source.palette ? 24 : Math.max(24, Math.round(width * height * 0.0008));

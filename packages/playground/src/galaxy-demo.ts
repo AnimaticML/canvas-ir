@@ -33,7 +33,7 @@ import { origin } from "./collage";
 
 export const GALAXY_ID = "galaxy";
 
-export const GALAXY_AT = origin("galaxy");
+const GALAXY_AT = origin("galaxy");
 
 const W = 1400;
 

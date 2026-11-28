@@ -7,7 +7,7 @@ import { origin } from "./collage";
 
 export const BOOK_ID = "war-and-peace";
 
-export const BOOK_AT = origin("book");
+const BOOK_AT = origin("book");
 
 const roman = (s: string): string => s.replace(/^CHAPTER /, "Chapter ");
 

@@ -3,8 +3,8 @@ import type { Op, PathGeometry, Point } from "../types";
 import { isEmptyBox } from "./bounds";
 import type { Box } from "./bounds";
 import { arcSweep, ellipseFrame } from "./flatten";
-import { imageRing } from "./shape";
-import type { Shape } from "./shape";
+import { imageRing } from "./image-ring";
+import type { Shape } from "./shape-types";
 
 /**
  * What an anchor marks: a path's vertices (subpath starts and segment ends),
@@ -51,7 +51,7 @@ const cubicAt = (p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point =
 };
 
 /** Anchors of a path in world space, from its segments as recorded (curves exact, not flattened). */
-export const pathAnchors = (path: PathGeometry, closeAll = false): Anchor[] => {
+const pathAnchors = (path: PathGeometry, closeAll = false): Anchor[] => {
   const out: Anchor[] = [];
   const add = (point: Point, kind: AnchorKind): void => {
     out.push({ point, kind });
@@ -265,7 +265,7 @@ export const outlineEdges = (shape: Shape): Edge[] => {
 };
 
 /** Where segments ab and cd cross or touch; null when they are parallel or apart. */
-export const segmentIntersection = (a: Point, b: Point, c: Point, d: Point): Point | null => {
+const segmentIntersection = (a: Point, b: Point, c: Point, d: Point): Point | null => {
   const rx = b.x - a.x;
   const ry = b.y - a.y;
   const sx = d.x - c.x;

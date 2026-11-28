@@ -189,7 +189,7 @@ const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/;
  * converted from SVG's endpoint form to `ellipse` calls. Parsing stops at the
  * first error, keeping what came before, which is how SVG renders bad data.
  */
-export const parseSvgPath = (d: string, path: RecordingPath2D): void => {
+const parseSvgPath = (d: string, path: RecordingPath2D): void => {
   let i = 0;
   const skip = (): void => {
     while (i < d.length && /[\s,]/.test(d[i]!)) {

@@ -2,11 +2,12 @@
 // import syntax, top-level spacing, and React's hooks and accessibility rules for TSX.
 import js from "@eslint/js";
 import stylistic from "@stylistic/eslint-plugin";
+import type { Linter } from "eslint";
 import { defineConfig } from "eslint/config";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
-import { topLevelSpacing } from "./tools/eslint-rules/top-level-spacing";
+import { localPlugin } from "./tools/eslint-rules/plugin";
 
 // Established short names: coordinates, sizes, deltas, indices and time. Everything else says what it holds.
 const SHORT_NAMES = [
@@ -32,7 +33,7 @@ const SHORT_NAMES = [
 
 const NAME_PATTERN = `^(?:${SHORT_NAMES.join("|")}|[A-Za-z][A-Za-z0-9_]{2,})$`;
 
-const limits = {
+const limits: Linter.RulesRecord = {
   "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],
   "max-lines-per-function": [
     "error",
@@ -42,9 +43,9 @@ const limits = {
   "max-depth": ["error", 2],
   "max-nested-callbacks": ["error", 2],
   "max-params": ["error", 3],
-} as const;
+};
 
-const naming = {
+const naming: Linter.RulesRecord = {
   "@typescript-eslint/naming-convention": [
     "error",
     {
@@ -55,9 +56,9 @@ const naming = {
     },
     { selector: "typeLike", format: ["PascalCase"] },
   ],
-} as const;
+};
 
-const syntax = {
+const syntax: Linter.RulesRecord = {
   eqeqeq: ["error", "always"],
   curly: ["error", "all"],
   "no-nested-ternary": "error",
@@ -79,7 +80,7 @@ const syntax = {
   ],
   "@stylistic/lines-between-class-members": ["error", "always", { exceptAfterOverload: true }],
   "local/top-level-spacing": "error",
-} as const;
+};
 
 export default defineConfig(
   {
@@ -99,7 +100,7 @@ export default defineConfig(
     extends: [js.configs.recommended, tseslint.configs.strictTypeChecked],
     plugins: {
       "@stylistic": stylistic,
-      local: { rules: { "top-level-spacing": topLevelSpacing } },
+      local: localPlugin,
     },
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },

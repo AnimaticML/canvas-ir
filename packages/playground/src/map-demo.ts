@@ -41,7 +41,7 @@ import { origin } from "./collage";
 
 export const MAP_ID = "world-map";
 
-export const MAP_AT = origin("map");
+const MAP_AT = origin("map");
 
 const W = 1400;
 

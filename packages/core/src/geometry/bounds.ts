@@ -42,9 +42,6 @@ export const expandBox = (b: Box, by: number): Box => ({
   maxY: b.maxY + by,
 });
 
-export const boxesOverlap = (a: Box, b: Box): boolean =>
-  a.minX <= b.maxX && b.minX <= a.maxX && a.minY <= b.maxY && b.minY <= a.maxY;
-
 /** The box around a box's corners under a matrix: exact for translations and scales, conservative under rotation. */
 export const transformBox = (b: Box, m: Matrix2D): Box => {
   if (isEmptyBox(b)) {

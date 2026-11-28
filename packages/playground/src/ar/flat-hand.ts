@@ -37,7 +37,7 @@ export const FLAT_HEIGHTS: readonly number[] = [
 ];
 
 /** Where a pixel's ray meets the plane `height` above the table, in table coordinates, or null if it doesn't, in front. */
-export const onPlaneAbove = (table: Pose, k: Intrinsics, p: Pixel, height: number): V3 | null => {
+const onPlaneAbove = (table: Pose, k: Intrinsics, p: Pixel, height: number): V3 | null => {
   const r = transpose(table.r);
   const origin = scale(rotate(r, table.t), -1);
   const ray = rotate(r, [(p.x - k.cx) / k.fx, (p.y - k.cy) / k.fy, 1]);

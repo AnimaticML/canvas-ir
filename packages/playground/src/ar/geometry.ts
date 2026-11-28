@@ -26,15 +26,7 @@ export const scale = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
 
 export const length = (a: V3): number => Math.hypot(...a);
 
-export const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
-export const cross = (a: V3, b: V3): V3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
-
-export const unit = (a: V3): V3 => scale(a, 1 / Math.max(length(a), 1e-9));
+const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 export const rotate = (r: number[], p: V3): V3 => [
   dot(r.slice(0, 3) as V3, p),

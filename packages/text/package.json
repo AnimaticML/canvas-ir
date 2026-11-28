@@ -5,7 +5,8 @@
   "description": "Rich text layout for CanvasIR: blocks, Pretext line breaking, path containers and bidi, drawn as fillText calls",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./fixtures": "./test/fixtures.ts"
   },
   "dependencies": {
     "@chenglou/pretext": "1.0.0",

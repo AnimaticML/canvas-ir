@@ -35,7 +35,7 @@ const LID = 0.006;
 const BASE = 0.016;
 
 /** The screen's size in meters from its diagonal and its shape. */
-export const screenOf = (diagonal: number, aspect: number): { width: number; height: number } => {
+const screenOf = (diagonal: number, aspect: number): { width: number; height: number } => {
   const d = diagonal * 0.0254;
   const height = d / Math.hypot(aspect, 1);
   return { width: height * aspect, height };

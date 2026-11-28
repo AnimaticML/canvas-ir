@@ -24,17 +24,17 @@ import {
 import { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
 import type { Scene as BabylonScene } from "@babylonjs/core/scene";
 
-export const WRIST = 0;
+const WRIST = 0;
 
-export const THUMB_TIP = 4;
+const THUMB_TIP = 4;
 
-export const INDEX_KNUCKLE = 5;
+const INDEX_KNUCKLE = 5;
 
-export const INDEX_TIP = 8;
+const INDEX_TIP = 8;
 
-export const MIDDLE_KNUCKLE = 9;
+const MIDDLE_KNUCKLE = 9;
 
-export const PINKY_KNUCKLE = 17;
+const PINKY_KNUCKLE = 17;
 
 /** One tracked hand in one frame: a lasting id (the same hand keeps it while it's seen) and its 21 joints in the room. */
 export interface HandFrame {
@@ -144,7 +144,7 @@ export interface HandOptions {
   solid: boolean;
 }
 
-export const HAND_DEFAULTS: HandOptions = {
+const HAND_DEFAULTS: HandOptions = {
   metersPerUnit: 1,
   pinchOn: 0.3,
   pinchOff: 0.48,

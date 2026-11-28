@@ -65,7 +65,7 @@ export const zip = (files: { name: string; data: Uint8Array }[]): Uint8Array => 
   return out;
 };
 
-export const jsonBytes = (v: unknown): Uint8Array => encoder.encode(JSON.stringify(v, null, 2));
+const jsonBytes = (v: unknown): Uint8Array => encoder.encode(JSON.stringify(v, null, 2));
 
 export const png = (canvas: HTMLCanvasElement): Promise<Uint8Array> =>
   new Promise((resolve, reject) =>

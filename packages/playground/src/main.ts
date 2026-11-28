@@ -58,7 +58,7 @@ import { BOOK_ID, warAndPeace } from "./book-demo";
 import { DECLARATION_ID, declaration } from "./declaration-demo";
 import { Reader } from "./reader";
 import { samples } from "./samples";
-import type { ControlHooks, LiveSpec, Sample } from "./samples";
+import type { ControlHooks, LiveSpec, Sample } from "./sample";
 import { Chrome } from "./ui/chrome";
 import type { Settings } from "./ui/chrome";
 import { ICON, drawGlyph, tintOf } from "./ui/features";

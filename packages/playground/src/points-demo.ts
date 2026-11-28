@@ -28,7 +28,7 @@ import { origin } from "./collage";
 
 export const POINTS_ID = "ten-million";
 
-export const POINTS_AT = origin("points");
+const POINTS_AT = origin("points");
 
 const N = 10_000_000;
 

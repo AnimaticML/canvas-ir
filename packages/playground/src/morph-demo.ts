@@ -6,7 +6,7 @@ import { origin } from "./collage";
 
 export const MORPH_ID = "morph-demo";
 
-export const MORPH_AT = origin("morph");
+const MORPH_AT = origin("morph");
 
 const at = MORPH_AT;
 

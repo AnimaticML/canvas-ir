@@ -155,7 +155,7 @@ export const titleOf = async (wikidata: string, signal?: AbortSignal): Promise<s
 };
 
 /** What an article's link points at: another article's title, or null for a file, a category, a citation or another site. */
-export const linkTitle = (href: string): string | null => {
+const linkTitle = (href: string): string | null => {
   const m = /^(?:\.\/|\/wiki\/)([^#?]+)/.exec(href);
   if (!m) {
     return null;
@@ -185,7 +185,7 @@ const SKIP =
   "table, style, script, link, figure, sup.reference, .reference, .mw-editsection, .reflist, .mw-references-wrap, .navbox, .infobox, .sidebar, .hatnote, .shortdescription, .noprint, .metadata, .thumb, .gallery, .mw-empty-elt, .toc, .ambox, .side-box, .portalbox, .mw-cite-backlink, .mwe-math-mathml-inline, .mwe-math-mathml-display";
 
 /** An article's HTML as sections: the lead under the article's title, then one per top-level heading, with subheadings in them. */
-export const fromHtml = (title: string, html: string): ReaderDocument => {
+const fromHtml = (title: string, html: string): ReaderDocument => {
   const page = new DOMParser().parseFromString(html, "text/html");
   const root = page.querySelector(".mw-parser-output") ?? page.body;
   for (const e of Array.from(root.querySelectorAll(SKIP))) {

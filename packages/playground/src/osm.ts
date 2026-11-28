@@ -18,7 +18,7 @@ export interface TileFeature {
 }
 
 /** Reads a tile's protocol buffer. */
-export const decodeTile = (bytes: Uint8Array): TileFeature[] => {
+const decodeTile = (bytes: Uint8Array): TileFeature[] => {
   const out: TileFeature[] = [];
   let at = 0;
   const varint = (): number => {

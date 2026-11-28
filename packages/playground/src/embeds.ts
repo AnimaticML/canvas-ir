@@ -2,7 +2,7 @@
 // each goes; the element sits beneath the canvas and shows through the hole
 // the op cuts, so shapes drawn later cover it and shapes drawn earlier don't.
 import type { EmbedOp } from "canvas-ir";
-import type { Sample } from "./samples";
+import type { Sample } from "./sample";
 
 const at = { x: 40, y: 1340 };
 

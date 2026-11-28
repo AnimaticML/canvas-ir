@@ -52,7 +52,7 @@ export const yaw = (angle: number): number[] => {
   return [c, 0, -s, 0, 1, 0, s, 0, c];
 };
 
-export const multiply = (a: number[], b: number[]): number[] =>
+const multiply = (a: number[], b: number[]): number[] =>
   Array.from({ length: 9 }, (_, i) =>
     [0, 1, 2].reduce((s, j) => s + a[Math.floor(i / 3) * 3 + j]! * b[j * 3 + (i % 3)]!, 0),
   );

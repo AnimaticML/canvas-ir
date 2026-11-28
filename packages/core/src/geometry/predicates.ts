@@ -53,7 +53,7 @@ export const distanceToRing = (p: Point, ring: readonly Point[], closed = true):
 };
 
 /** Winding number of the closed rings around `p`. */
-export const winding = (p: Point, rings: readonly (readonly Point[])[]): number => {
+const winding = (p: Point, rings: readonly (readonly Point[])[]): number => {
   let w = 0;
   for (const ring of rings) {
     const n = ring.length;
@@ -81,11 +81,11 @@ export const insideFill = (
   return rule === "nonzero" ? w !== 0 : w % 2 !== 0;
 };
 
-export const inBox = (p: Point, b: Box): boolean =>
+const inBox = (p: Point, b: Box): boolean =>
   p.x >= b.minX && p.x <= b.maxX && p.y >= b.minY && p.y <= b.maxY;
 
 /** Whether segment ab touches the box (Liang-Barsky clipping). */
-export const segmentTouchesBox = (a: Point, b: Point, box: Box): boolean => {
+const segmentTouchesBox = (a: Point, b: Point, box: Box): boolean => {
   let t0 = 0;
   let t1 = 1;
   const dx = b.x - a.x;

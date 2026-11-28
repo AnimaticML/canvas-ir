@@ -1,8 +1,10 @@
 import { IDENTITY, applyToPoint, invert, multiply } from "../math";
-import type { ClipPath, FillRule, ImageOp, Matrix2D, Op, Point, TextOp } from "../types";
+import type { ClipPath, ImageOp, Matrix2D, Op, Point, TextOp } from "../types";
 import { EMPTY_BOX, boxOfPoints, isEmptyBox, pathBounds, unionBox } from "./bounds";
 import type { Box } from "./bounds";
 import { edgeIntersections } from "./features";
+import { imageRing, quad } from "./image-ring";
+import type { ClipShape, Shape } from "./shape-types";
 import type { Edge } from "./features";
 import { flattenPath, maxScale } from "./flatten";
 import type { Polyline } from "./flatten";
@@ -15,36 +17,6 @@ import {
   segmentClosest,
 } from "./predicates";
 import { strokePieces } from "./stroke";
-import type { ConvexPolygon } from "./stroke";
-
-/**
- * Everything the queries need about one op, derived once and cached: world-space
- * outlines for its painted area, exact geometry bounds and paint bounds.
- */
-export interface Shape {
-  readonly op: Op;
-  /** Bounds of the path itself, with curve extrema exact. Empty for an op that paints nothing. */
-  readonly geometryBox: Box;
-  /** Bounds of everything the op paints or clears. */
-  readonly paintBox: Box;
-  /** Fill and clear: the closed rings of the painted area, in world space. */
-  readonly rings: readonly (readonly Point[])[];
-  /** Stroke: convex pieces whose union is the stroked area, with their boxes. */
-  readonly pieces: readonly ConvexPolygon[];
-  readonly pieceBoxes: readonly Box[];
-  /** The path's centerline in world space, for closest-point queries. */
-  readonly centerline: readonly Polyline[];
-  /** The clip region: a point must be inside every one of these. */
-  readonly clips: readonly ClipShape[];
-  /** An image with an outline: `rings` are its silhouette, filled nonzero, instead of its box. */
-  readonly silhouette?: boolean;
-}
-
-export interface ClipShape {
-  readonly rings: readonly (readonly Point[])[];
-  readonly fillRule: FillRule;
-  readonly box: Box;
-}
 
 const emptyShape = (op: Op): Shape => ({
   op,
@@ -77,12 +49,6 @@ const clipShape = (clip: ClipPath, tolerance: number): ClipShape => {
 };
 
 /** A local-space rectangle mapped to world space, as a ring. */
-const quad = (m: Matrix2D, x0: number, y0: number, x1: number, y1: number): Point[] => [
-  applyToPoint(m, x0, y0),
-  applyToPoint(m, x1, y0),
-  applyToPoint(m, x1, y1),
-  applyToPoint(m, x0, y1),
-];
 
 /** Maps an image op's pixel space to world space. */
 export const imageToWorld = (op: ImageOp): Matrix2D => {
@@ -90,27 +56,6 @@ export const imageToWorld = (op: ImageOp): Matrix2D => {
   const kx = d.width / s.width;
   const ky = d.height / s.height;
   return multiply(op.transform, { a: kx, b: 0, c: 0, d: ky, e: d.x - s.x * kx, f: d.y - s.y * ky });
-};
-
-/** The world-space box of what an image op paints: the destination, cut down where the source leaves the image. */
-export const imageRing = (op: ImageOp): Point[] | null => {
-  const { source: s, dest: d, image } = op;
-  const sx0 = Math.max(s.x, 0);
-  const sy0 = Math.max(s.y, 0);
-  const sx1 = Math.min(s.x + s.width, image.width);
-  const sy1 = Math.min(s.y + s.height, image.height);
-  if (sx1 <= sx0 || sy1 <= sy0) {
-    return null;
-  }
-  const kx = d.width / s.width;
-  const ky = d.height / s.height;
-  return quad(
-    op.transform,
-    d.x + (sx0 - s.x) * kx,
-    d.y + (sy0 - s.y) * ky,
-    d.x + (sx1 - s.x) * kx,
-    d.y + (sy1 - s.y) * ky,
-  );
 };
 
 /** The world-space box of a text op: its ink box from the recorded metrics, squeezed to maxWidth, widened by a stroke. */
@@ -457,3 +402,5 @@ export const shapeEnclosedByPolygon = (shape: Shape, polygon: readonly Point[]):
     !crosses(outlines, polygon)
   );
 };
+
+export type { ClipShape, Shape } from "./shape-types";

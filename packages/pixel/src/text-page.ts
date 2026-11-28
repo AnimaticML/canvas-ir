@@ -7,8 +7,8 @@ import {
   layoutSnapshot,
   measurementKey,
   textFixtures,
-} from "../../text/test/fixtures";
-import type { MeasurementTable, TextFixture } from "../../text/test/fixtures";
+} from "@canvas-ir/text/fixtures";
+import type { MeasurementTable, TextFixture } from "@canvas-ir/text/fixtures";
 
 export interface TextLineComparison {
   /** The line's text with whitespace removed, as laid out and as the DOM wrapped it. */
@@ -156,7 +156,7 @@ const runText = (fixture: TextFixture): TextResult => {
   }
 };
 
-export const runTextLayouts = async (): Promise<TextResult[]> => {
+const runTextLayouts = async (): Promise<TextResult[]> => {
   document.documentElement.lang = "en";
   setLocale("en");
   await document.fonts.ready;
@@ -175,7 +175,7 @@ export const runTextLayouts = async (): Promise<TextResult[]> => {
  * Lays out every fixture with canvas measurement logged, and returns what was
  * measured and what came out, for the Bun tests to replay without a browser.
  */
-export const captureText = async (): Promise<{
+const captureText = async (): Promise<{
   measurements: MeasurementTable;
   layouts: Record<string, unknown>;
 }> => {

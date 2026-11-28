@@ -3,7 +3,7 @@ import { median, onTable, project, scale, toCamera, toTable } from "./geometry";
 import type { Intrinsics, Pixel, Pose, V3 } from "./geometry";
 import type { Vision } from "./vision";
 
-export const handReprojectionLimit = (k: Intrinsics): number =>
+const handReprojectionLimit = (k: Intrinsics): number =>
   Math.max(14, Math.max(k.width, k.height) * 0.03);
 
 export interface HandEstimate {
@@ -21,7 +21,7 @@ export interface HandEstimate {
 
 // worldLandmarks are already camera-oriented. Estimate translation while keeping
 // that orientation; free PnP can flip/rotate a nearly planar palm to fit model noise.
-export const translatedHand = (
+const translatedHand = (
   shape: V3[],
   pixels: Pixel[],
   k: Intrinsics,

@@ -22,9 +22,9 @@ export interface Pose {
 }
 
 /** How far the bike goes for each turn of the crank: the wheels turn twice. */
-export const TRAVEL_PER_TURN = 2 * 2 * Math.PI * 74;
+const TRAVEL_PER_TURN = 2 * 2 * Math.PI * 74;
 
-export const PELICAN_SIZE = { width: 640, height: 440 };
+const PELICAN_SIZE = { width: 640, height: 440 };
 
 const GROUND = 396;
 
