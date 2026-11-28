@@ -3713,47 +3713,6 @@
       "count": 1
     }
   },
-  "packages/toolkit/example/check.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 21
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 24
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 13
-    },
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 7
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 48
-    },
-    "@typescript-eslint/no-unsafe-call": {
-      "count": 21
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 94
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 10
-    },
-    "@typescript-eslint/restrict-plus-operands": {
-      "count": 10
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-nested-callbacks": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
-    }
-  },
   "packages/toolkit/example/main.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 1
@@ -3775,14 +3734,8 @@
     }
   },
   "packages/toolkit/example/react-main.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 3
     },
     "react-hooks/immutability": {
       "count": 1

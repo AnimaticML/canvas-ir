@@ -474,16 +474,22 @@ document.getElementById("undo")!.addEventListener("click", undo);
 bindActions(doc);
 
 // For the check script and for poking at it from the console.
-Object.assign(window, {
-  example: {
-    get doc() {
-      return doc;
-    },
-    history,
-    viewport,
-    actions,
-    layer,
-    scene,
-    controls,
+const handle = {
+  get doc(): Doc {
+    return doc;
   },
-});
+  history,
+  viewport,
+  actions,
+  layer,
+  scene,
+  controls,
+};
+
+declare global {
+  interface Window {
+    example: typeof handle;
+  }
+}
+
+window.example = handle;

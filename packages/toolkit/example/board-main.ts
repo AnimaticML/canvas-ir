@@ -168,17 +168,23 @@ const dispose = (): void => {
   text.dispose();
 };
 
-Object.assign(window, {
-  boardExample: {
-    board,
-    cards,
-    panels,
-    text,
-    history,
-    changes,
-    dispose,
-    get doc() {
-      return doc;
-    },
+const handle = {
+  board,
+  cards,
+  panels,
+  text,
+  history,
+  changes,
+  dispose,
+  get doc(): IRDocument[] {
+    return doc;
   },
-});
+};
+
+declare global {
+  interface Window {
+    boardExample: typeof handle;
+  }
+}
+
+window.boardExample = handle;
