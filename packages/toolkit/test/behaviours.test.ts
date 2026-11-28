@@ -4,15 +4,18 @@ import { checkable, pressable, ranged } from "../src/index";
 
 /** A component's handle, without a scene: state and setState. */
 const handle = <S>(spec: ComponentSpec<S>): ComponentHandle<S> => {
-  const h = { state: spec.state, setState: (p: Partial<S>) => (h.state = { ...h.state, ...p }) };
+  const h = {
+    state: spec.state,
+    setState: (patch: Partial<S>) => (h.state = { ...h.state, ...patch }),
+  };
   return h as unknown as ComponentHandle<S>;
 };
 
 const event = (input: object = {}, x = 0): RouterEvent =>
   ({ input, point: { x, y: 0 }, stopPropagation: () => {} }) as unknown as RouterEvent;
 
-const fire = <S>(spec: ComponentSpec<S>, h: ComponentHandle<S>, type: string, e: RouterEvent) =>
-  (spec.on as Record<string, (e: RouterEvent, h: ComponentHandle<S>) => void>)[type]?.(e, h);
+const fire = <S>(spec: ComponentSpec<S>, h: ComponentHandle<S>, type: string, event: RouterEvent) =>
+  (spec.on as Record<string, (e: RouterEvent, h: ComponentHandle<S>) => void>)[type]?.(event, h);
 
 const meta = <S>(spec: ComponentSpec<S>, h: ComponentHandle<S>) =>
   typeof spec.meta === "function" ? spec.meta(h.state) : spec.meta;
@@ -26,8 +29,8 @@ describe("behaviours", () => {
       id: "play",
       state: { on: false },
       draw: noDraw,
-      label: (s) => (s.on ? "Pause" : "Play"),
-      pressed: (s) => s.on,
+      label: (state) => (state.on ? "Pause" : "Play"),
+      pressed: (state) => state.on,
       onPress: (self) => {
         presses++;
         self.setState({ on: !self.state.on });
@@ -50,7 +53,7 @@ describe("behaviours", () => {
       draw: noDraw,
       label: "Loop",
       role: "switch",
-      onChange: (v) => said.push(v),
+      onChange: (flag) => said.push(flag),
     });
     const h = handle(spec);
     fire(spec, h, "click", event());
@@ -67,10 +70,10 @@ describe("behaviours", () => {
       min: 1,
       max: 21,
       step: 2,
-      valueAt: (e) => e.point.x,
+      valueAt: (event) => event.point.x,
       draw: noDraw,
       label: "Gain",
-      onChange: (v) => said.push(v),
+      onChange: (value) => said.push(value),
     });
     const h = handle(spec);
     fire(spec, h, "down", event({}, 8.2));
@@ -91,10 +94,10 @@ describe("behaviours", () => {
       min: 0,
       max: 100,
       relative: true,
-      valueAt: (e) => -e.point.x,
+      valueAt: (event) => -event.point.x,
       draw: noDraw,
       label: "Pan",
-      onChange: (v) => said.push(v),
+      onChange: (value) => said.push(value),
     });
     const h = handle(spec);
     fire(spec, h, "down", event({}, 300));

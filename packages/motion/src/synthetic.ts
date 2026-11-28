@@ -62,12 +62,12 @@ export interface Synth {
 
 /** A seeded random source, so a synthetic take is the same each time it's made. */
 const random = (seed: number) => {
-  let s = seed >>> 0 || 1;
+  let value = seed >>> 0 || 1;
   const next = (): number => {
-    s ^= s << 13;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    return (s >>> 0) / 4294967296;
+    value ^= value << 13;
+    value ^= value >>> 17;
+    value ^= value << 5;
+    return (value >>> 0) / 4294967296;
   };
   return {
     next,
@@ -76,30 +76,39 @@ const random = (seed: number) => {
 };
 
 /** Joints from bone directions at given proportions, the same forward kinematics the solver uses. */
-export const posed = (p: Proportions, dirs: Partial<Record<BoneName, Vec3>>, turn = 0): Joints => {
-  const rest = restPose(p);
+export const posed = (
+  proportions: Proportions,
+  dirs: Partial<Record<BoneName, Vec3>>,
+  turn = 0,
+): Joints => {
+  const rest = restPose(proportions);
   const turnQ = axisAngle(v(0, 1, 0), turn);
-  const restDir = (b: BoneName, from: JointName, to: JointName): Vec3 =>
-    rotate(turnQ, normalize(dirs[b] ?? sub(rest[to], rest[from])));
+  const restDir = (bone: BoneName, from: JointName, to: JointName): Vec3 =>
+    rotate(turnQ, normalize(dirs[bone] ?? sub(rest[to], rest[from])));
   const j = {} as Record<JointName, Vec3>;
-  const go = (from: Vec3, b: BoneName, a: JointName, c: JointName) =>
-    add(from, scale(restDir(b, a, c), boneLength(p, b)));
+  const vec = (from: Vec3, bone: BoneName, jointA: JointName, jointC: JointName) =>
+    add(from, scale(restDir(bone, jointA, jointC), boneLength(proportions, bone)));
   j.hips = v(0, 0, 0);
-  j.spine = go(j.hips, "hips", "hips", "spine");
-  j.chest = go(j.spine, "spine", "spine", "chest");
-  j.neck = go(j.chest, "chest", "chest", "neck");
-  j.head = go(j.neck, "neck", "neck", "head");
+  j.spine = vec(j.hips, "hips", "hips", "spine");
+  j.chest = vec(j.spine, "spine", "spine", "chest");
+  j.neck = vec(j.chest, "chest", "chest", "neck");
+  j.head = vec(j.neck, "neck", "neck", "head");
   const left = rotate(turnQ, v(1, 0, 0));
-  for (const s of ["left", "right"] as const) {
-    const sign = s === "left" ? 1 : -1;
-    j[`${s}Shoulder`] = add(j.neck, scale(left, (sign * p.shoulderWidth) / 2));
-    j[`${s}Elbow`] = go(j[`${s}Shoulder`], `${s}UpperArm`, `${s}Shoulder`, `${s}Elbow`);
-    j[`${s}Wrist`] = go(j[`${s}Elbow`], `${s}Forearm`, `${s}Elbow`, `${s}Wrist`);
-    j[`${s}HandTip`] = go(j[`${s}Wrist`], `${s}Hand`, `${s}Wrist`, `${s}HandTip`);
-    j[`${s}Hip`] = add(j.hips, scale(left, (sign * p.hipWidth) / 2));
-    j[`${s}Knee`] = go(j[`${s}Hip`], `${s}Thigh`, `${s}Hip`, `${s}Knee`);
-    j[`${s}Ankle`] = go(j[`${s}Knee`], `${s}Shin`, `${s}Knee`, `${s}Ankle`);
-    j[`${s}Toe`] = go(j[`${s}Ankle`], `${s}Foot`, `${s}Ankle`, `${s}Toe`);
+  for (const side of ["left", "right"] as const) {
+    const sign = side === "left" ? 1 : -1;
+    j[`${side}Shoulder`] = add(j.neck, scale(left, (sign * proportions.shoulderWidth) / 2));
+    j[`${side}Elbow`] = vec(
+      j[`${side}Shoulder`],
+      `${side}UpperArm`,
+      `${side}Shoulder`,
+      `${side}Elbow`,
+    );
+    j[`${side}Wrist`] = vec(j[`${side}Elbow`], `${side}Forearm`, `${side}Elbow`, `${side}Wrist`);
+    j[`${side}HandTip`] = vec(j[`${side}Wrist`], `${side}Hand`, `${side}Wrist`, `${side}HandTip`);
+    j[`${side}Hip`] = add(j.hips, scale(left, (sign * proportions.hipWidth) / 2));
+    j[`${side}Knee`] = vec(j[`${side}Hip`], `${side}Thigh`, `${side}Hip`, `${side}Knee`);
+    j[`${side}Ankle`] = vec(j[`${side}Knee`], `${side}Shin`, `${side}Knee`, `${side}Ankle`);
+    j[`${side}Toe`] = vec(j[`${side}Ankle`], `${side}Foot`, `${side}Ankle`, `${side}Toe`);
   }
   return j;
 };
@@ -153,14 +162,14 @@ export const handPoints = (
   // The palm faces the frame's -z for a left hand and +z for a right one (their frames mirror each other).
   const palm = side === "left" ? -1 : 1;
   const local = OPEN_HAND.map(([x, y, z]) => v(x * k, y * k, z * k * palm));
-  for (const [ci, chain] of CHAINS.entries()) {
-    const amount = ci === 0 ? grip * 0.5 : grip;
+  for (const [value, chain] of CHAINS.entries()) {
+    const amount = value === 0 ? grip * 0.5 : grip;
     // Each joint of the finger bends by a share of the curl, toward the palm, about the axis across the hand.
     for (let i = 0; i < chain.length - 1; i++) {
       const pivot = local[chain[i]!]!;
-      const q = axisAngle(v(1, 0, 0), -palm * amount * (Math.PI / 2.4));
+      const quat = axisAngle(v(1, 0, 0), -palm * amount * (Math.PI / 2.4));
       for (let n = i + 1; n < chain.length; n++) {
-        local[chain[n]!] = add(pivot, rotate(q, sub(local[chain[n]!]!, pivot)));
+        local[chain[n]!] = add(pivot, rotate(quat, sub(local[chain[n]!]!, pivot)));
       }
     }
   }
@@ -177,18 +186,18 @@ export const handPoints = (
       );
     }
   }
-  return local.map((p) => add(wrist, rotate(frameQ, p)));
+  return local.map((vec) => add(wrist, rotate(frameQ, vec)));
 };
 
 /** The body's 33 landmarks from its joints and hands, as a tracker would place them. */
 const poseLandmarks = (j: Joints, hands: { left: Vec3[]; right: Vec3[] }, turn: number): Vec3[] => {
   const turnQ = axisAngle(v(0, 1, 0), turn);
-  const up = normalize(sub(j.head, j.neck));
+  const upward = normalize(sub(j.head, j.neck));
   const left = normalize(sub(j.leftShoulder, j.rightShoulder));
-  const fwd = normalize(cross(left, up));
+  const fwd = normalize(cross(left, upward));
   void turnQ;
-  const at = (base: Vec3, f: number, u: number, l: number) =>
-    add(base, add(scale(fwd, f), add(scale(up, u), scale(left, l))));
+  const at = (base: Vec3, valueF: number, valueU: number, magnitude: number) =>
+    add(base, add(scale(fwd, valueF), add(scale(upward, valueU), scale(left, magnitude))));
   const out: Vec3[] = new Array(33);
   out[P.nose] = at(j.head, 0.1, -0.01, 0);
   out[P.leftEyeInner] = at(j.head, 0.085, 0.03, 0.015);
@@ -201,20 +210,20 @@ const poseLandmarks = (j: Joints, hands: { left: Vec3[]; right: Vec3[] }, turn: 
   out[P.rightEar] = at(j.head, 0, 0, -0.075);
   out[P.mouthLeft] = at(j.head, 0.085, -0.05, 0.025);
   out[P.mouthRight] = at(j.head, 0.085, -0.05, -0.025);
-  for (const s of ["left", "right"] as const) {
-    const L = (n: string) => P[`${s}${n}` as keyof typeof P];
-    out[L("Shoulder")] = j[`${s}Shoulder`];
-    out[L("Elbow")] = j[`${s}Elbow`];
-    out[L("Wrist")] = j[`${s}Wrist`];
-    out[L("Pinky")] = hands[s][H.pinkyMcp]!;
-    out[L("Index")] = hands[s][H.indexMcp]!;
-    out[L("Thumb")] = hands[s][H.thumbIp]!;
-    out[L("Hip")] = j[`${s}Hip`];
-    out[L("Knee")] = j[`${s}Knee`];
-    out[L("Ankle")] = j[`${s}Ankle`];
-    const foot = normalize(sub(j[`${s}Toe`], j[`${s}Ankle`]));
-    out[L("Heel")] = add(j[`${s}Ankle`], add(scale(foot, -0.05), v(0, -0.04, 0)));
-    out[L("FootIndex")] = j[`${s}Toe`];
+  for (const side of ["left", "right"] as const) {
+    const LENGTH = (n: string) => P[`${side}${n}` as keyof typeof P];
+    out[LENGTH("Shoulder")] = j[`${side}Shoulder`];
+    out[LENGTH("Elbow")] = j[`${side}Elbow`];
+    out[LENGTH("Wrist")] = j[`${side}Wrist`];
+    out[LENGTH("Pinky")] = hands[side][H.pinkyMcp]!;
+    out[LENGTH("Index")] = hands[side][H.indexMcp]!;
+    out[LENGTH("Thumb")] = hands[side][H.thumbIp]!;
+    out[LENGTH("Hip")] = j[`${side}Hip`];
+    out[LENGTH("Knee")] = j[`${side}Knee`];
+    out[LENGTH("Ankle")] = j[`${side}Ankle`];
+    const foot = normalize(sub(j[`${side}Toe`], j[`${side}Ankle`]));
+    out[LENGTH("Heel")] = add(j[`${side}Ankle`], add(scale(foot, -0.05), v(0, -0.04, 0)));
+    out[LENGTH("FootIndex")] = j[`${side}Toe`];
   }
   return out;
 };
@@ -226,26 +235,26 @@ export const synthesize = (script: Script, options: SynthOptions = {}): Synth =>
   const setup = SETUPS[setupId];
   const fps = options.fps ?? 30;
   const rng = random(options.seed ?? 7);
-  const wn = options.worldNoise ?? 0.008;
+  const amount = options.worldNoise ?? 0.008;
   const imn = options.imageNoise ?? 0.0015;
   const cam = options.camera ?? { width: 640, height: 480 };
   const fov = cam.fov ?? setup.fov;
-  const fx = 0.5 / Math.tan((fov * Math.PI) / 360);
+  const focalX = 0.5 / Math.tan((fov * Math.PI) / 360);
   const aspect = cam.height / cam.width;
-  const p = proportionsFor(options.height ?? 1.72);
+  const proportions = proportionsFor(options.height ?? 1.72);
   const frames: Frame[] = [];
   const truth: Synth["truth"][number][] = [];
-  const project = (q: Vec3): { x: number; y: number; inside: boolean } => {
-    const d = -q.z;
-    const x = 0.5 + (fx * q.x) / d;
-    const y = 0.5 + (fx * -q.y) / d / aspect;
-    return { x, y, inside: d > 0.05 && x >= 0 && x <= 1 && y >= 0 && y <= 1 };
+  const project = (vec: Vec3): { x: number; y: number; inside: boolean } => {
+    const value = -vec.z;
+    const x = 0.5 + (focalX * vec.x) / value;
+    const y = 0.5 + (focalX * -vec.y) / value / aspect;
+    return { x, y, inside: value > 0.05 && x >= 0 && x <= 1 && y >= 0 && y <= 1 };
   };
-  const noisy = (a: number, s: number) => a + rng.gauss() * s;
+  const noisy = (valueA: number, valueS: number) => valueA + rng.gauss() * valueS;
   for (let i = 0; i <= script.seconds * fps; i++) {
     const t = (i / fps) * 1000;
-    const s = script.at(t / 1000);
-    const turn = s.turn ?? 0;
+    const scriptPose = script.at(t / 1000);
+    const turn = scriptPose.turn ?? 0;
     // A seated script sits: thighs forward and shins down, unless it says otherwise.
     const seat =
       own.stance === "seated"
@@ -256,14 +265,14 @@ export const synthesize = (script: Script, options: SynthOptions = {}): Synth =>
             rightShin: v(0, -1, 0),
           }
         : {};
-    const j = posed(p, { ...seat, ...s.dirs }, turn);
+    const j = posed(proportions, { ...seat, ...scriptPose.dirs }, turn);
     // Under another setup, a scripted place is kept but moved out to that setup's distance.
-    const home = (u: typeof setup) => v(0, -u.hipsBelow, -u.distance);
+    const home = (setupU: typeof setup) => v(0, -setupU.hipsBelow, -setupU.distance);
     // Under another setup, a scripted place keeps its offset from where the script's own setup puts a person.
-    const root = s.root
+    const root = scriptPose.root
       ? setup === own
-        ? s.root
-        : add(home(setup), sub(s.root, home(own)))
+        ? scriptPose.root
+        : add(home(setup), sub(scriptPose.root, home(own)))
       : home(setup);
     const handFrames = boneFrames(j);
     const hands = {
@@ -271,17 +280,17 @@ export const synthesize = (script: Script, options: SynthOptions = {}): Synth =>
         "left",
         handFrames.leftHand,
         j.leftWrist,
-        p.hand,
-        s.grip?.left ?? 0,
-        s.pinch?.left ?? 0,
+        proportions.hand,
+        scriptPose.grip?.left ?? 0,
+        scriptPose.pinch?.left ?? 0,
       ),
       right: handPoints(
         "right",
         handFrames.rightHand,
         j.rightWrist,
-        p.hand,
-        s.grip?.right ?? 0,
-        s.pinch?.right ?? 0,
+        proportions.hand,
+        scriptPose.grip?.right ?? 0,
+        scriptPose.pinch?.right ?? 0,
       ),
     };
     const across = (side: "left" | "right") =>
@@ -297,24 +306,24 @@ export const synthesize = (script: Script, options: SynthOptions = {}): Synth =>
       hands,
     });
     const body = poseLandmarks(j, hands, turn);
-    const hidden = new Set(s.hidden ?? []);
+    const hidden = new Set(scriptPose.hidden ?? []);
     const image: Landmark[] = [];
     const world: Landmark[] = [];
-    body.forEach((q, k) => {
-      const at = project(add(q, root));
+    body.forEach((vec, k) => {
+      const at = project(add(vec, root));
       const seen = at.inside && !hidden.has(k);
       // A missed point is still reported, as trackers do, but far off and marked unlikely.
       const off = seen ? 1 : 12;
       image.push({
         x: noisy(at.x, imn * off),
         y: noisy(at.y, imn * off),
-        z: -q.z * fx * 0.5,
+        z: -vec.z * focalX * 0.5,
         visibility: seen ? 0.95 + rng.next() * 0.04 : 0.05 + rng.next() * 0.2,
       });
       world.push({
-        x: noisy(q.x, wn * off),
-        y: noisy(-q.y, wn * off),
-        z: noisy(-q.z, wn * off),
+        x: noisy(vec.x, amount * off),
+        y: noisy(-vec.y, amount * off),
+        z: noisy(-vec.z, amount * off),
         visibility: image[k]!.visibility!,
       });
     });
@@ -327,19 +336,23 @@ export const synthesize = (script: Script, options: SynthOptions = {}): Synth =>
       }
       const pts = hands[side];
       const center = scale(
-        pts.reduce((a, b) => add(a, b), v(0, 0, 0)),
+        pts.reduce((vecA, vecB) => add(vecA, vecB), v(0, 0, 0)),
         1 / pts.length,
       );
       handObs.push({
         side,
         score: 0.95,
-        image: pts.map((q) => {
-          const pr = project(add(q, root));
-          return { x: noisy(pr.x, imn * 0.5), y: noisy(pr.y, imn * 0.5), z: 0 };
+        image: pts.map((vec) => {
+          const projected = project(add(vec, root));
+          return { x: noisy(projected.x, imn * 0.5), y: noisy(projected.y, imn * 0.5), z: 0 };
         }),
-        world: pts.map((q) => {
-          const r = sub(q, center);
-          return { x: noisy(r.x, wn * 0.3), y: noisy(-r.y, wn * 0.3), z: noisy(-r.z, wn * 0.3) };
+        world: pts.map((vecQ) => {
+          const vecR = sub(vecQ, center);
+          return {
+            x: noisy(vecR.x, amount * 0.3),
+            y: noisy(-vecR.y, amount * 0.3),
+            z: noisy(-vecR.z, amount * 0.3),
+          };
         }),
       });
     }
@@ -354,14 +367,14 @@ export const synthesize = (script: Script, options: SynthOptions = {}): Synth =>
     notes: script.notes,
     frames,
   };
-  return { take, truth, proportions: p };
+  return { take, truth, proportions: proportions };
 };
 
 const deg = Math.PI / 180;
 
 const dir = (x: number, y: number, z: number): Vec3 => normalize(v(x, y, z));
 
-const wave = (t: number, hz: number) => Math.sin(2 * Math.PI * hz * t);
+const wave = (t: number, value: number) => Math.sin(2 * Math.PI * value * t);
 
 /** A few scripted movements, one per kind of thing worth testing. */
 export const SCRIPTS: readonly Script[] = [
@@ -371,12 +384,12 @@ export const SCRIPTS: readonly Script[] = [
     seconds: 4,
     notes: "Standing, the right hand raised and waving, the left arm hanging.",
     at: (t) => {
-      const a = wave(t, 1.5) * 35 * deg;
+      const value = wave(t, 1.5) * 35 * deg;
       return {
         dirs: {
           rightUpperArm: dir(-1, 0.6, 0.1),
-          rightForearm: dir(-Math.sin(a), Math.cos(a), 0.05),
-          rightHand: dir(-Math.sin(a) * 1.2, Math.cos(a), 0.05),
+          rightForearm: dir(-Math.sin(value), Math.cos(value), 0.05),
+          rightHand: dir(-Math.sin(value) * 1.2, Math.cos(value), 0.05),
           leftUpperArm: dir(0.15, -1, 0.05),
           leftForearm: dir(0.05, -1, 0.3),
           leftHand: dir(0, -1, 0.2),
@@ -495,7 +508,7 @@ export const SCRIPTS: readonly Script[] = [
  */
 export const randomScript = (seed: number, setup: SetupId = "phone-stand", seconds = 6): Script => {
   const rng = random(seed * 7919 + 13);
-  const r = (a: number, b: number) => a + (b - a) * rng.next();
+  const r = (valueA: number, valueB: number) => valueA + (valueB - valueA) * rng.next();
   const keys = Math.ceil(seconds) + 1;
   const standing = SETUPS[setup].stance === "standing";
   // One key pose a second: a direction for each upper arm, how far each elbow bends, the torso's lean and turn, and
@@ -503,10 +516,10 @@ export const randomScript = (seed: number, setup: SetupId = "phone-stand", secon
   const poses = Array.from({ length: keys }, () => {
     const arm = (side: 1 | -1) => {
       // Anywhere from hanging to overhead, across the chest to out to the side, forward or a little behind.
-      const up = r(-1, 1);
+      const upward = r(-1, 1);
       const out = side * r(-0.5, 1);
       const fwd = r(-0.4, 1);
-      return { upper: dir(out, up, fwd), bend: r(0, 145) * deg, roll: r(-70, 70) * deg };
+      return { upper: dir(out, upward, fwd), bend: r(0, 145) * deg, roll: r(-70, 70) * deg };
     };
     // A squat two times in five, a lifted leg one in four; otherwise standing with the knees a little soft.
     const squat = standing && rng.next() < 0.4 ? r(0.2, 1) : 0;
@@ -526,8 +539,9 @@ export const randomScript = (seed: number, setup: SetupId = "phone-stand", secon
     };
   });
   const ease = (x: number) => x * x * (3 - 2 * x);
-  const lerpV = (a: Vec3, b: Vec3, k: number) => normalize(add(scale(a, 1 - k), scale(b, k)), b);
-  const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+  const lerpV = (vecA: Vec3, vecB: Vec3, k: number) =>
+    normalize(add(scale(vecA, 1 - k), scale(vecB, k)), vecB);
+  const mix = (valueA: number, valueB: number, k: number) => valueA + (valueB - valueA) * k;
   const home = SETUPS[setup];
   return {
     name: `Random ${seed}`,
@@ -537,40 +551,45 @@ export const randomScript = (seed: number, setup: SetupId = "phone-stand", secon
     at: (t) => {
       const i = Math.min(keys - 2, Math.floor(t));
       const k = ease(Math.min(1, t - i));
-      const a = poses[i]!;
-      const b = poses[i + 1]!;
-      const torso = dir(Math.sin(mix(a.side, b.side, k)), 1, Math.sin(mix(a.lean, b.lean, k)));
+      const vecA = poses[i]!;
+      const vecB = poses[i + 1]!;
+      const torso = dir(
+        Math.sin(mix(vecA.side, vecB.side, k)),
+        1,
+        Math.sin(mix(vecA.lean, vecB.lean, k)),
+      );
       const dirs: Partial<Record<BoneName, Vec3>> = {
         hips: torso,
         spine: torso,
         chest: torso,
         neck: torso,
       };
-      for (const s of ["left", "right"] as const) {
-        const upper = lerpV(a[s].upper, b[s].upper, k);
-        const bend = mix(a[s].bend, b[s].bend, k);
-        const roll = mix(a[s].roll, b[s].roll, k);
+      for (const side2 of ["left", "right"] as const) {
+        const upper = lerpV(vecA[side2].upper, vecB[side2].upper, k);
+        const bend = mix(vecA[side2].bend, vecB[side2].bend, k);
+        const roll = mix(vecA[side2].roll, vecB[side2].roll, k);
         // The elbow bends about an axis square to the upper arm, turned about it by the roll: forearm forward of it. The
         // axis already points opposite ways for the two arms, as their upper arms do, so both bend by the same sign.
         const sideways = normalize(cross(upper, v(0, 0, 1)), v(1, 0, 0));
         const hingeAxis = rotate(axisAngle(upper, roll), sideways);
         const fore = rotate(axisAngle(hingeAxis, bend), upper);
-        dirs[`${s}UpperArm`] = upper;
-        dirs[`${s}Forearm`] = fore;
-        dirs[`${s}Hand`] = fore;
+        dirs[`${side2}UpperArm`] = upper;
+        dirs[`${side2}Forearm`] = fore;
+        dirs[`${side2}Hand`] = fore;
       }
-      const squat = mix(a.squat, b.squat, k);
+      const squat = mix(vecA.squat, vecB.squat, k);
       if (standing) {
-        for (const s of ["left", "right"] as const) {
-          const side = s === "left" ? 1 : -1;
+        for (const sideS of ["left", "right"] as const) {
+          const side = sideS === "left" ? 1 : -1;
           // The thigh swings forward by the squat and the lift; the knee bends back by the squat, the lift and a little
           // softness, so the shin never swings forward of the thigh.
-          const lift = mix(a.legs[s].lift, b.legs[s].lift, k);
+          const lift = mix(vecA.legs[sideS].lift, vecB.legs[sideS].lift, k);
           const thighAngle = squat * 70 * deg + lift;
-          const knee = squat * 100 * deg + lift * 1.2 + mix(a.legs[s].soft, b.legs[s].soft, k);
-          const out = side * mix(a.legs[s].out, b.legs[s].out, k) * 0.3;
-          dirs[`${s}Thigh`] = dir(out, -Math.cos(thighAngle), Math.sin(thighAngle));
-          dirs[`${s}Shin`] = dir(
+          const knee =
+            squat * 100 * deg + lift * 1.2 + mix(vecA.legs[sideS].soft, vecB.legs[sideS].soft, k);
+          const out = side * mix(vecA.legs[sideS].out, vecB.legs[sideS].out, k) * 0.3;
+          dirs[`${sideS}Thigh`] = dir(out, -Math.cos(thighAngle), Math.sin(thighAngle));
+          dirs[`${sideS}Shin`] = dir(
             out * 0.5,
             -Math.cos(thighAngle - knee),
             Math.sin(thighAngle - knee),
@@ -579,7 +598,7 @@ export const randomScript = (seed: number, setup: SetupId = "phone-stand", secon
       }
       return {
         dirs,
-        turn: mix(a.turn, b.turn, k),
+        turn: mix(vecA.turn, vecB.turn, k),
         root: v(0, -home.hipsBelow - 0.45 * squat, -home.distance),
       };
     },

@@ -83,14 +83,14 @@ export class Viewport {
       return;
     }
     this.current = next;
-    for (const l of this.listeners) {
-      l(next);
+    for (const listener of this.listeners) {
+      listener(next);
     }
   }
 
   /** From a matrix of a uniform scale and a translation, as hosts that keep a matrix have. */
-  setMatrix(m: Matrix2D): void {
-    this.set({ zoom: Math.hypot(m.a, m.b), x: m.e, y: m.f });
+  setMatrix(matrix: Matrix2D): void {
+    this.set({ zoom: Math.hypot(matrix.a, matrix.b), x: matrix.e, y: matrix.f });
   }
 
   /** Moves the board by a distance on the screen. */
@@ -153,8 +153,8 @@ export class Viewport {
 
   private limit(view: View): View {
     const zoom = this.limitZoom(view.zoom);
-    const v = zoom === view.zoom ? view : { ...view, zoom };
-    return this.options.clamp ? this.options.clamp(v) : v;
+    const viewV = zoom === view.zoom ? view : { ...view, zoom };
+    return this.options.clamp ? this.options.clamp(viewV) : viewV;
   }
 }
 
@@ -166,9 +166,9 @@ export const wheelZoom = (deltaY: number, rate = 0.0015): number => Math.exp(-de
  * screenful. The rest of the board reads pixels, about a hundred a notch.
  */
 export const wheelPixels = (
-  e: { deltaX: number; deltaY: number; deltaMode: number },
+  event: { deltaX: number; deltaY: number; deltaMode: number },
   pageHeight: number,
 ): { x: number; y: number } => {
-  const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? pageHeight : 1;
-  return { x: e.deltaX * unit, y: e.deltaY * unit };
+  const unit = event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? pageHeight : 1;
+  return { x: event.deltaX * unit, y: event.deltaY * unit };
 };

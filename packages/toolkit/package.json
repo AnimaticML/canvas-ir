@@ -17,6 +17,7 @@
     "./cards": "./src/cards.ts",
     "./window": "./src/window.ts",
     "./connectors": "./src/connectors.ts",
+    "./connector-draw": "./src/connector-draw.ts",
     "./tools": "./src/tools.ts",
     "./board": "./src/board.ts",
     "./inspector": "./src/inspector.ts",

@@ -9,9 +9,9 @@ const Sketch = () => {
   const { refs, board } = useBoard({
     setup: (board) => {
       log.push("setup");
-      board.drawGroup("hello", (c) => {
-        c.fillStyle = "#2563eb";
-        c.fillRect(80, 80, 160, 100);
+      board.drawGroup("hello", (ctx) => {
+        ctx.fillStyle = "#2563eb";
+        ctx.fillRect(80, 80, 160, 100);
       });
       return () => {
         log.push("cleanup");
@@ -31,7 +31,7 @@ const App = () => {
     <>
       <header>
         <strong>Toolkit in React</strong>
-        <button id="toggle" onClick={() => setOpen((o) => !o)}>
+        <button id="toggle" onClick={() => setOpen((flag) => !flag)}>
           {open ? "Close the board" : "Open the board"}
         </button>
       </header>

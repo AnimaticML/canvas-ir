@@ -81,18 +81,18 @@ const board: Board = new Board({
 
 // A few shapes and arrows to start with: drawn on the board, then taken as the first document.
 const shape = (id: string, x: number, y: number, fill: string, round = false) =>
-  board.drawGroup(id, (c) => {
-    c.beginPath();
+  board.drawGroup(id, (ctx) => {
+    ctx.beginPath();
     if (round) {
-      c.ellipse(x + 70, y + 45, 70, 45, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 70, y + 45, 70, 45, 0, 0, Math.PI * 2);
     } else {
-      c.roundRect(x, y, 140, 90, 12);
+      ctx.roundRect(x, y, 140, 90, 12);
     }
-    c.fillStyle = fill;
-    c.fill();
-    c.strokeStyle = "#1f2937";
-    c.lineWidth = 2;
-    c.stroke();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = "#1f2937";
+    ctx.lineWidth = 2;
+    ctx.stroke();
   });
 
 shape("idea", 80, 80, "#fde68a");
@@ -105,7 +105,7 @@ shape("shot", 360, 240, "#bbf7d0", true);
 const PIN = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="26" r="20" fill="#e11d48"/><path d="M32 62 18 38h28z" fill="#e11d48"/><circle cx="32" cy="26" r="8" fill="#fff"/></svg>')}`;
 
 void images.load("pin", PIN).then(() => {
-  board.drawGroup("pin", (c) => images.draw(c, "pin", 120, 230, 64, 64));
+  board.drawGroup("pin", (ctx) => images.draw(ctx, "pin", 120, 230, 64, 64));
   commit("drawn");
 });
 
@@ -143,8 +143,8 @@ const panels = boardPanels(board, cards, {
   actions: [{ text: "Undo", look: "primary", onClick: undo }],
 });
 
-const onKey = (e: KeyboardEvent): void => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "z") {
+const onKey = (event: KeyboardEvent): void => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "z") {
     undo();
   }
 };

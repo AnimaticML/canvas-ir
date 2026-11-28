@@ -12,12 +12,12 @@ describe("image registry", () => {
     const images = new ImageRegistry({ trace: false, load: async () => (loads++, img) });
     const changed: string[] = [];
     images.onChange((k) => changed.push(k));
-    const [a, b] = await Promise.all([
+    const [imageA, imageB] = await Promise.all([
       images.load("cat", "/cat.png"),
       images.load("cat", "/cat.png"),
     ]);
-    expect(a).toBe(img);
-    expect(b).toBe(img);
+    expect(imageA).toBe(img);
+    expect(imageB).toBe(img);
     expect(await images.load("cat")).toBe(img);
     expect(loads).toBe(1);
     expect(changed).toEqual(["cat"]);
@@ -46,7 +46,7 @@ describe("image registry", () => {
     ctx.drawImage(cat, 0, 0);
     ctx.drawImage(loose, 0, 0);
     ctx.drawImage(bitmap, 0, 0);
-    const srcs = ctx.getDocument().ops.map((o) => (o.kind === "image" ? o.image.src : ""));
+    const srcs = ctx.getDocument().ops.map((op) => (op.kind === "image" ? op.image.src : ""));
     expect(srcs).toEqual(["cat", "/dog.png", "image-0"]);
     expect(images.resolve("/dog.png")).toBe(loose);
     expect(images.resolve("image-0")).toBe(bitmap);

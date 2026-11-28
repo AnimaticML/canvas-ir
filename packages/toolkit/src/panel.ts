@@ -111,7 +111,7 @@ export interface PanelOptions {
 
 const PAD = 14;
 
-const H = 28;
+const HEIGHT = 28;
 
 const GAP = 6;
 
@@ -151,9 +151,11 @@ export class Panel {
   refresh(id?: string): void {
     for (const item of this.items) {
       if (item.kind === "buttons") {
-        for (const b of item.buttons) {
-          if (b.active && (id === undefined || id === b.id)) {
-            this.card.get<{ active: boolean }>(b.id)?.setState({ active: b.active() });
+        for (const panelButton of item.buttons) {
+          if (panelButton.active && (id === undefined || id === panelButton.id)) {
+            this.card
+              .get<{ active: boolean }>(panelButton.id)
+              ?.setState({ active: panelButton.active() });
           }
         }
         continue;
@@ -186,16 +188,16 @@ export class Panel {
     this.card.get<TextBoxState>(id)?.setState({ text });
   }
 
-  private build(p: Card, width: number): number {
+  private build(card: Card, width: number): number {
     this.items = this.options.items();
     const measure = new OffscreenCanvas(1, 1).getContext("2d")!;
     const w = width - PAD * 2;
     let y = PAD;
     let first = true;
     const row = (h: number): Box => {
-      const b = { x: PAD, y, w, h };
+      const box = { x: PAD, y, w, h };
       y += h + 4;
-      return b;
+      return box;
     };
     for (const item of this.items) {
       switch (item.kind) {
@@ -203,42 +205,42 @@ export class Panel {
           if (!first) {
             y += 10;
           }
-          const s = section(p, item.id, PAD, y, w, item.title, item.hint);
-          p.mount(s.spec);
-          y += s.height + 8;
+          const state = section(card, item.id, PAD, y, w, item.title, item.hint);
+          card.mount(state.spec);
+          y += state.height + 8;
           break;
         }
         case "buttons": {
           let x = PAD;
-          for (const b of item.buttons) {
-            const bw = Math.min(w, buttonWidth(measure, b.text));
-            if (x + bw > width - PAD && x > PAD) {
+          for (const panelButton of item.buttons) {
+            const amount = Math.min(w, buttonWidth(measure, panelButton.text));
+            if (x + amount > width - PAD && x > PAD) {
               x = PAD;
-              y += H + GAP;
+              y += HEIGHT + GAP;
             }
-            p.mount(
+            card.mount(
               button({
-                id: b.id,
-                panel: p,
-                box: { x, y, w: bw, h: H },
-                text: b.text,
-                onClick: b.onClick,
-                active: b.active?.() ?? false,
-                ...(b.look ? { look: b.look } : {}),
-                ...(b.title ? { title: b.title } : {}),
+                id: panelButton.id,
+                panel: card,
+                box: { x, y, w: amount, h: HEIGHT },
+                text: panelButton.text,
+                onClick: panelButton.onClick,
+                active: panelButton.active?.() ?? false,
+                ...(panelButton.look ? { look: panelButton.look } : {}),
+                ...(panelButton.title ? { title: panelButton.title } : {}),
               }),
             );
-            x += bw + GAP;
+            x += amount + GAP;
           }
-          y += H + 8;
+          y += HEIGHT + 8;
           break;
         }
         case "button":
-          p.mount(
+          card.mount(
             button({
               id: item.id,
-              panel: p,
-              box: row(H),
+              panel: card,
+              box: row(HEIGHT),
               text: item.text(),
               onClick: item.onClick,
               ...(item.look ? { look: item.look } : {}),
@@ -246,10 +248,10 @@ export class Panel {
           );
           break;
         case "swatches":
-          p.mount(
+          card.mount(
             swatches({
               id: item.id,
-              panel: p,
+              panel: card,
               box: row(26),
               text: item.text,
               colors: item.colors,
@@ -259,10 +261,10 @@ export class Panel {
           );
           break;
         case "slider":
-          p.mount(
+          card.mount(
             slider({
               id: item.id,
-              panel: p,
+              panel: card,
               box: row(26),
               text: item.text,
               min: item.min,
@@ -275,10 +277,10 @@ export class Panel {
           );
           break;
         case "toggle":
-          p.mount(
+          card.mount(
             toggle({
               id: item.id,
-              panel: p,
+              panel: card,
               box: row(26),
               text: item.text,
               checked: item.checked(),
@@ -289,10 +291,10 @@ export class Panel {
         case "text": {
           const box = { x: PAD, y, w, h: item.height };
           y += item.height + 8;
-          p.mount(
+          card.mount(
             textBox({
               id: item.id,
-              panel: p,
+              panel: card,
               box,
               text: item.text(),
               label: item.label,
@@ -304,23 +306,23 @@ export class Panel {
           break;
         }
         case "field": {
-          p.mount(
+          card.mount(
             textField({
               id: item.id,
-              panel: p,
-              box: row(H),
+              panel: card,
+              box: row(HEIGHT),
               placeholder: item.placeholder,
               onChange: item.onChange,
             }),
           );
           const value = item.value();
           if (value) {
-            p.get<{ value: string }>(item.id)?.setState({ value });
+            card.get<{ value: string }>(item.id)?.setState({ value });
           }
           break;
         }
         case "custom":
-          p.mount(item.spec(row(item.height)));
+          card.mount(item.spec(row(item.height)));
           break;
         case "gap":
           y += 14;

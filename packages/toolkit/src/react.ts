@@ -44,33 +44,33 @@ export const useBoard = (options: UseBoardOptions = {}): UseBoard => {
   // The options as they were when the stage mounted: the board is made once.
   const first = useRef(options);
   useEffect(() => {
-    const o = first.current;
+    const options = first.current;
     if (!stage.current || !canvas.current || !cards.current || !overlay.current) {
       return;
     }
-    const el = canvas.current;
+    const canvasEl = canvas.current;
     let board: Board | null = null;
     // Text is typed into an input of the stage's own, so it goes when the stage does, unless the app gives one.
-    const own = (o.board?.text ?? o.layer?.text) ? null : new TextSink(stage.current);
+    const own = (options.board?.text ?? options.layer?.text) ? null : new TextSink(stage.current);
     const layer = new CardLayer(cards.current, stage.current, {
       recorder: {},
       onCursor: (cursor) => {
         if (board?.pointerOverCards) {
-          el.style.cursor = cursor ?? "default";
+          canvasEl.style.cursor = cursor ?? "default";
         }
       },
       onFocus: () => board?.keysToCardsLayer(),
       ...(own ? { text: own } : {}),
-      ...o.layer,
+      ...options.layer,
     });
     board = new Board({
-      ...o.board,
+      ...options.board,
       stage: stage.current,
-      canvas: el,
+      canvas: canvasEl,
       overlay: overlay.current,
       cards: layer,
     });
-    const undo = o.setup?.(board, layer);
+    const undo = options.setup?.(board, layer);
     setMade({ board, layer });
     return () => {
       undo?.();

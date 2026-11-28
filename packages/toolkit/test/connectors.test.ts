@@ -33,7 +33,7 @@ describe("connectors", () => {
   });
 
   test("an arrow's ends follow what they hold, and a loose end stays where it is", () => {
-    const c: Connector = {
+    const connector: Connector = {
       kind: "arrow",
       from: { key: "a", x: 0, y: 0 },
       to: { x: 400, y: 25 },
@@ -42,18 +42,18 @@ describe("connectors", () => {
       seed: 1,
     };
     const boxes: Record<string, typeof box> = { a: box };
-    const first = route(c, (k) => boxes[k] ?? null);
+    const first = route(connector, (k) => boxes[k] ?? null);
     expect(first.to).toEqual({ x: 400, y: 25 });
     expect(first.from.x).toBeCloseTo(116);
     boxes["a"] = { ...box, y: 200 };
-    const moved = route(c, (k) => boxes[k] ?? null);
+    const moved = route(connector, (k) => boxes[k] ?? null);
     expect(moved.from.y).toBeGreaterThan(150);
     // Gone from the board: the end is left where it was last drawn.
-    expect(route(c, () => null).from).toMatchObject({ x: 0, y: 0 });
+    expect(route(connector, () => null).from).toMatchObject({ x: 0, y: 0 });
   });
 
   test("a bow turns where the ends leave their boxes", () => {
-    const c: Connector = {
+    const connector: Connector = {
       kind: "arrow",
       from: { key: "a", x: 0, y: 0 },
       to: { key: "b", x: 0, y: 0 },
@@ -62,14 +62,14 @@ describe("connectors", () => {
       seed: 1,
     };
     const boxes: Record<string, typeof box> = { a: box, b: { ...box, x: 400 } };
-    const bowed = route(c, (k) => boxes[k] ?? null);
-    const straight = route({ ...c, bend: 0 }, (k) => boxes[k] ?? null);
+    const bowed = route(connector, (k) => boxes[k] ?? null);
+    const straight = route({ ...connector, bend: 0 }, (k) => boxes[k] ?? null);
     expect(straight.from.y).toBeCloseTo(25);
     expect(bowed.from.y).not.toBeCloseTo(25);
   });
 
   test("a connector goes into group meta and comes back, and anything else doesn't", () => {
-    const c: Connector = {
+    const connector: Connector = {
       kind: "ring",
       from: { key: "board:x", x: 1, y: 2 },
       bend: 0,
@@ -77,7 +77,7 @@ describe("connectors", () => {
       seed: 3,
       word: "look",
     };
-    expect(fromMeta({ connector: toMeta(c) })).toEqual(c);
+    expect(fromMeta({ connector: toMeta(connector) })).toEqual(connector);
     expect(fromMeta({ connector: { kind: "line" } })).toBeNull();
     expect(fromMeta(undefined)).toBeNull();
     const styled: Connector = {
@@ -93,7 +93,7 @@ describe("connectors", () => {
   });
 
   test("a right-angled arrow leaves the middles of the sides that face each other", () => {
-    const c: Connector = {
+    const connector: Connector = {
       kind: "arrow",
       from: { key: "a", x: 0, y: 0 },
       to: { key: "b", x: 0, y: 0 },
@@ -103,20 +103,21 @@ describe("connectors", () => {
       style: { path: "elbow", gap: 4 },
     };
     const boxes: Record<string, typeof box> = { a: box, b: { ...box, x: 300, y: 200 } };
-    const { from, to, across } = route(c, (k) => boxes[k] ?? null);
+    const ends = route(connector, (k) => boxes[k] ?? null);
+    const { from, to } = ends;
     expect(from).toEqual({ x: 104, y: 25 });
     expect(to).toEqual({ x: 296, y: 225 });
     // The ends are almost as far apart down as across, but they face across, so the path leaves across.
-    const p = arrowPath(from, to, c, across);
-    expect(p.points).toEqual([from, { x: 200, y: 25 }, { x: 200, y: 225 }, to]);
+    const path = arrowPath(ends, connector);
+    expect(path.points).toEqual([from, { x: 200, y: 25 }, { x: 200, y: 225 }, to]);
     // It arrives going right, and leaves going right (its tail points back, left).
-    expect(p.headAngle).toBeCloseTo(0);
-    expect(Math.abs(p.tailAngle)).toBeCloseTo(Math.PI);
-    expect(p.middle).toEqual({ x: 200, y: 125 });
+    expect(path.headAngle).toBeCloseTo(0);
+    expect(Math.abs(path.tailAngle)).toBeCloseTo(Math.PI);
+    expect(path.middle).toEqual({ x: 200, y: 125 });
   });
 
   test("a straight arrow ignores its bow", () => {
-    const c: Connector = {
+    const connector: Connector = {
       kind: "arrow",
       from: { key: "a", x: 0, y: 0 },
       to: { key: "b", x: 0, y: 0 },
@@ -126,18 +127,17 @@ describe("connectors", () => {
       style: { path: "straight" },
     };
     const boxes: Record<string, typeof box> = { a: box, b: { ...box, x: 400 } };
-    const { from, to } = route(c, (k) => boxes[k] ?? null);
+    const { from, to } = route(connector, (k) => boxes[k] ?? null);
     expect(from.y).toBeCloseTo(25);
     expect(to.y).toBeCloseTo(25);
-    expect(arrowPath(from, to, c).curve).toBeNull();
+    expect(arrowPath({ from, to }, connector).curve).toBeNull();
   });
 
   test("a clean arrow is drawn dashed and thin, with a filled head, a dot for a tail and its label on a pill", () => {
     const ctx = new RecordingContext({ measureText });
     drawArrow(
       ctx,
-      { x: 0, y: 0 },
-      { x: 200, y: 0 },
+      { from: { x: 0, y: 0 }, to: { x: 200, y: 0 } },
       {
         bend: 0,
         color: "#123456",
@@ -154,30 +154,34 @@ describe("connectors", () => {
       },
     );
     const ops = ctx.getDocument().ops;
-    const strokes = ops.filter((o) => o.kind === "stroke");
+    const strokes = ops.filter((op) => op.kind === "stroke");
     expect(strokes).toHaveLength(1);
     expect(strokes[0]).toMatchObject({ stroke: { lineWidth: 2, lineDash: [6, 4] } });
-    const fills = ops.filter((o) => o.kind === "fill");
+    const fills = ops.filter((op) => op.kind === "fill");
     // The head, the tail's dot and the label's pill.
     expect(fills).toHaveLength(3);
-    expect(fills.some((f) => JSON.stringify(f).includes("#eeeeee"))).toBe(true);
-    expect(ops.find((o) => o.kind === "text")).toMatchObject({ text: "sends", x: 100, y: 0 });
+    expect(fills.some((op) => JSON.stringify(op).includes("#eeeeee"))).toBe(true);
+    expect(ops.find((op) => op.kind === "text")).toMatchObject({ text: "sends", x: 100, y: 0 });
   });
 
   test("the hand-drawn arrow is unchanged without a style: thick, with an open head", () => {
     const ctx = new RecordingContext({ measureText });
-    drawArrow(ctx, { x: 0, y: 0 }, { x: 200, y: 0 }, { bend: 0.1, color: "#000", seed: 3 });
+    drawArrow(
+      ctx,
+      { from: { x: 0, y: 0 }, to: { x: 200, y: 0 } },
+      { bend: 0.1, color: "#000", seed: 3 },
+    );
     const ops = ctx.getDocument().ops;
-    expect(ops.map((o) => o.kind)).toEqual(["stroke", "stroke"]);
+    expect(ops.map((op) => op.kind)).toEqual(["stroke", "stroke"]);
     expect(ops[0]).toMatchObject({ stroke: { lineWidth: 7 } });
   });
 });
 
 describe("window parts", () => {
   test("the close button sits in the middle of the title bar, and points inside it hit it", () => {
-    const b = closeBox(40);
-    expect(b.y + b.height / 2).toBe(20);
-    expect(inBox({ x: b.x + 1, y: b.y + 1 }, b)).toBe(true);
-    expect(inBox({ x: b.x - 1, y: b.y }, b)).toBe(false);
+    const box = closeBox(40);
+    expect(box.y + box.height / 2).toBe(20);
+    expect(inBox({ x: box.x + 1, y: box.y + 1 }, box)).toBe(true);
+    expect(inBox({ x: box.x - 1, y: box.y }, box)).toBe(false);
   });
 });

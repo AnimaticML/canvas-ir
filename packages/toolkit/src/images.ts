@@ -16,7 +16,7 @@ export interface ImageRegistryOptions {
 }
 
 const sizeOf = (img: unknown): { width: number; height: number } => {
-  const s = img as {
+  const source = img as {
     naturalWidth?: number;
     naturalHeight?: number;
     videoWidth?: number;
@@ -24,10 +24,10 @@ const sizeOf = (img: unknown): { width: number; height: number } => {
     width?: unknown;
     height?: unknown;
   };
-  const n = (v: unknown): number => (typeof v === "number" ? v : 0);
+  const n = (raw: unknown): number => (typeof raw === "number" ? raw : 0);
   return {
-    width: s.naturalWidth || s.videoWidth || n(s.width),
-    height: s.naturalHeight || s.videoHeight || n(s.height),
+    width: source.naturalWidth || source.videoWidth || n(source.width),
+    height: source.naturalHeight || source.videoHeight || n(source.height),
   };
 };
 
@@ -61,8 +61,8 @@ export class ImageRegistry {
     }
     this.byKey.set(key, image);
     this.keys.set(image, key);
-    for (const l of this.listeners) {
-      l(key);
+    for (const listener of this.listeners) {
+      listener(key);
     }
   }
 
@@ -72,9 +72,9 @@ export class ImageRegistry {
     if (there) {
       return Promise.resolve(there);
     }
-    let p = this.loading.get(key);
-    if (!p) {
-      p = (this.options.load ?? loadElement)(url).then(
+    let pending = this.loading.get(key);
+    if (!pending) {
+      pending = (this.options.load ?? loadElement)(url).then(
         (img) => {
           this.loading.delete(key);
           this.add(key, img);
@@ -85,9 +85,9 @@ export class ImageRegistry {
           throw error;
         },
       );
-      this.loading.set(key, p);
+      this.loading.set(key, pending);
     }
-    return p;
+    return pending;
   }
 
   /** The image under a key, if it is here (loaded, or added). */

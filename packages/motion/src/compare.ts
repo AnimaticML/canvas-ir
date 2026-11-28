@@ -15,44 +15,50 @@ export interface BoneDifference {
   readonly twist: number;
 }
 
+const DEGREES = 180 / Math.PI;
+
+type BoneFrames = readonly { readonly bones: Readonly<Record<BoneName, Quat>> }[];
+
+/** One bone's difference in one frame: the whole angle, the direction's, and the twist's, in degrees. */
+const differenceOf = (
+  first: Quat,
+  second: Quat,
+): { readonly angle: number; readonly direction: number; readonly twist: number } => {
+  const firstY = rotate(first, v(0, 1, 0));
+  const secondY = rotate(second, v(0, 1, 0));
+  const dot = firstY.x * secondY.x + firstY.y * secondY.y + firstY.z * secondY.z;
+  // The twist: the turn from one to the other about the bone's length, once its direction is set right.
+  const turn = qmul(conjugate(second), first);
+  return {
+    angle: angleBetween(first, second) * DEGREES,
+    direction: Math.acos(Math.max(-1, Math.min(1, dot))) * DEGREES,
+    twist: 2 * Math.atan2(Math.abs(turn.y), Math.abs(turn.w)) * DEGREES,
+  };
+};
+
+const meanOf = (values: readonly number[]): number =>
+  values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : NaN;
+
 /** Bone by bone, how far apart two sequences of bone frames are, frame for frame, in degrees. */
 export const boneDifference = (
-  a: readonly { readonly bones: Readonly<Record<BoneName, Quat>> }[],
-  b: readonly { readonly bones: Readonly<Record<BoneName, Quat>> }[],
+  first: BoneFrames,
+  second: BoneFrames,
   only?: (bone: BoneName, frame: number) => boolean,
 ): Record<BoneName, BoneDifference> => {
   const out = {} as Record<BoneName, BoneDifference>;
-  const n = Math.min(a.length, b.length);
+  const n = Math.min(first.length, second.length);
   for (const bone of BONE_NAMES) {
-    let sum = 0;
-    let max = 0;
-    let count = 0;
-    let dir = 0;
-    let twist = 0;
+    const frames = [];
     for (let i = 0; i < n; i++) {
-      if (only && !only(bone, i)) {
-        continue;
+      if (!only || only(bone, i)) {
+        frames.push(differenceOf(first[i]!.bones[bone], second[i]!.bones[bone]));
       }
-      const qa = a[i]!.bones[bone];
-      const qb = b[i]!.bones[bone];
-      const d = (angleBetween(qa, qb) * 180) / Math.PI;
-      sum += d;
-      max = Math.max(max, d);
-      count++;
-      const ya = rotate(qa, v(0, 1, 0));
-      const yb = rotate(qb, v(0, 1, 0));
-      dir +=
-        (Math.acos(Math.max(-1, Math.min(1, ya.x * yb.x + ya.y * yb.y + ya.z * yb.z))) * 180) /
-        Math.PI;
-      // The twist: the turn from one to the other about the bone's length, once its direction is set right.
-      const r = qmul(conjugate(qb), qa);
-      twist += (2 * Math.atan2(Math.abs(r.y), Math.abs(r.w)) * 180) / Math.PI;
     }
     out[bone] = {
-      mean: count ? sum / count : NaN,
-      max,
-      direction: count ? dir / count : NaN,
-      twist: count ? twist / count : NaN,
+      mean: meanOf(frames.map((frame) => frame.angle)),
+      max: Math.max(0, ...frames.map((frame) => frame.angle)),
+      direction: meanOf(frames.map((frame) => frame.direction)),
+      twist: meanOf(frames.map((frame) => frame.twist)),
     };
   }
   return out;
@@ -68,17 +74,17 @@ export const jitter = (bodies: readonly Body[]): Record<JointName, number> => {
     let sum = 0;
     let count = 0;
     for (let i = 2; i < bodies.length; i++) {
-      const [a, b, c] = [bodies[i - 2]!, bodies[i - 1]!, bodies[i]!];
-      if ([a, b, c].some((x) => x.joints[name].source !== "seen")) {
+      const [bodyA, bodyB, bodyC] = [bodies[i - 2]!, bodies[i - 1]!, bodies[i]!];
+      if ([bodyA, bodyB, bodyC].some((x) => x.joints[name].source !== "seen")) {
         continue;
       }
-      const dt = (c.t - a.t) / 2000;
+      const dt = (bodyC.t - bodyA.t) / 2000;
       if (dt <= 0) {
         continue;
       }
       const acc = sub(
-        sub(c.joints[name].p, b.joints[name].p),
-        sub(b.joints[name].p, a.joints[name].p),
+        sub(bodyC.joints[name].p, bodyB.joints[name].p),
+        sub(bodyB.joints[name].p, bodyA.joints[name].p),
       );
       sum += length(acc) / (dt * dt);
       count++;
@@ -93,7 +99,7 @@ export const coverage = (bodies: readonly Body[]): Record<JointName, number> => 
   const out = {} as Record<JointName, number>;
   for (const name of JOINTS) {
     out[name] = bodies.length
-      ? bodies.filter((b) => b.joints[name].source === "seen").length / bodies.length
+      ? bodies.filter((body) => body.joints[name].source === "seen").length / bodies.length
       : 0;
   }
   return out;
@@ -104,8 +110,8 @@ export const coverage = (bodies: readonly Body[]): Record<JointName, number> => 
  * to `most` frames each way: a smoothed solve against an unsmoothed one shows the smoothing's lag.
  */
 export const lag = (
-  a: readonly Body[],
-  b: readonly Body[],
+  bodyA: readonly Body[],
+  bodyB: readonly Body[],
   joint: JointName,
   most = 15,
 ): number => {
@@ -114,8 +120,8 @@ export const lag = (
   for (let shift = -most; shift <= most; shift++) {
     let err = 0;
     let count = 0;
-    for (let i = Math.max(0, -shift); i < Math.min(a.length, b.length - shift); i++) {
-      err += length(sub(a[i]!.joints[joint].p, b[i + shift]!.joints[joint].p)) ** 2;
+    for (let i = Math.max(0, -shift); i < Math.min(bodyA.length, bodyB.length - shift); i++) {
+      err += length(sub(bodyA[i]!.joints[joint].p, bodyB[i + shift]!.joints[joint].p)) ** 2;
       count++;
     }
     if (count && err / count < bestErr) {

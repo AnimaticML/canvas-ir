@@ -96,9 +96,9 @@ export class Desktop {
 
   /** The icon's box on the board, its name included, or null when it isn't there. */
   boxOf(id: string): Rect | null {
-    const g = this.groupOf(id);
-    return this.options.layer.scene.getGroup(g)
-      ? (this.options.layer.scene.bounds(g) ?? null)
+    const text = this.groupOf(id);
+    return this.options.layer.scene.getGroup(text)
+      ? (this.options.layer.scene.bounds(text) ?? null)
       : null;
   }
 
@@ -157,93 +157,93 @@ export class Desktop {
     const size = this.size;
     const labelWidth = this.options.labelWidth ?? 220;
     const { x, y } = this.at.get(icon.id)!;
-    const r = ((icon.tilt ?? 0) * Math.PI) / 180;
-    const c0 = Math.cos(r);
-    const s0 = Math.sin(r);
+    const valueR = ((icon.tilt ?? 0) * Math.PI) / 180;
+    const valueC0 = Math.cos(valueR);
+    const valueS0 = Math.sin(valueR);
     // Turned about the tile's center.
-    const cx = x + size / 2;
-    const cy = y + size / 2;
+    const centerX = x + size / 2;
+    const centerY = y + size / 2;
     let dragged: Point | null = null;
     const id = icon.id;
     return {
       id: this.groupOf(id),
       state: null,
       transform: {
-        a: c0,
-        b: s0,
-        c: -s0,
-        d: c0,
-        e: cx - c0 * cx + s0 * cy,
-        f: cy - s0 * cx - c0 * cy,
+        a: valueC0,
+        b: valueS0,
+        c: -valueS0,
+        d: valueC0,
+        e: centerX - valueC0 * centerX + valueS0 * centerY,
+        f: centerY - valueS0 * centerX - valueC0 * centerY,
       },
       meta: { role: "button", label: icon.open ? `Open or close ${icon.name}` : icon.name },
       cursor: "pointer",
-      draw: (c, _, ui) => {
+      draw: (ctx, _unused, view) => {
         const k = this.options.colors();
-        const lift = !ui.pressed && ui.hovered ? 4 : 0;
-        c.translate(x, y - lift);
-        c.shadowColor = "rgba(15, 23, 42, 0.18)";
-        c.shadowBlur = ui.hovered ? 26 : 14;
-        c.shadowOffsetY = ui.hovered ? 8 : 4;
-        c.beginPath();
-        c.roundRect(0, 0, size, size, size * 0.19);
-        c.fillStyle = icon.tint ?? k.panel;
-        c.fill();
-        c.shadowColor = "transparent";
-        if (ui.hovered || ui.focused) {
-          c.lineWidth = 3;
-          c.strokeStyle = k.accent;
-          c.stroke();
+        const lift = !view.pressed && view.hovered ? 4 : 0;
+        ctx.translate(x, y - lift);
+        ctx.shadowColor = "rgba(15, 23, 42, 0.18)";
+        ctx.shadowBlur = view.hovered ? 26 : 14;
+        ctx.shadowOffsetY = view.hovered ? 8 : 4;
+        ctx.beginPath();
+        ctx.roundRect(0, 0, size, size, size * 0.19);
+        ctx.fillStyle = icon.tint ?? k.panel;
+        ctx.fill();
+        ctx.shadowColor = "transparent";
+        if (view.hovered || view.focused) {
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = k.accent;
+          ctx.stroke();
         }
         if (icon.draw) {
-          c.save();
-          icon.draw(c, ui);
-          c.restore();
+          ctx.save();
+          icon.draw(ctx, view);
+          ctx.restore();
         }
-        c.font = `600 ${Math.round(size * 0.147)}px ${FONT}`;
-        c.textAlign = "center";
-        c.textBaseline = "top";
-        c.fillStyle = this.options.ink ?? k.text;
+        ctx.font = `600 ${Math.round(size * 0.147)}px ${FONT}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillStyle = this.options.ink ?? k.text;
         const lineHeight = Math.round(size * 0.173);
         // The name wraps to lines no wider than the space between icons.
         const lines: string[] = [];
         for (const word of icon.name.split(" ")) {
           const line = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
-          if (lines.length && c.measureText(line).width <= labelWidth) {
+          if (lines.length && ctx.measureText(line).width <= labelWidth) {
             lines[lines.length - 1] = line;
           } else {
             lines.push(word);
           }
         }
-        lines.forEach((line, i) => c.fillText(line, size / 2, size + 12 + i * lineHeight));
+        lines.forEach((line, i) => ctx.fillText(line, size / 2, size + 12 + i * lineHeight));
         // An open window shows as a dot under the name, as a dock does.
         if (icon.open?.()) {
-          c.beginPath();
-          c.arc(size / 2, size + 30 + lines.length * lineHeight, 5, 0, Math.PI * 2);
-          c.fillStyle = k.accent;
-          c.fill();
+          ctx.beginPath();
+          ctx.arc(size / 2, size + 30 + lines.length * lineHeight, 5, 0, Math.PI * 2);
+          ctx.fillStyle = k.accent;
+          ctx.fill();
         }
-        c.textAlign = "start";
+        ctx.textAlign = "start";
       },
       on: {
-        click: (e) => {
-          e.stopPropagation();
+        click: (event) => {
+          event.stopPropagation();
           this.toggle(id);
         },
-        keydown: (e) => {
-          const key = (e.input as { key: string }).key;
+        keydown: (event) => {
+          const key = (event.input as { key: string }).key;
           if (key === "Enter" || key === " ") {
             this.toggle(id);
           }
         },
         // Dragged, an icon moves, as on a desktop; it doesn't open its window.
-        dragstart: (e) => {
-          e.stopPropagation();
+        dragstart: (event) => {
+          event.stopPropagation();
           dragged = { x: 0, y: 0 };
         },
-        drag: (e, self: ComponentHandle<null>) => {
-          e.stopPropagation();
-          if (!e.total || !dragged) {
+        drag: (event, self: ComponentHandle<null>) => {
+          event.stopPropagation();
+          if (!event.total || !dragged) {
             return;
           }
           this.options.layer.components.move(self.id, {
@@ -251,14 +251,14 @@ export class Desktop {
             b: 0,
             c: 0,
             d: 1,
-            e: e.total.x - dragged.x,
-            f: e.total.y - dragged.y,
+            e: event.total.x - dragged.x,
+            f: event.total.y - dragged.y,
           });
-          dragged = { x: e.total.x, y: e.total.y };
+          dragged = { x: event.total.x, y: event.total.y };
           this.options.redraw();
         },
-        dragend: (e) => {
-          e.stopPropagation();
+        dragend: (event) => {
+          event.stopPropagation();
           if (!dragged) {
             return;
           }
@@ -296,8 +296,8 @@ export class Windows {
   }
 
   private exists(x: string): boolean {
-    const s = this.options.board.scene;
-    return s.getGroup(x) !== undefined || s.get(x) !== undefined;
+    const scene = this.options.board.scene;
+    return scene.getGroup(x) !== undefined || scene.get(x) !== undefined;
   }
 
   /** Puts a frame with `title` around what `held` names, as it is now; `close` runs when its close button is pressed. */
@@ -308,20 +308,20 @@ export class Windows {
     const there = held.filter((h) => this.exists(h));
     let box: Rect | null = null;
     for (const h of there) {
-      const b = scene.bounds(h);
-      if (!b) {
+      const bounds = scene.bounds(h);
+      if (!bounds) {
         continue;
       }
       if (!box) {
-        box = b;
+        box = bounds;
       } else {
-        const x = Math.min(box.x, b.x);
-        const y = Math.min(box.y, b.y);
+        const x = Math.min(box.x, bounds.x);
+        const y = Math.min(box.y, bounds.y);
         box = {
           x,
           y,
-          width: Math.max(box.x + box.width, b.x + b.width) - x,
-          height: Math.max(box.y + box.height, b.y + b.height) - y,
+          width: Math.max(box.x + box.width, bounds.x + bounds.width) - x,
+          height: Math.max(box.y + box.height, bounds.y + bounds.height) - y,
         };
       }
     }

@@ -32,14 +32,14 @@ type Modifiers = {
   readonly metaKey?: boolean;
 };
 
-const input = (p: { x: number; y: number }, e?: Modifiers) => ({
-  x: p.x,
-  y: p.y,
-  button: e?.button ?? 0,
-  altKey: !!e?.altKey,
-  shiftKey: !!e?.shiftKey,
-  ctrlKey: !!e?.ctrlKey,
-  metaKey: !!e?.metaKey,
+const input = (point: { x: number; y: number }, modifiers?: Modifiers) => ({
+  x: point.x,
+  y: point.y,
+  button: modifiers?.button ?? 0,
+  altKey: !!modifiers?.altKey,
+  shiftKey: !!modifiers?.shiftKey,
+  ctrlKey: !!modifiers?.ctrlKey,
+  metaKey: !!modifiers?.metaKey,
 });
 
 const TITLE = 38;
@@ -110,13 +110,13 @@ export class CardLayer implements PointerLayer {
         this.router.focusOn(id);
       },
       onActivate: (id) => {
-        const b = this.scene.bounds(id);
-        if (!b) {
+        const box = this.scene.bounds(id);
+        if (!box) {
           return;
         }
-        const p = applyToPoint(this.view, b.x + b.width / 2, b.y + b.height / 2);
-        this.router.pointerDown({ x: p.x, y: p.y, button: 0 });
-        this.router.pointerUp({ x: p.x, y: p.y, button: 0 });
+        const point = applyToPoint(this.view, box.x + box.width / 2, box.y + box.height / 2);
+        this.router.pointerDown({ x: point.x, y: point.y, button: 0 });
+        this.router.pointerUp({ x: point.x, y: point.y, button: 0 });
       },
     });
     this.unsubscribe = theme.subscribe(() => {
@@ -151,24 +151,24 @@ export class CardLayer implements PointerLayer {
   }
 
   // Pointers, in CSS pixels over the board, for `bindGestures({ above: layer })` or a host routing them itself.
-  down(p: { x: number; y: number }, e?: Modifiers): void {
-    this.router.pointerDown(input(p, e));
+  down(point: { x: number; y: number }, modifiers?: Modifiers): void {
+    this.router.pointerDown(input(point, modifiers));
   }
 
-  move(p: { x: number; y: number }, e?: Modifiers): void {
-    this.router.pointerMove(input(p, e));
+  move(point: { x: number; y: number }, modifiers?: Modifiers): void {
+    this.router.pointerMove(input(point, modifiers));
   }
 
-  up(p: { x: number; y: number }, e?: Modifiers): void {
-    this.router.pointerUp(input(p, e));
+  up(point: { x: number; y: number }, modifiers?: Modifiers): void {
+    this.router.pointerUp(input(point, modifiers));
   }
 
   cancel(): void {
     this.router.pointerCancel();
   }
 
-  leave(p: { x: number; y: number }): void {
-    this.router.pointerLeave(input(p));
+  leave(point: { x: number; y: number }): void {
+    this.router.pointerLeave(input(point));
     this.options.onCursor(null);
   }
 
@@ -197,20 +197,20 @@ export class CardLayer implements PointerLayer {
   bounds(): { x: number; y: number; width: number; height: number } | null {
     let box: { x: number; y: number; width: number; height: number } | null = null;
     for (const op of this.scene.document.ops) {
-      const b = this.scene.bounds(op.id);
-      if (!b) {
+      const bounds = this.scene.bounds(op.id);
+      if (!bounds) {
         continue;
       }
       if (!box) {
-        box = b;
+        box = bounds;
       } else {
-        const x = Math.min(box.x, b.x);
-        const y = Math.min(box.y, b.y);
+        const x = Math.min(box.x, bounds.x);
+        const y = Math.min(box.y, bounds.y);
         box = {
           x,
           y,
-          width: Math.max(box.x + box.width, b.x + b.width) - x,
-          height: Math.max(box.y + box.height, b.y + b.height) - y,
+          width: Math.max(box.x + box.width, bounds.x + bounds.width) - x,
+          height: Math.max(box.y + box.height, bounds.y + bounds.height) - y,
         };
       }
     }
@@ -219,9 +219,9 @@ export class CardLayer implements PointerLayer {
 
   /** Where a world point is on the page. */
   toPage(x: number, y: number): { x: number; y: number } {
-    const r = this.canvas.getBoundingClientRect();
-    const p = applyToPoint(this.view, x, y);
-    return { x: r.left + p.x, y: r.top + p.y };
+    const box = this.canvas.getBoundingClientRect();
+    const point = applyToPoint(this.view, x, y);
+    return { x: box.left + point.x, y: box.top + point.y };
   }
 
   /** Takes the cards off the page: their mirror, their drawing and what they listen to. The text input is the host's. */
@@ -301,13 +301,13 @@ export class Card implements Surface {
     this.y = options.y;
     layer.scene.addGroup({ id: this.group, meta: { role: "group", label: options.title } });
     this.frame = layer.components.mount(this.frameSpec());
-    this.offWheel = layer.router.on(this.group, "wheel", (e) => {
-      const input = e.input as { deltaY?: number; ctrlKey?: boolean; metaKey?: boolean };
+    this.offWheel = layer.router.on(this.group, "wheel", (event) => {
+      const input = event.input as { deltaY?: number; ctrlKey?: boolean; metaKey?: boolean };
       // A pinch (or Ctrl and the wheel) zooms the board even over a card.
       if (input.ctrlKey || input.metaKey || this.content <= this.view) {
         return;
       }
-      e.stopPropagation();
+      event.stopPropagation();
       this.scrollTo(this.scroll + (input.deltaY ?? 0));
     });
     this.rebuild();
@@ -349,16 +349,16 @@ export class Card implements Surface {
       parent: this.group,
       transform: this.contentTransform(),
       // Clipped to the part of the content that shows, which hit tests follow too.
-      draw: (c, state, ui) => {
+      draw: (ctx, state, view) => {
         if (this.options.height === undefined) {
-          return draw(c, state, ui);
+          return draw(ctx, state, view);
         }
-        c.save();
-        c.beginPath();
-        c.rect(0, this.scroll, this.options.width, this.view);
-        c.clip();
-        draw(c, state, ui);
-        c.restore();
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, this.scroll, this.options.width, this.view);
+        ctx.clip();
+        draw(ctx, state, view);
+        ctx.restore();
       },
     });
   }
@@ -413,8 +413,8 @@ export class Card implements Surface {
     this.frame.setState({ scroll: this.scroll, content: this.content, view: this.view });
   }
 
-  local(e: RouterEvent): { x: number; y: number } {
-    return { x: e.point.x - this.x, y: e.point.y - this.y - TITLE + this.scroll };
+  local(event: RouterEvent): { x: number; y: number } {
+    return { x: event.point.x - this.x, y: event.point.y - this.y - TITLE + this.scroll };
   }
 
   toPage(x: number, y: number): { x: number; y: number } {
@@ -436,59 +436,59 @@ export class Card implements Surface {
       parent: this.group,
       state: { scroll: 0, content: 0, view: 0 },
       transform: translate(this.x, this.y),
-      cursor: (_, ui) => (ui.pressed ? "grabbing" : "grab"),
-      draw: (c, s) => {
+      cursor: (_unused, view) => (view.pressed ? "grabbing" : "grab"),
+      draw: (ctx, state) => {
         const k = this.colors;
-        const h = TITLE + s.view;
-        c.shadowColor = "rgba(15, 23, 42, 0.16)";
-        c.shadowBlur = 18;
-        c.shadowOffsetY = 4;
-        c.beginPath();
-        c.roundRect(0, 0, width, h, 12);
-        c.fillStyle = k.panel;
-        c.fill();
-        c.shadowColor = "transparent";
-        c.strokeStyle = k.border;
-        c.lineWidth = 1;
-        c.stroke();
-        c.font = `600 13.5px ${FONT}`;
-        c.fillStyle = k.text;
-        c.textBaseline = "middle";
-        c.fillText(title, 14, TITLE / 2 + 1);
+        const h = TITLE + state.view;
+        ctx.shadowColor = "rgba(15, 23, 42, 0.16)";
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 4;
+        ctx.beginPath();
+        ctx.roundRect(0, 0, width, h, 12);
+        ctx.fillStyle = k.panel;
+        ctx.fill();
+        ctx.shadowColor = "transparent";
+        ctx.strokeStyle = k.border;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.font = `600 13.5px ${FONT}`;
+        ctx.fillStyle = k.text;
+        ctx.textBaseline = "middle";
+        ctx.fillText(title, 14, TITLE / 2 + 1);
         // A grip: the frame is what moves the card.
-        c.fillStyle = k.muted;
+        ctx.fillStyle = k.muted;
         for (let i = 0; i < 3; i++) {
           for (let j = 0; j < 2; j++) {
-            c.fillRect(width - 22 + j * 5, TITLE / 2 - 5 + i * 5, 2, 2);
+            ctx.fillRect(width - 22 + j * 5, TITLE / 2 - 5 + i * 5, 2, 2);
           }
         }
-        c.fillStyle = k.border;
-        c.fillRect(0, TITLE - 1, width, 1);
-        if (s.content > s.view) {
+        ctx.fillStyle = k.border;
+        ctx.fillRect(0, TITLE - 1, width, 1);
+        if (state.content > state.view) {
           // Where the content that shows sits in the whole.
-          const track = s.view - 12;
-          const bar = Math.max(24, (track * s.view) / s.content);
-          const top = TITLE + 6 + ((track - bar) * s.scroll) / (s.content - s.view);
-          c.globalAlpha = 0.45;
-          c.fillStyle = k.muted;
-          c.beginPath();
-          c.roundRect(width - 6, top, 3, bar, 1.5);
-          c.fill();
-          c.globalAlpha = 1;
+          const track = state.view - 12;
+          const bar = Math.max(24, (track * state.view) / state.content);
+          const top = TITLE + 6 + ((track - bar) * state.scroll) / (state.content - state.view);
+          ctx.globalAlpha = 0.45;
+          ctx.fillStyle = k.muted;
+          ctx.beginPath();
+          ctx.roundRect(width - 6, top, 3, bar, 1.5);
+          ctx.fill();
+          ctx.globalAlpha = 1;
         }
       },
       on: {
-        dragstart: (e) => e.stopPropagation(),
-        drag: (e) => {
-          e.stopPropagation();
-          const d = e.delta!;
-          this.x += d.x;
-          this.y += d.y;
-          this.layer.components.move(this.group, translate(d.x, d.y));
+        dragstart: (event) => event.stopPropagation(),
+        drag: (event) => {
+          event.stopPropagation();
+          const point = event.delta!;
+          this.x += point.x;
+          this.y += point.y;
+          this.layer.components.move(this.group, translate(point.x, point.y));
           this.layer.render();
         },
-        dragend: (e) => {
-          e.stopPropagation();
+        dragend: (event) => {
+          event.stopPropagation();
           this.options.onMove?.(this.x, this.y);
         },
       },

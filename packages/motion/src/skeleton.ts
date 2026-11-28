@@ -146,34 +146,34 @@ export const SPINE_AT = 0.35;
 export const CHEST_AT = 0.7;
 
 /** Each bone's length for given proportions, the torso split at the spine and the chest. */
-export const boneLength = (p: Proportions, bone: BoneName): number => {
+export const boneLength = (proportions: Proportions, bone: BoneName): number => {
   switch (bone) {
     case "hips":
-      return p.torso * SPINE_AT;
+      return proportions.torso * SPINE_AT;
     case "spine":
-      return p.torso * (CHEST_AT - SPINE_AT);
+      return proportions.torso * (CHEST_AT - SPINE_AT);
     case "chest":
-      return p.torso * (1 - CHEST_AT);
+      return proportions.torso * (1 - CHEST_AT);
     case "neck":
-      return p.neck;
+      return proportions.neck;
     case "leftUpperArm":
     case "rightUpperArm":
-      return p.upperArm;
+      return proportions.upperArm;
     case "leftForearm":
     case "rightForearm":
-      return p.forearm;
+      return proportions.forearm;
     case "leftHand":
     case "rightHand":
-      return p.hand;
+      return proportions.hand;
     case "leftThigh":
     case "rightThigh":
-      return p.thigh;
+      return proportions.thigh;
     case "leftShin":
     case "rightShin":
-      return p.shin;
+      return proportions.shin;
     case "leftFoot":
     case "rightFoot":
-      return p.foot;
+      return proportions.foot;
   }
 };
 
@@ -183,54 +183,54 @@ export type Joints = Record<JointName, Vec3>;
  * The rest pose: standing, facing the camera (+z), arms out to the sides with the palms down and the elbows a little
  * bent forward, knees a little bent forward, so each hinge has a direction to be measured from.
  */
-export const restPose = (p: Proportions = proportionsFor()): Joints => {
-  const sw = p.shoulderWidth / 2;
-  const hw = p.hipWidth / 2;
+export const restPose = (proportions: Proportions = proportionsFor()): Joints => {
+  const value = proportions.shoulderWidth / 2;
+  const halfWidth = proportions.hipWidth / 2;
   const hips = v(0, 0, 0);
-  const spine = v(0, p.torso * SPINE_AT, 0);
-  const chest = v(0, p.torso * CHEST_AT, 0);
-  const neck = v(0, p.torso, 0);
-  const head = v(0, p.torso + p.neck, 0);
+  const spine = v(0, proportions.torso * SPINE_AT, 0);
+  const chest = v(0, proportions.torso * CHEST_AT, 0);
+  const neck = v(0, proportions.torso, 0);
+  const head = v(0, proportions.torso + proportions.neck, 0);
   const arm = (side: 1 | -1) => {
-    const shoulder = v(side * sw, p.torso, 0);
-    const elbow = add(shoulder, scale(normalize(v(side, 0, 0.08)), p.upperArm));
-    const wrist = add(elbow, scale(normalize(v(side, 0, 0.12)), p.forearm));
-    const tip = add(wrist, scale(v(side, 0, 0), p.hand));
+    const shoulder = v(side * value, proportions.torso, 0);
+    const elbow = add(shoulder, scale(normalize(v(side, 0, 0.08)), proportions.upperArm));
+    const wrist = add(elbow, scale(normalize(v(side, 0, 0.12)), proportions.forearm));
+    const tip = add(wrist, scale(v(side, 0, 0), proportions.hand));
     return { shoulder, elbow, wrist, tip };
   };
   const leg = (side: 1 | -1) => {
-    const hip = v(side * hw, 0, 0);
-    const knee = add(hip, scale(normalize(v(0, -1, 0.04)), p.thigh));
-    const ankle = add(knee, scale(normalize(v(0, -1, -0.04)), p.shin));
-    const toe = add(ankle, scale(normalize(v(0, -0.25, 1)), p.foot));
+    const hip = v(side * halfWidth, 0, 0);
+    const knee = add(hip, scale(normalize(v(0, -1, 0.04)), proportions.thigh));
+    const ankle = add(knee, scale(normalize(v(0, -1, -0.04)), proportions.shin));
+    const toe = add(ankle, scale(normalize(v(0, -0.25, 1)), proportions.foot));
     return { hip, knee, ankle, toe };
   };
-  const l = arm(1);
-  const r = arm(-1);
-  const ll = leg(1);
-  const rl = leg(-1);
+  const vecL = arm(1);
+  const vecR = arm(-1);
+  const vecLl = leg(1);
+  const vecRl = leg(-1);
   return {
     hips,
     spine,
     chest,
     neck,
     head,
-    leftShoulder: l.shoulder,
-    leftElbow: l.elbow,
-    leftWrist: l.wrist,
-    leftHandTip: l.tip,
-    rightShoulder: r.shoulder,
-    rightElbow: r.elbow,
-    rightWrist: r.wrist,
-    rightHandTip: r.tip,
-    leftHip: ll.hip,
-    leftKnee: ll.knee,
-    leftAnkle: ll.ankle,
-    leftToe: ll.toe,
-    rightHip: rl.hip,
-    rightKnee: rl.knee,
-    rightAnkle: rl.ankle,
-    rightToe: rl.toe,
+    leftShoulder: vecL.shoulder,
+    leftElbow: vecL.elbow,
+    leftWrist: vecL.wrist,
+    leftHandTip: vecL.tip,
+    rightShoulder: vecR.shoulder,
+    rightElbow: vecR.elbow,
+    rightWrist: vecR.wrist,
+    rightHandTip: vecR.tip,
+    leftHip: vecLl.hip,
+    leftKnee: vecLl.knee,
+    leftAnkle: vecLl.ankle,
+    leftToe: vecLl.toe,
+    rightHip: vecRl.hip,
+    rightKnee: vecRl.knee,
+    rightAnkle: vecRl.ankle,
+    rightToe: vecRl.toe,
   };
 };
 

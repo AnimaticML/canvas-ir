@@ -30,7 +30,8 @@ import type {
   IRDocument,
 } from "canvas-ir";
 import type { CardLayer } from "./cards";
-import { drawArrow, drawRing, fromMeta, route, toMeta } from "./connectors";
+import { drawArrow, drawRing } from "./connector-draw";
+import { fromMeta, route, toMeta } from "./connectors";
 import type { Connector, ConnectorStyle } from "./connectors";
 import { textSink } from "./controls";
 import type { TextInput, Theme } from "./controls";
@@ -288,13 +289,13 @@ export class Board {
       },
       // Enter or Space presses the control where it is drawn, as a click would.
       onActivate: (id) => {
-        const b = this.scene.bounds(id);
-        if (!b) {
+        const box = this.scene.bounds(id);
+        if (!box) {
           return;
         }
-        const p = applyToPoint(this.view, b.x + b.width / 2, b.y + b.height / 2);
-        this.router.pointerDown({ x: p.x, y: p.y, button: 0 });
-        this.router.pointerUp({ x: p.x, y: p.y, button: 0 });
+        const point = applyToPoint(this.view, box.x + box.width / 2, box.y + box.height / 2);
+        this.router.pointerDown({ x: point.x, y: point.y, button: 0 });
+        this.router.pointerUp({ x: point.x, y: point.y, button: 0 });
       },
       onChange: (tree) => this.emit("mirror", tree),
     });
@@ -303,13 +304,13 @@ export class Board {
       toWorld: (screen) => this.router.toWorld(screen),
       pixel: () => 1 / this.viewport.zoom,
       snap: (world) => {
-        const s = this.snapSettings();
-        if (!s.on || s.kinds.length === 0) {
+        const snapSettings = this.snapSettings();
+        if (!snapSettings.on || snapSettings.kinds.length === 0) {
           return null;
         }
         const found = this.scene.snap(world, {
-          radius: s.radius / this.viewport.zoom,
-          kinds: [...s.kinds],
+          radius: snapSettings.radius / this.viewport.zoom,
+          kinds: [...snapSettings.kinds],
         });
         return found ? { point: found.point, kind: found.kind } : null;
       },
@@ -406,10 +407,10 @@ export class Board {
     if (chain.length > 0) {
       lines.push(`inside ${chain.join(" < ")}`);
     }
-    const b = scene.bounds(id);
-    if (b) {
+    const box = scene.bounds(id);
+    if (box) {
       lines.push(
-        `bounds ${b.x.toFixed(1)}, ${b.y.toFixed(1)}, ${b.width.toFixed(1)} × ${b.height.toFixed(1)}`,
+        `bounds ${box.x.toFixed(1)}, ${box.y.toFixed(1)}, ${box.width.toFixed(1)} × ${box.height.toFixed(1)}`,
       );
     }
     return lines.join("\n");
@@ -473,16 +474,16 @@ export class Board {
     const inside = new Set([id]);
     for (let grew = true; grew;) {
       grew = false;
-      for (const g of all) {
-        if (g.parent !== undefined && inside.has(g.parent) && !inside.has(g.id)) {
-          inside.add(g.id);
+      for (const groupG of all) {
+        if (groupG.parent !== undefined && inside.has(groupG.parent) && !inside.has(groupG.id)) {
+          inside.add(groupG.id);
           grew = true;
         }
       }
     }
     return {
       version: 1,
-      groups: all.filter((g) => inside.has(g.id)),
+      groups: all.filter((group) => inside.has(group.id)),
       ops: this.scene.document.ops.filter((op) => op.group !== undefined && inside.has(op.group)),
     } as IRDocument;
   }
@@ -490,17 +491,17 @@ export class Board {
   /** The board's outermost groups, each as a document of its own: what a host keeps for undo or saves. */
   documents(): IRDocument[] {
     return (this.scene.document.groups ?? [])
-      .filter((g) => g.parent === undefined)
-      .map((g) => this.documentOf(g.id));
+      .filter((group) => group.parent === undefined)
+      .map((group) => this.documentOf(group.id));
   }
 
   /** Puts a new scene of these documents (as `documents` gave) on the board, with their connectors following again. */
   load(documents: readonly IRDocument[]): void {
     const scene = new Scene({ version: 1, ops: [] });
-    for (const d of documents) {
-      const root = d.groups?.find((g) => g.parent === undefined);
+    for (const doc of documents) {
+      const root = doc.groups?.find((group) => group.parent === undefined);
       if (root) {
-        scene.replaceGroup(root.id, d);
+        scene.replaceGroup(root.id, doc);
       }
     }
     this.selection = this.selection.filter((id) => scene.getGroup(id) !== undefined);
@@ -566,33 +567,45 @@ export class Board {
   // ---- Connectors ----
 
   /** Draws a connector, from where its ends are now, into its group, and keeps it following what it holds. */
-  drawConnector(id: string, c: Connector): void {
-    if (c.kind === "ring") {
-      const box = c.from.key ? this.boxOf(c.from.key) : null;
-      const b = box ?? { x: c.from.x - 75, y: c.from.y - 75, width: 150, height: 150 };
-      const kept: Connector = {
-        ...c,
-        from: { ...c.from, x: b.x + b.width / 2, y: b.y + b.height / 2 },
+  drawConnector(id: string, connector: Connector): void {
+    if (connector.kind === "ring") {
+      const box = connector.from.key ? this.boxOf(connector.from.key) : null;
+      const bounds = box ?? {
+        x: connector.from.x - 75,
+        y: connector.from.y - 75,
+        width: 150,
+        height: 150,
       };
-      this.drawGroup(id, (ctx) => drawRing(ctx, b, c), { connector: toMeta(kept) });
-      this.connectors.set(id, JSON.stringify(b));
+      const kept: Connector = {
+        ...connector,
+        from: {
+          ...connector.from,
+          x: bounds.x + bounds.width / 2,
+          y: bounds.y + bounds.height / 2,
+        },
+      };
+      this.drawGroup(id, (ctx) => drawRing(ctx, bounds, connector), { connector: toMeta(kept) });
+      this.connectors.set(id, JSON.stringify(bounds));
       return;
     }
-    const { from, to, across } = route(c, (key) => this.boxOf(key));
+    const ends = route(connector, (key) => this.boxOf(key));
+    const { from, to } = ends;
     const kept: Connector = {
-      ...c,
-      from: { ...c.from, x: from.x, y: from.y },
-      to: { ...(c.to ?? c.from), x: to.x, y: to.y },
+      ...connector,
+      from: { ...connector.from, x: from.x, y: from.y },
+      to: { ...(connector.to ?? connector.from), x: to.x, y: to.y },
     };
-    this.drawGroup(id, (ctx) => drawArrow(ctx, from, to, c, across), { connector: toMeta(kept) });
+    this.drawGroup(id, (ctx) => drawArrow(ctx, ends, connector), {
+      connector: toMeta(kept),
+    });
     this.connectors.set(id, JSON.stringify([from, to]));
   }
 
   /** Starts following the connectors already in the scene, as after it was loaded. */
   adoptConnectors(): void {
-    for (const g of this.scene.document.groups ?? []) {
-      if (g.parent === undefined && fromMeta(g.meta)) {
-        this.connectors.set(g.id, "");
+    for (const group of this.scene.document.groups ?? []) {
+      if (group.parent === undefined && fromMeta(group.meta)) {
+        this.connectors.set(group.id, "");
       }
     }
     this.reconnect();
@@ -608,8 +621,10 @@ export class Board {
     to: { key: string | null; point: Point },
   ): void {
     const id = `drawn-arrow-${Date.now().toString(36)}-${this.connectorCount++}`;
-    const end = (e: typeof from) =>
-      e.key ? { key: e.key, x: e.point.x, y: e.point.y } : { x: e.point.x, y: e.point.y };
+    const end = (event: typeof from) =>
+      event.key
+        ? { key: event.key, x: event.point.x, y: event.point.y }
+        : { x: event.point.x, y: event.point.y };
     this.drawConnector(id, {
       kind: "arrow",
       from: end(from),
@@ -645,34 +660,38 @@ export class Board {
   /** Draws again every connector whose ends moved; forgets the ones deleted. */
   reconnect(): void {
     for (const [id, last] of this.connectors) {
-      const c = fromMeta(this.scene.getGroup(id)?.meta);
-      if (!c) {
+      const connector = fromMeta(this.scene.getGroup(id)?.meta);
+      if (!connector) {
         this.connectors.delete(id);
         continue;
       }
-      if (c.kind === "ring") {
-        const box = c.from.key ? this.boxOf(c.from.key) : null;
+      if (connector.kind === "ring") {
+        const box = connector.from.key ? this.boxOf(connector.from.key) : null;
         if (box && JSON.stringify(box) !== last) {
-          this.drawConnector(id, c);
+          this.drawConnector(id, connector);
         }
         continue;
       }
-      const { from, to } = route(c, (key) => this.boxOf(key));
+      const { from, to } = route(connector, (key) => this.boxOf(key));
       if (JSON.stringify([from, to]) !== last) {
-        this.drawConnector(id, c);
+        this.drawConnector(id, connector);
       }
     }
   }
 
   /** A connector dragged as a whole: its loose ends go with it, and the held ones stay on what they hold. */
   private movedConnector(id: string, dx: number, dy: number): void {
-    const c = fromMeta(this.scene.getGroup(id)?.meta);
-    if (!c) {
+    const connector = fromMeta(this.scene.getGroup(id)?.meta);
+    if (!connector) {
       return;
     }
-    const shift = (e: Connector["from"]): Connector["from"] =>
-      e.key ? e : { x: e.x + dx, y: e.y + dy };
-    this.drawConnector(id, { ...c, from: shift(c.from), ...(c.to ? { to: shift(c.to) } : {}) });
+    const shift = (end: Connector["from"]): Connector["from"] =>
+      end.key ? end : { x: end.x + dx, y: end.y + dy };
+    this.drawConnector(id, {
+      ...connector,
+      from: shift(connector.from),
+      ...(connector.to ? { to: shift(connector.to) } : {}),
+    });
   }
 
   // ---- The view ----
@@ -713,30 +732,33 @@ export class Board {
     const run = ++this.flight;
     const { width, height } = this.options.stage.getBoundingClientRect();
     // The world points at the center of the screen, and the zooms, at both ends.
-    const center = (m: Matrix2D) => ({ x: (width / 2 - m.e) / m.a, y: (height / 2 - m.f) / m.d });
-    const c0 = center(from);
-    const c1 = center(to);
-    const k0 = Math.log(from.a);
-    const k1 = Math.log(to.a);
+    const center = (matrix: Matrix2D) => ({
+      x: (width / 2 - matrix.e) / matrix.a,
+      y: (height / 2 - matrix.f) / matrix.d,
+    });
+    const pointC0 = center(from);
+    const pointC1 = center(to);
+    const valueK0 = Math.log(from.a);
+    const valueK1 = Math.log(to.a);
     // Far apart, the view backs out so both ends are in sight midway.
-    const span = Math.hypot(c1.x - c0.x, c1.y - c0.y);
+    const span = Math.hypot(pointC1.x - pointC0.x, pointC1.y - pointC0.y);
     const out = Math.min(
-      k0,
-      k1,
+      valueK0,
+      valueK1,
       Math.log(Math.max(0.05, Math.min(width, height) / Math.max(1, span * 1.4))),
     );
     const start = performance.now();
-    const ms = 450 + Math.min(450, span / 8);
+    const valueMs = 450 + Math.min(450, span / 8);
     const step = (now: number): void => {
       if (run !== this.flight) {
         return;
       }
-      const t = Math.min(1, (now - start) / ms);
-      const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-      const bump = Math.min(k0, k1) - out;
-      const k = Math.exp(k0 + (k1 - k0) * e - bump * Math.sin(Math.PI * e));
-      const x = c0.x + (c1.x - c0.x) * e;
-      const y = c0.y + (c1.y - c0.y) * e;
+      const t = Math.min(1, (now - start) / valueMs);
+      const value = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+      const bump = Math.min(valueK0, valueK1) - out;
+      const k = Math.exp(valueK0 + (valueK1 - valueK0) * value - bump * Math.sin(Math.PI * value));
+      const x = pointC0.x + (pointC1.x - pointC0.x) * value;
+      const y = pointC0.y + (pointC1.y - pointC0.y) * value;
       this.setView({ a: k, b: 0, c: 0, d: k, e: width / 2 - k * x, f: height / 2 - k * y });
       if (t < 1) {
         requestAnimationFrame(step);
@@ -746,16 +768,16 @@ export class Board {
   }
 
   /** Flies to a world rect, fitting it on the screen at most at full size. */
-  reveal(b: Rect): void {
+  reveal(box: Rect): void {
     const { width, height } = this.options.stage.getBoundingClientRect();
-    const k = Math.min(1, (width - 120) / b.width, (height - 120) / b.height);
+    const k = Math.min(1, (width - 120) / box.width, (height - 120) / box.height);
     this.flyTo({
       a: k,
       b: 0,
       c: 0,
       d: k,
-      e: width / 2 - k * (b.x + b.width / 2),
-      f: height / 2 - k * (b.y + b.height / 2),
+      e: width / 2 - k * (box.x + box.width / 2),
+      f: height / 2 - k * (box.y + box.height / 2),
     });
   }
 
@@ -778,14 +800,17 @@ export class Board {
     const part = this.part ?? { x: 0, y: 0, width, height, scale: window.devicePixelRatio || 1 };
     const dpr = part.scale;
     // Outlines and marks are as thin on the host's screen as on this one: canvas pixels per pixel of whoever is looking.
-    const ui = part.ui ?? dpr;
-    for (const c of [canvas, this.cards?.canvas, overlay]) {
-      if (!c) {
+    const viewUi = part.ui ?? dpr;
+    for (const canvasC of [canvas, this.cards?.canvas, overlay]) {
+      if (!canvasC) {
         continue;
       }
-      if (c.width !== Math.round(part.width * dpr) || c.height !== Math.round(part.height * dpr)) {
-        c.width = Math.round(part.width * dpr);
-        c.height = Math.round(part.height * dpr);
+      if (
+        canvasC.width !== Math.round(part.width * dpr) ||
+        canvasC.height !== Math.round(part.height * dpr)
+      ) {
+        canvasC.width = Math.round(part.width * dpr);
+        canvasC.height = Math.round(part.height * dpr);
       }
     }
     this.drawnPart = part;
@@ -815,34 +840,34 @@ export class Board {
     if (stats.mode !== "idle") {
       this.emit("drawn", stats, performance.now() - start);
     }
-    this.drawOverlay(device, ui, dpr, part);
+    this.drawOverlay(device, viewUi, dpr, part);
   }
 
-  private drawOverlay(device: Matrix2D, ui: number, dpr: number, part: DrawPart): void {
+  private drawOverlay(device: Matrix2D, view: number, dpr: number, part: DrawPart): void {
     const ctx = this.octx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.options.overlay.width, this.options.overlay.height);
     // Outlines, drawn in device pixels so they stay thin at any zoom.
     const outline = (id: string, color: string, dash: number[]): void => {
-      const b = this.scene.bounds(id);
-      if (!b) {
+      const box = this.scene.bounds(id);
+      if (!box) {
         return;
       }
-      const p = applyToPoint(device, b.x, b.y);
-      const q = applyToPoint(device, b.x + b.width, b.y + b.height);
+      const pointP = applyToPoint(device, box.x, box.y);
+      const pointQ = applyToPoint(device, box.x + box.width, box.y + box.height);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
       ctx.filter = "none";
       ctx.shadowColor = "transparent";
       ctx.strokeStyle = color;
-      ctx.lineWidth = 1.5 * ui;
-      ctx.setLineDash(dash.map((d) => d * ui));
+      ctx.lineWidth = 1.5 * view;
+      ctx.setLineDash(dash.map((value) => value * view));
       ctx.strokeRect(
-        Math.round(p.x) + 0.5,
-        Math.round(p.y) + 0.5,
-        Math.round(q.x - p.x),
-        Math.round(q.y - p.y),
+        Math.round(pointP.x) + 0.5,
+        Math.round(pointP.y) + 0.5,
+        Math.round(pointQ.x - pointP.x),
+        Math.round(pointQ.y - pointP.y),
       );
     };
     const theme = this.options.theme?.colors();
@@ -858,41 +883,41 @@ export class Board {
     ctx.setLineDash([]);
     if (this.lasso && this.lasso.length > 1) {
       ctx.beginPath();
-      for (const p of this.lasso) {
-        const q = applyToPoint(device, p.x, p.y);
-        ctx.lineTo(q.x, q.y);
+      for (const pointP of this.lasso) {
+        const pointQQ = applyToPoint(device, pointP.x, pointP.y);
+        ctx.lineTo(pointQQ.x, pointQQ.y);
       }
       ctx.closePath();
       ctx.globalAlpha = 0.12;
       ctx.fillStyle = accent;
       ctx.fill();
       ctx.globalAlpha = 1;
-      ctx.lineWidth = ui;
+      ctx.lineWidth = view;
       ctx.stroke();
     }
-    this.hooks.overlay?.(ctx, device, ui);
-    this.tools.preview(ctx, device, ui);
+    this.hooks.overlay?.(ctx, device, view);
+    this.tools.preview(ctx, device, view);
     if (this.snapMark) {
-      const q = applyToPoint(device, this.snapMark.x, this.snapMark.y);
-      const r = 6 * ui;
+      const pointQ = applyToPoint(device, this.snapMark.x, this.snapMark.y);
+      const value = 6 * view;
       ctx.strokeStyle = "#e11d48";
-      ctx.lineWidth = 1.5 * ui;
+      ctx.lineWidth = 1.5 * view;
       ctx.beginPath();
-      ctx.moveTo(q.x - r, q.y - r);
-      ctx.lineTo(q.x + r, q.y + r);
-      ctx.moveTo(q.x + r, q.y - r);
-      ctx.lineTo(q.x - r, q.y + r);
+      ctx.moveTo(pointQ.x - value, pointQ.y - value);
+      ctx.lineTo(pointQ.x + value, pointQ.y + value);
+      ctx.moveTo(pointQ.x + value, pointQ.y - value);
+      ctx.lineTo(pointQ.x - value, pointQ.y + value);
       ctx.stroke();
-      ctx.font = `${11 * ui}px system-ui, sans-serif`;
+      ctx.font = `${11 * view}px system-ui, sans-serif`;
       ctx.fillStyle = "#e11d48";
-      ctx.fillText(this.snapMark.kind, q.x + r + 2 * ui, q.y - r);
+      ctx.fillText(this.snapMark.kind, pointQ.x + value + 2 * view, pointQ.y - value);
     }
     const tip = this.tip;
     if (tip) {
       ctx.setTransform(dpr, 0, 0, dpr, -part.x * dpr, -part.y * dpr);
       ctx.font = "12px system-ui, sans-serif";
       const lines = tip.text.split("\n");
-      const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 16;
+      const w = Math.max(...lines.map((text) => ctx.measureText(text).width)) + 16;
       const h = lines.length * 16 + 8;
       ctx.fillStyle = "#111827";
       ctx.beginPath();
@@ -900,7 +925,7 @@ export class Board {
       ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.textBaseline = "top";
-      lines.forEach((l, i) => ctx.fillText(l, tip.x + 8, tip.y + 5 + i * 16));
+      lines.forEach((text, i) => ctx.fillText(text, tip.x + 8, tip.y + 5 + i * 16));
     }
   }
 
@@ -924,14 +949,14 @@ export class Board {
   }
 
   /** What a click or drag acts on: the outermost group around the op, or the op itself with Alt held. */
-  private objectOf(e: RouterEvent): string | null {
-    if (e.target === null) {
+  private objectOf(event: RouterEvent): string | null {
+    if (event.target === null) {
       return null;
     }
-    if ("altKey" in e.input && e.input.altKey) {
-      return e.target;
+    if ("altKey" in event.input && event.input.altKey) {
+      return event.target;
     }
-    return e.path[e.path.length - 1] ?? e.target;
+    return event.path[event.path.length - 1] ?? event.target;
   }
 
   private showTooltip(screen: Point): void {
@@ -955,11 +980,11 @@ export class Board {
     }
     let target = total;
     this.snapMark = null;
-    const s = this.snapSettings();
-    if (snap && s.on && s.kinds.length > 0) {
-      const radius = s.radius / this.viewport.zoom;
+    const snapSettings = this.snapSettings();
+    if (snap && snapSettings.on && snapSettings.kinds.length > 0) {
+      const radius = snapSettings.radius / this.viewport.zoom;
       const exclude = [...drag.ids, ...(this.hooks.following?.(drag.ids) ?? [])];
-      const filter = s.text ? undefined : (op: { kind: string }) => op.kind !== "text";
+      const filter = snapSettings.text ? undefined : (op: { kind: string }) => op.kind !== "text";
       let best: {
         dx: number;
         dy: number;
@@ -968,18 +993,18 @@ export class Board {
         y: number;
         kind: string;
       } | null = null;
-      for (const a of drag.anchors) {
-        const p = { x: a.x + total.x, y: a.y + total.y };
-        const found = this.scene.snap(p, {
+      for (const pointA of drag.anchors) {
+        const pointP = { x: pointA.x + total.x, y: pointA.y + total.y };
+        const found = this.scene.snap(pointP, {
           radius,
-          kinds: [...s.kinds],
+          kinds: [...snapSettings.kinds],
           exclude,
           ...(filter ? { filter } : {}),
         });
         if (found && (!best || found.distance < best.distance)) {
           best = {
-            dx: found.point.x - p.x,
-            dy: found.point.y - p.y,
+            dx: found.point.x - pointP.x,
+            dy: found.point.y - pointP.y,
             distance: found.distance,
             x: found.point.x,
             y: found.point.y,
@@ -1013,16 +1038,17 @@ export class Board {
     this.viewKey = "";
     this.components.bind(scene, this.router);
     const router = this.router;
-    const shift = (e: RouterEvent): boolean => "shiftKey" in e.input && e.input.shiftKey === true;
-    const snapping = (e: RouterEvent): boolean =>
-      !("ctrlKey" in e.input && (e.input.ctrlKey || e.input.metaKey));
+    const shift = (event: RouterEvent): boolean =>
+      "shiftKey" in event.input && event.input.shiftKey === true;
+    const snapping = (event: RouterEvent): boolean =>
+      !("ctrlKey" in event.input && (event.input.ctrlKey || event.input.metaKey));
     router.on("*", "wheel", () => {
       this.wheelFree = true;
     });
-    router.on("*", "enter", (e) => {
-      this.hoverPath = e.path;
-      this.hooks.enter?.(e);
-      this.hover = this.objectOf(e);
+    router.on("*", "enter", (event) => {
+      this.hoverPath = event.path;
+      this.hooks.enter?.(event);
+      this.hover = this.objectOf(event);
       this.render();
     });
     router.on("*", "leave", () => {
@@ -1031,33 +1057,33 @@ export class Board {
       this.hoverPath = [];
       this.render();
     });
-    router.on("*", "click", (e) => {
-      const id = this.objectOf(e);
+    router.on("*", "click", (event) => {
+      const id = this.objectOf(event);
       const sel = this.selection;
-      if (shift(e)) {
+      if (shift(event)) {
         this.select(
-          id === null ? sel : sel.includes(id) ? sel.filter((s) => s !== id) : [...sel, id],
+          id === null ? sel : sel.includes(id) ? sel.filter((text) => text !== id) : [...sel, id],
         );
       } else {
         this.select(id === null ? [] : [id]);
       }
       this.emit(
         "log",
-        `click ${e.target ?? "empty space"}${e.path.length > 1 ? ` in ${e.path.slice(1).join(" < ")}` : ""}`,
+        `click ${event.target ?? "empty space"}${event.path.length > 1 ? ` in ${event.path.slice(1).join(" < ")}` : ""}`,
       );
     });
-    router.on("*", "dragstart", (e) => {
-      const grab = this.hooks.grab?.(e) ?? null;
+    router.on("*", "dragstart", (event) => {
+      const grab = this.hooks.grab?.(event) ?? null;
       if (grab) {
         this.grabbed = grab;
         return;
       }
-      const id = this.objectOf(e);
+      const id = this.objectOf(event);
       if (id === null) {
-        if (shift(e)) {
-          this.lasso = [router.toWorld(e.screen)];
+        if (shift(event)) {
+          this.lasso = [router.toWorld(event.screen)];
         } else {
-          this.panFrom = e.screen;
+          this.panFrom = event.screen;
         }
         return;
       }
@@ -1072,30 +1098,33 @@ export class Board {
         .flatMap((i) =>
           scene
             .anchors(i)
-            .filter((a) => a.kind === "bounds" || (a.kind === "vertex" && ids.length === 1)),
+            .filter(
+              (anchor) =>
+                anchor.kind === "bounds" || (anchor.kind === "vertex" && ids.length === 1),
+            ),
         )
         .slice(0, 120)
-        .map((a) => a.point);
+        .map((anchor) => anchor.point);
       this.dragging = { ids, anchors, moved: { x: 0, y: 0 } };
       // What is below and above the dragged things is cached, so each frame draws two bitmaps and them.
       this.renderer.lift(ids);
       this.emit("log", `drag ${ids.join(", ")}`);
     });
-    router.on("*", "drag", (e) => {
+    router.on("*", "drag", (event) => {
       if (this.grabbed) {
-        this.grabbed.drag(e.point);
+        this.grabbed.drag(event.point);
         return;
       }
       if (this.dragging) {
-        this.dragTo(e.total!, snapping(e));
+        this.dragTo(event.total!, snapping(event));
         this.emit("selected", this.selection);
       } else if (this.lasso) {
-        this.lasso.push(router.toWorld(e.screen));
+        this.lasso.push(router.toWorld(event.screen));
       } else if (this.panFrom) {
         // Pan by the pointer's movement in screen pixels; world deltas shift as the view moves.
-        const d = { x: e.screen.x - this.panFrom.x, y: e.screen.y - this.panFrom.y };
-        this.panFrom = e.screen;
-        this.viewport.panBy(d.x, d.y);
+        const point = { x: event.screen.x - this.panFrom.x, y: event.screen.y - this.panFrom.y };
+        this.panFrom = event.screen;
+        this.viewport.panBy(point.x, point.y);
         return;
       }
       this.render();
@@ -1128,8 +1157,8 @@ export class Board {
       this.panFrom = null;
       this.render();
     });
-    router.on("*", "keydown", (e) => {
-      const key = (e.input as { key: string }).key;
+    router.on("*", "keydown", (event) => {
+      const key = (event.input as { key: string }).key;
       if ((key === "Delete" || key === "Backspace") && this.selection.length > 0) {
         this.emit("log", `remove ${this.selection.join(", ")}`);
         this.remove(this.selection);
@@ -1145,85 +1174,85 @@ export class Board {
   private listen(): void {
     const { canvas, stage } = this.options;
     const cards = this.cards;
-    const point = (e: MouseEvent): Point => {
-      const r = canvas.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    const point = (event: MouseEvent): Point => {
+      const box = canvas.getBoundingClientRect();
+      return { x: event.clientX - box.left, y: event.clientY - box.top };
     };
-    const pointer = (e: PointerEvent) => ({
-      ...point(e),
-      button: e.button,
-      altKey: e.altKey,
-      shiftKey: e.shiftKey,
-      ctrlKey: e.ctrlKey,
-      metaKey: e.metaKey,
+    const pointer = (event: PointerEvent) => ({
+      ...point(event),
+      button: event.button,
+      altKey: event.altKey,
+      shiftKey: event.shiftKey,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
     });
-    this.listenTo(canvas, "pointerdown", (e) => {
+    this.listenTo(canvas, "pointerdown", (event) => {
       // A pointer a host page forwards, as a page showing the board on a 3D panel does, can't be captured here.
       try {
-        canvas.setPointerCapture(e.pointerId);
+        canvas.setPointerCapture(event.pointerId);
       } catch {}
       // Keeps focus where it is, so the text tool's hidden textarea keeps the keyboard.
-      e.preventDefault();
+      event.preventDefault();
       this.text.release();
       // The arrow tool starts on cards too, to hold on to what is there.
-      if (cards?.hits(point(e)) && this.tools.current !== "arrow") {
+      if (cards?.hits(point(event)) && this.tools.current !== "arrow") {
         this.cardPress = true;
         this.keysToCards = true;
-        cards.down(point(e), e);
+        cards.down(point(event), event);
         return;
       }
       this.keysToCards = false;
       this.boardPress = true;
-      this.fingers.down(e.pointerId, point(e));
+      this.fingers.down(event.pointerId, point(event));
       if (this.fingers.multiTouch) {
         return;
       }
       // A drawing tool takes the press; the select tool hands it to the router.
-      if (this.tools.down(point(e), e.shiftKey)) {
+      if (this.tools.down(point(event), event.shiftKey)) {
         return;
       }
-      this.router.pointerDown(pointer(e));
+      this.router.pointerDown(pointer(event));
     });
-    this.listenTo(canvas, "pointermove", (e) => {
+    this.listenTo(canvas, "pointermove", (event) => {
       if (this.cardPress) {
-        cards!.move(point(e), e);
+        cards!.move(point(event), event);
         return;
       }
-      if (cards && !this.boardPress && cards.hits(point(e))) {
+      if (cards && !this.boardPress && cards.hits(point(event))) {
         if (!this.overCards) {
-          this.router.pointerLeave(pointer(e));
+          this.router.pointerLeave(pointer(event));
           this.tip = null;
           this.render();
         }
         this.overCards = true;
-        cards.move(point(e), e);
+        cards.move(point(event), event);
         canvas.style.cursor = cards.components.cursor ?? "default";
         return;
       }
       if (this.overCards) {
-        cards!.router.pointerLeave(pointer(e));
+        cards!.router.pointerLeave(pointer(event));
         this.overCards = false;
         canvas.style.cursor = this.cursor();
       }
-      this.fingers.move(e.pointerId, point(e));
+      this.fingers.move(event.pointerId, point(event));
       if (this.fingers.multiTouch) {
         return;
       }
       if (this.tools.drawing) {
-        this.tools.move(point(e), e.shiftKey);
+        this.tools.move(point(event), event.shiftKey);
       } else {
-        this.router.pointerMove(pointer(e));
+        this.router.pointerMove(pointer(event));
       }
-      this.showTooltip(point(e));
+      this.showTooltip(point(event));
     });
-    this.listenTo(canvas, "pointerup", (e) => {
+    this.listenTo(canvas, "pointerup", (event) => {
       if (this.cardPress) {
         this.cardPress = false;
-        cards!.up(point(e), e);
+        cards!.up(point(event), event);
         return;
       }
       const pinched = this.fingers.multiTouch;
-      this.fingers.up(e.pointerId, point(e));
+      this.fingers.up(event.pointerId, point(event));
       this.boardPress = this.fingers.active > 0;
       if (pinched) {
         return;
@@ -1231,49 +1260,53 @@ export class Board {
       if (this.tools.drawing) {
         this.tools.up();
       } else {
-        this.router.pointerUp(pointer(e));
+        this.router.pointerUp(pointer(event));
       }
     });
-    this.listenTo(canvas, "pointercancel", (e) => {
-      this.fingers.cancel(e.pointerId);
+    this.listenTo(canvas, "pointercancel", (event) => {
+      this.fingers.cancel(event.pointerId);
       this.cardPress = false;
       this.boardPress = false;
       cards?.cancel();
       this.router.pointerCancel();
     });
-    this.listenTo(canvas, "pointerleave", (e) => {
+    this.listenTo(canvas, "pointerleave", (event) => {
       this.overCards = false;
-      cards?.router.pointerLeave(pointer(e));
-      this.router.pointerLeave(pointer(e));
+      cards?.router.pointerLeave(pointer(event));
+      this.router.pointerLeave(pointer(event));
       this.tip = null;
       this.render();
     });
     this.listenTo(
       canvas,
       "wheel",
-      (e) => {
-        e.preventDefault();
-        const p = point(e);
+      (event) => {
+        event.preventDefault();
+        const position = point(event);
         // A card, or anything on the board that scrolls, keeps the wheel; elsewhere the board pans or zooms.
-        const { x: deltaX, y: deltaY } = wheelPixels(e, canvas.clientHeight);
+        const { x: deltaX, y: deltaY } = wheelPixels(event, canvas.clientHeight);
         const input = {
-          ...p,
+          ...position,
           deltaX,
           deltaY,
-          timeStamp: e.timeStamp,
-          altKey: e.altKey,
-          shiftKey: e.shiftKey,
-          ctrlKey: e.ctrlKey,
-          metaKey: e.metaKey,
+          timeStamp: event.timeStamp,
+          altKey: event.altKey,
+          shiftKey: event.shiftKey,
+          ctrlKey: event.ctrlKey,
+          metaKey: event.metaKey,
         };
         if (this.wheel(input)) {
           return;
         }
         if (
-          this.wheelGesture.push({ deltaX, deltaY, timeStamp: e.timeStamp, ctrlKey: e.ctrlKey }) ===
-          "zoom"
+          this.wheelGesture.push({
+            deltaX,
+            deltaY,
+            timeStamp: event.timeStamp,
+            ctrlKey: event.ctrlKey,
+          }) === "zoom"
         ) {
-          this.viewport.zoomAt(wheelZoom(deltaY), p);
+          this.viewport.zoomAt(wheelZoom(deltaY), position);
         } else {
           this.viewport.panBy(-deltaX, -deltaY);
         }
@@ -1281,31 +1314,31 @@ export class Board {
       { passive: false },
     );
     const toolKeys = this.options.toolKeys ?? TOOL_KEYS;
-    this.listenTo(this.options.keys ?? window, "keydown", (e) => {
+    this.listenTo(this.options.keys ?? window, "keydown", (event) => {
       // Typing in a text field goes through its hidden textarea, which keeps its keys.
       if (this.text.active) {
         return;
       }
       const keys: Modifiers & { key: string } = {
-        key: e.key,
-        altKey: e.altKey,
-        shiftKey: e.shiftKey,
-        ctrlKey: e.ctrlKey,
-        metaKey: e.metaKey,
+        key: event.key,
+        altKey: event.altKey,
+        shiftKey: event.shiftKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
       };
       if (this.keysToCards && cards) {
-        if (e.key === " " || e.key.startsWith("Arrow")) {
-          e.preventDefault();
+        if (event.key === " " || event.key.startsWith("Arrow")) {
+          event.preventDefault();
         }
         cards.router.keyDown(keys);
         return;
       }
-      const tool = toolKeys[e.key.toLowerCase()];
-      if (tool && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const tool = toolKeys[event.key.toLowerCase()];
+      if (tool && !event.ctrlKey && !event.metaKey && !event.altKey) {
         this.useTool(tool);
         return;
       }
-      if (e.key === "Escape" && this.tools.current !== "select") {
+      if (event.key === "Escape" && this.tools.current !== "select") {
         this.useTool("select");
         return;
       }
@@ -1343,9 +1376,9 @@ export class Board {
     listener: (e: HTMLElementEventMap[K]) => void,
     options?: AddEventListenerOptions,
   ): void {
-    const l = listener as EventListener;
-    target.addEventListener(type, l, options);
-    this.undo.push(() => target.removeEventListener(type, l, options));
+    const handler = listener as EventListener;
+    target.addEventListener(type, handler, options);
+    this.undo.push(() => target.removeEventListener(type, handler, options));
   }
 
   /**
@@ -1359,8 +1392,8 @@ export class Board {
     this.disposed = true;
     this.tools.cancel();
     this.text.release();
-    for (const u of this.undo.splice(0)) {
-      u();
+    for (const listener of this.undo.splice(0)) {
+      listener();
     }
     if (this.frame) {
       cancelAnimationFrame(this.frame);
@@ -1385,18 +1418,23 @@ export class Board {
 
 const union = (boxes: readonly (Rect | null)[]): Rect | null => {
   let box: { minX: number; minY: number; maxX: number; maxY: number } | null = null;
-  for (const b of boxes) {
-    if (!b) {
+  for (const bounds of boxes) {
+    if (!bounds) {
       continue;
     }
     box = box
       ? {
-          minX: Math.min(box.minX, b.x),
-          minY: Math.min(box.minY, b.y),
-          maxX: Math.max(box.maxX, b.x + b.width),
-          maxY: Math.max(box.maxY, b.y + b.height),
+          minX: Math.min(box.minX, bounds.x),
+          minY: Math.min(box.minY, bounds.y),
+          maxX: Math.max(box.maxX, bounds.x + bounds.width),
+          maxY: Math.max(box.maxY, bounds.y + bounds.height),
         }
-      : { minX: b.x, minY: b.y, maxX: b.x + b.width, maxY: b.y + b.height };
+      : {
+          minX: bounds.x,
+          minY: bounds.y,
+          maxX: bounds.x + bounds.width,
+          maxY: bounds.y + bounds.height,
+        };
   }
   return (
     box && { x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY }

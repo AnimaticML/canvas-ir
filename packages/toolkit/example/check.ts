@@ -36,7 +36,7 @@ const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
 
 const errors: string[] = [];
 
-page.on("pageerror", (e) => errors.push(String(e)));
+page.on("pageerror", (error) => errors.push(String(error)));
 
 await page.goto(`http://localhost:${server.port}/`);
 
@@ -54,7 +54,7 @@ const state = (): Promise<State> =>
     return { cards: e.doc.cards, history: e.history.length, view: e.viewport.view };
   });
 
-const card = async (id: string) => (await state()).cards.find((c) => c.id === id)!;
+const card = async (id: string) => (await state()).cards.find((card) => card.id === id)!;
 
 const failures: string[] = [];
 
@@ -67,38 +67,38 @@ const expect = (ok: boolean, what: string) => {
 
 // The board's canvas starts 40px down; the view starts at (40, 40), zoom 1.
 const screen = async (x: number, y: number) => {
-  const v = (await state()).view;
-  return { x: x * v.zoom + v.x, y: y * v.zoom + v.y + 40 };
+  const view = (await state()).view;
+  return { x: x * view.zoom + view.x, y: y * view.zoom + view.y + 40 };
 };
 
 // A title bar dragged by (100, 50) moves its card by that, committed once.
-let p = await screen(300 + 60, 30 + 14);
+let pointP = await screen(300 + 60, 30 + 14);
 
-await page.mouse.move(p.x, p.y);
+await page.mouse.move(pointP.x, pointP.y);
 
 await page.mouse.down();
 
 for (let i = 1; i <= 5; i++) {
-  await page.mouse.move(p.x + 20 * i, p.y + 10 * i);
+  await page.mouse.move(pointP.x + 20 * i, pointP.y + 10 * i);
 }
 
 await page.mouse.up();
 
-let s = await card("sketch");
+let cardS = await card("sketch");
 
 expect(
-  s.x === 400 && s.y === 80 && (await state()).history === 1,
+  cardS.x === 400 && cardS.y === 80 && (await state()).history === 1,
   "dragging a title bar moves the card and commits once",
 );
 
 // A press on a button runs its action; a tiny wobble is still a tap.
-p = await screen(40 + 40, 60 + 110 - 22);
+pointP = await screen(40 + 40, 60 + 110 - 22);
 
-await page.mouse.move(p.x, p.y);
+await page.mouse.move(pointP.x, pointP.y);
 
 await page.mouse.down();
 
-await page.mouse.move(p.x + 3, p.y + 2);
+await page.mouse.move(pointP.x + 3, pointP.y + 2);
 
 await page.mouse.up();
 
@@ -183,8 +183,8 @@ expect(
 const touch = (type: string, id: number, x: number, y: number) =>
   page.evaluate(
     ([type, id, x, y]) => {
-      const c = document.getElementById("board")!;
-      c.dispatchEvent(
+      const element = document.getElementById("board")!;
+      element.dispatchEvent(
         new PointerEvent(type as string, {
           pointerId: id as number,
           pointerType: "touch",
@@ -198,7 +198,7 @@ const touch = (type: string, id: number, x: number, y: number) =>
     [type, id, x, y] as const,
   );
 
-const z0 = (await state()).view.zoom;
+const valueZ0 = (await state()).view.zoom;
 
 await touch("pointerdown", 1, 300, 300);
 
@@ -215,37 +215,37 @@ await touch("pointerup", 1, 200, 300);
 after = await state();
 
 expect(
-  Math.abs(after.view.zoom / z0 - 1.5) < 1e-6,
+  Math.abs(after.view.zoom / valueZ0 - 1.5) < 1e-6,
   "two fingers spreading by half again zoom by half again",
 );
 
 expect(
-  after.cards.find((c) => c.id === "idea")!.count === 1,
+  after.cards.find((card) => card.id === "idea")!.count === 1,
   "the finger left after a pinch neither taps nor drags",
 );
 
-const h0 = (await state()).history;
+const valueH0 = (await state()).history;
 
 const sketch0 = await card("sketch");
 
-p = await screen(sketch0.x + 60, sketch0.y + 14);
+pointP = await screen(sketch0.x + 60, sketch0.y + 14);
 
-await touch("pointerdown", 1, p.x, p.y);
+await touch("pointerdown", 1, pointP.x, pointP.y);
 
-await touch("pointermove", 1, p.x + 40, p.y);
+await touch("pointermove", 1, pointP.x + 40, pointP.y);
 
-await touch("pointermove", 1, p.x + 80, p.y);
+await touch("pointermove", 1, pointP.x + 80, pointP.y);
 
-await touch("pointerdown", 2, p.x + 200, p.y + 100);
+await touch("pointerdown", 2, pointP.x + 200, pointP.y + 100);
 
-await touch("pointerup", 2, p.x + 200, p.y + 100);
+await touch("pointerup", 2, pointP.x + 200, pointP.y + 100);
 
-await touch("pointerup", 1, p.x + 80, p.y);
+await touch("pointerup", 1, pointP.x + 80, pointP.y);
 
-s = await card("sketch");
+cardS = await card("sketch");
 
 expect(
-  s.x === sketch0.x && s.y === sketch0.y && (await state()).history === h0,
+  cardS.x === sketch0.x && cardS.y === sketch0.y && (await state()).history === valueH0,
   "a second finger cancels a card drag: it goes back and nothing is committed",
 );
 
@@ -256,10 +256,10 @@ await page.keyboard.press("Control+z");
 
 await page.keyboard.press("Control+z");
 
-s = await card("sketch");
+cardS = await card("sketch");
 
 expect(
-  s.x === 300 && s.y === 30 && (await state()).history === 0,
+  cardS.x === 300 && cardS.y === 30 && (await state()).history === 0,
   "undo steps back through the application's own history",
 );
 
@@ -285,8 +285,8 @@ const more = (): Promise<More> =>
   });
 
 const click = async (x: number, y: number) => {
-  const q = await screen(x, y);
-  await page.mouse.click(q.x, q.y);
+  const point = await screen(x, y);
+  await page.mouse.click(point.x, point.y);
 };
 
 // Back to where the view started, so the card is on screen.
@@ -294,52 +294,52 @@ await page.evaluate(() => (window as any).example.viewport.set({ zoom: 1, x: 40,
 
 await page.waitForTimeout(50);
 
-let m = await more();
+let snapshotM = await more();
 
-const h1 = (await state()).history;
+const valueH1 = (await state()).history;
 
 // "Add a card" is 12 px into the card's content, under its 38 px title.
-await click(m.controls.x + 110, m.controls.y + 38 + 27);
+await click(snapshotM.controls.x + 110, snapshotM.controls.y + 38 + 27);
 
-let m2 = await more();
+let snapshotM2 = await more();
 
 expect(
-  m2.cards === m.cards + 1 && (await state()).history === h1 + 1,
+  snapshotM2.cards === snapshotM.cards + 1 && (await state()).history === valueH1 + 1,
   "a button on the controls card adds a card through the page's commit",
 );
 
 // Dragging the bend slider across is one step to undo, and the connectors are drawn again bowed the other way.
-const track = { x0: m.controls.x + 12 + 72, x1: m.controls.x + 12 + 196 - 52 };
+const track = { x0: snapshotM.controls.x + 12 + 72, x1: snapshotM.controls.x + 12 + 196 - 52 };
 
-let q = await screen(track.x0 + 2, m.controls.y + 38 + 68);
+let pointQ = await screen(track.x0 + 2, snapshotM.controls.y + 38 + 68);
 
-await page.mouse.move(q.x, q.y);
+await page.mouse.move(pointQ.x, pointQ.y);
 
 await page.mouse.down();
 
-const end = await screen(track.x1 + 20, m.controls.y + 38 + 68);
+const end = await screen(track.x1 + 20, snapshotM.controls.y + 38 + 68);
 
 await page.mouse.move(end.x, end.y, { steps: 6 });
 
 await page.mouse.up();
 
-m2 = await more();
+snapshotM2 = await more();
 
 expect(
-  m2.bend === 0.5 && (await state()).history === h1 + 2,
+  snapshotM2.bend === 0.5 && (await state()).history === valueH1 + 2,
   "the bend slider sets the document's bend, as one step",
 );
 
 expect(
-  JSON.stringify(m2.link) !== JSON.stringify(m.link),
+  JSON.stringify(snapshotM2.link) !== JSON.stringify(snapshotM.link),
   "the connectors are drawn again for the new bend",
 );
 
 // The knob and the round button are the page's own drawing on the toolkit's behaviours: dragging the knob up turns it
 // by how far the drag went, wherever it began, and the slider follows; the round button straightens the connectors.
-const knobAt = await screen(m.controls.x + 40, m.controls.y + 38 + 122);
+const knobAt = await screen(snapshotM.controls.x + 40, snapshotM.controls.y + 38 + 122);
 
-const hk = (await state()).history;
+const valueHk = (await state()).history;
 
 const turn = async (dy: number, dx = 0) => {
   await page.mouse.move(knobAt.x + dx, knobAt.y);
@@ -362,15 +362,15 @@ expect(
   `the knob turns by how far it is dragged, from where it was (${down40}, then ${up20}), and the slider follows`,
 );
 
-await click(m.controls.x + 196 - 40 + 12, m.controls.y + 38 + 122);
+await click(snapshotM.controls.x + 196 - 40 + 12, snapshotM.controls.y + 38 + 122);
 
-m2 = await more();
+snapshotM2 = await more();
 
-expect(m2.bend === 0, "the round button straightens the connectors");
+expect(snapshotM2.bend === 0, "the round button straightens the connectors");
 
 const mirrored = await page.evaluate(() =>
-  Array.from(document.querySelectorAll("[role=slider], [role=button]"), (e) =>
-    e.getAttribute("aria-label"),
+  Array.from(document.querySelectorAll("[role=slider], [role=button]"), (element) =>
+    element.getAttribute("aria-label"),
   ),
 );
 
@@ -382,54 +382,56 @@ expect(
 // The page keeps a run of bend changes as one step, so undo straightens back to where the knob left it.
 await page.keyboard.press("Control+z");
 
-m2 = await more();
+snapshotM2 = await more();
 
 expect(
-  Math.abs(m2.bend - 0.3) < 1e-9 && (await state()).history === hk,
-  `undo puts back what the knob set (${m2.bend})`,
+  Math.abs(snapshotM2.bend - 0.3) < 1e-9 && (await state()).history === valueHk,
+  `undo puts back what the knob set (${snapshotM2.bend})`,
 );
 
 // The card's frame drags it over the board; the move is committed when the drag ends, and undo puts it back.
-q = await screen(m.controls.x + 60, m.controls.y + 18);
+pointQ = await screen(snapshotM.controls.x + 60, snapshotM.controls.y + 18);
 
-await page.mouse.move(q.x, q.y);
+await page.mouse.move(pointQ.x, pointQ.y);
 
 await page.mouse.down();
 
-await page.mouse.move(q.x + 60, q.y + 40, { steps: 5 });
+await page.mouse.move(pointQ.x + 60, pointQ.y + 40, { steps: 5 });
 
 await page.mouse.up();
 
-m2 = await more();
+snapshotM2 = await more();
 
 expect(
-  m2.controls.x > m.controls.x + 20 &&
-    m2.at.x === m2.controls.x &&
-    (await state()).history === h1 + 3,
+  snapshotM2.controls.x > snapshotM.controls.x + 20 &&
+    snapshotM2.at.x === snapshotM2.controls.x &&
+    (await state()).history === valueH1 + 3,
   "dragging the controls card commits its new place once",
 );
 
 await page.keyboard.press("Control+z");
 
-m2 = await more();
+snapshotM2 = await more();
 
 expect(
-  m2.controls.x === m.controls.x && m2.at.x === m.controls.x && m2.at.y === m.controls.y,
+  snapshotM2.controls.x === snapshotM.controls.x &&
+    snapshotM2.at.x === snapshotM.controls.x &&
+    snapshotM2.at.y === snapshotM.controls.y,
   "undo puts the controls card back",
 );
 
 // A connector holds on to the cards it joins: when a card moves, the arrow is drawn edge to edge again.
 const linkBefore = (await more()).link!;
 
-const sk = await card("sketch");
+const cardSk = await card("sketch");
 
-q = await screen(sk.x + 60, sk.y + 14);
+pointQ = await screen(cardSk.x + 60, cardSk.y + 14);
 
-await page.mouse.move(q.x, q.y);
+await page.mouse.move(pointQ.x, pointQ.y);
 
 await page.mouse.down();
 
-await page.mouse.move(q.x, q.y + 120, { steps: 5 });
+await page.mouse.move(pointQ.x, pointQ.y + 120, { steps: 5 });
 
 await page.mouse.up();
 
@@ -462,18 +464,18 @@ const pin = await page.evaluate(() => {
   const op = s.document.ops.find(
     (o: any) => o.kind === "image" && s.groupChain(o.id).includes("pin"),
   );
-  const c = document.getElementById("board") as HTMLCanvasElement;
-  const r = c.getBoundingClientRect();
+  const canvas = document.getElementById("board") as HTMLCanvasElement;
+  const box = canvas.getBoundingClientRect();
   // A point on the pin's red head, on the board's canvas in device pixels.
-  const dpr = c.width / r.width;
-  const px = c
+  const dpr = canvas.width / box.width;
+  const pixelX = canvas
     .getContext("2d")!
     .getImageData(Math.round((700 + 152) * dpr), Math.round((20 + 240) * dpr), 1, 1).data;
   return {
     src: op?.image.src ?? null,
     outline: (op?.image.outline?.length ?? 0) > 0,
     committed: e.changes.includes("drawn"),
-    px: [...px],
+    px: [...pixelX],
   };
 });
 
@@ -507,13 +509,17 @@ const box = (id: string) =>
 // The view is (700, 20) at zoom 1, under a 40 px header.
 const at = (x: number, y: number) => ({ x: x + 700, y: y + 60 });
 
-const drag = async (from: { x: number; y: number }, by: { x: number; y: number }, ctrl = false) => {
+const drag = async (
+  from: { x: number; y: number },
+  point: { x: number; y: number },
+  ctrl = false,
+) => {
   if (ctrl) {
     await page.keyboard.down("Control");
   }
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 6 });
+  await page.mouse.move(from.x + point.x, from.y + point.y, { steps: 6 });
   await page.mouse.up();
   if (ctrl) {
     await page.keyboard.up("Control");
@@ -530,12 +536,12 @@ await drag(at(150, 125), { x: 60, y: 120 }, true);
 
 let idea1 = await box("idea");
 
-let bs = await b();
+let snapshotBs = await b();
 
 expect(
   Math.abs(idea1.x - idea0.x - 60) < 0.01 &&
     Math.abs(idea1.y - idea0.y - 120) < 0.01 &&
-    bs.changes.join() === "drawn,moved",
+    snapshotBs.changes.join() === "drawn,moved",
   "board: a drag moves a shape and the page commits it once",
 );
 
@@ -564,18 +570,18 @@ const tb = await page.evaluate(() =>
 
 await page.mouse.click(tb.x + 700 + tb.width / 2, tb.y + 60 + tb.height / 2);
 
-bs = await b();
+snapshotBs = await b();
 
-expect(bs.tool === "rect", "board: a button on the toolkit's toolbar picks a tool");
+expect(snapshotBs.tool === "rect", "board: a button on the toolkit's toolbar picks a tool");
 
 await drag(at(150, 330), { x: 120, y: 70 });
 
-bs = await b();
+snapshotBs = await b();
 
-const rect = bs.groups.find((g) => g.startsWith("drawn-rect"));
+const rect = snapshotBs.groups.find((text) => text.startsWith("drawn-rect"));
 
 expect(
-  !!rect && bs.changes.at(-1) === "drawn",
+  !!rect && snapshotBs.changes.at(-1) === "drawn",
   "board: the rectangle tool draws, and the page commits it",
 );
 
@@ -597,12 +603,12 @@ await drag(at(r.x + r.width / 2, r.y + r.height / 2), {
   y: 240 + 45 - (r.y + r.height / 2),
 });
 
-bs = await b();
+snapshotBs = await b();
 
-const made = bs.groups.find((g) => g.startsWith("drawn-arrow"));
+const made = snapshotBs.groups.find((text) => text.startsWith("drawn-arrow"));
 
 expect(
-  !!made && bs.changes.at(-1) === "connected",
+  !!made && snapshotBs.changes.at(-1) === "connected",
   "board: the arrow tool joins two shapes, and the page commits it",
 );
 
@@ -620,18 +626,18 @@ expect(
 // Delete what is selected (the shape just dragged), and undo puts it back.
 await page.keyboard.press("Delete");
 
-bs = await b();
+snapshotBs = await b();
 
 expect(
-  !bs.groups.includes("shot") && bs.changes.at(-1) === "removed",
+  !snapshotBs.groups.includes("shot") && snapshotBs.changes.at(-1) === "removed",
   "board: Delete removes the selection, and the page commits it",
 );
 
 await page.keyboard.press("Control+z");
 
-bs = await b();
+snapshotBs = await b();
 
-expect(bs.groups.includes("shot"), "board: undo brings it back");
+expect(snapshotBs.groups.includes("shot"), "board: undo brings it back");
 
 // The clean arrow: dashed, in right angles, labelled, and it follows the shape it holds too.
 type CleanOp = { kind: string; dash: number[] | null; text: string | null };
@@ -647,8 +653,8 @@ const cleanOps = () =>
 const clean0 = await cleanOps();
 
 expect(
-  clean0.some((o) => o.kind === "stroke" && o.dash?.length === 2) &&
-    clean0.some((o) => o.text === "draft"),
+  clean0.some((op) => op.kind === "stroke" && op.dash?.length === 2) &&
+    clean0.some((op) => op.text === "draft"),
   "board: a clean arrow is drawn dashed, with its label",
 );
 
@@ -811,19 +817,23 @@ const rs = (): Promise<R> =>
     };
   });
 
-let rr = await rs();
+let snapshotRr = await rs();
 
 const blue = await page.evaluate(() => {
-  const c = document.querySelectorAll("canvas")[0] as HTMLCanvasElement;
-  const dpr = c.width / c.getBoundingClientRect().width;
+  const canvas = document.querySelectorAll("canvas")[0] as HTMLCanvasElement;
+  const dpr = canvas.width / canvas.getBoundingClientRect().width;
   return [
-    ...c.getContext("2d")!.getImageData(Math.round(160 * dpr), Math.round(130 * dpr), 1, 1).data,
+    ...canvas.getContext("2d")!.getImageData(Math.round(160 * dpr), Math.round(130 * dpr), 1, 1)
+      .data,
   ];
 });
 
 expect(
-  rr.made && rr.hello && rr.log.join() === "setup" && rr.canvases === 3,
-  `react: useBoard makes the board when its stage mounts and runs the setup once (${rr.log.join()})`,
+  snapshotRr.made &&
+    snapshotRr.hello &&
+    snapshotRr.log.join() === "setup" &&
+    snapshotRr.canvases === 3,
+  `react: useBoard makes the board when its stage mounts and runs the setup once (${snapshotRr.log.join()})`,
 );
 
 expect(
@@ -835,25 +845,25 @@ await page.click("#toggle");
 
 await page.waitForTimeout(50);
 
-rr = await rs();
+snapshotRr = await rs();
 
 expect(
-  !rr.made &&
-    rr.log.join() === "setup,cleanup" &&
-    rr.canvases === 0 &&
-    rr.mirrors === 0 &&
-    rr.sinks === 0,
-  `react: unmounting runs the cleanup and disposes the board (${rr.mirrors} mirrors, ${rr.sinks} textareas)`,
+  !snapshotRr.made &&
+    snapshotRr.log.join() === "setup,cleanup" &&
+    snapshotRr.canvases === 0 &&
+    snapshotRr.mirrors === 0 &&
+    snapshotRr.sinks === 0,
+  `react: unmounting runs the cleanup and disposes the board (${snapshotRr.mirrors} mirrors, ${snapshotRr.sinks} textareas)`,
 );
 
 await page.click("#toggle");
 
 await page.waitForTimeout(50);
 
-rr = await rs();
+snapshotRr = await rs();
 
 expect(
-  rr.made && rr.hello && rr.log.join() === "setup,cleanup,setup",
+  snapshotRr.made && snapshotRr.hello && snapshotRr.log.join() === "setup,cleanup,setup",
   "react: mounting again makes a new board",
 );
 

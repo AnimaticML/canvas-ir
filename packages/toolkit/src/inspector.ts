@@ -33,11 +33,11 @@ const KIND_GROUPS: Record<"points" | "bounds" | "path", readonly SnapKind[]> = {
 };
 
 /** What the board reads from the snapping controls. */
-export const snapSettings = (c: SnapControls): SnapSettings => ({
-  on: c.on,
-  radius: c.radius,
-  kinds: [...c.kinds].flatMap((k) => KIND_GROUPS[k]),
-  text: c.text,
+export const snapSettings = (controls: SnapControls): SnapSettings => ({
+  on: controls.on,
+  radius: controls.radius,
+  kinds: [...controls.kinds].flatMap((k) => KIND_GROUPS[k]),
+  text: controls.text,
 });
 
 export interface ToolEntry {
@@ -77,12 +77,12 @@ export const toolItems = (board: Board, tools: readonly ToolEntry[] = TOOLS): Pa
 /** The host's own buttons. */
 export const actionItems = (actions: readonly ActionEntry[]): PanelItem => ({
   kind: "buttons",
-  buttons: actions.map((a, i) => ({
+  buttons: actions.map((actionEntry, i) => ({
     id: `action-${i}`,
-    text: a.text,
-    onClick: a.onClick,
-    ...(a.look ? { look: a.look } : {}),
-    ...(a.title ? { title: a.title } : {}),
+    text: actionEntry.text,
+    onClick: actionEntry.onClick,
+    ...(actionEntry.look ? { look: actionEntry.look } : {}),
+    ...(actionEntry.title ? { title: actionEntry.title } : {}),
   })),
 });
 
@@ -103,7 +103,7 @@ export const styleItems = (
       text: "Fill",
       colors: colors.fills ?? FILLS,
       value: () => style.fill,
-      onChange: (v) => (style.fill = v),
+      onChange: (text) => (style.fill = text),
     },
     {
       kind: "swatches",
@@ -111,7 +111,7 @@ export const styleItems = (
       text: "Stroke",
       colors: colors.strokes ?? STROKES,
       value: () => style.stroke,
-      onChange: (v) => (style.stroke = v),
+      onChange: (text) => (style.stroke = text),
     },
     {
       kind: "slider",
@@ -120,20 +120,20 @@ export const styleItems = (
       min: 1,
       max: 16,
       value: () => style.lineWidth,
-      format: (v) => `${v}px`,
-      onChange: (v) => (style.lineWidth = v),
+      format: (value) => `${value}px`,
+      onChange: (value) => (style.lineWidth = value),
     },
   ];
 };
 
 /** Whether and to what a drag snaps. */
-export const snapItems = (c: SnapControls): PanelItem[] => [
+export const snapItems = (controls: SnapControls): PanelItem[] => [
   {
     kind: "toggle",
     id: "snap-on",
     text: "Snap while dragging",
-    checked: () => c.on,
-    onChange: (v) => (c.on = v),
+    checked: () => controls.on,
+    onChange: (flag) => (controls.on = flag),
   },
   {
     kind: "slider",
@@ -141,9 +141,9 @@ export const snapItems = (c: SnapControls): PanelItem[] => [
     text: "Radius",
     min: 2,
     max: 30,
-    value: () => c.radius,
-    format: (v) => `${v}px`,
-    onChange: (v) => (c.radius = v),
+    value: () => controls.radius,
+    format: (value) => `${value}px`,
+    onChange: (value) => (controls.radius = value),
   },
   ...(
     [
@@ -155,15 +155,15 @@ export const snapItems = (c: SnapControls): PanelItem[] => [
     kind: "toggle",
     id: `snap-${kind}`,
     text,
-    checked: () => c.kinds.has(kind),
-    onChange: (v) => (v ? c.kinds.add(kind) : c.kinds.delete(kind)),
+    checked: () => controls.kinds.has(kind),
+    onChange: (flag) => (flag ? controls.kinds.add(kind) : controls.kinds.delete(kind)),
   })),
   {
     kind: "toggle",
     id: "snap-text",
     text: "Text",
-    checked: () => c.text,
-    onChange: (v) => (c.text = v),
+    checked: () => controls.text,
+    onChange: (flag) => (controls.text = flag),
   },
 ];
 
@@ -199,8 +199,8 @@ export class BoardFeed {
             : `${ids.length} objects\n${ids.join(", ")}`;
       this.refresh("selection");
     });
-    board.on("drawn", (stats, ms) => {
-      this.stats = `${stats.mode} redraw: ${stats.ops} of ${board.scene.document.ops.length} ops in ${ms.toFixed(1)} ms${stats.rects.length > 0 ? `, ${stats.rects.length} rect${stats.rects.length > 1 ? "s" : ""}` : ""}`;
+    board.on("drawn", (stats, value) => {
+      this.stats = `${stats.mode} redraw: ${stats.ops} of ${board.scene.document.ops.length} ops in ${value.toFixed(1)} ms${stats.rects.length > 0 ? `, ${stats.rects.length} rect${stats.rects.length > 1 ? "s" : ""}` : ""}`;
       this.refresh("render-stats");
     });
     board.on("mirror", (tree) => {
@@ -209,8 +209,8 @@ export class BoardFeed {
     });
     board.on("log", (line) => this.log(line));
     board.on("tool", () => {
-      for (const p of this.panels) {
-        p.refresh();
+      for (const panel of this.panels) {
+        panel.refresh();
       }
     });
   }
@@ -236,8 +236,8 @@ export class BoardFeed {
   }
 
   private refresh(id: string): void {
-    for (const p of this.panels) {
-      p.refresh(id);
+    for (const panel of this.panels) {
+      panel.refresh(id);
     }
   }
 }

@@ -26,16 +26,16 @@ export interface Palette {
 
 export const palette = (): Palette => {
   const style = getComputedStyle(document.documentElement);
-  const v = (name: string, fallback: string): string =>
+  const cssVar = (name: string, fallback: string): string =>
     style.getPropertyValue(name).trim() || fallback;
   return {
-    bg: v("--bg", "#f6f6f4"),
-    panel: v("--panel", "#ffffff"),
-    text: v("--text", "#1d1d1b"),
-    muted: v("--muted", "#6b6b66"),
-    border: v("--border", "#dcdcd6"),
-    accent: v("--accent", "#2563eb"),
-    hover: v("--hover", "#f59e0b"),
+    bg: cssVar("--bg", "#f6f6f4"),
+    panel: cssVar("--panel", "#ffffff"),
+    text: cssVar("--text", "#1d1d1b"),
+    muted: cssVar("--muted", "#6b6b66"),
+    border: cssVar("--border", "#dcdcd6"),
+    accent: cssVar("--accent", "#2563eb"),
+    hover: cssVar("--hover", "#f59e0b"),
   };
 };
 
@@ -73,8 +73,8 @@ const LIGHT: Palette = {
 };
 
 export const fixedTheme = (colors: Partial<Palette> = {}): Theme => {
-  const p = { ...LIGHT, ...colors };
-  return { colors: () => p, subscribe: () => () => {} };
+  const palette = { ...LIGHT, ...colors };
+  return { colors: () => palette, subscribe: () => () => {} };
 };
 
 export const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -82,13 +82,13 @@ export const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 export const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 
 /** Breaks text into lines that fit `width` at the context's current font; existing line breaks are kept. */
-export const wrap = (c: RecordingContext, text: string, width: number): string[] => {
+export const wrap = (ctx: RecordingContext, text: string, width: number): string[] => {
   const out: string[] = [];
   for (const paragraph of text.split("\n")) {
     let line = "";
     for (const word of paragraph.split(" ")) {
       const next = line === "" ? word : `${line} ${word}`;
-      if (line !== "" && c.measureText(next).width > width) {
+      if (line !== "" && ctx.measureText(next).width > width) {
         out.push(line);
         line = word;
       } else {
@@ -101,21 +101,21 @@ export const wrap = (c: RecordingContext, text: string, width: number): string[]
 };
 
 /** Cuts a line to fit `width`, ending it with an ellipsis. */
-export const fit = (c: RecordingContext, text: string, width: number): string => {
-  if (c.measureText(text).width <= width) {
+export const fit = (ctx: RecordingContext, text: string, width: number): string => {
+  if (ctx.measureText(text).width <= width) {
     return text;
   }
-  let lo = 0;
-  let hi = text.length;
-  while (lo < hi) {
-    const mid = Math.ceil((lo + hi) / 2);
-    if (c.measureText(`${text.slice(0, mid)}…`).width <= width) {
-      lo = mid;
+  let low = 0;
+  let high = text.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (ctx.measureText(`${text.slice(0, mid)}…`).width <= width) {
+      low = mid;
     } else {
-      hi = mid - 1;
+      high = mid - 1;
     }
   }
-  return `${text.slice(0, lo)}…`;
+  return `${text.slice(0, low)}…`;
 };
 
 export interface FitTextOptions {
@@ -146,64 +146,64 @@ export interface FittedText {
  * grows and shrinks with its box. Leaves the context's font as it found it.
  */
 export const fitText = (
-  c: RecordingContext,
+  ctx: RecordingContext,
   text: string,
   box: { readonly width: number; readonly height: number },
-  o: FitTextOptions = {},
+  options: FitTextOptions = {},
 ): FittedText => {
-  const family = o.font ?? FONT;
-  const lh = o.lineHeight ?? 1.25;
-  const was = c.font;
+  const family = options.font ?? FONT;
+  const value = options.lineHeight ?? 1.25;
+  const was = ctx.font;
   const at = (size: number): FittedText => {
-    c.font = `${o.weight ? `${o.weight} ` : ""}${size}px ${family}`;
-    const lines = o.wrap === false ? text.split("\n") : wrap(c, text, box.width);
-    const wide = Math.max(0, ...lines.map((l) => c.measureText(l).width));
+    ctx.font = `${options.weight ? `${options.weight} ` : ""}${size}px ${family}`;
+    const lines = options.wrap === false ? text.split("\n") : wrap(ctx, text, box.width);
+    const wide = Math.max(0, ...lines.map((text) => ctx.measureText(text).width));
     return {
       size,
-      font: c.font,
+      font: ctx.font,
       lines,
-      lineHeight: size * lh,
-      fits: wide <= box.width && lines.length * size * lh <= box.height,
+      lineHeight: size * value,
+      fits: wide <= box.width && lines.length * size * value <= box.height,
     };
   };
-  let lo = Math.max(1, Math.floor(o.min ?? 8));
-  let hi = Math.max(lo, Math.floor(o.max ?? 72));
-  let best = at(lo);
+  let low = Math.max(1, Math.floor(options.min ?? 8));
+  let high = Math.max(low, Math.floor(options.max ?? 72));
+  let best = at(low);
   // Fitting only gets harder as the size grows, so the largest size that fits is found by halving.
   if (best.fits) {
-    while (lo < hi) {
-      const mid = Math.ceil((lo + hi) / 2);
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
       const t = at(mid);
       if (t.fits) {
         best = t;
-        lo = mid;
+        low = mid;
       } else {
-        hi = mid - 1;
+        high = mid - 1;
       }
     }
   }
-  c.font = was;
+  ctx.font = was;
   return best;
 };
 
 /** Draws text at the largest size that fits a box, centred in it (or from its top left with `align: "start"`). */
 export const fillFitted = (
-  c: RecordingContext,
+  ctx: RecordingContext,
   text: string,
   box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
-  o: FitTextOptions & { readonly align?: "center" | "start" } = {},
+  options: FitTextOptions & { readonly align?: "center" | "start" } = {},
 ): FittedText => {
-  const t = fitText(c, text, box, o);
-  const center = o.align !== "start";
-  c.save();
-  c.font = t.font;
-  c.textAlign = center ? "center" : "left";
-  c.textBaseline = "middle";
+  const t = fitText(ctx, text, box, options);
+  const center = options.align !== "start";
+  ctx.save();
+  ctx.font = t.font;
+  ctx.textAlign = center ? "center" : "left";
+  ctx.textBaseline = "middle";
   const top = center ? box.y + (box.height - t.lines.length * t.lineHeight) / 2 : box.y;
   t.lines.forEach((line, i) =>
-    c.fillText(line, center ? box.x + box.width / 2 : box.x, top + (i + 0.5) * t.lineHeight),
+    ctx.fillText(line, center ? box.x + box.width / 2 : box.x, top + (i + 0.5) * t.lineHeight),
   );
-  c.restore();
+  ctx.restore();
   return t;
 };
 
@@ -256,10 +256,10 @@ export class TextSink implements TextInput {
     parent.append(t);
     t.addEventListener("input", () => this.owner?.onInput(t.value, t.selectionEnd));
     t.addEventListener("select", () => this.owner?.onInput(t.value, t.selectionEnd));
-    t.addEventListener("keydown", (e) => {
-      e.stopPropagation();
-      if (this.owner?.onKey(e)) {
-        e.preventDefault();
+    t.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      if (this.owner?.onKey(event)) {
+        event.preventDefault();
       }
       // Arrows move the caret after this event.
       requestAnimationFrame(() => this.owner?.onInput(t.value, t.selectionEnd));
@@ -336,30 +336,30 @@ export interface Box {
   readonly h: number;
 }
 
-const hitArea = (c: RecordingContext, b: Box, fill: string): void => {
-  c.fillStyle = fill;
-  c.fillRect(b.x, b.y, b.w, b.h);
+const hitArea = (ctx: RecordingContext, box: Box, fill: string): void => {
+  ctx.fillStyle = fill;
+  ctx.fillRect(box.x, box.y, box.w, box.h);
 };
 
 /** Static drawing: a heading, a hint, a rule. It takes no events. */
 export const label = (id: string, draw: (c: RecordingContext) => void): ComponentSpec<null> => ({
   id,
   state: null,
-  draw: (c) => draw(c),
+  draw: (ctx) => draw(ctx),
 });
 
 export type ButtonLook = "plain" | "primary" | "accent";
 
 /** Measures a button's width for its label. */
 export const buttonWidth = (
-  c: { font: string; measureText(text: string): { width: number } },
+  ctx: { font: string; measureText(text: string): { width: number } },
   text: string,
 ): number => {
-  c.font = `13px ${FONT}`;
-  return Math.ceil(c.measureText(text).width) + 22;
+  ctx.font = `13px ${FONT}`;
+  return Math.ceil(ctx.measureText(text).width) + 22;
 };
 
-export const button = (o: {
+export const button = (options: {
   id: string;
   panel: Surface;
   box: Box;
@@ -373,50 +373,54 @@ export const button = (o: {
   draw?: (c: RecordingContext, s: { active: boolean; text: string }, ui: ComponentUi) => void;
 }): ComponentSpec<{ active: boolean; text: string }> =>
   pressable({
-    id: o.id,
-    state: { active: o.active ?? false, text: o.text },
-    label: (s) => (o.title ? `${s.text}: ${o.title}` : s.text),
-    pressed: (s) => s.active,
-    onPress: () => o.onClick(),
+    id: options.id,
+    state: { active: options.active ?? false, text: options.text },
+    label: (state) => (options.title ? `${state.text}: ${options.title}` : state.text),
+    pressed: (state) => state.active,
+    onPress: () => options.onClick(),
     draw:
-      o.draw ??
-      ((c, s, ui) => {
-        const k = o.panel.colors;
-        const { x, y, w, h } = o.box;
-        hitArea(c, o.box, k.panel);
-        const filled = s.active || o.look === "primary" || o.look === "accent";
-        const base = o.look === "accent" ? "#f97316" : k.accent;
-        c.beginPath();
-        c.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 6);
+      options.draw ??
+      ((ctx, state, view) => {
+        const k = options.panel.colors;
+        const { x, y, w, h } = options.box;
+        hitArea(ctx, options.box, k.panel);
+        const filled = state.active || options.look === "primary" || options.look === "accent";
+        const base = options.look === "accent" ? "#f97316" : k.accent;
+        ctx.beginPath();
+        ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 6);
         if (filled) {
-          c.fillStyle = ui.pressed ? k.text : ui.hovered && o.look === "accent" ? "#ea580c" : base;
-          c.fill();
-          if (ui.hovered && o.look !== "accent") {
-            c.globalAlpha = 0.15;
-            c.fillStyle = "#ffffff";
-            c.fill();
-            c.globalAlpha = 1;
+          ctx.fillStyle = view.pressed
+            ? k.text
+            : view.hovered && options.look === "accent"
+              ? "#ea580c"
+              : base;
+          ctx.fill();
+          if (view.hovered && options.look !== "accent") {
+            ctx.globalAlpha = 0.15;
+            ctx.fillStyle = "#ffffff";
+            ctx.fill();
+            ctx.globalAlpha = 1;
           }
         } else {
-          if (ui.pressed) {
-            c.fillStyle = k.border;
-            c.fill();
+          if (view.pressed) {
+            ctx.fillStyle = k.border;
+            ctx.fill();
           }
-          c.strokeStyle = ui.hovered || ui.focused ? k.accent : k.border;
-          c.lineWidth = 1;
-          c.stroke();
+          ctx.strokeStyle = view.hovered || view.focused ? k.accent : k.border;
+          ctx.lineWidth = 1;
+          ctx.stroke();
         }
-        c.font = `${o.look === "accent" ? "600 " : ""}13px ${FONT}`;
-        c.fillStyle = filled ? "#ffffff" : k.text;
-        c.textBaseline = "middle";
-        c.textAlign = "center";
-        c.fillText(s.text, x + w / 2, y + h / 2 + 0.5);
-        c.textAlign = "start";
+        ctx.font = `${options.look === "accent" ? "600 " : ""}13px ${FONT}`;
+        ctx.fillStyle = filled ? "#ffffff" : k.text;
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "center";
+        ctx.fillText(state.text, x + w / 2, y + h / 2 + 0.5);
+        ctx.textAlign = "start";
       }),
   });
 
 /** A checkbox with its label. */
-export const toggle = (o: {
+export const toggle = (options: {
   id: string;
   panel: Surface;
   box: Box;
@@ -427,44 +431,44 @@ export const toggle = (o: {
   draw?: (c: RecordingContext, s: { checked: boolean }, ui: ComponentUi) => void;
 }): ComponentSpec<{ checked: boolean }> =>
   checkable({
-    id: o.id,
-    checked: o.checked,
-    label: o.text,
-    onChange: o.onChange,
+    id: options.id,
+    checked: options.checked,
+    label: options.text,
+    onChange: options.onChange,
     draw:
-      o.draw ??
-      ((c, s, ui) => {
-        const k = o.panel.colors;
-        const { x, y, h } = o.box;
-        hitArea(c, o.box, k.panel);
-        const m = y + h / 2;
-        c.beginPath();
-        c.roundRect(x + 0.5, m - 7.5, 15, 15, 3);
-        c.fillStyle = s.checked ? k.accent : k.panel;
-        c.fill();
-        c.strokeStyle = s.checked ? k.accent : ui.hovered ? k.accent : k.muted;
-        c.lineWidth = 1;
-        c.stroke();
-        if (s.checked) {
-          c.strokeStyle = "#ffffff";
-          c.lineWidth = 2;
-          c.lineCap = "round";
-          c.lineJoin = "round";
-          c.beginPath();
-          c.moveTo(x + 4, m);
-          c.lineTo(x + 7, m + 3.5);
-          c.lineTo(x + 12, m - 3.5);
-          c.stroke();
+      options.draw ??
+      ((ctx, state, view) => {
+        const k = options.panel.colors;
+        const { x, y, h } = options.box;
+        hitArea(ctx, options.box, k.panel);
+        const value = y + h / 2;
+        ctx.beginPath();
+        ctx.roundRect(x + 0.5, value - 7.5, 15, 15, 3);
+        ctx.fillStyle = state.checked ? k.accent : k.panel;
+        ctx.fill();
+        ctx.strokeStyle = state.checked ? k.accent : view.hovered ? k.accent : k.muted;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        if (state.checked) {
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+          ctx.moveTo(x + 4, value);
+          ctx.lineTo(x + 7, value + 3.5);
+          ctx.lineTo(x + 12, value - 3.5);
+          ctx.stroke();
         }
-        c.font = `13px ${FONT}`;
-        c.fillStyle = k.text;
-        c.textBaseline = "middle";
-        c.fillText(o.text, x + 23, m + 0.5);
+        ctx.font = `13px ${FONT}`;
+        ctx.fillStyle = k.text;
+        ctx.textBaseline = "middle";
+        ctx.fillText(options.text, x + 23, value + 0.5);
       }),
   });
 
 /** A slider with a label and its value; drag, click or use arrow keys. */
-export const slider = (o: {
+export const slider = (options: {
   id: string;
   panel: Surface;
   box: Box;
@@ -478,65 +482,68 @@ export const slider = (o: {
   /** The app's own drawing, in place of the toolkit's look; it drags and steps the same, along the same track. */
   draw?: (c: RecordingContext, s: { value: number }, ui: ComponentUi) => void;
 }): ComponentSpec<{ value: number }> => {
-  const labelWidth = o.text ? 64 : 0;
-  const valueWidth = o.format ? 44 : 0;
-  const track = { x0: o.box.x + labelWidth + 8, x1: o.box.x + o.box.w - valueWidth - 8 };
+  const labelWidth = options.text ? 64 : 0;
+  const valueWidth = options.format ? 44 : 0;
+  const track = {
+    x0: options.box.x + labelWidth + 8,
+    x1: options.box.x + options.box.w - valueWidth - 8,
+  };
   const at = (x: number): number =>
-    o.min + ((x - track.x0) / (track.x1 - track.x0)) * (o.max - o.min);
+    options.min + ((x - track.x0) / (track.x1 - track.x0)) * (options.max - options.min);
   return ranged({
-    id: o.id,
-    value: o.value,
-    min: o.min,
-    max: o.max,
-    ...(o.step !== undefined ? { step: o.step } : {}),
-    label: o.text ?? o.id,
-    valueAt: (e) => at(o.panel.local(e).x),
-    onChange: o.onChange,
+    id: options.id,
+    value: options.value,
+    min: options.min,
+    max: options.max,
+    ...(options.step !== undefined ? { step: options.step } : {}),
+    label: options.text ?? options.id,
+    valueAt: (event) => at(options.panel.local(event).x),
+    onChange: options.onChange,
     draw:
-      o.draw ??
-      ((c, s, ui) => {
-        const k = o.panel.colors;
-        const m = o.box.y + o.box.h / 2;
-        hitArea(c, o.box, k.panel);
-        c.font = `13px ${FONT}`;
-        c.textBaseline = "middle";
-        c.fillStyle = k.text;
-        if (o.text) {
-          c.fillText(o.text, o.box.x, m + 0.5);
+      options.draw ??
+      ((ctx, state, view) => {
+        const k = options.panel.colors;
+        const valueM = options.box.y + options.box.h / 2;
+        hitArea(ctx, options.box, k.panel);
+        ctx.font = `13px ${FONT}`;
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = k.text;
+        if (options.text) {
+          ctx.fillText(options.text, options.box.x, valueM + 0.5);
         }
-        const t = (s.value - o.min) / (o.max - o.min);
-        const kx = track.x0 + t * (track.x1 - track.x0);
-        c.lineCap = "round";
-        c.lineWidth = 4;
-        c.strokeStyle = k.border;
-        c.beginPath();
-        c.moveTo(track.x0, m);
-        c.lineTo(track.x1, m);
-        c.stroke();
-        c.strokeStyle = k.accent;
-        c.beginPath();
-        c.moveTo(track.x0, m);
-        c.lineTo(kx, m);
-        c.stroke();
-        c.beginPath();
-        c.arc(kx, m, ui.pressed || ui.hovered ? 8 : 7, 0, Math.PI * 2);
-        c.fillStyle = k.panel;
-        c.fill();
-        c.lineWidth = ui.focused ? 2.5 : 1.5;
-        c.strokeStyle = k.accent;
-        c.stroke();
-        if (o.format) {
-          c.fillStyle = k.muted;
-          c.textAlign = "right";
-          c.fillText(o.format(s.value), o.box.x + o.box.w, m + 0.5);
-          c.textAlign = "start";
+        const t = (state.value - options.min) / (options.max - options.min);
+        const valueKx = track.x0 + t * (track.x1 - track.x0);
+        ctx.lineCap = "round";
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = k.border;
+        ctx.beginPath();
+        ctx.moveTo(track.x0, valueM);
+        ctx.lineTo(track.x1, valueM);
+        ctx.stroke();
+        ctx.strokeStyle = k.accent;
+        ctx.beginPath();
+        ctx.moveTo(track.x0, valueM);
+        ctx.lineTo(valueKx, valueM);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(valueKx, valueM, view.pressed || view.hovered ? 8 : 7, 0, Math.PI * 2);
+        ctx.fillStyle = k.panel;
+        ctx.fill();
+        ctx.lineWidth = view.focused ? 2.5 : 1.5;
+        ctx.strokeStyle = k.accent;
+        ctx.stroke();
+        if (options.format) {
+          ctx.fillStyle = k.muted;
+          ctx.textAlign = "right";
+          ctx.fillText(options.format(state.value), options.box.x + options.box.w, valueM + 0.5);
+          ctx.textAlign = "start";
         }
       }),
   });
 };
 
 /** A row of color swatches to pick from. */
-export const swatches = (o: {
+export const swatches = (options: {
   id: string;
   panel: Surface;
   box: Box;
@@ -547,48 +554,51 @@ export const swatches = (o: {
 }): ComponentSpec<{ value: string }> => {
   const size = 18;
   const gap = 5;
-  const x0 = o.box.x + 64;
-  const cell = (i: number) => ({ x: x0 + i * (size + gap), y: o.box.y + (o.box.h - size) / 2 });
+  const value = options.box.x + 64;
+  const cell = (i: number) => ({
+    x: value + i * (size + gap),
+    y: options.box.y + (options.box.h - size) / 2,
+  });
   return {
-    id: o.id,
-    state: { value: o.value },
-    meta: (s) => ({ role: "radiogroup", label: o.text, value: s.value }),
+    id: options.id,
+    state: { value: options.value },
+    meta: (state) => ({ role: "radiogroup", label: options.text, value: state.value }),
     cursor: "pointer",
-    draw: (c, s) => {
-      const k = o.panel.colors;
-      hitArea(c, o.box, k.panel);
-      c.font = `13px ${FONT}`;
-      c.textBaseline = "middle";
-      c.fillStyle = k.text;
-      c.fillText(o.text, o.box.x, o.box.y + o.box.h / 2 + 0.5);
-      o.colors.forEach((color, i) => {
-        const p = cell(i);
-        c.beginPath();
-        c.roundRect(p.x, p.y, size, size, 4);
-        c.fillStyle = color;
-        c.fill();
-        c.lineWidth = color === s.value ? 2 : 1;
-        c.strokeStyle = color === s.value ? k.accent : k.border;
-        if (color === s.value) {
-          c.beginPath();
-          c.roundRect(p.x - 2.5, p.y - 2.5, size + 5, size + 5, 6);
+    draw: (ctx, state) => {
+      const k = options.panel.colors;
+      hitArea(ctx, options.box, k.panel);
+      ctx.font = `13px ${FONT}`;
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = k.text;
+      ctx.fillText(options.text, options.box.x, options.box.y + options.box.h / 2 + 0.5);
+      options.colors.forEach((color, i) => {
+        const point = cell(i);
+        ctx.beginPath();
+        ctx.roundRect(point.x, point.y, size, size, 4);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = color === state.value ? 2 : 1;
+        ctx.strokeStyle = color === state.value ? k.accent : k.border;
+        if (color === state.value) {
+          ctx.beginPath();
+          ctx.roundRect(point.x - 2.5, point.y - 2.5, size + 5, size + 5, 6);
         }
-        c.stroke();
+        ctx.stroke();
       });
     },
     on: {
-      click: (e, self) => {
-        e.stopPropagation();
-        const { x } = o.panel.local(e);
-        const i = o.colors.findIndex((_, i) => {
-          const p = cell(i);
-          return x >= p.x - gap / 2 && x < p.x + size + gap / 2;
+      click: (event, self) => {
+        event.stopPropagation();
+        const { x } = options.panel.local(event);
+        const i = options.colors.findIndex((_unused, i) => {
+          const point = cell(i);
+          return x >= point.x - gap / 2 && x < point.x + size + gap / 2;
         });
         if (i < 0) {
           return;
         }
-        self.setState({ value: o.colors[i]! });
-        o.onChange(o.colors[i]!);
+        self.setState({ value: options.colors[i]! });
+        options.onChange(options.colors[i]!);
       },
     },
   };
@@ -600,7 +610,7 @@ export interface TextBoxState {
 }
 
 /** Monospaced or plain text in a box, cut to its width, scrolled by the wheel when longer than it. */
-export const textBox = (o: {
+export const textBox = (options: {
   id: string;
   panel: Surface;
   box: Box;
@@ -613,64 +623,64 @@ export const textBox = (o: {
   /** Which row shows as picked. */
   picked?: () => number;
 }): ComponentSpec<TextBoxState> => {
-  const LINE = o.mono ? 16 : 18;
-  const rows = Math.max(1, Math.floor((o.box.h - 12) / LINE));
+  const LINE = options.mono ? 16 : 18;
+  const rows = Math.max(1, Math.floor((options.box.h - 12) / LINE));
   return {
-    id: o.id,
-    state: { text: o.text, scroll: 0 },
+    id: options.id,
+    state: { text: options.text, scroll: 0 },
     // A fixed label: a box showing the accessibility tree would otherwise change the tree it shows.
-    meta: { role: "log", label: o.label },
-    ...(o.onRow ? { cursor: "pointer" } : {}),
-    draw: (c, s) => {
-      const k = o.panel.colors;
-      const { x, y, w, h } = o.box;
-      c.beginPath();
-      c.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 6);
-      c.fillStyle = k.bg;
-      c.fill();
-      c.strokeStyle = k.border;
-      c.lineWidth = 1;
-      c.stroke();
-      const lines = s.text.split("\n");
-      c.font = o.mono ? `11.5px ${MONO}` : `13px ${FONT}`;
-      c.textBaseline = "middle";
-      const picked = o.picked?.() ?? -1;
+    meta: { role: "log", label: options.label },
+    ...(options.onRow ? { cursor: "pointer" } : {}),
+    draw: (ctx, state) => {
+      const k = options.panel.colors;
+      const { x, y, w, h } = options.box;
+      ctx.beginPath();
+      ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 6);
+      ctx.fillStyle = k.bg;
+      ctx.fill();
+      ctx.strokeStyle = k.border;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      const lines = state.text.split("\n");
+      ctx.font = options.mono ? `11.5px ${MONO}` : `13px ${FONT}`;
+      ctx.textBaseline = "middle";
+      const picked = options.picked?.() ?? -1;
       for (let i = 0; i < rows; i++) {
-        const n = s.scroll + i;
+        const n = state.scroll + i;
         const line = lines[n];
         if (line === undefined) {
           break;
         }
-        const ly = y + 6 + i * LINE;
+        const value = y + 6 + i * LINE;
         if (n === picked) {
-          c.fillStyle = k.accent;
-          c.globalAlpha = 0.15;
-          c.fillRect(x + 2, ly, w - 4, LINE);
-          c.globalAlpha = 1;
+          ctx.fillStyle = k.accent;
+          ctx.globalAlpha = 0.15;
+          ctx.fillRect(x + 2, value, w - 4, LINE);
+          ctx.globalAlpha = 1;
         }
-        c.fillStyle = k.text;
-        c.fillText(fit(c, line, w - 18), x + 8, ly + LINE / 2 + 0.5);
+        ctx.fillStyle = k.text;
+        ctx.fillText(fit(ctx, line, w - 18), x + 8, value + LINE / 2 + 0.5);
       }
       if (lines.length > rows) {
         // Where the visible rows are in the whole.
         const bar = Math.max(16, ((h - 8) * rows) / lines.length);
-        const top = y + 4 + ((h - 8 - bar) * s.scroll) / Math.max(1, lines.length - rows);
-        c.fillStyle = k.muted;
-        c.globalAlpha = 0.5;
-        c.beginPath();
-        c.roundRect(x + w - 6, top, 3, bar, 1.5);
-        c.fill();
-        c.globalAlpha = 1;
+        const top = y + 4 + ((h - 8 - bar) * state.scroll) / Math.max(1, lines.length - rows);
+        ctx.fillStyle = k.muted;
+        ctx.globalAlpha = 0.5;
+        ctx.beginPath();
+        ctx.roundRect(x + w - 6, top, 3, bar, 1.5);
+        ctx.fill();
+        ctx.globalAlpha = 1;
       }
     },
     on: {
-      wheel: (e, self) => {
+      wheel: (event, self) => {
         const lines = self.state.text.split("\n").length;
         if (lines <= rows) {
           return;
         }
-        e.stopPropagation();
-        const dy = (e.input as { deltaY?: number }).deltaY ?? 0;
+        event.stopPropagation();
+        const dy = (event.input as { deltaY?: number }).deltaY ?? 0;
         const scroll = Math.max(
           0,
           Math.min(
@@ -682,14 +692,14 @@ export const textBox = (o: {
           self.setState({ scroll });
         }
       },
-      click: (e, self) => {
-        if (!o.onRow) {
+      click: (event, self) => {
+        if (!options.onRow) {
           return;
         }
-        e.stopPropagation();
-        const row = Math.floor((o.panel.local(e).y - o.box.y - 6) / LINE);
+        event.stopPropagation();
+        const row = Math.floor((options.panel.local(event).y - options.box.y - 6) / LINE);
         if (row >= 0 && row < rows) {
-          o.onRow(self.state.scroll + row);
+          options.onRow(self.state.scroll + row);
         }
       },
     },
@@ -697,7 +707,7 @@ export const textBox = (o: {
 };
 
 /** A one-line text field; typing goes through the hidden textarea and is drawn here, with its caret. */
-export const textField = (o: {
+export const textField = (options: {
   id: string;
   panel: Surface;
   box: Box;
@@ -705,67 +715,67 @@ export const textField = (o: {
   onChange: (value: string) => void;
   onEnter?: (value: string) => void;
 }): ComponentSpec<{ value: string; caret: number; editing: boolean }> => ({
-  id: o.id,
+  id: options.id,
   state: { value: "", caret: 0, editing: false },
-  meta: (s) => ({ role: "textbox", label: o.placeholder, value: s.value }),
+  meta: (state) => ({ role: "textbox", label: options.placeholder, value: state.value }),
   cursor: "text",
-  draw: (c, s, ui) => {
-    const k = o.panel.colors;
-    const { x, y, w, h } = o.box;
-    c.beginPath();
-    c.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 6);
-    c.fillStyle = k.panel;
-    c.fill();
-    c.strokeStyle = s.editing ? k.accent : ui.hovered ? k.muted : k.border;
-    c.lineWidth = s.editing ? 1.5 : 1;
-    c.stroke();
-    c.font = `13px ${FONT}`;
-    c.textBaseline = "middle";
-    const m = y + h / 2 + 0.5;
-    if (s.value === "" && !s.editing) {
-      c.fillStyle = k.muted;
-      c.fillText(o.placeholder, x + 8, m);
+  draw: (ctx, state, view) => {
+    const k = options.panel.colors;
+    const { x, y, w, h } = options.box;
+    ctx.beginPath();
+    ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 6);
+    ctx.fillStyle = k.panel;
+    ctx.fill();
+    ctx.strokeStyle = state.editing ? k.accent : view.hovered ? k.muted : k.border;
+    ctx.lineWidth = state.editing ? 1.5 : 1;
+    ctx.stroke();
+    ctx.font = `13px ${FONT}`;
+    ctx.textBaseline = "middle";
+    const value = y + h / 2 + 0.5;
+    if (state.value === "" && !state.editing) {
+      ctx.fillStyle = k.muted;
+      ctx.fillText(options.placeholder, x + 8, value);
       return;
     }
     // Keep the caret in view: shift the text left when it runs past the box.
-    const before = c.measureText(s.value.slice(0, s.caret)).width;
+    const before = ctx.measureText(state.value.slice(0, state.caret)).width;
     const shift = Math.max(0, before - (w - 20));
-    c.save();
-    c.beginPath();
-    c.rect(x + 4, y, w - 8, h);
-    c.clip();
-    c.fillStyle = k.text;
-    c.fillText(s.value, x + 8 - shift, m);
-    if (s.editing) {
-      c.fillStyle = k.accent;
-      c.fillRect(x + 8 - shift + before, y + 6, 1.5, h - 12);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x + 4, y, w - 8, h);
+    ctx.clip();
+    ctx.fillStyle = k.text;
+    ctx.fillText(state.value, x + 8 - shift, value);
+    if (state.editing) {
+      ctx.fillStyle = k.accent;
+      ctx.fillRect(x + 8 - shift + before, y + 6, 1.5, h - 12);
     }
-    c.restore();
+    ctx.restore();
   },
   on: {
-    click: (e, self) => {
-      e.stopPropagation();
+    click: (event, self) => {
+      event.stopPropagation();
       if (self.state.editing) {
         return;
       }
-      (o.panel.text ?? textSink()).take(
+      (options.panel.text ?? textSink()).take(
         self.state.value,
-        o.panel.toPage(o.box.x + 8, o.box.y + o.box.h),
+        options.panel.toPage(options.box.x + 8, options.box.y + options.box.h),
         {
           onInput: (value, caret) => {
             const changed = value !== self.state.value;
             self.setState({ value, caret, editing: true });
             if (changed) {
-              o.onChange(value);
+              options.onChange(value);
             }
           },
           onKey: (k) => {
             if (k.key === "Enter") {
-              o.onEnter?.(self.state.value);
+              options.onEnter?.(self.state.value);
               return true;
             }
             if (k.key === "Escape") {
-              (o.panel.text ?? textSink()).release();
+              (options.panel.text ?? textSink()).release();
               return true;
             }
             return false;
@@ -788,26 +798,26 @@ export const section = (
   hint?: string,
 ): { spec: ComponentSpec<null>; height: number } => {
   // Measure the hint on a throwaway canvas: the label draws with the same font.
-  const m = new OffscreenCanvas(1, 1).getContext("2d")!;
-  m.font = `12px ${FONT}`;
-  const lines = hint ? wrapMeasured(m, hint, w) : [];
+  const context = new OffscreenCanvas(1, 1).getContext("2d")!;
+  context.font = `12px ${FONT}`;
+  const lines = hint ? wrapMeasured(context, hint, w) : [];
   const height = 24 + lines.length * 17;
   return {
     height,
-    spec: label(id, (c) => {
+    spec: label(id, (ctx) => {
       const k = panel.colors;
-      c.font = `600 11.5px ${FONT}`;
-      c.fillStyle = k.muted;
-      c.textBaseline = "top";
-      c.fillText(title.toUpperCase(), x, y + 2);
-      c.font = `12px ${FONT}`;
-      lines.forEach((line, i) => c.fillText(line, x, y + 24 + i * 17));
+      ctx.font = `600 11.5px ${FONT}`;
+      ctx.fillStyle = k.muted;
+      ctx.textBaseline = "top";
+      ctx.fillText(title.toUpperCase(), x, y + 2);
+      ctx.font = `12px ${FONT}`;
+      lines.forEach((line, i) => ctx.fillText(line, x, y + 24 + i * 17));
     }),
   };
 };
 
 const wrapMeasured = (
-  c: OffscreenCanvasRenderingContext2D,
+  ctx: OffscreenCanvasRenderingContext2D,
   text: string,
   width: number,
 ): string[] => {
@@ -815,7 +825,7 @@ const wrapMeasured = (
   let line = "";
   for (const word of text.split(" ")) {
     const next = line === "" ? word : `${line} ${word}`;
-    if (line !== "" && c.measureText(next).width > width) {
+    if (line !== "" && ctx.measureText(next).width > width) {
       out.push(line);
       line = word;
     } else {

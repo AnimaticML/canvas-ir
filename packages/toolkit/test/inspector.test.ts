@@ -3,13 +3,13 @@ import { outlineOf, snapControls, snapSettings } from "../src/index";
 
 describe("inspector", () => {
   test("snapping controls map their groups to the board's snap kinds", () => {
-    const c = snapControls();
-    expect(snapSettings(c).kinds).toContain("vertex");
-    c.kinds.delete("points");
-    c.radius = 12;
-    const s = snapSettings(c);
-    expect(s.kinds).toEqual(["bounds", "path"]);
-    expect(s.radius).toBe(12);
+    const controls = snapControls();
+    expect(snapSettings(controls).kinds).toContain("vertex");
+    controls.kinds.delete("points");
+    controls.radius = 12;
+    const snapSettingsS = snapSettings(controls);
+    expect(snapSettingsS.kinds).toEqual(["bounds", "path"]);
+    expect(snapSettingsS.radius).toBe(12);
   });
 
   test("the accessibility tree reads as indented lines", () => {

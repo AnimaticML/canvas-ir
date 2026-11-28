@@ -16,10 +16,10 @@ type Draw<S> = (c: RecordingContext, state: S, ui: ComponentUi) => void;
 
 type Meta = { readonly [key: string]: JsonValue };
 
-const keyOf = (e: RouterEvent): string => (e.input as { key?: string }).key ?? "";
+const keyOf = (event: RouterEvent): string => (event.input as { key?: string }).key ?? "";
 
 /** Something that clicks: a press released on it, or Enter or Space when it has the focus. */
-export const pressable = <S>(o: {
+export const pressable = <S>(options: {
   readonly id: string;
   readonly state: S;
   readonly draw: Draw<S>;
@@ -30,31 +30,31 @@ export const pressable = <S>(o: {
   readonly pressed?: (state: S) => boolean;
   readonly cursor?: string;
 }): ComponentSpec<S> => ({
-  id: o.id,
-  state: o.state,
-  meta: (s): Meta => ({
+  id: options.id,
+  state: options.state,
+  meta: (state): Meta => ({
     role: "button",
-    label: typeof o.label === "function" ? o.label(s) : o.label,
-    ...(o.pressed?.(s) ? { pressed: true } : {}),
+    label: typeof options.label === "function" ? options.label(state) : options.label,
+    ...(options.pressed?.(state) ? { pressed: true } : {}),
   }),
-  cursor: o.cursor ?? "pointer",
-  draw: o.draw,
+  cursor: options.cursor ?? "pointer",
+  draw: options.draw,
   on: {
-    click: (e, self) => {
-      e.stopPropagation();
-      o.onPress(self);
+    click: (event, self) => {
+      event.stopPropagation();
+      options.onPress(self);
     },
-    keydown: (e, self) => {
-      const key = keyOf(e);
+    keydown: (event, self) => {
+      const key = keyOf(event);
       if (key === "Enter" || key === " ") {
-        o.onPress(self);
+        options.onPress(self);
       }
     },
   },
 });
 
 /** Something on or off: a click or Enter or Space flips it. */
-export const checkable = (o: {
+export const checkable = (options: {
   readonly id: string;
   readonly checked: boolean;
   readonly draw: Draw<{ checked: boolean }>;
@@ -66,21 +66,25 @@ export const checkable = (o: {
 }): ComponentSpec<{ checked: boolean }> => {
   const flip = (self: ComponentHandle<{ checked: boolean }>): void => {
     self.setState({ checked: !self.state.checked });
-    o.onChange(self.state.checked);
+    options.onChange(self.state.checked);
   };
   return {
-    id: o.id,
-    state: { checked: o.checked },
-    meta: (s) => ({ role: o.role ?? "checkbox", label: o.label, value: s.checked }),
-    cursor: o.cursor ?? "pointer",
-    draw: o.draw,
+    id: options.id,
+    state: { checked: options.checked },
+    meta: (state) => ({
+      role: options.role ?? "checkbox",
+      label: options.label,
+      value: state.checked,
+    }),
+    cursor: options.cursor ?? "pointer",
+    draw: options.draw,
     on: {
-      click: (e, self) => {
-        e.stopPropagation();
+      click: (event, self) => {
+        event.stopPropagation();
         flip(self);
       },
-      keydown: (e, self) => {
-        const key = keyOf(e);
+      keydown: (event, self) => {
+        const key = keyOf(event);
         if (key === " " || key === "Enter") {
           flip(self);
         }
@@ -115,61 +119,64 @@ export interface RangeOptions {
  * A value in a range: a press sets it (or, `relative`, starts a drag), a drag moves it, the arrows step it, Page Up and
  * Down move it further, Home and End go to the ends.
  */
-export const ranged = (o: RangeOptions): ComponentSpec<{ value: number }> => {
-  const step = o.step ?? 1;
-  const page = o.page ?? step * 10;
-  const set = (self: ComponentHandle<{ value: number }>, v: number): void => {
-    const value = Math.min(o.max, Math.max(o.min, Math.round((v - o.min) / step) * step + o.min));
+export const ranged = (options: RangeOptions): ComponentSpec<{ value: number }> => {
+  const step = options.step ?? 1;
+  const page = options.page ?? step * 10;
+  const set = (self: ComponentHandle<{ value: number }>, amount: number): void => {
+    const value = Math.min(
+      options.max,
+      Math.max(options.min, Math.round((amount - options.min) / step) * step + options.min),
+    );
     if (value === self.state.value) {
       return;
     }
     self.setState({ value });
-    o.onChange(value);
+    options.onChange(value);
   };
   // Where a relative drag began: the value then, and the value at the point it began.
   let from: { value: number; at: number } | null = null;
   return {
-    id: o.id,
-    state: { value: o.value },
-    meta: (s) => ({ role: "slider", label: o.label, value: s.value }),
-    cursor: o.cursor ?? "pointer",
-    draw: o.draw,
+    id: options.id,
+    state: { value: options.value },
+    meta: (state) => ({ role: "slider", label: options.label, value: state.value }),
+    cursor: options.cursor ?? "pointer",
+    draw: options.draw,
     on: {
-      down: (e, self) => {
-        e.stopPropagation();
-        if (o.relative) {
-          from = { value: self.state.value, at: o.valueAt(e) };
+      down: (event, self) => {
+        event.stopPropagation();
+        if (options.relative) {
+          from = { value: self.state.value, at: options.valueAt(event) };
         } else {
-          set(self, o.valueAt(e));
+          set(self, options.valueAt(event));
         }
       },
-      dragstart: (e) => e.stopPropagation(),
-      drag: (e, self) => {
-        e.stopPropagation();
-        if (o.relative && from) {
-          set(self, from.value + o.valueAt(e) - from.at);
+      dragstart: (event) => event.stopPropagation(),
+      drag: (event, self) => {
+        event.stopPropagation();
+        if (options.relative && from) {
+          set(self, from.value + options.valueAt(event) - from.at);
         } else {
-          set(self, o.valueAt(e));
+          set(self, options.valueAt(event));
         }
       },
       up: () => {
         from = null;
       },
-      keydown: (e, self) => {
-        const key = keyOf(e);
-        const v = self.state.value;
+      keydown: (event, self) => {
+        const key = keyOf(event);
+        const value = self.state.value;
         if (key === "ArrowRight" || key === "ArrowUp") {
-          set(self, v + step);
+          set(self, value + step);
         } else if (key === "ArrowLeft" || key === "ArrowDown") {
-          set(self, v - step);
+          set(self, value - step);
         } else if (key === "PageUp") {
-          set(self, v + page);
+          set(self, value + page);
         } else if (key === "PageDown") {
-          set(self, v - page);
+          set(self, value - page);
         } else if (key === "Home") {
-          set(self, o.min);
+          set(self, options.min);
         } else if (key === "End") {
-          set(self, o.max);
+          set(self, options.max);
         }
       },
     },

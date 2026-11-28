@@ -53,8 +53,8 @@ const CARRIED: Readonly<Record<number, readonly number[]>> = {
 
 const HEAD = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-const floats = (s: string): Float32Array => {
-  const bytes = Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const floats = (label: string): Float32Array => {
+  const bytes = Uint8Array.from(atob(label), (text) => text.charCodeAt(0));
   return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
 };
 
@@ -68,11 +68,11 @@ export class Correction {
   constructor(private readonly weights: CorrectionWeights) {
     this.mean = floats(weights.mean);
     this.spread = floats(weights.spread);
-    this.layers = weights.layers.map((l) => ({
-      inputs: l.inputs,
-      outputs: l.outputs,
-      w: floats(l.w),
-      b: floats(l.b),
+    this.layers = weights.layers.map((options) => ({
+      inputs: options.inputs,
+      outputs: options.outputs,
+      w: floats(options.w),
+      b: floats(options.b),
     }));
   }
 
@@ -83,60 +83,63 @@ export class Correction {
     camera: CameraInfo,
   ): { seen: Vec3[]; corrected: Vec3[] } {
     const { points, bones } = this.weights;
-    const W = world.map((l) => v(l.x, -l.y, -l.z));
+    const WIDTH = world.map((landmark) => v(landmark.x, -landmark.y, -landmark.z));
     const aspect = camera.width / camera.height;
-    const I = image.map((l) => ({ x: (l.x - 0.5) * aspect, y: -(l.y - 0.5) }));
+    const point = image.map((landmark) => ({
+      x: (landmark.x - 0.5) * aspect,
+      y: -(landmark.y - 0.5),
+    }));
     const avg = (list: readonly number[], at: (i: number) => Vec3): Vec3 =>
       scale(list.map(at).reduce(add, v(0, 0, 0)), 1 / list.length);
-    const hipW = avg([23, 24], (i) => W[i]!);
-    const at2 = (i: number) => v(I[i]!.x, I[i]!.y, 0);
+    const hipW = avg([23, 24], (i) => WIDTH[i]!);
+    const at2 = (i: number) => v(point[i]!.x, point[i]!.y, 0);
     const hipI = avg([23, 24], at2);
-    const s = length(sub(avg([11, 12], at2), hipI)) + 1e-6;
-    const seen = bones.map((b) =>
+    const number = length(sub(avg([11, 12], at2), hipI)) + 1e-6;
+    const seen = bones.map((options) =>
       normalize(
         sub(
-          avg(b.to, (i) => W[i]!),
-          avg(b.from, (i) => W[i]!),
+          avg(options.to, (i) => WIDTH[i]!),
+          avg(options.from, (i) => WIDTH[i]!),
         ),
       ),
     );
     const x: number[] = [];
     for (const i of points) {
-      x.push(W[i]!.x - hipW.x, W[i]!.y - hipW.y, W[i]!.z - hipW.z);
+      x.push(WIDTH[i]!.x - hipW.x, WIDTH[i]!.y - hipW.y, WIDTH[i]!.z - hipW.z);
     }
     for (const i of points) {
-      x.push((I[i]!.x - hipI.x) / s, (I[i]!.y - hipI.y) / s);
+      x.push((point[i]!.x - hipI.x) / number, (point[i]!.y - hipI.y) / number);
     }
     for (const i of points) {
       x.push(image[i]!.visibility ?? 1);
     }
-    x.push(hipI.x, hipI.y, s);
-    for (const d of seen) {
-      x.push(d.x, d.y, d.z);
+    x.push(hipI.x, hipI.y, number);
+    for (const vector of seen) {
+      x.push(vector.x, vector.y, vector.z);
     }
     let h = Float32Array.from(x, (value, i) => (value - this.mean[i]!) / this.spread[i]!);
-    this.layers.forEach((l, k) => {
-      const out = Float32Array.from(l.b);
-      for (let i = 0; i < l.inputs; i++) {
-        const hi = h[i]!;
-        if (hi === 0) {
+    this.layers.forEach((layer, k) => {
+      const out = Float32Array.from(layer.b);
+      for (let i = 0; i < layer.inputs; i++) {
+        const high = h[i]!;
+        if (high === 0) {
           continue;
         }
-        const row = i * l.outputs;
-        for (let o = 0; o < l.outputs; o++) {
-          out[o]! += hi * l.w[row + o]!;
+        const row = i * layer.outputs;
+        for (let amount = 0; amount < layer.outputs; amount++) {
+          out[amount]! += high * layer.w[row + amount]!;
         }
       }
       if (k < this.layers.length - 1) {
-        for (let o = 0; o < l.outputs; o++) {
-          out[o] = Math.max(0, out[o]!);
+        for (let value = 0; value < layer.outputs; value++) {
+          out[value] = Math.max(0, out[value]!);
         }
       }
       h = out;
     });
     // The network says how far to turn each of the tracker's directions.
-    const corrected = seen.map((d, k) =>
-      normalize(v(d.x + h[3 * k]!, d.y + h[3 * k + 1]!, d.z + h[3 * k + 2]!), d),
+    const corrected = seen.map((vec, k) =>
+      normalize(v(vec.x + h[3 * k]!, vec.y + h[3 * k + 1]!, vec.z + h[3 * k + 2]!), vec),
     );
     return { seen, corrected };
   }
@@ -152,38 +155,41 @@ export class Correction {
     visible = 0.5,
   ): Landmark[] {
     const { corrected } = this.directions(image, world, camera);
-    const out = world.map((l) => ({ ...l }));
-    const P = (i: number): Vec3 => v(out[i]!.x, -out[i]!.y, -out[i]!.z);
-    const move = (i: number, by: Vec3) => {
-      out[i] = { ...out[i]!, x: out[i]!.x + by.x, y: out[i]!.y - by.y, z: out[i]!.z - by.z };
+    const out = world.map((landmark) => ({ ...landmark }));
+    const vector = (i: number): Vec3 => v(out[i]!.x, -out[i]!.y, -out[i]!.z);
+    const move = (i: number, vec: Vec3) => {
+      out[i] = { ...out[i]!, x: out[i]!.x + vec.x, y: out[i]!.y - vec.y, z: out[i]!.z - vec.z };
     };
     const avg = (list: readonly number[]): Vec3 =>
-      scale(list.map(P).reduce(add, v(0, 0, 0)), 1 / list.length);
+      scale(list.map(vector).reduce(add, v(0, 0, 0)), 1 / list.length);
     // In the order of the outputs, which goes from the torso out, so a bone's near end has already moved.
-    this.weights.bones.forEach((b, k) => {
-      if (!this.weights.apply.includes(b.name)) {
+    this.weights.bones.forEach((options, k) => {
+      if (!this.weights.apply.includes(options.name)) {
         return;
       }
-      if (Math.min(...[...b.from, ...b.to].map((i) => image[i]?.visibility ?? 1)) < visible) {
+      if (
+        Math.min(...[...options.from, ...options.to].map((i) => image[i]?.visibility ?? 1)) <
+        visible
+      ) {
         return;
       }
-      const near = avg(b.from);
-      const far = avg(b.to);
-      const by = sub(add(near, scale(corrected[k]!, length(sub(far, near)))), far);
+      const near = avg(options.from);
+      const far = avg(options.to);
+      const vec = sub(add(near, scale(corrected[k]!, length(sub(far, near)))), far);
       const moved = new Set<number>();
-      for (const i of b.to) {
+      for (const i of options.to) {
         for (const j of [i, ...(CARRIED[i] ?? [])]) {
           moved.add(j);
         }
       }
       // The torso's far end is the shoulders: the head goes with them. The neck's is the ears: the face goes with them.
-      if (b.to.includes(11) || b.to.includes(7)) {
+      if (options.to.includes(11) || options.to.includes(7)) {
         for (const j of HEAD) {
           moved.add(j);
         }
       }
       for (const j of moved) {
-        move(j, by);
+        move(j, vec);
       }
     });
     return out;

@@ -38,8 +38,8 @@ export class OneEuro {
     }
     const dt = (time - this.t) / 1000;
     this.t = time;
-    const d = (value - this.x) / dt;
-    this.dx += alpha(this.options.dCutoff, dt) * (d - this.dx);
+    const amount = (value - this.x) / dt;
+    this.dx += alpha(this.options.dCutoff, dt) * (amount - this.dx);
     const cutoff = this.options.minCutoff + this.options.beta * Math.abs(this.dx);
     this.x += alpha(cutoff, dt) * (value - this.x);
     return this.x;
@@ -61,17 +61,17 @@ export class PointsFilter {
     while (this.filters.length < points.length * 3) {
       this.filters.push(new OneEuro(this.options));
     }
-    return points.map((p, i) => ({
-      ...p,
-      x: this.filters[i * 3]!.next(p.x, time),
-      y: this.filters[i * 3 + 1]!.next(p.y, time),
-      z: this.filters[i * 3 + 2]!.next(p.z, time),
+    return points.map((sample, i) => ({
+      ...sample,
+      x: this.filters[i * 3]!.next(sample.x, time),
+      y: this.filters[i * 3 + 1]!.next(sample.y, time),
+      z: this.filters[i * 3 + 2]!.next(sample.z, time),
     }));
   }
 
   reset(): void {
-    for (const f of this.filters) {
-      f.reset();
+    for (const filter of this.filters) {
+      filter.reset();
     }
   }
 }

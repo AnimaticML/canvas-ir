@@ -61,8 +61,8 @@ the row comes with the package.
   library packages, whose entry exports are their public contract for the apps built on them (Harmonica, ML Painter).
 - **`skipLibCheck`:** kept. `bun-types` 1.2 and `@types/node` 26 (pulled in by the lint tools) declare the same globals
   differently. First-party code is fully checked.
-- **Naming:** `x y z w h dx dy dz dt i j k n t id ok to at` are allowed short names (coordinates, sizes, deltas,
-  indices, time).
+- **Naming:** `x y z w h dx dy dz dt i j k n t id ok to at op` are allowed short names (coordinates, sizes, deltas,
+  indices, time, a drawing op).
 - **Inline styles:** the React stage (`BoardStage`) positions its canvases with inline styles: structural geometry.
 
 ## The gate

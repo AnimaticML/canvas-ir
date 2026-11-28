@@ -36,8 +36,8 @@ export interface PinchEvent {
 }
 
 /** An angle brought within half a turn either way (from -π up to π), so a twist across the ±π seam is the short way round. */
-export const wrapAngle = (a: number): number =>
-  a - Math.floor((a + Math.PI) / (2 * Math.PI)) * 2 * Math.PI;
+export const wrapAngle = (value: number): number =>
+  value - Math.floor((value + Math.PI) / (2 * Math.PI)) * 2 * Math.PI;
 
 export interface GestureHandlers {
   /** A first pointer went down: a press began. */
@@ -113,10 +113,10 @@ export class Gestures {
       this.on.cancel?.();
     }
     if (!this.spread && this.pointers.size >= 2) {
-      const [a, b] = [...this.pointers.keys()] as [number, number];
-      const s = this.measure(a, b);
-      this.spread = { ids: [a, b], ...s };
-      this.on.pinchStart?.({ ...s, scale: 1, pan: { x: 0, y: 0 }, twist: 0 });
+      const [valueA, valueB] = [...this.pointers.keys()] as [number, number];
+      const state = this.measure(valueA, valueB);
+      this.spread = { ids: [valueA, valueB], ...state };
+      this.on.pinchStart?.({ ...state, scale: 1, pan: { x: 0, y: 0 }, twist: 0 });
     }
   }
 
@@ -132,30 +132,30 @@ export class Gestures {
       if (!this.spread.ids.includes(id)) {
         return;
       }
-      const s = this.measure(...this.spread.ids);
+      const state = this.measure(...this.spread.ids);
       const was = this.spread;
-      this.spread = { ids: was.ids, ...s };
+      this.spread = { ids: was.ids, ...state };
       this.on.pinch?.({
-        ...s,
-        scale: s.distance / Math.max(1, was.distance),
-        pan: { x: s.center.x - was.center.x, y: s.center.y - was.center.y },
-        twist: wrapAngle(s.angle - was.angle),
+        ...state,
+        scale: state.distance / Math.max(1, was.distance),
+        pan: { x: state.center.x - was.center.x, y: state.center.y - was.center.y },
+        twist: wrapAngle(state.angle - was.angle),
       });
       return;
     }
-    const p = this.press;
-    if (!p || p.id !== id) {
+    const pointer = this.press;
+    if (!pointer || pointer.id !== id) {
       return;
     }
-    if (!p.dragging) {
-      if (Math.hypot(point.x - p.start.x, point.y - p.start.y) <= this.slop) {
+    if (!pointer.dragging) {
+      if (Math.hypot(point.x - pointer.start.x, point.y - pointer.start.y) <= this.slop) {
         return;
       }
-      p.dragging = true;
-      this.on.dragStart?.(this.dragEvent(p, p.start));
+      pointer.dragging = true;
+      this.on.dragStart?.(this.dragEvent(pointer, pointer.start));
     }
-    this.on.drag?.(this.dragEvent(p, point));
-    p.last = point;
+    this.on.drag?.(this.dragEvent(pointer, point));
+    pointer.last = point;
   }
 
   up(id: number, point?: Point): void {
@@ -165,11 +165,11 @@ export class Gestures {
     const at = point ?? this.pointers.get(id)!;
     this.pointers.delete(id);
     this.endSpread(id);
-    const p = this.press;
-    if (p && p.id === id) {
+    const pointer = this.press;
+    if (pointer && pointer.id === id) {
       this.press = null;
-      if (p.dragging) {
-        this.on.dragEnd?.(this.dragEvent(p, at));
+      if (pointer.dragging) {
+        this.on.dragEnd?.(this.dragEvent(pointer, at));
       } else {
         this.on.tap?.(at, id);
       }
@@ -204,23 +204,26 @@ export class Gestures {
     }
   }
 
-  private measure(a: number, b: number): { distance: number; center: Point; angle: number } {
-    const p = this.pointers.get(a)!;
-    const q = this.pointers.get(b)!;
+  private measure(
+    valueA: number,
+    valueB: number,
+  ): { distance: number; center: Point; angle: number } {
+    const pointP = this.pointers.get(valueA)!;
+    const pointQ = this.pointers.get(valueB)!;
     return {
-      distance: Math.hypot(p.x - q.x, p.y - q.y),
-      center: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 },
-      angle: Math.atan2(q.y - p.y, q.x - p.x),
+      distance: Math.hypot(pointP.x - pointQ.x, pointP.y - pointQ.y),
+      center: { x: (pointP.x + pointQ.x) / 2, y: (pointP.y + pointQ.y) / 2 },
+      angle: Math.atan2(pointQ.y - pointP.y, pointQ.x - pointP.x),
     };
   }
 
-  private dragEvent(p: { id: number; start: Point; last: Point }, point: Point): DragEvent {
+  private dragEvent(pointer: { id: number; start: Point; last: Point }, point: Point): DragEvent {
     return {
-      pointerId: p.id,
+      pointerId: pointer.id,
       point,
-      start: p.start,
-      delta: { x: point.x - p.last.x, y: point.y - p.last.y },
-      total: { x: point.x - p.start.x, y: point.y - p.start.y },
+      start: pointer.start,
+      delta: { x: point.x - pointer.last.x, y: point.y - pointer.last.y },
+      total: { x: point.x - pointer.start.x, y: point.y - pointer.start.y },
     };
   }
 }

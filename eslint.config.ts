@@ -29,6 +29,7 @@ const SHORT_NAMES = [
   "ok",
   "to",
   "at",
+  "op",
 ];
 
 const NAME_PATTERN = `^(?:${SHORT_NAMES.join("|")}|[A-Za-z][A-Za-z0-9_]{2,})$`;

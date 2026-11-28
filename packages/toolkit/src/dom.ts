@@ -47,25 +47,25 @@ export const mountCanvas = (canvas: HTMLCanvasElement, options: CanvasHostOption
     }
     wanted = false;
     const ratio = Math.min(globalThis.devicePixelRatio || 1, options.maxPixelRatio ?? Infinity);
-    const m = options.measure?.() ?? canvas.getBoundingClientRect();
-    const w = Math.max(1, Math.round(m.width * ratio));
-    const h = Math.max(1, Math.round(m.height * ratio));
+    const sizeM = options.measure?.() ?? canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(sizeM.width * ratio));
+    const h = Math.max(1, Math.round(sizeM.height * ratio));
     const resized =
       canvas.width !== w ||
       canvas.height !== h ||
       size.pixelRatio !== ratio ||
-      size.width !== m.width ||
-      size.height !== m.height;
+      size.width !== sizeM.width ||
+      size.height !== sizeM.height;
     if (canvas.width !== w) {
       canvas.width = w;
     }
     if (canvas.height !== h) {
       canvas.height = h;
     }
-    size.width = m.width;
-    size.height = m.height;
+    size.width = sizeM.width;
+    size.height = sizeM.height;
     size.pixelRatio = ratio;
-    options.draw({ width: m.width, height: m.height, pixelRatio: ratio, resized });
+    options.draw({ width: sizeM.width, height: sizeM.height, pixelRatio: ratio, resized });
   };
   const schedule = (): void => {
     wanted = true;
@@ -148,102 +148,102 @@ export const bindGestures = (
   gestures: Gestures,
   options: BindOptions = {},
 ): (() => void) => {
-  const at = (e: { clientX: number; clientY: number }): Point => {
-    const r = element.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  const at = (event: { clientX: number; clientY: number }): Point => {
+    const box = element.getBoundingClientRect();
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
   };
   const above = options.above;
   // Pointers pressed on the layer above, which it keeps until they are up; and whether a pointer hovers over it.
   const claimed = new Set<number>();
   let over = false;
-  const down = (e: PointerEvent): void => {
+  const down = (event: PointerEvent): void => {
     if (options.capture !== false) {
       // A pointer a host page forwards (an embedding page showing this on a 3D panel) can't be captured.
       try {
-        element.setPointerCapture(e.pointerId);
+        element.setPointerCapture(event.pointerId);
       } catch {}
     }
-    const p = at(e);
-    options.raw?.(e, p);
-    if (above && gestures.active === 0 && above.hits(p)) {
-      claimed.add(e.pointerId);
-      above.down(p, e);
+    const point = at(event);
+    options.raw?.(event, point);
+    if (above && gestures.active === 0 && above.hits(point)) {
+      claimed.add(event.pointerId);
+      above.down(point, event);
       return;
     }
-    gestures.down(e.pointerId, p);
+    gestures.down(event.pointerId, point);
   };
-  const move = (e: PointerEvent): void => {
-    const p = at(e);
-    options.raw?.(e, p);
-    if (claimed.has(e.pointerId)) {
-      return above!.move(p, e);
+  const move = (event: PointerEvent): void => {
+    const point = at(event);
+    options.raw?.(event, point);
+    if (claimed.has(event.pointerId)) {
+      return above!.move(point, event);
     }
     if (above && gestures.active === 0) {
-      const hit = above.hits(p);
+      const hit = above.hits(point);
       if (hit) {
         over = true;
-        return above.move(p, e);
+        return above.move(point, event);
       }
       if (over) {
         over = false;
-        above.leave(p);
+        above.leave(point);
       }
     }
-    gestures.move(e.pointerId, p);
+    gestures.move(event.pointerId, point);
   };
-  const up = (e: PointerEvent): void => {
-    const p = at(e);
-    options.raw?.(e, p);
-    if (claimed.delete(e.pointerId)) {
-      return above!.up(p, e);
+  const upward = (event: PointerEvent): void => {
+    const point = at(event);
+    options.raw?.(event, point);
+    if (claimed.delete(event.pointerId)) {
+      return above!.up(point, event);
     }
-    gestures.up(e.pointerId, p);
+    gestures.up(event.pointerId, point);
   };
-  const cancel = (e: PointerEvent): void => {
-    options.raw?.(e, at(e));
-    if (claimed.delete(e.pointerId)) {
+  const cancel = (event: PointerEvent): void => {
+    options.raw?.(event, at(event));
+    if (claimed.delete(event.pointerId)) {
       return above!.cancel();
     }
-    gestures.cancel(e.pointerId);
+    gestures.cancel(event.pointerId);
   };
-  const leave = (e: PointerEvent): void => {
+  const leave = (event: PointerEvent): void => {
     if (over && claimed.size === 0) {
       over = false;
-      above!.leave(at(e));
+      above!.leave(at(event));
     }
     if (gestures.active === 0) {
       options.leave?.();
     }
   };
-  const wheel = (e: WheelEvent): void => {
+  const wheel = (event: WheelEvent): void => {
     if (!options.wheel) {
       return;
     }
-    const d = wheelPixels(e, element.clientHeight);
+    const point = wheelPixels(event, element.clientHeight);
     const used = options.wheel({
-      point: at(e),
-      deltaX: d.x,
-      deltaY: d.y,
-      timeStamp: e.timeStamp,
-      ctrlKey: e.ctrlKey,
-      shiftKey: e.shiftKey,
-      altKey: e.altKey,
-      metaKey: e.metaKey,
+      point: at(event),
+      deltaX: point.x,
+      deltaY: point.y,
+      timeStamp: event.timeStamp,
+      ctrlKey: event.ctrlKey,
+      shiftKey: event.shiftKey,
+      altKey: event.altKey,
+      metaKey: event.metaKey,
     });
     if (used !== false) {
-      e.preventDefault();
+      event.preventDefault();
     }
   };
   element.addEventListener("pointerdown", down);
   element.addEventListener("pointermove", move);
-  element.addEventListener("pointerup", up);
+  element.addEventListener("pointerup", upward);
   element.addEventListener("pointercancel", cancel);
   element.addEventListener("pointerleave", leave);
   element.addEventListener("wheel", wheel, { passive: false });
   return () => {
     element.removeEventListener("pointerdown", down);
     element.removeEventListener("pointermove", move);
-    element.removeEventListener("pointerup", up);
+    element.removeEventListener("pointerup", upward);
     element.removeEventListener("pointercancel", cancel);
     element.removeEventListener("pointerleave", leave);
     element.removeEventListener("wheel", wheel);

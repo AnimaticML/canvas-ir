@@ -50,9 +50,9 @@ export interface RigMap {
 }
 
 /** The hand points each finger segment runs between. */
-const SEGMENT_POINTS = (s: FingerSegment): [number, number] => {
-  const name = s.slice(0, -1) as keyof typeof FINGERS;
-  const i = Number(s.slice(-1)) - 1;
+const SEGMENT_POINTS = (finger: FingerSegment): [number, number] => {
+  const name = finger.slice(0, -1) as keyof typeof FINGERS;
+  const i = Number(finger.slice(-1)) - 1;
   const chain = FINGERS[name];
   return [chain[i]!, chain[Math.min(i + 1, chain.length - 1)]!];
 };
@@ -76,37 +76,46 @@ export class Retarget {
     readonly rig: Rig,
     readonly map: RigMap,
   ) {
-    for (const b of rig.bones) {
-      this.byName.set(b.name, b);
+    for (const bone2 of rig.bones) {
+      this.byName.set(bone2.name, bone2);
     }
-    for (const b of rig.bones) {
-      const parent = b.parent ? this.byName.get(b.parent) : null;
-      this.restLocal.set(b.name, parent ? qmul(conjugate(parent.rest.q), b.rest.q) : b.rest.q);
+    for (const boneB of rig.bones) {
+      const parent = boneB.parent ? this.byName.get(boneB.parent) : null;
+      this.restLocal.set(
+        boneB.name,
+        parent ? qmul(conjugate(parent.rest.q), boneB.rest.q) : boneB.rest.q,
+      );
     }
     const at = (name: string): Vec3 => {
-      const b = this.byName.get(name);
-      if (!b) {
+      const bone = this.byName.get(name);
+      if (!bone) {
         throw new Error(`the rig has no bone ${name}`);
       }
-      return b.rest.p;
+      return bone.rest.p;
     };
     for (const j of JOINTS) {
-      const m = map.joints[j];
-      if (!m) {
+      const vec = map.joints[j];
+      if (!vec) {
         continue;
       }
-      this.restJoints[j] = typeof m === "string" ? at(m) : add(at(m.node), m.offset);
+      this.restJoints[j] = typeof vec === "string" ? at(vec) : add(at(vec.node), vec.offset);
     }
     // Joints the map leaves out sit where their neighbours put them, so every bone has a direction.
-    const J = this.restJoints as Record<JointName, Vec3>;
-    J.spine ??= J.hips && J.neck ? add(J.hips, scaleV(sub(J.neck, J.hips), 0.35)) : J.spine;
-    J.chest ??= J.hips && J.neck ? add(J.hips, scaleV(sub(J.neck, J.hips), 0.7)) : J.chest;
+    const JOINTSJ = this.restJoints as Record<JointName, Vec3>;
+    JOINTSJ.spine ??=
+      JOINTSJ.hips && JOINTSJ.neck
+        ? add(JOINTSJ.hips, scaleV(sub(JOINTSJ.neck, JOINTSJ.hips), 0.35))
+        : JOINTSJ.spine;
+    JOINTSJ.chest ??=
+      JOINTSJ.hips && JOINTSJ.neck
+        ? add(JOINTSJ.hips, scaleV(sub(JOINTSJ.neck, JOINTSJ.hips), 0.7))
+        : JOINTSJ.chest;
     const across = (side: "left" | "right"): Vec3 | undefined => {
       const pair = map.palmAcross?.[side];
       return pair ? normalize(sub(at(pair[1]), at(pair[0]))) : undefined;
     };
     const palmAcross = { left: across("left"), right: across("right") };
-    const frames = boneFrames(J, {
+    const frames = boneFrames(JOINTSJ, {
       palmAcross: {
         ...(palmAcross.left ? { left: palmAcross.left } : {}),
         ...(palmAcross.right ? { right: palmAcross.right } : {}),
@@ -129,9 +138,9 @@ export class Retarget {
       for (const [segment, node] of Object.entries(fingers) as [FingerSegment, string][]) {
         // A finger bone's rest direction: toward the next bone of its finger, or its parent's direction at the tip.
         const next = Object.entries(fingers).find(
-          ([s]) =>
-            s.slice(0, -1) === segment.slice(0, -1) &&
-            Number(s.slice(-1)) === Number(segment.slice(-1)) + 1,
+          ([text]) =>
+            text.slice(0, -1) === segment.slice(0, -1) &&
+            Number(text.slice(-1)) === Number(segment.slice(-1)) + 1,
         )?.[1];
         const bone = this.byName.get(node)!;
         const parent = bone.parent ? this.byName.get(bone.parent) : null;
@@ -147,44 +156,49 @@ export class Retarget {
 
   /** How long the rig is from hips to neck and down the left leg, in its units: for scaling it to a person. */
   get size(): number {
-    const J = this.restJoints;
-    const d = (a?: Vec3, b?: Vec3) => (a && b ? Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) : 0);
-    return d(J.hips, J.neck) + d(J.leftHip, J.leftKnee) + d(J.leftKnee, J.leftAnkle);
+    const JOINTS = this.restJoints;
+    const vec = (vecA?: Vec3, vecB?: Vec3) =>
+      vecA && vecB ? Math.hypot(vecA.x - vecB.x, vecA.y - vecB.y, vecA.z - vecB.z) : 0;
+    return (
+      vec(JOINTS.hips, JOINTS.neck) +
+      vec(JOINTS.leftHip, JOINTS.leftKnee) +
+      vec(JOINTS.leftKnee, JOINTS.leftAnkle)
+    );
   }
 
   /** Each bone's new rotation relative to its parent, for the body as it is now. */
   pose(body: Body): Map<string, Quat> {
     const world = new Map<string, Quat>();
     const local = new Map<string, Quat>();
-    for (const b of this.rig.bones) {
-      const parentWorld = b.parent ? world.get(b.parent) : undefined;
-      const m = this.mapped.get(b.name);
+    for (const bone of this.rig.bones) {
+      const parentWorld = bone.parent ? world.get(bone.parent) : undefined;
+      const quat = this.mapped.get(bone.name);
       let w: Quat;
-      if (m) {
+      if (quat) {
         let now: Quat | null = null;
-        if ("bone" in m.source) {
-          now = body.bones[m.source.bone];
+        if ("bone" in quat.source) {
+          now = body.bones[quat.source.bone];
         } else {
-          const hand = body.hands[m.source.side];
+          const hand = body.hands[quat.source.side];
           if (hand) {
-            const [a, c] = SEGMENT_POINTS(m.source.segment);
+            const [valueA, valueC] = SEGMENT_POINTS(quat.source.segment);
             const across = normalize(sub(hand.points[H.indexMcp]!, hand.points[H.pinkyMcp]!));
-            now = frame(sub(hand.points[c]!, hand.points[a]!), across);
+            now = frame(sub(hand.points[valueC]!, hand.points[valueA]!), across);
           }
         }
         w = now
-          ? qmul(qmul(now, conjugate(m.rest)), b.rest.q)
+          ? qmul(qmul(now, conjugate(quat.rest)), bone.rest.q)
           : parentWorld
-            ? qmul(parentWorld, this.restLocal.get(b.name)!)
-            : b.rest.q;
+            ? qmul(parentWorld, this.restLocal.get(bone.name)!)
+            : bone.rest.q;
       } else {
-        w = parentWorld ? qmul(parentWorld, this.restLocal.get(b.name)!) : b.rest.q;
+        w = parentWorld ? qmul(parentWorld, this.restLocal.get(bone.name)!) : bone.rest.q;
       }
-      world.set(b.name, w);
-      local.set(b.name, parentWorld ? qmul(conjugate(parentWorld), w) : w);
+      world.set(bone.name, w);
+      local.set(bone.name, parentWorld ? qmul(conjugate(parentWorld), w) : w);
     }
     return local;
   }
 }
 
-const scaleV = (a: Vec3, k: number): Vec3 => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+const scaleV = (vec: Vec3, k: number): Vec3 => ({ x: vec.x * k, y: vec.y * k, z: vec.z * k });

@@ -36,7 +36,7 @@
   },
   "packages/babylon/test/world.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 12
+      "count": 11
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -59,7 +59,7 @@
   },
   "packages/core/bench/geometry.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 15
+      "count": 12
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
@@ -73,7 +73,7 @@
   },
   "packages/core/src/accessibility.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 10
+      "count": 8
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -157,7 +157,7 @@
   },
   "packages/core/src/context.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 77
+      "count": 74
     },
     "@typescript-eslint/no-base-to-string": {
       "count": 1
@@ -186,7 +186,7 @@
   },
   "packages/core/src/embed.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 11
+      "count": 10
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -266,7 +266,7 @@
   },
   "packages/core/src/geometry/features.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 60
+      "count": 59
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 13
@@ -323,7 +323,7 @@
   },
   "packages/core/src/geometry/image-ring.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 10
+      "count": 9
     },
     "max-params": {
       "count": 1
@@ -411,7 +411,7 @@
   },
   "packages/core/src/geometry/scene.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 80
+      "count": 68
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -440,7 +440,7 @@
   },
   "packages/core/src/geometry/shape.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 43
+      "count": 37
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 14
@@ -500,7 +500,7 @@
   },
   "packages/core/src/geometry/visibility.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 2
+      "count": 1
     },
     "complexity": {
       "count": 1
@@ -508,7 +508,7 @@
   },
   "packages/core/src/interaction.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 5
+      "count": 4
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -542,7 +542,7 @@
   },
   "packages/core/src/morph.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 133
+      "count": 122
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 18
@@ -666,7 +666,7 @@
   },
   "packages/core/src/render.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 72
+      "count": 60
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -695,7 +695,7 @@
   },
   "packages/core/src/replay.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 10
+      "count": 8
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
@@ -724,7 +724,7 @@
   },
   "packages/core/src/serialization.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 4
+      "count": 3
     },
     "max-lines-per-function": {
       "count": 1
@@ -735,7 +735,7 @@
   },
   "packages/core/src/svg.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 51
+      "count": 45
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
@@ -784,7 +784,7 @@
   },
   "packages/core/src/virtual.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 16
+      "count": 15
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -809,7 +809,7 @@
   },
   "packages/core/test/canvas.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 21
+      "count": 17
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 9
@@ -832,7 +832,7 @@
   },
   "packages/core/test/components.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 17
+      "count": 16
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
@@ -852,7 +852,7 @@
   },
   "packages/core/test/curves.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 24
+      "count": 23
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 21
@@ -889,7 +889,7 @@
   },
   "packages/core/test/embed.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 4
+      "count": 2
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -926,7 +926,7 @@
   },
   "packages/core/test/geometry.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 39
+      "count": 33
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
@@ -949,7 +949,7 @@
   },
   "packages/core/test/grid.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 7
+      "count": 5
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
@@ -968,9 +968,6 @@
     }
   },
   "packages/core/test/helpers.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 1
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
@@ -980,7 +977,7 @@
   },
   "packages/core/test/interaction.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 16
+      "count": 12
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
@@ -1012,7 +1009,7 @@
   },
   "packages/core/test/live.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 15
+      "count": 13
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -1066,7 +1063,7 @@
   },
   "packages/core/test/morph.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 16
+      "count": 14
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
@@ -1080,7 +1077,7 @@
   },
   "packages/core/test/path.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 15
+      "count": 12
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 8
@@ -1125,9 +1122,6 @@
     }
   },
   "packages/core/test/render.test.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 5
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
@@ -1146,7 +1140,7 @@
   },
   "packages/core/test/roundtrip.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 7
+      "count": 4
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -1183,7 +1177,7 @@
   },
   "packages/core/test/state.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 4
+      "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -1197,7 +1191,7 @@
   },
   "packages/core/test/svg.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 12
+      "count": 11
     },
     "max-lines-per-function": {
       "count": 1
@@ -1270,9 +1264,6 @@
     }
   },
   "packages/motion/src/compare.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 14
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
     },
@@ -1284,9 +1275,6 @@
     }
   },
   "packages/motion/src/correct.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 20
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 28
     },
@@ -1301,9 +1289,6 @@
     }
   },
   "packages/motion/src/filter.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 3
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
     }
@@ -1314,9 +1299,6 @@
     }
   },
   "packages/motion/src/retarget.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 16
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 10
     },
@@ -1340,9 +1322,6 @@
     }
   },
   "packages/motion/src/skeleton.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 8
-    },
     "complexity": {
       "count": 1
     },
@@ -1351,9 +1330,6 @@
     }
   },
   "packages/motion/src/solve.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 82
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
@@ -1387,7 +1363,7 @@
   },
   "packages/motion/src/synthetic.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 47
+      "count": 1
     },
     "@typescript-eslint/no-meaningless-void-operator": {
       "count": 1
@@ -1421,9 +1397,6 @@
     }
   },
   "packages/motion/src/take.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 19
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 11
     },
@@ -1433,16 +1406,13 @@
   },
   "packages/motion/src/vec.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 52
+      "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
     }
   },
   "packages/motion/test/correct.test.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 11
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
@@ -1457,9 +1427,6 @@
     }
   },
   "packages/motion/test/retarget.test.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 16
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 10
     },
@@ -1471,9 +1438,6 @@
     }
   },
   "packages/motion/test/solve.test.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 36
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 25
     },
@@ -1585,7 +1549,7 @@
   },
   "packages/pixel/src/page.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 35
+      "count": 29
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
@@ -1647,7 +1611,7 @@
   },
   "packages/pixel/src/render-page.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 21
+      "count": 20
     },
     "@typescript-eslint/no-base-to-string": {
       "count": 3
@@ -2309,7 +2273,7 @@
   },
   "packages/playground/src/charts.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 16
+      "count": 15
     },
     "@typescript-eslint/no-base-to-string": {
       "count": 2
@@ -2366,7 +2330,7 @@
   },
   "packages/playground/src/devtools.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 7
+      "count": 4
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -2392,7 +2356,7 @@
   },
   "packages/playground/src/embeds.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 26
+      "count": 25
     },
     "@typescript-eslint/no-base-to-string": {
       "count": 1
@@ -2640,7 +2604,7 @@
   },
   "packages/playground/src/main.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 61
+      "count": 56
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 43
@@ -3587,7 +3551,7 @@
   },
   "packages/text/src/live.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 7
+      "count": 6
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -3631,7 +3595,7 @@
   },
   "packages/text/test/layout.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 32
+      "count": 30
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 25
@@ -3663,7 +3627,7 @@
   },
   "packages/text/test/rich.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 47
+      "count": 43
     },
     "@typescript-eslint/no-deprecated": {
       "count": 1
@@ -3738,7 +3702,7 @@
   },
   "packages/three/test/world.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 12
+      "count": 11
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -3754,9 +3718,6 @@
     }
   },
   "packages/toolkit/example/board-main.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 3
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
     },
@@ -3789,7 +3750,7 @@
   },
   "packages/toolkit/example/check.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 50
+      "count": 21
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 24
@@ -3839,7 +3800,7 @@
   },
   "packages/toolkit/example/main.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 30
+      "count": 1
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
@@ -3864,9 +3825,6 @@
     }
   },
   "packages/toolkit/example/react-main.tsx": {
-    "@typescript-eslint/naming-convention": {
-      "count": 2
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
@@ -3883,15 +3841,7 @@
       "count": 1
     }
   },
-  "packages/toolkit/src/actions.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 3
-    }
-  },
   "packages/toolkit/src/behaviours.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 17
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
@@ -3904,7 +3854,7 @@
   },
   "packages/toolkit/src/board.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 72
+      "count": 1
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 12
@@ -3953,9 +3903,6 @@
     }
   },
   "packages/toolkit/src/cards.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 27
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
@@ -3976,35 +3923,11 @@
     }
   },
   "packages/toolkit/src/connectors.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 37
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
-    },
-    "complexity": {
-      "count": 3
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 3
     }
   },
   "packages/toolkit/src/controls.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 62
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
     },
@@ -4034,9 +3957,6 @@
     }
   },
   "packages/toolkit/src/desktop.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 16
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
@@ -4063,9 +3983,6 @@
     }
   },
   "packages/toolkit/src/dom.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 14
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
     },
@@ -4086,9 +4003,6 @@
     }
   },
   "packages/toolkit/src/gestures.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 12
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
     },
@@ -4100,9 +4014,6 @@
     }
   },
   "packages/toolkit/src/images.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 4
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     },
@@ -4111,9 +4022,6 @@
     }
   },
   "packages/toolkit/src/inspector.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 15
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
@@ -4131,9 +4039,6 @@
     }
   },
   "packages/toolkit/src/panel.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 7
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
@@ -4151,9 +4056,6 @@
     }
   },
   "packages/toolkit/src/playback.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 11
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
     },
@@ -4168,9 +4070,6 @@
     }
   },
   "packages/toolkit/src/react.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 2
-    },
     "@typescript-eslint/no-invalid-void-type": {
       "count": 1
     },
@@ -4188,9 +4087,6 @@
     }
   },
   "packages/toolkit/src/tools.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 20
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 5
     },
@@ -4214,9 +4110,6 @@
     }
   },
   "packages/toolkit/src/viewport.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 4
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -4230,17 +4123,11 @@
     }
   },
   "packages/toolkit/src/window.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 8
-    },
     "max-lines-per-function": {
       "count": 1
     }
   },
   "packages/toolkit/test/behaviours.test.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 9
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -4249,9 +4136,6 @@
     }
   },
   "packages/toolkit/test/connectors.test.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 12
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -4260,9 +4144,6 @@
     }
   },
   "packages/toolkit/test/desktop.test.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 3
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
     },
@@ -4288,9 +4169,6 @@
     }
   },
   "packages/toolkit/test/fit-text.test.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 7
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     },
@@ -4305,9 +4183,6 @@
     "@typescript-eslint/await-thenable": {
       "count": 1
     },
-    "@typescript-eslint/naming-convention": {
-      "count": 3
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
@@ -4318,15 +4193,7 @@
       "count": 1
     }
   },
-  "packages/toolkit/test/inspector.test.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 2
-    }
-  },
   "packages/toolkit/test/playback.test.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 6
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
     },
@@ -4338,9 +4205,6 @@
     }
   },
   "packages/toolkit/test/toolkit.test.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 17
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
@@ -4388,7 +4252,7 @@
   },
   "packages/vectorize/test/vectorize.test.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 23
+      "count": 20
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1

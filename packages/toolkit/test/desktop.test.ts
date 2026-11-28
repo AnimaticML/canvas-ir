@@ -24,11 +24,11 @@ const colors = fixedTheme().colors;
 
 describe("desktop", () => {
   test("pressing an icon opens its window, pressing again closes it, and an open window shows as a dot", () => {
-    const l = layer();
+    const layerL = layer();
     let open = false;
     const toggled: string[] = [];
     const desktop = new Desktop({
-      layer: l,
+      layer: layerL,
       colors,
       redraw: () => {},
       onToggle: (id, opened) => toggled.push(`${id} ${opened}`),
@@ -42,10 +42,10 @@ describe("desktop", () => {
       show: () => (open = true),
       hide: () => (open = false),
     });
-    const ops = () => l.scene.document.ops.length;
+    const ops = () => layerL.scene.document.ops.length;
     // A press on the tile, as the router delivers it.
-    l.router.pointerDown({ x: 75, y: 75, button: 0 });
-    l.router.pointerUp({ x: 75, y: 75, button: 0 });
+    layerL.router.pointerDown({ x: 75, y: 75, button: 0 });
+    layerL.router.pointerUp({ x: 75, y: 75, button: 0 });
     expect(open).toBe(true);
     const openOps = ops();
     desktop.toggle("map");
@@ -58,10 +58,10 @@ describe("desktop", () => {
   });
 
   test("an icon dragged moves, and the host is told where it was let go; a kept place is where it starts", () => {
-    const l = layer();
+    const layerL = layer();
     const moved: unknown[] = [];
     const desktop = new Desktop({
-      layer: l,
+      layer: layerL,
       colors,
       redraw: () => {},
       moved: { cat: { x: 300, y: 0 } },
@@ -70,10 +70,10 @@ describe("desktop", () => {
     let acted = 0;
     desktop.add({ id: "cat", name: "Cat", x: 0, y: 0, show: () => acted++ });
     expect(desktop.position("cat")).toEqual({ x: 300, y: 0 });
-    l.router.pointerDown({ x: 375, y: 75, button: 0 });
-    l.router.pointerMove({ x: 395, y: 85, button: 0 });
-    l.router.pointerMove({ x: 425, y: 115, button: 0 });
-    l.router.pointerUp({ x: 425, y: 115, button: 0 });
+    layerL.router.pointerDown({ x: 375, y: 75, button: 0 });
+    layerL.router.pointerMove({ x: 395, y: 85, button: 0 });
+    layerL.router.pointerMove({ x: 425, y: 115, button: 0 });
+    layerL.router.pointerUp({ x: 425, y: 115, button: 0 });
     expect(acted).toBe(0);
     expect(moved).toEqual([["cat", { x: 350, y: 40 }]]);
     expect(desktop.position("cat")).toEqual({ x: 350, y: 40 });
@@ -111,9 +111,9 @@ describe("windows", () => {
     expect(followed.sort()).toEqual(["demo", "demo-button", "demo:window"]);
     expect(board.scene.bounds("demo")!.x).toBeCloseTo(110);
     // The close button, at the title bar's left end.
-    const b = windows.list()[0]!.box;
-    board.router.pointerDown({ x: b.x + 24, y: b.y + 20, button: 0 });
-    board.router.pointerUp({ x: b.x + 24, y: b.y + 20, button: 0 });
+    const box = windows.list()[0]!.box;
+    board.router.pointerDown({ x: box.x + 24, y: box.y + 20, button: 0 });
+    board.router.pointerUp({ x: box.x + 24, y: box.y + 20, button: 0 });
     expect(closed).toBe(1);
     expect(windows.list()).toEqual([]);
   });

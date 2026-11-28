@@ -132,8 +132,8 @@ export class Playback {
   }
 
   private said(): void {
-    for (const l of this.listeners) {
-      l(this.time, this.on);
+    for (const listener of this.listeners) {
+      listener(this.time, this.on);
     }
   }
 }
@@ -149,7 +149,7 @@ export interface ScrubState {
  * and Down a second, Home and End go to the ends, Space plays or pauses. To screen readers it is a slider of seconds.
  * The host keeps its state showing the playback (`playback.onChange` → `setState`) and draws it.
  */
-export const scrubber = (o: {
+export const scrubber = (options: {
   readonly id: string;
   readonly playback: Playback;
   /** The time, in milliseconds, at the point of a press or drag. */
@@ -158,40 +158,44 @@ export const scrubber = (o: {
   readonly label?: string;
   readonly cursor?: string;
 }): ComponentSpec<ScrubState> => {
-  const p = o.playback;
-  const key = (e: RouterEvent): string => (e.input as { key?: string }).key ?? "";
+  const playback = options.playback;
+  const key = (event: RouterEvent): string => (event.input as { key?: string }).key ?? "";
   return {
-    id: o.id,
-    state: { t: p.t, duration: p.duration, playing: p.playing },
-    meta: (s) => ({ role: "slider", label: o.label ?? "Time", value: Math.round(s.t / 100) / 10 }),
-    cursor: o.cursor ?? "ew-resize",
-    draw: o.draw,
+    id: options.id,
+    state: { t: playback.t, duration: playback.duration, playing: playback.playing },
+    meta: (state) => ({
+      role: "slider",
+      label: options.label ?? "Time",
+      value: Math.round(state.t / 100) / 10,
+    }),
+    cursor: options.cursor ?? "ew-resize",
+    draw: options.draw,
     on: {
-      down: (e) => {
-        e.stopPropagation();
-        p.seek(o.timeAt(e));
+      down: (event) => {
+        event.stopPropagation();
+        playback.seek(options.timeAt(event));
       },
-      dragstart: (e) => e.stopPropagation(),
-      drag: (e) => {
-        e.stopPropagation();
-        p.seek(o.timeAt(e));
+      dragstart: (event) => event.stopPropagation(),
+      drag: (event) => {
+        event.stopPropagation();
+        playback.seek(options.timeAt(event));
       },
-      keydown: (e) => {
-        const k = key(e);
+      keydown: (event) => {
+        const k = key(event);
         if (k === "ArrowRight" || k === "ArrowUp") {
-          p.step(1);
+          playback.step(1);
         } else if (k === "ArrowLeft" || k === "ArrowDown") {
-          p.step(-1);
+          playback.step(-1);
         } else if (k === "PageUp") {
-          p.seek(p.t + 1000);
+          playback.seek(playback.t + 1000);
         } else if (k === "PageDown") {
-          p.seek(p.t - 1000);
+          playback.seek(playback.t - 1000);
         } else if (k === "Home") {
-          p.seek(0);
+          playback.seek(0);
         } else if (k === "End") {
-          p.seek(p.duration);
+          playback.seek(playback.duration);
         } else if (k === " ") {
-          p.toggle();
+          playback.toggle();
         }
       },
     },
@@ -199,15 +203,15 @@ export const scrubber = (o: {
 };
 
 /** A play button for a playback: Play or Pause, pressed by pointer, Enter or Space. The host draws it. */
-export const playButton = (o: {
+export const playButton = (options: {
   readonly id: string;
   readonly playback: Playback;
   readonly draw: (c: RecordingContext, s: { playing: boolean }, ui: ComponentUi) => void;
 }): ComponentSpec<{ playing: boolean }> =>
   pressable({
-    id: o.id,
-    state: { playing: o.playback.playing },
-    label: (s) => (s.playing ? "Pause" : "Play"),
-    onPress: () => o.playback.toggle(),
-    draw: o.draw,
+    id: options.id,
+    state: { playing: options.playback.playing },
+    label: (state) => (state.playing ? "Pause" : "Play"),
+    onPress: () => options.playback.toggle(),
+    draw: options.draw,
   });

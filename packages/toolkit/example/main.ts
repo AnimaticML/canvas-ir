@@ -38,9 +38,9 @@ interface Doc {
   readonly controls: Point;
 }
 
-const W = 180;
+const WIDTH = 180;
 
-const H = 110;
+const HEIGHT = 110;
 
 const BAR = 28;
 
@@ -82,70 +82,78 @@ const undo = (): void => {
   }
 };
 
-const moved = (d: Doc, id: string, dx: number, dy: number): Doc => ({
-  ...d,
-  cards: d.cards.map((c) => (c.id === id ? { ...c, x: c.x + dx, y: c.y + dy } : c)),
+const moved = (doc: Doc, id: string, dx: number, dy: number): Doc => ({
+  ...doc,
+  cards: doc.cards.map((card) =>
+    card.id === id ? { ...card, x: card.x + dx, y: card.y + dy } : card,
+  ),
 });
 
 // Drawing: everything under one "board" group, recorded again when the document changes. The view never re-records.
-const record = (d: Doc) => {
+const record = (doc: Doc) => {
   const ctx = new RecordingContext();
   ctx.beginGroup({ id: "board" });
-  const byId = new Map(d.cards.map((c) => [c.id, c]));
-  for (const link of d.links) {
-    const a = byId.get(link.from);
-    const b = byId.get(link.to);
-    if (!a || !b) {
+  const byId = new Map(doc.cards.map((card) => [card.id, card]));
+  for (const link of doc.links) {
+    const cardA = byId.get(link.from);
+    const cardB = byId.get(link.to);
+    if (!cardA || !cardB) {
       continue;
     }
     ctx.beginGroup({
       id: `link:${link.from}-${link.to}`,
-      meta: { role: "img", label: `${a.title} leads to ${b.title}` },
+      meta: { role: "img", label: `${cardA.title} leads to ${cardB.title}` },
     });
     // Each end holds on to its card, so the arrow follows a card as it is dragged, edge to edge.
     const connector = {
       kind: "arrow",
-      from: { key: a.id, x: a.x, y: a.y },
-      to: { key: b.id, x: b.x, y: b.y },
-      bend: d.bend,
+      from: { key: cardA.id, x: cardA.x, y: cardA.y },
+      to: { key: cardB.id, x: cardB.x, y: cardB.y },
+      bend: doc.bend,
       color: "#7a8aa0",
       seed: 7,
     } as const;
     const ends = route(connector, (key) => {
-      const c = byId.get(key);
-      return c ? ({ x: c.x, y: c.y, width: W, height: H } satisfies Rect) : null;
+      const card = byId.get(key);
+      return card ? ({ x: card.x, y: card.y, width: WIDTH, height: HEIGHT } satisfies Rect) : null;
     });
-    drawArrow(ctx, ends.from, ends.to, connector);
+    drawArrow(ctx, ends, connector);
     ctx.endGroup();
   }
-  for (const c of d.cards) {
-    ctx.beginGroup({ id: `card:${c.id}`, meta: { role: "region", label: `${c.title} card` } });
+  for (const cardC of doc.cards) {
+    ctx.beginGroup({
+      id: `card:${cardC.id}`,
+      meta: { role: "region", label: `${cardC.title} card` },
+    });
     ctx.beginPath();
-    ctx.roundRect(c.x, c.y, W, H, 10);
+    ctx.roundRect(cardC.x, cardC.y, WIDTH, HEIGHT, 10);
     ctx.fillStyle = "#fffdf8";
     ctx.fill();
     ctx.strokeStyle = "#9a9d97";
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.beginGroup({ id: `card:${c.id}/title`, meta: { label: `Move ${c.title}` } });
+    ctx.beginGroup({ id: `card:${cardC.id}/title`, meta: { label: `Move ${cardC.title}` } });
     ctx.beginPath();
-    ctx.roundRect(c.x, c.y, W, BAR, [10, 10, 0, 0]);
+    ctx.roundRect(cardC.x, cardC.y, WIDTH, BAR, [10, 10, 0, 0]);
     ctx.fillStyle = "#ece9e1";
     ctx.fill();
     ctx.fillStyle = "#2a2c2a";
     ctx.font = "600 13px system-ui, sans-serif";
-    ctx.fillText(c.title, c.x + 12, c.y + 19);
+    ctx.fillText(cardC.title, cardC.x + 12, cardC.y + 19);
     ctx.endGroup();
     ctx.fillStyle = "#4a4d4a";
     ctx.font = "13px system-ui, sans-serif";
-    ctx.fillText(`Pressed ${c.count} times`, c.x + 12, c.y + BAR + 28);
-    ctx.beginGroup({ id: `card:${c.id}/add`, meta: { role: "button", label: `Press ${c.title}` } });
+    ctx.fillText(`Pressed ${cardC.count} times`, cardC.x + 12, cardC.y + BAR + 28);
+    ctx.beginGroup({
+      id: `card:${cardC.id}/add`,
+      meta: { role: "button", label: `Press ${cardC.title}` },
+    });
     ctx.beginPath();
-    ctx.roundRect(c.x + 12, c.y + H - 36, 72, 26, 6);
+    ctx.roundRect(cardC.x + 12, cardC.y + HEIGHT - 36, 72, 26, 6);
     ctx.fillStyle = "#1b5293";
     ctx.fill();
     ctx.fillStyle = "#ffffff";
-    ctx.fillText("Press", c.x + 30, c.y + H - 18);
+    ctx.fillText("Press", cardC.x + 30, cardC.y + HEIGHT - 18);
     ctx.endGroup();
     ctx.endGroup();
   }
@@ -171,15 +179,15 @@ const viewport = new Viewport({ zoom: 1, x: 40, y: 40 }, { minZoom: 0.25, maxZoo
 // What the buttons do, by group id, for a tap and for Enter on the mirror alike.
 const actions = new Actions();
 
-const bindActions = (d: Doc): void => {
+const bindActions = (document: Doc): void => {
   actions.clear();
-  for (const c of d.cards) {
-    actions.set(`board/card:${c.id}/add`, {
-      label: `Press ${c.title}`,
+  for (const card of document.cards) {
+    actions.set(`board/card:${card.id}/add`, {
+      label: `Press ${card.title}`,
       run: () =>
         commit({
           ...doc,
-          cards: doc.cards.map((x) => (x.id === c.id ? { ...x, count: x.count + 1 } : x)),
+          cards: doc.cards.map((x) => (x.id === card.id ? { ...x, count: x.count + 1 } : x)),
         }),
     });
   }
@@ -235,7 +243,7 @@ const controls = layer.card({
         max: 0.5,
         step: 0.05,
         value: doc.bend,
-        format: (v) => v.toFixed(2),
+        format: (value) => value.toFixed(2),
         onChange: (bend) => commit({ ...doc, bend }, "bend"),
       }),
     );
@@ -253,25 +261,28 @@ const controls = layer.card({
         step: 0.05,
         relative: true,
         cursor: "ns-resize",
-        valueAt: (e) => -card.local(e).y / 100,
+        valueAt: (event) => -card.local(event).y / 100,
         onChange: (bend) => commit({ ...doc, bend }, "bend"),
-        draw: (c, s, ui) => {
+        draw: (ctx, state, view) => {
           const k = card.colors;
-          c.beginPath();
-          c.arc(knob.x, knob.y, knob.r, 0, Math.PI * 2);
-          c.fillStyle = ui.pressed ? k.border : k.panel;
-          c.fill();
-          c.lineWidth = ui.focused ? 3 : 2;
-          c.strokeStyle = k.accent;
-          c.stroke();
+          ctx.beginPath();
+          ctx.arc(knob.x, knob.y, knob.r, 0, Math.PI * 2);
+          ctx.fillStyle = view.pressed ? k.border : k.panel;
+          ctx.fill();
+          ctx.lineWidth = view.focused ? 3 : 2;
+          ctx.strokeStyle = k.accent;
+          ctx.stroke();
           // The pointer sweeps 270 degrees, from bottom left at the minimum to bottom right at the maximum.
-          const a = Math.PI * 0.75 + ((s.value + 0.5) / 1) * Math.PI * 1.5;
-          c.beginPath();
-          c.moveTo(knob.x + Math.cos(a) * 6, knob.y + Math.sin(a) * 6);
-          c.lineTo(knob.x + Math.cos(a) * (knob.r - 4), knob.y + Math.sin(a) * (knob.r - 4));
-          c.lineCap = "round";
-          c.lineWidth = 3;
-          c.stroke();
+          const value = Math.PI * 0.75 + ((state.value + 0.5) / 1) * Math.PI * 1.5;
+          ctx.beginPath();
+          ctx.moveTo(knob.x + Math.cos(value) * 6, knob.y + Math.sin(value) * 6);
+          ctx.lineTo(
+            knob.x + Math.cos(value) * (knob.r - 4),
+            knob.y + Math.sin(value) * (knob.r - 4),
+          );
+          ctx.lineCap = "round";
+          ctx.lineWidth = 3;
+          ctx.stroke();
         },
       }),
     );
@@ -282,19 +293,19 @@ const controls = layer.card({
         label: "Straighten",
         state: null,
         onPress: () => commit({ ...doc, bend: 0 }),
-        draw: (c, _s, ui) => {
+        draw: (ctx, _s, view) => {
           const k = card.colors;
-          c.beginPath();
-          c.arc(round.x, round.y, round.r, 0, Math.PI * 2);
-          c.fillStyle = ui.pressed ? k.text : ui.hovered ? k.accent : k.muted;
-          c.fill();
-          c.strokeStyle = "#ffffff";
-          c.lineWidth = 2.5;
-          c.lineCap = "round";
-          c.beginPath();
-          c.moveTo(round.x - 8, round.y);
-          c.lineTo(round.x + 8, round.y);
-          c.stroke();
+          ctx.beginPath();
+          ctx.arc(round.x, round.y, round.r, 0, Math.PI * 2);
+          ctx.fillStyle = view.pressed ? k.text : view.hovered ? k.accent : k.muted;
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2.5;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(round.x - 8, round.y);
+          ctx.lineTo(round.x + 8, round.y);
+          ctx.stroke();
         },
       }),
     );
@@ -303,15 +314,15 @@ const controls = layer.card({
   onMove: (x, y) => commit({ ...doc, controls: { x, y } }),
 });
 
-function draw(d: Doc): void {
-  scene.replaceGroup("board", record(d));
-  bindActions(d);
+function draw(doc: Doc): void {
+  scene.replaceGroup("board", record(doc));
+  bindActions(doc);
   // The controls card shows the document too: after an undo, its place and its slider's value.
-  controls.moveTo(d.controls.x, d.controls.y);
+  controls.moveTo(doc.controls.x, doc.controls.y);
   for (const id of ["bend", "bend-knob"]) {
     const h = controls.get<{ value: number }>(id);
-    if (h && h.state.value !== d.bend) {
-      h.setState({ value: d.bend });
+    if (h && h.state.value !== doc.bend) {
+      h.setState({ value: doc.bend });
     }
   }
   host.schedule();
@@ -337,7 +348,7 @@ const groupsAt = (screen: Point): readonly string[] =>
   scene.hitTest(viewport.toWorld(screen), { tolerance: 3 / viewport.zoom })[0]?.groups ?? [];
 
 const cardOf = (groups: readonly string[]): string | null => {
-  const title = groups.find((g) => g.endsWith("/title"));
+  const title = groups.find((text) => text.endsWith("/title"));
   return title ? title.slice("board/card:".length, -"/title".length) : null;
 };
 
@@ -347,31 +358,41 @@ let dragging: { id: string; start: Doc } | null = null;
 let pressed: string | null = null;
 
 const gestures = new Gestures({
-  press: (p) => {
-    pressed = cardOf(groupsAt(p));
+  press: (point) => {
+    pressed = cardOf(groupsAt(point));
   },
   dragStart: () => {
     if (pressed) {
       dragging = { id: pressed, start: doc };
     }
   },
-  drag: (e) => {
+  drag: (event) => {
     if (dragging) {
       scene.replaceGroup(
         "board",
         record(
-          moved(dragging.start, dragging.id, e.total.x / viewport.zoom, e.total.y / viewport.zoom),
+          moved(
+            dragging.start,
+            dragging.id,
+            event.total.x / viewport.zoom,
+            event.total.y / viewport.zoom,
+          ),
         ),
       );
       host.schedule();
     } else {
-      viewport.panBy(e.delta.x, e.delta.y);
+      viewport.panBy(event.delta.x, event.delta.y);
     }
   },
-  dragEnd: (e) => {
+  dragEnd: (event) => {
     if (dragging) {
       commit(
-        moved(dragging.start, dragging.id, e.total.x / viewport.zoom, e.total.y / viewport.zoom),
+        moved(
+          dragging.start,
+          dragging.id,
+          event.total.x / viewport.zoom,
+          event.total.y / viewport.zoom,
+        ),
       );
     }
     dragging = null;
@@ -383,16 +404,20 @@ const gestures = new Gestures({
     }
     dragging = null;
   },
-  tap: (p) => {
-    actions.run(groupsAt(p));
+  tap: (point) => {
+    actions.run(groupsAt(point));
   },
   pinch: ({ scale, center, pan }) => {
     viewport.zoomAt(scale, center);
     viewport.panBy(pan.x, pan.y);
   },
-  hover: (p) => {
-    const g = groupsAt(p);
-    canvas.style.cursor = cardOf(g) ? "move" : g.some((x) => actions.has(x)) ? "pointer" : "grab";
+  hover: (point) => {
+    const ids = groupsAt(point);
+    canvas.style.cursor = cardOf(ids)
+      ? "move"
+      : ids.some((x) => actions.has(x))
+        ? "pointer"
+        : "grab";
   },
 });
 
@@ -423,11 +448,11 @@ bindGestures(canvas, gestures, {
   },
 });
 
-window.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "z") {
+window.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "z") {
     undo();
   }
-  if (e.key === "Escape") {
+  if (event.key === "Escape") {
     gestures.cancel();
   }
 });

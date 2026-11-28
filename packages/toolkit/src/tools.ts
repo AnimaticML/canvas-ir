@@ -86,9 +86,9 @@ export class Tools {
     if (this.current === "select") {
       return false;
     }
-    const p = this.place(screen);
+    const point = this.place(screen);
     if (this.current === "text") {
-      this.openEditor(screen, p);
+      this.openEditor(screen, point);
       return true;
     }
     if (this.current === "arrow") {
@@ -101,9 +101,9 @@ export class Tools {
       this.host.redraw();
       return true;
     }
-    this.from = p;
-    this.to = p;
-    this.points = [p];
+    this.from = point;
+    this.to = point;
+    this.points = [point];
     this.square = shift;
     this.host.redraw();
     return true;
@@ -132,19 +132,19 @@ export class Tools {
     }
     if (this.link) {
       const link = this.link;
-      const a = this.from;
-      const b = this.to ?? a;
+      const pointA = this.from;
+      const pointB = this.to ?? pointA;
       this.link = null;
       this.from = null;
       this.to = null;
       // A press without a drag, or one that ends on what it began on, draws nothing.
       if (
         (link.from !== null && link.from === link.over) ||
-        Math.hypot(b.x - a.x, b.y - a.y) < 8 * this.host.pixel()
+        Math.hypot(pointB.x - pointA.x, pointB.y - pointA.y) < 8 * this.host.pixel()
       ) {
         return this.host.redraw();
       }
-      this.host.connect({ key: link.from, point: a }, { key: link.over, point: b });
+      this.host.connect({ key: link.from, point: pointA }, { key: link.over, point: pointB });
       return;
     }
     const from = this.from;
@@ -161,9 +161,9 @@ export class Tools {
         return this.host.redraw();
       }
       // Thin the freehand points, then fit as few curves as stay within a screen pixel or so.
-      const px = this.host.pixel();
-      const simple = simplifyPolyline(points, 0.6 * px);
-      const pieces = fitCurve(simple, 1.2 * px, { cornerAngle: 70 });
+      const pixelX = this.host.pixel();
+      const simple = simplifyPolyline(points, 0.6 * pixelX);
+      const pieces = fitCurve(simple, 1.2 * pixelX, { cornerAngle: 70 });
       this.host.commit(id, (ctx) => {
         ctx.strokeStyle = stroke;
         ctx.lineWidth = lineWidth;
@@ -206,25 +206,25 @@ export class Tools {
     if (this.link && this.from && this.to) {
       // What each end will hold, outlined, and a dashed line between the ends.
       for (const key of [this.link.from, this.link.over]) {
-        const b = key ? this.host.boxOf(key) : null;
-        if (!b) {
+        const box = key ? this.host.boxOf(key) : null;
+        if (!box) {
           continue;
         }
-        const p = applyToPoint(device, b.x, b.y);
-        const q = applyToPoint(device, b.x + b.width, b.y + b.height);
+        const pointPP = applyToPoint(device, box.x, box.y);
+        const pointQ3 = applyToPoint(device, box.x + box.width, box.y + box.height);
         ctx.strokeStyle = "#2563eb";
         ctx.lineWidth = 2 * dpr;
         ctx.setLineDash([]);
-        ctx.strokeRect(p.x, p.y, q.x - p.x, q.y - p.y);
+        ctx.strokeRect(pointPP.x, pointPP.y, pointQ3.x - pointPP.x, pointQ3.y - pointPP.y);
       }
-      const a = applyToPoint(device, this.from.x, this.from.y);
-      const b = applyToPoint(device, this.to.x, this.to.y);
+      const pointAA = applyToPoint(device, this.from.x, this.from.y);
+      const pointBB = applyToPoint(device, this.to.x, this.to.y);
       ctx.strokeStyle = this.style.stroke;
       ctx.lineWidth = 3 * dpr;
       ctx.setLineDash([8 * dpr, 6 * dpr]);
       ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
+      ctx.moveTo(pointAA.x, pointAA.y);
+      ctx.lineTo(pointBB.x, pointBB.y);
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -234,28 +234,28 @@ export class Tools {
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.beginPath();
-      for (const p of this.points) {
-        const q = applyToPoint(device, p.x, p.y);
-        ctx.lineTo(q.x, q.y);
+      for (const pointP of this.points) {
+        const pointQ2 = applyToPoint(device, pointP.x, pointP.y);
+        ctx.lineTo(pointQ2.x, pointQ2.y);
       }
       ctx.stroke();
     } else if (this.from && this.to && (this.current === "rect" || this.current === "ellipse")) {
       const to = this.box(this.from, this.to);
-      const a = applyToPoint(device, this.from.x, this.from.y);
-      const b = applyToPoint(device, to.x, to.y);
+      const pointA = applyToPoint(device, this.from.x, this.from.y);
+      const pointB = applyToPoint(device, to.x, to.y);
       ctx.fillStyle = this.style.fill;
       ctx.strokeStyle = this.style.stroke;
       ctx.lineWidth = this.style.lineWidth * Math.hypot(device.a, device.b);
       ctx.globalAlpha = 0.7;
       ctx.beginPath();
       if (this.current === "rect") {
-        ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y);
+        ctx.rect(pointA.x, pointA.y, pointB.x - pointA.x, pointB.y - pointA.y);
       } else {
         ctx.ellipse(
-          (a.x + b.x) / 2,
-          (a.y + b.y) / 2,
-          Math.abs(b.x - a.x) / 2,
-          Math.abs(b.y - a.y) / 2,
+          (pointA.x + pointB.x) / 2,
+          (pointA.y + pointB.y) / 2,
+          Math.abs(pointB.x - pointA.x) / 2,
+          Math.abs(pointB.y - pointA.y) / 2,
           0,
           0,
           Math.PI * 2,
@@ -269,34 +269,34 @@ export class Tools {
       // The text as it will be drawn, with a caret and a dashed box around it.
       const { world, value, caret } = this.editor;
       const k = Math.hypot(device.a, device.b);
-      const q = applyToPoint(device, world.x, world.y);
+      const pointQQ = applyToPoint(device, world.x, world.y);
       ctx.font = `${18 * k}px system-ui, sans-serif`;
       ctx.textBaseline = "top";
       const lines = value === "" ? [""] : value.split("\n");
-      const width = Math.max(160 * k, ...lines.map((l) => ctx.measureText(l).width + 8 * k));
+      const width = Math.max(160 * k, ...lines.map((text) => ctx.measureText(text).width + 8 * k));
       ctx.setLineDash([4 * dpr, 3 * dpr]);
       ctx.strokeStyle = "#2563eb";
       ctx.lineWidth = dpr;
-      ctx.strokeRect(q.x - 4 * k, q.y - 4 * k, width, lines.length * 24 * k + 4 * k);
+      ctx.strokeRect(pointQQ.x - 4 * k, pointQQ.y - 4 * k, width, lines.length * 24 * k + 4 * k);
       ctx.setLineDash([]);
       ctx.fillStyle = value === "" ? "#94a3b8" : this.style.stroke;
       if (value === "") {
-        ctx.fillText("Type, then Enter", q.x, q.y);
+        ctx.fillText("Type, then Enter", pointQQ.x, pointQQ.y);
       } else {
-        lines.forEach((line, i) => ctx.fillText(line, q.x, q.y + i * 24 * k));
+        lines.forEach((line, i) => ctx.fillText(line, pointQQ.x, pointQQ.y + i * 24 * k));
       }
       const before = value.slice(0, caret).split("\n");
       const row = before.length - 1;
-      const cx = q.x + (value === "" ? 0 : ctx.measureText(before.at(-1)!).width);
+      const centerX = pointQQ.x + (value === "" ? 0 : ctx.measureText(before.at(-1)!).width);
       ctx.fillStyle = "#2563eb";
-      ctx.fillRect(cx, q.y + row * 24 * k, 1.5 * dpr, 20 * k);
+      ctx.fillRect(centerX, pointQQ.y + row * 24 * k, 1.5 * dpr, 20 * k);
     }
     if (this.mark) {
-      const q = applyToPoint(device, this.mark.point.x, this.mark.point.y);
-      const r = 5 * dpr;
+      const pointQ = applyToPoint(device, this.mark.point.x, this.mark.point.y);
+      const amount = 5 * dpr;
       ctx.strokeStyle = "#e11d48";
       ctx.lineWidth = 1.5 * dpr;
-      ctx.strokeRect(q.x - r, q.y - r, 2 * r, 2 * r);
+      ctx.strokeRect(pointQ.x - amount, pointQ.y - amount, 2 * amount, 2 * amount);
     }
   }
 
@@ -355,11 +355,11 @@ export class Tools {
         `text "${lines[0]}"${lines.length > 1 ? ` and ${lines.length - 1} more lines` : ""}`,
       );
     };
-    const r = this.host.stage.getBoundingClientRect();
+    const box = this.host.stage.getBoundingClientRect();
     this.editor = editor;
     this.input.take(
       "",
-      { x: r.left + screen.x, y: r.top + screen.y },
+      { x: box.left + screen.x, y: box.top + screen.y },
       {
         onInput: (value, caret) => {
           editor.value = value;
@@ -367,12 +367,12 @@ export class Tools {
           this.host.redraw();
         },
         // Enter ends the text (Shift+Enter starts a line); Escape drops it.
-        onKey: (e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
+        onKey: (event) => {
+          if (event.key === "Enter" && !event.shiftKey) {
             this.input.release();
             return true;
           }
-          if (e.key === "Escape") {
+          if (event.key === "Escape") {
             keep = false;
             this.input.release();
             return true;

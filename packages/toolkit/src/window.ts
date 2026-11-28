@@ -14,29 +14,32 @@ export const closeBox = (title: number): Rect => ({
   height: 24,
 });
 
-export const inBox = (p: { readonly x: number; readonly y: number }, b: Rect): boolean =>
-  p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
+export const inBox = (options: { readonly x: number; readonly y: number }, box: Rect): boolean =>
+  options.x >= box.x &&
+  options.x <= box.x + box.width &&
+  options.y >= box.y &&
+  options.y <= box.y + box.height;
 
 /** A round button with a cross, light on a light title bar or dark on a dark one. */
-export const drawClose = (c: RecordingContext, b: Rect, dark = false): void => {
-  const cx = b.x + b.width / 2;
-  const cy = b.y + b.height / 2;
-  c.beginGroup({ meta: { role: "button", label: "Close" } });
-  c.beginPath();
-  c.arc(cx, cy, b.width / 2, 0, Math.PI * 2);
-  c.fillStyle = dark ? "#1e293b" : "#f1f5f9";
-  c.fill();
-  c.strokeStyle = dark ? "#cbd5e1" : "#475569";
-  c.lineWidth = 1.6;
-  c.lineCap = "round";
-  c.beginPath();
-  c.moveTo(cx - 4.5, cy - 4.5);
-  c.lineTo(cx + 4.5, cy + 4.5);
-  c.moveTo(cx + 4.5, cy - 4.5);
-  c.lineTo(cx - 4.5, cy + 4.5);
-  c.stroke();
-  c.lineCap = "butt";
-  c.endGroup();
+export const drawClose = (ctx: RecordingContext, box: Rect, dark = false): void => {
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
+  ctx.beginGroup({ meta: { role: "button", label: "Close" } });
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, box.width / 2, 0, Math.PI * 2);
+  ctx.fillStyle = dark ? "#1e293b" : "#f1f5f9";
+  ctx.fill();
+  ctx.strokeStyle = dark ? "#cbd5e1" : "#475569";
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(centerX - 4.5, centerY - 4.5);
+  ctx.lineTo(centerX + 4.5, centerY + 4.5);
+  ctx.moveTo(centerX + 4.5, centerY - 4.5);
+  ctx.lineTo(centerX - 4.5, centerY + 4.5);
+  ctx.stroke();
+  ctx.lineCap = "butt";
+  ctx.endGroup();
 };
 
 /** The title bar's height in a frame around drawn content. */
@@ -61,37 +64,37 @@ export const windowFrame = (options: {
     state: null,
     meta: { role: "dialog", label: options.title, source: "window frame" },
     cursor: () => "default",
-    draw: (c) => {
-      c.translate(rect.x, rect.y - WINDOW_BAR);
-      c.shadowColor = "rgba(15, 23, 42, 0.16)";
-      c.shadowBlur = 18;
-      c.shadowOffsetY = 4;
-      c.beginPath();
-      c.roundRect(0, 0, rect.width, WINDOW_BAR, [10, 10, 0, 0]);
-      c.fillStyle = "#ffffff";
-      c.fill();
-      c.shadowColor = "transparent";
-      c.strokeStyle = "#cbd5e1";
-      c.lineWidth = 1;
-      c.beginPath();
-      c.roundRect(0.5, 0.5, rect.width - 1, WINDOW_BAR + rect.height - 1, 10);
-      c.stroke();
-      c.fillStyle = "#e2e8f0";
-      c.fillRect(0, WINDOW_BAR - 1, rect.width, 1);
-      c.font = `600 15px ${FONT}`;
-      c.fillStyle = "#0f172a";
-      c.textBaseline = "middle";
-      c.fillText(options.title, TITLE_LEFT, WINDOW_BAR / 2);
-      c.beginGroup({ id: "close" });
-      drawClose(c, close);
-      c.endGroup();
+    draw: (ctx) => {
+      ctx.translate(rect.x, rect.y - WINDOW_BAR);
+      ctx.shadowColor = "rgba(15, 23, 42, 0.16)";
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 4;
+      ctx.beginPath();
+      ctx.roundRect(0, 0, rect.width, WINDOW_BAR, [10, 10, 0, 0]);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(0.5, 0.5, rect.width - 1, WINDOW_BAR + rect.height - 1, 10);
+      ctx.stroke();
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(0, WINDOW_BAR - 1, rect.width, 1);
+      ctx.font = `600 15px ${FONT}`;
+      ctx.fillStyle = "#0f172a";
+      ctx.textBaseline = "middle";
+      ctx.fillText(options.title, TITLE_LEFT, WINDOW_BAR / 2);
+      ctx.beginGroup({ id: "close" });
+      drawClose(ctx, close);
+      ctx.endGroup();
     },
     on: {
-      click: (e) => {
-        if (!e.path.some((id) => id === "close" || id.endsWith("/close"))) {
+      click: (event) => {
+        if (!event.path.some((id) => id === "close" || id.endsWith("/close"))) {
           return;
         }
-        e.stopPropagation();
+        event.stopPropagation();
         options.onClose();
       },
     },

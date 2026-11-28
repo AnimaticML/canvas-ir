@@ -13,10 +13,10 @@ export class Actions {
 
   /** Registers an action for a control's id; returns what removes it. */
   set(id: string, action: Action | (() => void)): () => void {
-    const a = typeof action === "function" ? { run: action } : action;
-    this.byId.set(id, a);
+    const actionA = typeof action === "function" ? { run: action } : action;
+    this.byId.set(id, actionA);
     return () => {
-      if (this.byId.get(id) === a) {
+      if (this.byId.get(id) === actionA) {
         this.byId.delete(id);
       }
     };
@@ -37,9 +37,9 @@ export class Actions {
   /** Runs the action of the first id that has one, innermost first: a hit's group path, or one id. False if none did. */
   run(ids: string | readonly string[]): boolean {
     for (const id of typeof ids === "string" ? [ids] : ids) {
-      const a = this.byId.get(id);
-      if (a) {
-        a.run();
+      const action = this.byId.get(id);
+      if (action) {
+        action.run();
         return true;
       }
     }
@@ -48,8 +48,8 @@ export class Actions {
 
   /** What can be done now, for an agent or a command palette. */
   list(): { id: string; label?: string }[] {
-    return [...this.byId].map(([id, a]) =>
-      a.label === undefined ? { id } : { id, label: a.label },
+    return [...this.byId].map(([id, action]) =>
+      action.label === undefined ? { id } : { id, label: action.label },
     );
   }
 }

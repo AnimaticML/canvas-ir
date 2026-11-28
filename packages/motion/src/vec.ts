@@ -18,94 +18,123 @@ export const v = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
 export const ZERO: Vec3 = v(0, 0, 0);
 
-export const add = (a: Vec3, b: Vec3): Vec3 => v(a.x + b.x, a.y + b.y, a.z + b.z);
+export const add = (vecA: Vec3, vecB: Vec3): Vec3 =>
+  v(vecA.x + vecB.x, vecA.y + vecB.y, vecA.z + vecB.z);
 
-export const sub = (a: Vec3, b: Vec3): Vec3 => v(a.x - b.x, a.y - b.y, a.z - b.z);
+export const sub = (vecA: Vec3, vecB: Vec3): Vec3 =>
+  v(vecA.x - vecB.x, vecA.y - vecB.y, vecA.z - vecB.z);
 
-export const scale = (a: Vec3, k: number): Vec3 => v(a.x * k, a.y * k, a.z * k);
+export const scale = (vec: Vec3, k: number): Vec3 => v(vec.x * k, vec.y * k, vec.z * k);
 
-export const dot = (a: Vec3, b: Vec3): number => a.x * b.x + a.y * b.y + a.z * b.z;
+export const dot = (vecA: Vec3, vecB: Vec3): number =>
+  vecA.x * vecB.x + vecA.y * vecB.y + vecA.z * vecB.z;
 
-export const cross = (a: Vec3, b: Vec3): Vec3 =>
-  v(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+export const cross = (vecA: Vec3, vecB: Vec3): Vec3 =>
+  v(
+    vecA.y * vecB.z - vecA.z * vecB.y,
+    vecA.z * vecB.x - vecA.x * vecB.z,
+    vecA.x * vecB.y - vecA.y * vecB.x,
+  );
 
-export const length = (a: Vec3): number => Math.hypot(a.x, a.y, a.z);
+export const length = (vec: Vec3): number => Math.hypot(vec.x, vec.y, vec.z);
 
-export const distance = (a: Vec3, b: Vec3): number => length(sub(a, b));
+export const distance = (vecA: Vec3, vecB: Vec3): number => length(sub(vecA, vecB));
 
-export const normalize = (a: Vec3, fallback: Vec3 = v(0, 1, 0)): Vec3 => {
-  const l = length(a);
-  return l > 1e-9 ? scale(a, 1 / l) : fallback;
+export const normalize = (vec: Vec3, fallback: Vec3 = v(0, 1, 0)): Vec3 => {
+  const magnitude = length(vec);
+  return magnitude > 1e-9 ? scale(vec, 1 / magnitude) : fallback;
 };
 
-export const lerp = (a: Vec3, b: Vec3, t: number): Vec3 =>
-  v(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+export const lerp = (vecA: Vec3, vecB: Vec3, t: number): Vec3 =>
+  v(vecA.x + (vecB.x - vecA.x) * t, vecA.y + (vecB.y - vecA.y) * t, vecA.z + (vecB.z - vecA.z) * t);
 
-export const mid = (a: Vec3, b: Vec3): Vec3 => lerp(a, b, 0.5);
+export const mid = (vecA: Vec3, vecB: Vec3): Vec3 => lerp(vecA, vecB, 0.5);
 
 export const IDENTITY: Quat = { x: 0, y: 0, z: 0, w: 1 };
 
-export const qmul = (a: Quat, b: Quat): Quat => ({
-  x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-  y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-  z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-  w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+export const qmul = (quatA: Quat, quatB: Quat): Quat => ({
+  x: quatA.w * quatB.x + quatA.x * quatB.w + quatA.y * quatB.z - quatA.z * quatB.y,
+  y: quatA.w * quatB.y - quatA.x * quatB.z + quatA.y * quatB.w + quatA.z * quatB.x,
+  z: quatA.w * quatB.z + quatA.x * quatB.y - quatA.y * quatB.x + quatA.z * quatB.w,
+  w: quatA.w * quatB.w - quatA.x * quatB.x - quatA.y * quatB.y - quatA.z * quatB.z,
 });
 
-export const conjugate = (q: Quat): Quat => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
+export const conjugate = (quat: Quat): Quat => ({ x: -quat.x, y: -quat.y, z: -quat.z, w: quat.w });
 
-export const rotate = (q: Quat, p: Vec3): Vec3 => {
+export const rotate = (quat: Quat, vec: Vec3): Vec3 => {
   // p' = q p q*, expanded.
-  const tx = 2 * (q.y * p.z - q.z * p.y);
-  const ty = 2 * (q.z * p.x - q.x * p.z);
-  const tz = 2 * (q.x * p.y - q.y * p.x);
+  const translateX = 2 * (quat.y * vec.z - quat.z * vec.y);
+  const translateY = 2 * (quat.z * vec.x - quat.x * vec.z);
+  const value = 2 * (quat.x * vec.y - quat.y * vec.x);
   return v(
-    p.x + q.w * tx + (q.y * tz - q.z * ty),
-    p.y + q.w * ty + (q.z * tx - q.x * tz),
-    p.z + q.w * tz + (q.x * ty - q.y * tx),
+    vec.x + quat.w * translateX + (quat.y * value - quat.z * translateY),
+    vec.y + quat.w * translateY + (quat.z * translateX - quat.x * value),
+    vec.z + quat.w * value + (quat.x * translateY - quat.y * translateX),
   );
 };
 
 export const axisAngle = (axis: Vec3, angle: number): Quat => {
-  const a = normalize(axis);
-  const s = Math.sin(angle / 2);
-  return { x: a.x * s, y: a.y * s, z: a.z * s, w: Math.cos(angle / 2) };
+  const vec = normalize(axis);
+  const value = Math.sin(angle / 2);
+  return { x: vec.x * value, y: vec.y * value, z: vec.z * value, w: Math.cos(angle / 2) };
 };
 
 /** The angle of a rotation, in radians, 0 to π. */
-export const angleOf = (q: Quat): number => 2 * Math.acos(Math.min(1, Math.abs(q.w)));
+export const angleOf = (quat: Quat): number => 2 * Math.acos(Math.min(1, Math.abs(quat.w)));
 
 /** The angle between two rotations, in radians. */
-export const angleBetween = (a: Quat, b: Quat): number => angleOf(qmul(conjugate(a), b));
+export const angleBetween = (quatA: Quat, quatB: Quat): number =>
+  angleOf(qmul(conjugate(quatA), quatB));
+
+/** The rotation of a rotation matrix, given by rows, from whichever of its diagonal terms is largest. */
+const fromMatrix = (rows: readonly [Vec3, Vec3, Vec3]): Quat => {
+  const [row0, row1, row2] = rows;
+  const trace = row0.x + row1.y + row2.z;
+  if (trace > 0) {
+    const scale = 0.5 / Math.sqrt(trace + 1);
+    return {
+      w: 0.25 / scale,
+      x: (row2.y - row1.z) * scale,
+      y: (row0.z - row2.x) * scale,
+      z: (row1.x - row0.y) * scale,
+    };
+  }
+  if (row0.x > row1.y && row0.x > row2.z) {
+    const scale = 2 * Math.sqrt(1 + row0.x - row1.y - row2.z);
+    return {
+      w: (row2.y - row1.z) / scale,
+      x: 0.25 * scale,
+      y: (row0.y + row1.x) / scale,
+      z: (row0.z + row2.x) / scale,
+    };
+  }
+  if (row1.y > row2.z) {
+    const scale = 2 * Math.sqrt(1 + row1.y - row0.x - row2.z);
+    return {
+      w: (row0.z - row2.x) / scale,
+      x: (row0.y + row1.x) / scale,
+      y: 0.25 * scale,
+      z: (row1.z + row2.y) / scale,
+    };
+  }
+  const scale = 2 * Math.sqrt(1 + row2.z - row0.x - row1.y);
+  return {
+    w: (row1.x - row0.y) / scale,
+    x: (row0.z + row2.x) / scale,
+    y: (row1.z + row2.y) / scale,
+    z: 0.25 * scale,
+  };
+};
 
 /** The rotation whose x, y and z axes are the given orthonormal axes. */
-export const fromAxes = (x: Vec3, y: Vec3, z: Vec3): Quat => {
-  const m00 = x.x,
-    m01 = y.x,
-    m02 = z.x;
-  const m10 = x.y,
-    m11 = y.y,
-    m12 = z.y;
-  const m20 = x.z,
-    m21 = y.z,
-    m22 = z.z;
-  const trace = m00 + m11 + m22;
-  let q: Quat;
-  if (trace > 0) {
-    const s = 0.5 / Math.sqrt(trace + 1);
-    q = { w: 0.25 / s, x: (m21 - m12) * s, y: (m02 - m20) * s, z: (m10 - m01) * s };
-  } else if (m00 > m11 && m00 > m22) {
-    const s = 2 * Math.sqrt(1 + m00 - m11 - m22);
-    q = { w: (m21 - m12) / s, x: 0.25 * s, y: (m01 + m10) / s, z: (m02 + m20) / s };
-  } else if (m11 > m22) {
-    const s = 2 * Math.sqrt(1 + m11 - m00 - m22);
-    q = { w: (m02 - m20) / s, x: (m01 + m10) / s, y: 0.25 * s, z: (m12 + m21) / s };
-  } else {
-    const s = 2 * Math.sqrt(1 + m22 - m00 - m11);
-    q = { w: (m10 - m01) / s, x: (m02 + m20) / s, y: (m12 + m21) / s, z: 0.25 * s };
-  }
-  return qnormalize(q);
-};
+export const fromAxes = (x: Vec3, y: Vec3, z: Vec3): Quat =>
+  qnormalize(
+    fromMatrix([
+      { x: x.x, y: y.x, z: z.x },
+      { x: x.y, y: y.y, z: z.y },
+      { x: x.z, y: y.z, z: z.z },
+    ]),
+  );
 
 /**
  * A frame whose y axis points along `along` and whose x axis is as near `side` as it can be while square to it: how a
@@ -117,37 +146,42 @@ export const frame = (along: Vec3, side: Vec3): Quat => {
   if (length(z) < 1e-6) {
     z = cross(Math.abs(y.x) < 0.9 ? v(1, 0, 0) : v(0, 0, 1), y);
   }
-  const zz = normalize(z);
-  const x = cross(y, zz);
-  return fromAxes(x, y, zz);
+  const vec = normalize(z);
+  const x = cross(y, vec);
+  return fromAxes(x, y, vec);
 };
 
-export const qnormalize = (q: Quat): Quat => {
-  const l = Math.hypot(q.x, q.y, q.z, q.w) || 1;
-  return { x: q.x / l, y: q.y / l, z: q.z / l, w: q.w / l };
+export const qnormalize = (quat: Quat): Quat => {
+  const magnitude = Math.hypot(quat.x, quat.y, quat.z, quat.w) || 1;
+  return {
+    x: quat.x / magnitude,
+    y: quat.y / magnitude,
+    z: quat.z / magnitude,
+    w: quat.w / magnitude,
+  };
 };
 
-export const slerp = (a: Quat, b: Quat, t: number): Quat => {
-  let d = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
-  const bb = d < 0 ? { x: -b.x, y: -b.y, z: -b.z, w: -b.w } : b;
-  d = Math.abs(d);
-  if (d > 0.9995) {
+export const slerp = (quatA: Quat, quatB: Quat, t: number): Quat => {
+  let valueD = quatA.x * quatB.x + quatA.y * quatB.y + quatA.z * quatB.z + quatA.w * quatB.w;
+  const quatBb = valueD < 0 ? { x: -quatB.x, y: -quatB.y, z: -quatB.z, w: -quatB.w } : quatB;
+  valueD = Math.abs(valueD);
+  if (valueD > 0.9995) {
     return qnormalize({
-      x: a.x + (bb.x - a.x) * t,
-      y: a.y + (bb.y - a.y) * t,
-      z: a.z + (bb.z - a.z) * t,
-      w: a.w + (bb.w - a.w) * t,
+      x: quatA.x + (quatBb.x - quatA.x) * t,
+      y: quatA.y + (quatBb.y - quatA.y) * t,
+      z: quatA.z + (quatBb.z - quatA.z) * t,
+      w: quatA.w + (quatBb.w - quatA.w) * t,
     });
   }
-  const th = Math.acos(d);
-  const s = Math.sin(th);
-  const ka = Math.sin((1 - t) * th) / s;
-  const kb = Math.sin(t * th) / s;
+  const valueTh = Math.acos(valueD);
+  const valueS = Math.sin(valueTh);
+  const valueKa = Math.sin((1 - t) * valueTh) / valueS;
+  const valueKb = Math.sin(t * valueTh) / valueS;
   return {
-    x: a.x * ka + bb.x * kb,
-    y: a.y * ka + bb.y * kb,
-    z: a.z * ka + bb.z * kb,
-    w: a.w * ka + bb.w * kb,
+    x: quatA.x * valueKa + quatBb.x * valueKb,
+    y: quatA.y * valueKa + quatBb.y * valueKb,
+    z: quatA.z * valueKa + quatBb.z * valueKb,
+    w: quatA.w * valueKa + quatBb.w * valueKb,
   };
 };
 
@@ -155,7 +189,7 @@ export const median = (values: readonly number[]): number => {
   if (values.length === 0) {
     return NaN;
   }
-  const s = [...values].sort((a, b) => a - b);
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+  const valuesS = [...values].sort((valueA, valueB) => valueA - valueB);
+  const value = valuesS.length >> 1;
+  return valuesS.length % 2 ? valuesS[value]! : (valuesS[value - 1]! + valuesS[value]!) / 2;
 };
