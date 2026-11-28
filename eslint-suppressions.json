@@ -1389,39 +1389,6 @@
       "count": 1
     }
   },
-  "packages/motion/test/correct.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 3
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/motion/test/retarget.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    },
-    "max-nested-callbacks": {
-      "count": 1
-    }
-  },
-  "packages/motion/test/solve.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    },
-    "max-depth": {
-      "count": 8
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-nested-callbacks": {
-      "count": 9
-    }
-  },
   "packages/physics/src/index.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 18
@@ -3688,59 +3655,6 @@
       "count": 3
     }
   },
-  "packages/toolkit/example/board-main.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
-    }
-  },
-  "packages/toolkit/example/check-wheel.ts": {
-    "@typescript-eslint/consistent-type-imports": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/toolkit/example/main.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "packages/toolkit/example/react-main.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "react-hooks/immutability": {
-      "count": 1
-    }
-  },
   "packages/toolkit/src/behaviours.ts": {
     "complexity": {
       "count": 1
@@ -3958,82 +3872,6 @@
   },
   "packages/toolkit/src/window.ts": {
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/toolkit/test/behaviours.test.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/toolkit/test/connectors.test.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-nested-callbacks": {
-      "count": 12
-    }
-  },
-  "packages/toolkit/test/desktop.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
-    "@typescript-eslint/unbound-method": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/toolkit/test/exports.test.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 2
-    },
-    "max-nested-callbacks": {
-      "count": 4
-    }
-  },
-  "packages/toolkit/test/fit-text.test.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-nested-callbacks": {
-      "count": 2
-    }
-  },
-  "packages/toolkit/test/images.test.ts": {
-    "@typescript-eslint/await-thenable": {
-      "count": 1
-    },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/require-await": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/toolkit/test/playback.test.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-nested-callbacks": {
-      "count": 1
-    }
-  },
-  "packages/toolkit/test/toolkit.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-nested-callbacks": {
       "count": 1
     }
   },

@@ -9,3 +9,11 @@ export const nth = <T>(list: ArrayLike<T>, index: number): T => {
   }
   return item;
 };
+
+/** `value`, which must be there: like `nth`, a missing one throws where it was found missing. */
+export const present = <T>(value: T | null | undefined, what = "value"): T => {
+  if (value === null || value === undefined) {
+    throw new Error(`Missing ${what}`);
+  }
+  return value;
+};

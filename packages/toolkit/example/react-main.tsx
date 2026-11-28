@@ -1,8 +1,9 @@
 // The board in a React app: `useBoard` makes it when the stage mounts and disposes it when it unmounts.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Board } from "../src/board";
 import { BoardStage, useBoard } from "../src/react";
+import { present } from "../src/nth";
 
 const log: string[] = [];
 
@@ -30,9 +31,11 @@ const Sketch = () => {
       };
     },
   });
-  if (board) {
-    handle.board = board;
-  }
+  useEffect(() => {
+    if (board) {
+      handle.board = board;
+    }
+  }, [board]);
   return <BoardStage refs={refs} style={{ position: "fixed", inset: "40px 0 0 0" }} />;
 };
 
@@ -56,4 +59,4 @@ const App = () => {
   );
 };
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(present(document.getElementById("root"))).render(<App />);

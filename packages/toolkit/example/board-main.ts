@@ -14,8 +14,9 @@ import {
   snapSettings,
 } from "@canvas-ir/toolkit";
 import type { Connector } from "@canvas-ir/toolkit";
+import { present } from "../src/nth";
 
-const stage = document.getElementById("stage")!;
+const stage = present(document.getElementById("stage"));
 
 const canvas = document.getElementById("board") as HTMLCanvasElement;
 
@@ -84,7 +85,14 @@ const board: Board = new Board({
 });
 
 // A few shapes and arrows to start with: drawn on the board, then taken as the first document.
-const shape = (id: string, x: number, y: number, fill: string, round = false) => {
+interface Shape {
+  readonly x: number;
+  readonly y: number;
+  readonly fill: string;
+  readonly round?: boolean;
+}
+
+const shape = (id: string, { x, y, fill, round = false }: Shape) => {
   board.drawGroup(id, (ctx) => {
     ctx.beginPath();
     if (round) {
@@ -100,11 +108,11 @@ const shape = (id: string, x: number, y: number, fill: string, round = false) =>
   });
 };
 
-shape("idea", 80, 80, "#fde68a");
+shape("idea", { x: 80, y: 80, fill: "#fde68a" });
 
-shape("sketch", 360, 40, "#bfdbfe");
+shape("sketch", { x: 360, y: 40, fill: "#bfdbfe" });
 
-shape("shot", 360, 240, "#bbf7d0", true);
+shape("shot", { x: 360, y: 240, fill: "#bbf7d0", round: true });
 
 // A picture loaded by URL: once it is here it goes on the board, drawn by its key, and is saved and undone like any drawing.
 const PIN = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="26" r="20" fill="#e11d48"/><path d="M32 62 18 38h28z" fill="#e11d48"/><circle cx="32" cy="26" r="8" fill="#fff"/></svg>')}`;
@@ -114,11 +122,12 @@ void images.load("pin", PIN).then(() => {
   commit("drawn");
 });
 
-const arrow = (id: string, from: string, to: string, more: Partial<Connector> = {}) => {
+/** An arrow from one shape to another, by their groups. */
+const arrow = (id: string, ends: { from: string; to: string }, more: Partial<Connector> = {}) => {
   board.drawConnector(id, {
     kind: "arrow",
-    from: { key: `board:${from}`, x: 0, y: 0 },
-    to: { key: `board:${to}`, x: 0, y: 0 },
+    from: { key: `board:${ends.from}`, x: 0, y: 0 },
+    to: { key: `board:${ends.to}`, x: 0, y: 0 },
     bend: 0.15,
     color: "#475569",
     seed: id.length * 97,
@@ -127,12 +136,16 @@ const arrow = (id: string, from: string, to: string, more: Partial<Connector> = 
 };
 
 // One hand-drawn, one clean: dashed, in right angles, with a dot for a tail and a label on the line.
-arrow("idea-sketch", "idea", "sketch");
+arrow("idea-sketch", { from: "idea", to: "sketch" });
 
-arrow("idea-shot", "idea", "shot", {
-  word: "draft",
-  style: { look: "clean", path: "elbow", dash: [6, 4], head: "filled", tail: "dot" },
-});
+arrow(
+  "idea-shot",
+  { from: "idea", to: "shot" },
+  {
+    word: "draft",
+    style: { look: "clean", path: "elbow", dash: [6, 4], head: "filled", tail: "dot" },
+  },
+);
 
 doc = board.documents();
 
