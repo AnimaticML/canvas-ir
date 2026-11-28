@@ -6,6 +6,7 @@ import type { JsonValue } from "canvas-ir";
  */
 
 export type TextAlign = "start" | "end" | "left" | "right" | "center";
+
 export type Direction = "ltr" | "rtl" | "auto";
 
 /** A run of text with its marks. Unset fields come from the block's style. */
@@ -110,7 +111,11 @@ export const DEFAULT_THEME: Theme = {
 };
 
 /** The canvas font shorthand for a run in a block. */
-export const runFont = (run: TextRun, block: { size: number; weight: number }, theme: Theme): string => {
+export const runFont = (
+  run: TextRun,
+  block: { size: number; weight: number },
+  theme: Theme,
+): string => {
   const style = run.italic ? "italic " : "";
   const weight = run.bold ? theme.boldWeight : block.weight;
   const size = run.size ?? block.size;
@@ -118,4 +123,5 @@ export const runFont = (run: TextRun, block: { size: number; weight: number }, t
   return `${style}${weight === 400 ? "" : `${weight} `}${size}px ${family}`;
 };
 
-export const asRun = (inline: Inline): TextRun => (typeof inline === "string" ? { text: inline } : inline);
+export const asRun = (inline: Inline): TextRun =>
+  typeof inline === "string" ? { text: inline } : inline;

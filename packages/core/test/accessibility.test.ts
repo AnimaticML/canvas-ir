@@ -30,7 +30,10 @@ const board = () => {
   ctx.fillRect(220, 60, 80, 30);
   ctx.fillText("Save", 240, 80);
   ctx.endGroup();
-  ctx.beginGroup({ id: "size", meta: { role: "slider", label: "Size", value: 14, min: 10, max: 20 } });
+  ctx.beginGroup({
+    id: "size",
+    meta: { role: "slider", label: "Size", value: 14, min: 10, max: 20 },
+  });
   ctx.fillRect(220, 100, 80, 6);
   ctx.endGroup();
   ctx.embed(0, 200, 100, 50, { type: "video", label: "Intro video" });
@@ -40,10 +43,22 @@ const board = () => {
 describe("accessibilityTree", () => {
   test("reads roles, labels, values and text in drawing order", () => {
     const tree = accessibilityTree(board());
-    const brief = (n: (typeof tree)[number]): unknown => [n.role, n.label, ...(n.value !== undefined ? [n.value, n.min, n.max] : []), ...(n.children.length ? [n.children.map(brief)] : [])];
+    const brief = (n: (typeof tree)[number]): unknown => [
+      n.role,
+      n.label,
+      ...(n.value !== undefined ? [n.value, n.min, n.max] : []),
+      ...(n.children.length ? [n.children.map(brief)] : []),
+    ];
     expect(tree.map(brief)).toEqual([
       ["text", "Quarterly report for the board"],
-      ["figure", "Sales by month", [["img", "January: 42"], ["text", "Jan"]]],
+      [
+        "figure",
+        "Sales by month",
+        [
+          ["img", "January: 42"],
+          ["text", "Jan"],
+        ],
+      ],
       // A button with no label is named by its text, which isn't read again.
       ["button", "Save"],
       ["slider", "Size", 14, 10, 20],

@@ -89,52 +89,74 @@ export interface Take {
 export const labelsAt = (take: Take, t: number): TakeLabel[] => {
   const labels = [...(take.labels ?? [])].sort((a, b) => a.t0 - b.t0);
   // An open-ended label runs until the next one by the same hand.
-  const end = (l: TakeLabel, i: number) => l.t1 ?? labels.slice(i + 1).find((n) => (n.by ?? "person") === (l.by ?? "person"))?.t0 ?? Infinity;
+  const end = (l: TakeLabel, i: number) =>
+    l.t1 ??
+    labels.slice(i + 1).find((n) => (n.by ?? "person") === (l.by ?? "person"))?.t0 ??
+    Infinity;
   return labels.filter((l, i) => l.t0 <= t && t < end(l, i));
 };
 
 /** The image nearest before `t`, if the take has images. */
 export const imageAt = (take: Take, t: number): TakeImage | undefined => {
   const images = take.images;
-  if (!images?.length) return undefined;
+  if (!images?.length) {
+    return undefined;
+  }
   let lo = 0;
   let hi = images.length - 1;
   while (lo < hi) {
     const m = (lo + hi + 1) >> 1;
-    if (images[m]!.t <= t) lo = m;
-    else hi = m - 1;
+    if (images[m]!.t <= t) {
+      lo = m;
+    } else {
+      hi = m - 1;
+    }
   }
   return images[lo];
 };
 
-export const duration = (take: Take): number => (take.frames.length ? take.frames[take.frames.length - 1]!.t : 0);
+export const duration = (take: Take): number =>
+  take.frames.length ? take.frames[take.frames.length - 1]!.t : 0;
 
 /** The index of the last frame at or before `t`, or 0. */
 export const frameIndexAt = (take: Take, t: number): number => {
   const f = take.frames;
   let lo = 0;
   let hi = f.length - 1;
-  if (hi < 0 || t <= f[0]!.t) return 0;
+  if (hi < 0 || t <= f[0]!.t) {
+    return 0;
+  }
   while (lo < hi) {
     const m = (lo + hi + 1) >> 1;
-    if (f[m]!.t <= t) lo = m;
-    else hi = m - 1;
+    if (f[m]!.t <= t) {
+      lo = m;
+    } else {
+      hi = m - 1;
+    }
   }
   return lo;
 };
 
-export const frameAt = (take: Take, t: number): Frame | undefined => take.frames[frameIndexAt(take, t)];
+export const frameAt = (take: Take, t: number): Frame | undefined =>
+  take.frames[frameIndexAt(take, t)];
 
 const round = (n: number, places: number): number => {
   const k = 10 ** places;
   return Math.round(n * k) / k;
 };
+
 const pack = (l: Landmark, places: number): number[] => {
   const out = [round(l.x, places), round(l.y, places), round(l.z, places)];
-  if (l.visibility !== undefined) out.push(round(l.visibility, 3));
+  if (l.visibility !== undefined) {
+    out.push(round(l.visibility, 3));
+  }
   return out;
 };
-const unpack = (a: readonly number[]): Landmark => (a.length > 3 ? { x: a[0]!, y: a[1]!, z: a[2]!, visibility: a[3]! } : { x: a[0]!, y: a[1]!, z: a[2]! });
+
+const unpack = (a: readonly number[]): Landmark =>
+  a.length > 3
+    ? { x: a[0]!, y: a[1]!, z: a[2]!, visibility: a[3]! }
+    : { x: a[0]!, y: a[1]!, z: a[2]! };
 
 /** A take as JSON text, its landmarks as short arrays rounded to a tenth of a millimeter or a hundred-thousandth of the image. */
 export const saveTake = (take: Take): string =>
@@ -142,22 +164,53 @@ export const saveTake = (take: Take): string =>
     ...take,
     frames: take.frames.map((f) => ({
       t: round(f.t, 1),
-      ...(f.pose ? { pose: { image: f.pose.image.map((l) => pack(l, 5)), world: f.pose.world.map((l) => pack(l, 4)) } } : {}),
-      hands: f.hands.map((h) => ({ side: h.side, score: round(h.score, 3), image: h.image.map((l) => pack(l, 5)), world: h.world.map((l) => pack(l, 4)) })),
+      ...(f.pose
+        ? {
+            pose: {
+              image: f.pose.image.map((l) => pack(l, 5)),
+              world: f.pose.world.map((l) => pack(l, 4)),
+            },
+          }
+        : {}),
+      hands: f.hands.map((h) => ({
+        side: h.side,
+        score: round(h.score, 3),
+        image: h.image.map((l) => pack(l, 5)),
+        world: h.world.map((l) => pack(l, 4)),
+      })),
     })),
   });
 
 /** Reads a take saved by `saveTake`. Throws on anything that isn't one. */
 export const loadTake = (text: string): Take => {
-  const raw = JSON.parse(text) as { version?: number; frames?: unknown[] } & Record<string, unknown>;
-  if (raw.version !== 1 || !Array.isArray(raw.frames)) throw new Error("not a motion take");
-  type RawFrame = { t: number; pose?: { image: number[][]; world: number[][] }; hands?: { side: "left" | "right" | null; score: number; image: number[][]; world: number[][] }[] };
-  const frames = (raw.frames as RawFrame[]).map(
-    (f): Frame => ({
-      t: f.t,
-      ...(f.pose ? { pose: { image: f.pose.image.map(unpack), world: f.pose.world.map(unpack) } } : {}),
-      hands: (f.hands ?? []).map((h) => ({ side: h.side, score: h.score, image: h.image.map(unpack), world: h.world.map(unpack) })),
-    }),
-  );
+  const raw = JSON.parse(text) as { version?: number; frames?: unknown[] } & Record<
+    string,
+    unknown
+  >;
+  if (raw.version !== 1 || !Array.isArray(raw.frames)) {
+    throw new Error("not a motion take");
+  }
+  type RawFrame = {
+    t: number;
+    pose?: { image: number[][]; world: number[][] };
+    hands?: {
+      side: "left" | "right" | null;
+      score: number;
+      image: number[][];
+      world: number[][];
+    }[];
+  };
+  const frames = (raw.frames as RawFrame[]).map((f): Frame => ({
+    t: f.t,
+    ...(f.pose
+      ? { pose: { image: f.pose.image.map(unpack), world: f.pose.world.map(unpack) } }
+      : {}),
+    hands: (f.hands ?? []).map((h) => ({
+      side: h.side,
+      score: h.score,
+      image: h.image.map(unpack),
+      world: h.world.map(unpack),
+    })),
+  }));
   return { ...(raw as unknown as Take), frames };
 };

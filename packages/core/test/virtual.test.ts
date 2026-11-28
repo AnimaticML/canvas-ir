@@ -5,6 +5,7 @@ import { EventRouter } from "../src/interaction";
 import { VirtualGroup } from "../src/virtual";
 
 const ROW = 20;
+
 const ROWS = 1_000_000;
 
 /** A million rows, each its own group keyed by its index; counts the rows it records. */
@@ -52,7 +53,11 @@ describe("VirtualGroup", () => {
   test("scrolled through a transform and clipped, it draws exactly what shows, at the bottom of a million rows too", () => {
     const { scene, rows } = table();
     const scroll = ROWS * ROW - 400;
-    rows.show({ transform: { a: 1, b: 0, c: 0, d: 1, e: 50, f: 100 - scroll }, visible: { x: 50, y: 100, width: 300, height: 400 }, clip: true });
+    rows.show({
+      transform: { a: 1, b: 0, c: 0, d: 1, e: 50, f: 100 - scroll },
+      visible: { x: 50, y: 100, width: 300, height: 400 },
+      clip: true,
+    });
     const ids = scene.groupOps("table");
     expect(ids.length).toBe(20);
     expect(scene.getGroup(`table/r${ROWS - 1}`)?.meta).toEqual({ row: ROWS - 1 });
@@ -64,7 +69,11 @@ describe("VirtualGroup", () => {
 
   test("clipped, only the rows crossing the edge carry the clip", () => {
     const { scene, rows } = table();
-    rows.show({ transform: { a: 1, b: 0, c: 0, d: 1, e: 0, f: -10 }, visible: { x: 0, y: 0, width: 300, height: 400 }, clip: true });
+    rows.show({
+      transform: { a: 1, b: 0, c: 0, d: 1, e: 0, f: -10 },
+      visible: { x: 0, y: 0, width: 300, height: 400 },
+      clip: true,
+    });
     const clipped = scene.groupOps("table").filter((id) => scene.get(id)!.clip);
     // Row 0 sticks out at the top and row 20 at the bottom.
     expect(clipped.map((id) => scene.groupChain(id)[0])).toEqual(["table/r0", "table/r20"]);
@@ -72,7 +81,11 @@ describe("VirtualGroup", () => {
 
   test("rows keep their ids across redraws, so events reach the same row", () => {
     const { scene, rows } = table();
-    const view = (scroll: number) => ({ transform: { a: 1, b: 0, c: 0, d: 1, e: 0, f: -scroll }, visible: { x: 0, y: 0, width: 300, height: 400 }, clip: true });
+    const view = (scroll: number) => ({
+      transform: { a: 1, b: 0, c: 0, d: 1, e: 0, f: -scroll },
+      visible: { x: 0, y: 0, width: 300, height: 400 },
+      clip: true,
+    });
     rows.show(view(0));
     const router = new EventRouter(scene);
     const clicked: string[] = [];
@@ -86,10 +99,14 @@ describe("VirtualGroup", () => {
   test("a new level of detail draws again, and draw is told it", () => {
     const scene = new Scene({ version: 1, ops: [] });
     const seen: number[] = [];
-    const g = new VirtualGroup(scene, { id: "g", extent: { x: 0, y: 0, width: 1000, height: 100 }, draw: (c, w, detail) => {
-      seen.push(detail);
-      c.fillRect(w.x, w.y, w.width, w.height);
-    } });
+    const g = new VirtualGroup(scene, {
+      id: "g",
+      extent: { x: 0, y: 0, width: 1000, height: 100 },
+      draw: (c, w, detail) => {
+        seen.push(detail);
+        c.fillRect(w.x, w.y, w.width, w.height);
+      },
+    });
     const visible = { x: 0, y: 0, width: 100, height: 100 };
     g.show({ visible, detail: 2 });
     expect(g.show({ visible, detail: 2 })).toBe(false);
@@ -111,7 +128,12 @@ describe("VirtualGroup", () => {
     ctx.fillRect(0, 0, 10, 10);
     ctx.endGroup();
     const scene = new Scene(ctx.getDocument());
-    const rows = new VirtualGroup(scene, { id: "rows", parent: "frame", extent: { x: 0, y: 0, width: 10, height: 1000 }, draw: (c, w) => c.fillRect(0, w.y, 10, w.height) });
+    const rows = new VirtualGroup(scene, {
+      id: "rows",
+      parent: "frame",
+      extent: { x: 0, y: 0, width: 10, height: 1000 },
+      draw: (c, w) => c.fillRect(0, w.y, 10, w.height),
+    });
     rows.show({ visible: { x: 0, y: 0, width: 10, height: 10 } });
     expect(scene.groupChain("rows")).toEqual(["frame"]);
     expect(scene.getGroup("rows")?.meta).toEqual({ virtual: true });

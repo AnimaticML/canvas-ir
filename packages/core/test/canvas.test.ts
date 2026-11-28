@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { canvasColor } from "../src/color";
-import { RecordingContext, type RecordingContextOptions } from "../src/context";
+import { RecordingContext } from "../src/context";
+import type { RecordingContextOptions } from "../src/context";
 import { Scene, transformOp } from "../src/geometry/scene";
 import { RecordingPath2D } from "../src/path2d";
 import { replayDocument } from "../src/replay";
@@ -19,6 +20,7 @@ const measureText = (text: string): TextMeasure => ({
 });
 
 const image = { src: "cat.png", naturalWidth: 40, naturalHeight: 20 };
+
 const options: RecordingContextOptions = { measureText };
 
 const record = (draw: (ctx: RecordingContext) => void): IRDocument => {
@@ -68,16 +70,31 @@ describe("gradients and patterns", () => {
       ctx.fillRect(0, 0, 10, 10);
     });
     const [first, second] = doc.ops as FillOp[];
-    expect(first!.paint).toEqual({ kind: "linear", x0: 0, y0: 0, x1: 10, y1: 0, stops: [{ offset: 0, color: "#ff0000" }] });
-    expect(second!.paint).toMatchObject({ stops: [{ offset: 0 }, { offset: 1, color: "#0000ff" }] });
+    expect(first!.paint).toEqual({
+      kind: "linear",
+      x0: 0,
+      y0: 0,
+      x1: 10,
+      y1: 0,
+      stops: [{ offset: 0, color: "#ff0000" }],
+    });
+    expect(second!.paint).toMatchObject({
+      stops: [{ offset: 0 }, { offset: 1, color: "#0000ff" }],
+    });
   });
 
   test("bad stops and radii throw as in the spec", () => {
     const ctx = new RecordingContext();
     const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 5);
-    expect(() => g.addColorStop(1.5, "red")).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
-    expect(() => g.addColorStop(0.5, "nope")).toThrow(expect.objectContaining({ name: "SyntaxError" }));
-    expect(() => ctx.createRadialGradient(0, 0, -1, 0, 0, 5)).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
+    expect(() => g.addColorStop(1.5, "red")).toThrow(
+      expect.objectContaining({ name: "IndexSizeError" }),
+    );
+    expect(() => g.addColorStop(0.5, "nope")).toThrow(
+      expect.objectContaining({ name: "SyntaxError" }),
+    );
+    expect(() => ctx.createRadialGradient(0, 0, -1, 0, 0, 5)).toThrow(
+      expect.objectContaining({ name: "IndexSizeError" }),
+    );
     expect(() => ctx.createLinearGradient(0, NaN, 1, 1)).toThrow(TypeError);
   });
 
@@ -157,8 +174,13 @@ describe("Path2D", () => {
   });
 
   test("SVG path data, including smooth curves and arcs", () => {
-    const path = new RecordingPath2D("M10 10 h80 v20 H10 z m0 40 c0-10 20-10 20 0 s20 10 20 0 A20 20 0 0 1 90 50 l-80 20Z");
-    const s = new Scene(record((ctx) => ctx.fill(path)), { tolerance: 0.01 });
+    const path = new RecordingPath2D(
+      "M10 10 h80 v20 H10 z m0 40 c0-10 20-10 20 0 s20 10 20 0 A20 20 0 0 1 90 50 l-80 20Z",
+    );
+    const s = new Scene(
+      record((ctx) => ctx.fill(path)),
+      { tolerance: 0.01 },
+    );
     const b = s.bounds("o0", "geometry")!;
     expect(b.x).toBeCloseTo(10, 6);
     expect(b.y).toBeCloseTo(10, 6);
@@ -171,12 +193,22 @@ describe("Path2D", () => {
     const inner = new RecordingPath2D("M0 0 L10 0 L10 10 Z");
     const outer = new RecordingPath2D();
     outer.addPath(inner, { e: 50 });
-    expect(new Scene(record((ctx) => ctx.fill(outer))).bounds("o0")).toEqual({ x: 50, y: 0, width: 10, height: 10 });
+    expect(new Scene(record((ctx) => ctx.fill(outer))).bounds("o0")).toEqual({
+      x: 50,
+      y: 0,
+      width: 10,
+      height: 10,
+    });
   });
 
   test("bad SVG data keeps what parsed before the error", () => {
     const path = new RecordingPath2D("M0 0 L10 0 L10 10 X 50 50");
-    expect(new Scene(record((ctx) => ctx.fill(path))).bounds("o0")).toEqual({ x: 0, y: 0, width: 10, height: 10 });
+    expect(new Scene(record((ctx) => ctx.fill(path))).bounds("o0")).toEqual({
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+    });
   });
 });
 
@@ -217,7 +249,9 @@ describe("drawImage", () => {
   });
 
   test("an image that isn't loaded draws nothing", () => {
-    expect(record((ctx) => ctx.drawImage({ src: "x.png", naturalWidth: 0, naturalHeight: 0 }, 0, 0)).ops).toEqual([]);
+    expect(
+      record((ctx) => ctx.drawImage({ src: "x.png", naturalWidth: 0, naturalHeight: 0 }, 0, 0)).ops,
+    ).toEqual([]);
   });
 
   test("hit tests use the painted part of the destination", () => {
@@ -239,7 +273,14 @@ describe("text", () => {
       }),
       "text",
     );
-    expect(op).toMatchObject({ mode: "fill", text: "Hello", x: 10, y: 20, maxWidth: 100, paint: "#000080" });
+    expect(op).toMatchObject({
+      mode: "fill",
+      text: "Hello",
+      x: 10,
+      y: 20,
+      maxWidth: 100,
+      paint: "#000080",
+    });
     expect(op.style.font).toBe("bold 12px serif");
     expect(op.style.textAlign).toBe("center");
     expect(op.metrics.width).toBe(30);

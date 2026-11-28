@@ -26,7 +26,9 @@ const direction = (x: number, y: number): Point | null => {
 const firstDirection = (...vectors: Point[]): Point | null => {
   for (const v of vectors) {
     const d = direction(v.x, v.y);
-    if (d) return d;
+    if (d) {
+      return d;
+    }
   }
   return null;
 };
@@ -34,6 +36,7 @@ const firstDirection = (...vectors: Point[]): Point | null => {
 const minus = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
 
 const TWO_PI = Math.PI * 2;
+
 const MAX_PIECES = 1024;
 
 /** The largest factor by which `m` stretches a unit vector (its largest singular value). */
@@ -54,10 +57,14 @@ export const maxScale = (m: Matrix2D): number => {
 export const arcSweep = (segment: ArcSegment | EllipseSegment): number => {
   const { startAngle: start, endAngle: end, counterclockwise: ccw } = segment;
   if (!ccw) {
-    if (end - start >= TWO_PI) return TWO_PI;
+    if (end - start >= TWO_PI) {
+      return TWO_PI;
+    }
     return start > end ? TWO_PI - ((start - end) % TWO_PI) : end - start;
   }
-  if (start - end >= TWO_PI) return -TWO_PI;
+  if (start - end >= TWO_PI) {
+    return -TWO_PI;
+  }
   return start < end ? -(TWO_PI - ((end - start) % TWO_PI)) : -(start - end);
 };
 
@@ -65,9 +72,14 @@ export const arcSweep = (segment: ArcSegment | EllipseSegment): number => {
  * The ellipse segment as `center + u cos t + v sin t` in the space `m` maps to.
  * Affine maps send ellipses to ellipses, so this stays exact under any transform.
  */
-export const ellipseFrame = (segment: ArcSegment | EllipseSegment, m: Matrix2D): { c: Point; u: Point; v: Point } => {
+export const ellipseFrame = (
+  segment: ArcSegment | EllipseSegment,
+  m: Matrix2D,
+): { c: Point; u: Point; v: Point } => {
   const [rx, ry, rotation] =
-    segment.kind === "arc" ? [segment.radius, segment.radius, 0] : [segment.rx, segment.ry, segment.rotation];
+    segment.kind === "arc"
+      ? [segment.radius, segment.radius, 0]
+      : [segment.rx, segment.ry, segment.rotation];
   const cos = Math.cos(rotation);
   const sin = Math.sin(rotation);
   const c = applyToPoint(m, segment.center.x, segment.center.y);
@@ -154,7 +166,10 @@ export const flattenPath = (path: PathGeometry, space: Matrix2D, tolerance: numb
             const c = 3 * s * t * t;
             const d = t * t * t;
             add(
-              { x: a * from.x + b * p1.x + c * p2.x + d * p3.x, y: a * from.y + b * p1.y + c * p2.y + d * p3.y },
+              {
+                x: a * from.x + b * p1.x + c * p2.x + d * p3.x,
+                y: a * from.y + b * p1.y + c * p2.y + d * p3.y,
+              },
               i < n,
               i === n ? end : null,
             );
@@ -172,13 +187,21 @@ export const flattenPath = (path: PathGeometry, space: Matrix2D, tolerance: numb
           // The derivative of c + u cos t + v sin t, in the drawing direction.
           const tangent = (t: number): Point | null => {
             const k = sweep < 0 ? -1 : 1;
-            return direction(k * (-u.x * Math.sin(t) + v.x * Math.cos(t)), k * (-u.y * Math.sin(t) + v.y * Math.cos(t)));
+            return direction(
+              k * (-u.x * Math.sin(t) + v.x * Math.cos(t)),
+              k * (-u.y * Math.sin(t) + v.y * Math.cos(t)),
+            );
           };
-          if (sweep !== 0) leaving(tangent(segment.startAngle));
+          if (sweep !== 0) {
+            leaving(tangent(segment.startAngle));
+          }
           for (let i = 1; i <= n; i++) {
             const t = segment.startAngle + (sweep * i) / n;
             add(
-              { x: c.x + u.x * Math.cos(t) + v.x * Math.sin(t), y: c.y + u.y * Math.cos(t) + v.y * Math.sin(t) },
+              {
+                x: c.x + u.x * Math.cos(t) + v.x * Math.sin(t),
+                y: c.y + u.y * Math.cos(t) + v.y * Math.sin(t),
+              },
               i < n,
               i === n && sweep !== 0 ? tangent(t) : null,
             );

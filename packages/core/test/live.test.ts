@@ -5,7 +5,15 @@ import { multiply } from "../src/math";
 import type { FillOp, Matrix2D } from "../src/types";
 
 const translate = (x: number, y: number): Matrix2D => ({ a: 1, b: 0, c: 0, d: 1, e: x, f: y });
-const rotate = (angle: number): Matrix2D => ({ a: Math.cos(angle), b: Math.sin(angle), c: -Math.sin(angle), d: Math.cos(angle), e: 0, f: 0 });
+
+const rotate = (angle: number): Matrix2D => ({
+  a: Math.cos(angle),
+  b: Math.sin(angle),
+  c: -Math.sin(angle),
+  d: Math.cos(angle),
+  e: 0,
+  f: 0,
+});
 
 /** A bicycle: a frame square at the origin, and a wheel group inside it with a square at (100, 0). */
 const bike = (): Scene => {
@@ -38,7 +46,9 @@ describe("live transforms", () => {
 
   test("a thousand small turns leave no drift", () => {
     const s = bike();
-    for (let i = 1; i <= 1000; i++) s.setTransform("bike", rotate(i * 0.01));
+    for (let i = 1; i <= 1000; i++) {
+      s.setTransform("bike", rotate(i * 0.01));
+    }
     s.setTransform("bike", rotate(0));
     const op = s.get("o1") as FillOp;
     expect(op.path.matrices[0]).toEqual({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });

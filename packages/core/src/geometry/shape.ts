@@ -1,8 +1,11 @@
 import { IDENTITY, applyToPoint, invert, multiply } from "../math";
 import type { ClipPath, FillRule, ImageOp, Matrix2D, Op, Point, TextOp } from "../types";
-import { type Box, EMPTY_BOX, boxOfPoints, isEmptyBox, pathBounds, unionBox } from "./bounds";
-import { type Edge, edgeIntersections } from "./features";
-import { type Polyline, flattenPath, maxScale } from "./flatten";
+import { EMPTY_BOX, boxOfPoints, isEmptyBox, pathBounds, unionBox } from "./bounds";
+import type { Box } from "./bounds";
+import { edgeIntersections } from "./features";
+import type { Edge } from "./features";
+import { flattenPath, maxScale } from "./flatten";
+import type { Polyline } from "./flatten";
 import {
   boxCorners,
   distanceToRing,
@@ -11,7 +14,8 @@ import {
   ringTouchesBox,
   segmentClosest,
 } from "./predicates";
-import { type ConvexPolygon, strokePieces } from "./stroke";
+import { strokePieces } from "./stroke";
+import type { ConvexPolygon } from "./stroke";
 
 /**
  * Everything the queries need about one op, derived once and cached: world-space
@@ -95,10 +99,18 @@ export const imageRing = (op: ImageOp): Point[] | null => {
   const sy0 = Math.max(s.y, 0);
   const sx1 = Math.min(s.x + s.width, image.width);
   const sy1 = Math.min(s.y + s.height, image.height);
-  if (sx1 <= sx0 || sy1 <= sy0) return null;
+  if (sx1 <= sx0 || sy1 <= sy0) {
+    return null;
+  }
   const kx = d.width / s.width;
   const ky = d.height / s.height;
-  return quad(op.transform, d.x + (sx0 - s.x) * kx, d.y + (sy0 - s.y) * ky, d.x + (sx1 - s.x) * kx, d.y + (sy1 - s.y) * ky);
+  return quad(
+    op.transform,
+    d.x + (sx0 - s.x) * kx,
+    d.y + (sy0 - s.y) * ky,
+    d.x + (sx1 - s.x) * kx,
+    d.y + (sy1 - s.y) * ky,
+  );
 };
 
 /** The world-space box of a text op: its ink box from the recorded metrics, squeezed to maxWidth, widened by a stroke. */
@@ -110,14 +122,18 @@ const textRing = (op: TextOp): Point[] | null => {
   const x1 = op.x + m.actualBoundingBoxRight * squeeze + pad;
   const y0 = op.y - m.actualBoundingBoxAscent - pad;
   const y1 = op.y + m.actualBoundingBoxDescent + pad;
-  if (!(x1 > x0 && y1 > y0)) return null;
+  if (!(x1 > x0 && y1 > y0)) {
+    return null;
+  }
   return quad(op.transform, x0, y0, x1, y1);
 };
 
 /** Builds an op's shape, clipped; `tolerance` bounds the flattening error in world units. */
 export const buildShape = (op: Op, tolerance: number): Shape => {
   const shape = buildUnclipped(op, tolerance);
-  if (!op.clip || isEmptyBox(shape.paintBox)) return shape;
+  if (!op.clip || isEmptyBox(shape.paintBox)) {
+    return shape;
+  }
   const clips = [...shape.clips, ...op.clip.map((c) => clipShape(c, tolerance))];
   const paintBox = clips.reduce((box, c) => intersectBoxes(box, c.box), shape.paintBox);
   return { ...shape, clips, paintBox: isEmptyBox(paintBox) ? EMPTY_BOX : paintBox };
@@ -127,13 +143,17 @@ export const buildShape = (op: Op, tolerance: number): Shape => {
 export const buildUnclipped = (op: Op, tolerance: number): Shape => {
   // Canvas paints nothing while the current transform is not invertible.
   const inverse = invert(op.transform);
-  if (inverse === null) return emptyShape(op);
+  if (inverse === null) {
+    return emptyShape(op);
+  }
 
   switch (op.kind) {
     case "clear":
     case "embed": {
       const { x, y, width, height } = op.rect;
-      if (width === 0 || height === 0) return emptyShape(op);
+      if (width === 0 || height === 0) {
+        return emptyShape(op);
+      }
       const ring = [
         applyToPoint(op.transform, x, y),
         applyToPoint(op.transform, x + width, y),
@@ -146,7 +166,13 @@ export const buildUnclipped = (op: Op, tolerance: number): Shape => {
     case "fill": {
       const centerline = flattenPath(op.path, IDENTITY, tolerance);
       const geometryBox = pathBounds(op.path, IDENTITY);
-      return { ...emptyShape(op), geometryBox, paintBox: geometryBox, rings: centerline.map((l) => l.points), centerline };
+      return {
+        ...emptyShape(op),
+        geometryBox,
+        paintBox: geometryBox,
+        rings: centerline.map((l) => l.points),
+        centerline,
+      };
     }
     case "stroke": {
       const strokeTolerance = tolerance / maxScale(op.transform);
@@ -166,13 +192,17 @@ export const buildUnclipped = (op: Op, tolerance: number): Shape => {
     case "image":
       if (op.image.outline) {
         const crop = imageRing(op);
-        if (!crop) return emptyShape(op);
+        if (!crop) {
+          return emptyShape(op);
+        }
         // The silhouette, cut to the part of the image the source takes: the crop is a clip.
         const m = imageToWorld(op);
         const rings = op.image.outline.map((r) => r.map((p) => applyToPoint(m, p.x, p.y)));
         const cropBox = boxOfPoints(crop);
         const box = intersectBoxes(rings.map(boxOfPoints).reduce(unionBox, EMPTY_BOX), cropBox);
-        if (isEmptyBox(box)) return emptyShape(op);
+        if (isEmptyBox(box)) {
+          return emptyShape(op);
+        }
         const centerline: Polyline[] = rings.map((points) => ({
           points,
           smooth: points.map(() => false),
@@ -198,7 +228,9 @@ export const buildUnclipped = (op: Op, tolerance: number): Shape => {
 
 /** An image or text as its box. */
 const boxShape = (op: Op, ring: Point[] | null): Shape => {
-  if (!ring) return emptyShape(op);
+  if (!ring) {
+    return emptyShape(op);
+  }
   const box = boxOfPoints(ring);
   const outline: Polyline = {
     points: ring,
@@ -207,7 +239,13 @@ const boxShape = (op: Op, ring: Point[] | null): Shape => {
     tangentOut: ring.map(() => null),
     closed: true,
   };
-  return { ...emptyShape(op), geometryBox: box, paintBox: box, rings: [ring], centerline: [outline] };
+  return {
+    ...emptyShape(op),
+    geometryBox: box,
+    paintBox: box,
+    rings: [ring],
+    centerline: [outline],
+  };
 };
 
 const insideClips = (shape: Shape, p: Point): boolean =>
@@ -215,30 +253,56 @@ const insideClips = (shape: Shape, p: Point): boolean =>
 
 /** Whether `p` is in the painted area, or within `tolerance` of it. */
 export const shapeContains = (shape: Shape, p: Point, tolerance: number): boolean => {
-  if (isEmptyBox(shape.paintBox)) return false;
-  if (shape.clips.length > 0 && !insideClips(shape, p)) return false;
-  const { paintBox: b } = shape;
-  if (p.x < b.minX - tolerance || p.x > b.maxX + tolerance || p.y < b.minY - tolerance || p.y > b.maxY + tolerance) {
+  if (isEmptyBox(shape.paintBox)) {
     return false;
   }
-  if (shape.silhouette) return insideFill(p, shape.rings, "nonzero") || (tolerance > 0 && shape.rings.some((ring) => distanceToRing(p, ring) <= tolerance));
+  if (shape.clips.length > 0 && !insideClips(shape, p)) {
+    return false;
+  }
+  const { paintBox: b } = shape;
+  if (
+    p.x < b.minX - tolerance ||
+    p.x > b.maxX + tolerance ||
+    p.y < b.minY - tolerance ||
+    p.y > b.maxY + tolerance
+  ) {
+    return false;
+  }
+  if (shape.silhouette) {
+    return (
+      insideFill(p, shape.rings, "nonzero") ||
+      (tolerance > 0 && shape.rings.some((ring) => distanceToRing(p, ring) <= tolerance))
+    );
+  }
   switch (shape.op.kind) {
     case "clear":
     case "embed":
     case "image":
     case "text":
-      return inConvex(p, shape.rings[0]!) || (tolerance > 0 && distanceToRing(p, shape.rings[0]!) <= tolerance);
+      return (
+        inConvex(p, shape.rings[0]!) ||
+        (tolerance > 0 && distanceToRing(p, shape.rings[0]!) <= tolerance)
+      );
     case "fill":
-      if (insideFill(p, shape.rings, shape.op.fillRule)) return true;
+      if (insideFill(p, shape.rings, shape.op.fillRule)) {
+        return true;
+      }
       return tolerance > 0 && shape.rings.some((ring) => distanceToRing(p, ring) <= tolerance);
     case "stroke":
       for (let i = 0; i < shape.pieces.length; i++) {
         const box = shape.pieceBoxes[i]!;
-        if (p.x < box.minX - tolerance || p.x > box.maxX + tolerance || p.y < box.minY - tolerance || p.y > box.maxY + tolerance) {
+        if (
+          p.x < box.minX - tolerance ||
+          p.x > box.maxX + tolerance ||
+          p.y < box.minY - tolerance ||
+          p.y > box.maxY + tolerance
+        ) {
           continue;
         }
         const piece = shape.pieces[i]!;
-        if (inConvex(p, piece) || (tolerance > 0 && distanceToRing(p, piece) <= tolerance)) return true;
+        if (inConvex(p, piece) || (tolerance > 0 && distanceToRing(p, piece) <= tolerance)) {
+          return true;
+        }
       }
       return false;
   }
@@ -248,28 +312,50 @@ export const shapeContains = (shape: Shape, p: Point, tolerance: number): boolea
 export const shapeIntersectsBox = (shape: Shape, query: Box): boolean => {
   // With a clip, only the part of the box inside the clip's bounds can touch paint (an approximation for non-rectangular clips).
   const box = shape.clips.reduce((q, c) => intersectBoxes(q, c.box), query);
-  if (isEmptyBox(box)) return false;
+  if (isEmptyBox(box)) {
+    return false;
+  }
   const { paintBox: b } = shape;
-  if (isEmptyBox(b) || b.minX > box.maxX || b.maxX < box.minX || b.minY > box.maxY || b.maxY < box.minY) return false;
+  if (
+    isEmptyBox(b) ||
+    b.minX > box.maxX ||
+    b.maxX < box.minX ||
+    b.minY > box.maxY ||
+    b.maxY < box.minY
+  ) {
+    return false;
+  }
   // Painted area wholly inside the box.
-  if (b.minX >= box.minX && b.maxX <= box.maxX && b.minY >= box.minY && b.maxY <= box.maxY) return true;
+  if (b.minX >= box.minX && b.maxX <= box.maxX && b.minY >= box.minY && b.maxY <= box.maxY) {
+    return true;
+  }
   if (shape.op.kind === "stroke") {
     return shape.pieces.some((piece, i) => {
       const pb = shape.pieceBoxes[i]!;
-      if (pb.minX > box.maxX || pb.maxX < box.minX || pb.minY > box.maxY || pb.maxY < box.minY) return false;
+      if (pb.minX > box.maxX || pb.maxX < box.minX || pb.minY > box.maxY || pb.maxY < box.minY) {
+        return false;
+      }
       return ringTouchesBox(piece, box) || inConvex(boxCorners(box)[0]!, piece);
     });
   }
-  if (shape.rings.some((ring) => ringTouchesBox(ring, box))) return true;
+  if (shape.rings.some((ring) => ringTouchesBox(ring, box))) {
+    return true;
+  }
   // No boundary crosses the box, so it is either wholly inside the area or wholly outside.
   const corner = boxCorners(box)[0]!;
-  if (shape.silhouette) return insideFill(corner, shape.rings, "nonzero");
-  return shape.op.kind === "fill" ? insideFill(corner, shape.rings, shape.op.fillRule) : inConvex(corner, shape.rings[0]!);
+  if (shape.silhouette) {
+    return insideFill(corner, shape.rings, "nonzero");
+  }
+  return shape.op.kind === "fill"
+    ? insideFill(corner, shape.rings, shape.op.fillRule)
+    : inConvex(corner, shape.rings[0]!);
 };
 
 /** Whether the painted area lies entirely inside the box. */
 export const shapeEnclosedBy = (shape: Shape, box: Box): boolean => {
-  if (isEmptyBox(shape.paintBox)) return false;
+  if (isEmptyBox(shape.paintBox)) {
+    return false;
+  }
   const b = shape.paintBox;
   return b.minX >= box.minX && b.maxX <= box.maxX && b.minY >= box.minY && b.maxY <= box.maxY;
 };
@@ -293,18 +379,29 @@ export const shapeClosestPoint = (shape: Shape, p: Point): ClosestPoint | null =
     const edges = closed ? pts.length : pts.length - 1;
     if (pts.length === 1) {
       const d = Math.hypot(p.x - pts[0]!.x, p.y - pts[0]!.y);
-      if (!best || d < best.distance) best = { point: pts[0]!, distance: d, tangent: { x: 1, y: 0 }, normal: { x: 0, y: 1 } };
+      if (!best || d < best.distance) {
+        best = { point: pts[0]!, distance: d, tangent: { x: 1, y: 0 }, normal: { x: 0, y: 1 } };
+      }
       continue;
     }
     for (let i = 0; i < edges; i++) {
       const a = pts[i]!;
       const b = pts[(i + 1) % pts.length]!;
       const len = Math.hypot(b.x - a.x, b.y - a.y);
-      if (len === 0) continue;
+      if (len === 0) {
+        continue;
+      }
       const hit = segmentClosest(p, a, b);
-      if (best && hit.distance >= best.distance) continue;
+      if (best && hit.distance >= best.distance) {
+        continue;
+      }
       const tangent = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
-      best = { point: hit.point, distance: hit.distance, tangent, normal: { x: -tangent.y, y: tangent.x } };
+      best = {
+        point: hit.point,
+        distance: hit.distance,
+        tangent,
+        normal: { x: -tangent.y, y: tangent.x },
+      };
     }
   }
   return best;
@@ -325,19 +422,38 @@ const crosses = (rings: readonly (readonly Point[])[], polygon: readonly Point[]
  * Like the rect query, a non-rectangular clip is approximated by its bounds.
  */
 export const shapeTouchesPolygon = (shape: Shape, polygon: readonly Point[]): boolean => {
-  if (isEmptyBox(shape.paintBox) || polygon.length < 3) return false;
+  if (isEmptyBox(shape.paintBox) || polygon.length < 3) {
+    return false;
+  }
   const pbox = boxOfPoints(polygon);
   const b = shape.clips.reduce((box, c) => intersectBoxes(box, c.box), shape.paintBox);
-  if (isEmptyBox(b) || b.minX > pbox.maxX || b.maxX < pbox.minX || b.minY > pbox.maxY || b.maxY < pbox.minY) return false;
+  if (
+    isEmptyBox(b) ||
+    b.minX > pbox.maxX ||
+    b.maxX < pbox.minX ||
+    b.minY > pbox.maxY ||
+    b.maxY < pbox.minY
+  ) {
+    return false;
+  }
   const outlines = paintedOutlines(shape);
-  if (outlines.some((ring) => ring.some((p) => insideFill(p, [polygon], "nonzero")))) return true;
-  if (polygon.some((p) => shapeContains(shape, p, 0))) return true;
+  if (outlines.some((ring) => ring.some((p) => insideFill(p, [polygon], "nonzero")))) {
+    return true;
+  }
+  if (polygon.some((p) => shapeContains(shape, p, 0))) {
+    return true;
+  }
   return crosses(outlines, polygon);
 };
 
 /** Whether the painted area lies entirely inside a polygon. */
 export const shapeEnclosedByPolygon = (shape: Shape, polygon: readonly Point[]): boolean => {
-  if (isEmptyBox(shape.paintBox) || polygon.length < 3) return false;
+  if (isEmptyBox(shape.paintBox) || polygon.length < 3) {
+    return false;
+  }
   const outlines = paintedOutlines(shape);
-  return outlines.every((ring) => ring.every((p) => insideFill(p, [polygon], "nonzero"))) && !crosses(outlines, polygon);
+  return (
+    outlines.every((ring) => ring.every((p) => insideFill(p, [polygon], "nonzero"))) &&
+    !crosses(outlines, polygon)
+  );
 };

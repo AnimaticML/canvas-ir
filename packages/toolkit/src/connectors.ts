@@ -9,7 +9,6 @@
 // A connector keeps all it needs in its group's meta, so it is saved, exported and restored like any other drawing.
 import type { JsonValue, Point, RecordingContext, Rect } from "canvas-ir";
 
-
 /**
  * One end: what it holds, by a key the board resolves to a box ("icon:map", "content:Badge", "window:table",
  * "board:<group id>"), and where it was last drawn, which is where a loose end stays and where an end whose thing is
@@ -63,6 +62,7 @@ export interface Connector {
 }
 
 const clean = (c: { style?: ConnectorStyle }): boolean => c.style?.look === "clean";
+
 const gapOf = (c: { style?: ConnectorStyle }): number => c.style?.gap ?? (clean(c) ? 6 : GAP);
 
 /** How far from an attached thing's edge an end stops. */
@@ -74,7 +74,9 @@ export const edgePoint = (box: Rect, toward: Point, gap = GAP): Point => {
   const cy = box.y + box.height / 2;
   const dx = toward.x - cx;
   const dy = toward.y - cy;
-  if (dx === 0 && dy === 0) return { x: cx, y: cy };
+  if (dx === 0 && dy === 0) {
+    return { x: cx, y: cy };
+  }
   // The share of the way to `toward` at which the line crosses the nearer of the box's sides.
   const tx = dx === 0 ? Infinity : box.width / 2 / Math.abs(dx);
   const ty = dy === 0 ? Infinity : box.height / 2 / Math.abs(dy);
@@ -89,7 +91,10 @@ const center = (b: Rect): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 
  * Where an arrow's ends are drawn: each attached end on its thing's edge, facing the other end along the bow, and a
  * loose one where it is. `boxOf` gives an attached thing's box, or null when it isn't on the board now.
  */
-export const route = (c: Connector, boxOf: (key: string) => Rect | null): { from: Point; to: Point; across?: boolean } => {
+export const route = (
+  c: Connector,
+  boxOf: (key: string) => Rect | null,
+): { from: Point; to: Point; across?: boolean } => {
   const a = c.from.key ? boxOf(c.from.key) : null;
   const b = c.to?.key ? boxOf(c.to.key) : null;
   const from0 = a ? center(a) : c.from;
@@ -116,7 +121,11 @@ export const route = (c: Connector, boxOf: (key: string) => Rect | null): { from
  * The corners of a right-angled path from `from` to `to`, leaving across (horizontally) or down, and turning halfway.
  * Unsaid, along the axis they are further apart on.
  */
-const elbow = (from: Point, to: Point, across = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y)): Point[] => {
+const elbow = (
+  from: Point,
+  to: Point,
+  across = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y),
+): Point[] => {
   if (across) {
     const mx = (from.x + to.x) / 2;
     return [from, { x: mx, y: from.y }, { x: mx, y: to.y }, to];
@@ -134,7 +143,13 @@ export const arrowPath = (
   to: Point,
   c: Pick<Connector, "bend" | "style">,
   across?: boolean,
-): { curve: Point | null; points: Point[]; middle: Point; headAngle: number; tailAngle: number } => {
+): {
+  curve: Point | null;
+  points: Point[];
+  middle: Point;
+  headAngle: number;
+  tailAngle: number;
+} => {
   const path = c.style?.path ?? "curve";
   if (path === "elbow") {
     const points = elbow(from, to, across);
@@ -152,7 +167,13 @@ export const arrowPath = (
   }
   if (path === "straight") {
     const a = Math.atan2(to.y - from.y, to.x - from.x);
-    return { curve: null, points: [from, to], middle: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, headAngle: a, tailAngle: a + Math.PI };
+    return {
+      curve: null,
+      points: [from, to],
+      middle: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
+      headAngle: a,
+      tailAngle: a + Math.PI,
+    };
   }
   const k = bow(from, to, c.bend);
   return {
@@ -165,8 +186,17 @@ export const arrowPath = (
 };
 
 /** Draws what an arrow ends in at `at`, arriving at `angle`. */
-const drawEnd = (ctx: RecordingContext, kind: ArrowEnd, at: Point, angle: number, size: number, color: string): void => {
-  if (kind === "none") return;
+const drawEnd = (
+  ctx: RecordingContext,
+  kind: ArrowEnd,
+  at: Point,
+  angle: number,
+  size: number,
+  color: string,
+): void => {
+  if (kind === "none") {
+    return;
+  }
   ctx.setLineDash([]);
   if (kind === "dot") {
     ctx.fillStyle = color;
@@ -184,7 +214,9 @@ const drawEnd = (ctx: RecordingContext, kind: ArrowEnd, at: Point, angle: number
     ctx.closePath();
     ctx.fillStyle = color;
     ctx.fill();
-  } else ctx.stroke();
+  } else {
+    ctx.stroke();
+  }
 };
 
 /** The control point that bows a line from `a` to `b` to its left by `bend` of its length. */
@@ -192,7 +224,10 @@ const bow = (a: Point, b: Point, bend: number): Point => {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const length = Math.hypot(dx, dy) || 1;
-  return { x: a.x + dx / 2 - (dy / length) * bend * length, y: a.y + dy / 2 + (dx / length) * bend * length };
+  return {
+    x: a.x + dx / 2 - (dy / length) * bend * length,
+    y: a.y + dy / 2 + (dx / length) * bend * length,
+  };
 };
 
 /** A small random but repeatable wobble, so lines look drawn by hand. */
@@ -244,9 +279,16 @@ export const drawArrow = (
       const p = rest[i]!;
       const prev = path.points[i]!;
       const next = rest[i + 1]!;
-      const radius = Math.min(isClean ? 10 : 18, Math.hypot(p.x - prev.x, p.y - prev.y) / 2, Math.hypot(next.x - p.x, next.y - p.y) / 2);
-      if (radius > 0.5) ctx.arcTo(p.x, p.y, next.x, next.y, radius);
-      else ctx.lineTo(p.x, p.y);
+      const radius = Math.min(
+        isClean ? 10 : 18,
+        Math.hypot(p.x - prev.x, p.y - prev.y) / 2,
+        Math.hypot(next.x - p.x, next.y - p.y) / 2,
+      );
+      if (radius > 0.5) {
+        ctx.arcTo(p.x, p.y, next.x, next.y, radius);
+      } else {
+        ctx.lineTo(p.x, p.y);
+      }
     }
     ctx.lineTo(to.x, to.y);
   }
@@ -265,7 +307,13 @@ export const drawArrow = (
       const tw = ctx.measureText(c.word).width;
       ctx.fillStyle = style.labelBackground ?? "#ffffff";
       ctx.beginPath();
-      ctx.roundRect(path.middle.x - tw / 2 - 6, path.middle.y - px / 2 - 4, tw + 12, px + 8, (px + 8) / 2);
+      ctx.roundRect(
+        path.middle.x - tw / 2 - 6,
+        path.middle.y - px / 2 - 4,
+        tw + 12,
+        px + 8,
+        (px + 8) / 2,
+      );
       ctx.fill();
       ctx.fillStyle = color;
       ctx.fillText(c.word, path.middle.x, path.middle.y);
@@ -285,7 +333,11 @@ export const drawArrow = (
 };
 
 /** Draws a loose loop around a box. */
-export const drawRing = (ctx: RecordingContext, box: Rect, c: Pick<Connector, "color" | "seed" | "style">): void => {
+export const drawRing = (
+  ctx: RecordingContext,
+  box: Rect,
+  c: Pick<Connector, "color" | "seed" | "style">,
+): void => {
   const r = wobble(c.seed);
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -306,7 +358,10 @@ export const drawRing = (ctx: RecordingContext, box: Rect, c: Pick<Connector, "c
 
 /** A connector as group meta, and back. */
 export const toMeta = (c: Connector): JsonValue => JSON.parse(JSON.stringify(c)) as JsonValue;
-export const fromMeta = (meta: { readonly [key: string]: JsonValue } | undefined): Connector | null => {
+
+export const fromMeta = (
+  meta: { readonly [key: string]: JsonValue } | undefined,
+): Connector | null => {
   const c = meta?.connector as unknown as Connector | undefined;
   return c && (c.kind === "arrow" || c.kind === "ring") && typeof c.from?.x === "number" ? c : null;
 };

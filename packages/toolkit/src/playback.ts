@@ -14,11 +14,17 @@ export interface PlaybackOptions {
 
 export class Playback {
   private time = 0;
+
   private on = false;
+
   private length: number;
+
   private frames: readonly number[] = [];
+
   private readonly listeners = new Set<(t: number, playing: boolean) => void>();
+
   loop: boolean;
+
   rate: number;
 
   constructor(options: PlaybackOptions = {}) {
@@ -48,22 +54,31 @@ export class Playback {
   }
 
   play(): void {
-    if (this.on) return;
+    if (this.on) {
+      return;
+    }
     // Played from the end, it starts again.
-    if (this.time >= this.length) this.time = 0;
+    if (this.time >= this.length) {
+      this.time = 0;
+    }
     this.on = true;
     this.said();
   }
 
   pause(): void {
-    if (!this.on) return;
+    if (!this.on) {
+      return;
+    }
     this.on = false;
     this.said();
   }
 
   toggle(): void {
-    if (this.on) this.pause();
-    else this.play();
+    if (this.on) {
+      this.pause();
+    } else {
+      this.play();
+    }
   }
 
   /** Goes to a time, pausing, as a scrub does. */
@@ -75,20 +90,27 @@ export class Playback {
 
   /** Steps to the next frame (or `n` frames on, or back when negative), pausing; without frames, by a 30th of a second. */
   step(n = 1): void {
-    if (this.frames.length === 0) return this.seek(this.time + (n * 1000) / 30);
+    if (this.frames.length === 0) {
+      return this.seek(this.time + (n * 1000) / 30);
+    }
     // The frame now: the last that starts at or before the time.
     let i = 0;
-    while (i + 1 < this.frames.length && this.frames[i + 1]! <= this.time) i++;
+    while (i + 1 < this.frames.length && this.frames[i + 1]! <= this.time) {
+      i++;
+    }
     this.seek(this.frames[Math.max(0, Math.min(this.frames.length - 1, i + n))]!);
   }
 
   /** Moves time on by `dt` milliseconds while playing; at the end it loops or stops. Called once a frame. */
   tick(dt: number): number {
-    if (!this.on) return this.time;
+    if (!this.on) {
+      return this.time;
+    }
     this.time += dt * this.rate;
     if (this.time >= this.length) {
-      if (this.loop && this.length > 0) this.time %= this.length;
-      else {
+      if (this.loop && this.length > 0) {
+        this.time %= this.length;
+      } else {
         this.time = this.length;
         this.on = false;
       }
@@ -110,7 +132,9 @@ export class Playback {
   }
 
   private said(): void {
-    for (const l of this.listeners) l(this.time, this.on);
+    for (const l of this.listeners) {
+      l(this.time, this.on);
+    }
   }
 }
 
@@ -154,13 +178,21 @@ export const scrubber = (o: {
       },
       keydown: (e) => {
         const k = key(e);
-        if (k === "ArrowRight" || k === "ArrowUp") p.step(1);
-        else if (k === "ArrowLeft" || k === "ArrowDown") p.step(-1);
-        else if (k === "PageUp") p.seek(p.t + 1000);
-        else if (k === "PageDown") p.seek(p.t - 1000);
-        else if (k === "Home") p.seek(0);
-        else if (k === "End") p.seek(p.duration);
-        else if (k === " ") p.toggle();
+        if (k === "ArrowRight" || k === "ArrowUp") {
+          p.step(1);
+        } else if (k === "ArrowLeft" || k === "ArrowDown") {
+          p.step(-1);
+        } else if (k === "PageUp") {
+          p.seek(p.t + 1000);
+        } else if (k === "PageDown") {
+          p.seek(p.t - 1000);
+        } else if (k === "Home") {
+          p.seek(0);
+        } else if (k === "End") {
+          p.seek(p.duration);
+        } else if (k === " ") {
+          p.toggle();
+        }
       },
     },
   };

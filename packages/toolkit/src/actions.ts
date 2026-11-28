@@ -16,7 +16,9 @@ export class Actions {
     const a = typeof action === "function" ? { run: action } : action;
     this.byId.set(id, a);
     return () => {
-      if (this.byId.get(id) === a) this.byId.delete(id);
+      if (this.byId.get(id) === a) {
+        this.byId.delete(id);
+      }
     };
   }
 
@@ -46,6 +48,8 @@ export class Actions {
 
   /** What can be done now, for an agent or a command palette. */
   list(): { id: string; label?: string }[] {
-    return [...this.byId].map(([id, a]) => (a.label === undefined ? { id } : { id, label: a.label }));
+    return [...this.byId].map(([id, a]) =>
+      a.label === undefined ? { id } : { id, label: a.label },
+    );
   }
 }

@@ -22,13 +22,19 @@ export const sameMatrix = (m: Matrix2D, n: Matrix2D): boolean =>
 
 export const allFinite = (...values: number[]): boolean => {
   // A loop rather than `every`: this runs for every point drawn.
-  for (let i = 0; i < values.length; i++) if (!Number.isFinite(values[i])) return false;
+  for (let i = 0; i < values.length; i++) {
+    if (!Number.isFinite(values[i])) {
+      return false;
+    }
+  }
   return true;
 };
 
 export const invert = (m: Matrix2D): Matrix2D | null => {
   const det = m.a * m.d - m.b * m.c;
-  if (det === 0 || !Number.isFinite(det)) return null;
+  if (det === 0 || !Number.isFinite(det)) {
+    return null;
+  }
   return {
     a: m.d / det,
     b: -m.b / det,

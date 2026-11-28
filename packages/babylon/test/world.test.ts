@@ -12,7 +12,13 @@ import { Focus, Objects, Surface, World } from "../src/index";
 
 /** A 2-by-1 panel facing the camera, in a stand, with a 200-by-100 drawing: a button in its top left corner. A cube stands in front of its right end. As the three.js package's test, in Babylon's left-handed space: the camera looks along +z. */
 const setup = () => {
-  const engine = new NullEngine({ renderWidth: 400, renderHeight: 400, textureSize: 512, deterministicLockstep: false, lockstepMaxSteps: 1 });
+  const engine = new NullEngine({
+    renderWidth: 400,
+    renderHeight: 400,
+    textureSize: 512,
+    deterministicLockstep: false,
+    lockstepMaxSteps: 1,
+  });
   const scene = new BabylonScene(engine);
   const stand = new TransformNode("stand", scene);
   const panel = CreatePlane("panel", { width: 2, height: 1 }, scene);
@@ -25,7 +31,9 @@ const setup = () => {
   camera.setTarget(Vector3.Zero());
   scene.activeCamera = camera;
   camera.getViewMatrix(true);
-  for (const m of scene.meshes) m.computeWorldMatrix(true);
+  for (const m of scene.meshes) {
+    m.computeWorldMatrix(true);
+  }
 
   const ctx = new RecordingContext();
   ctx.beginGroup({ id: "button" });
@@ -33,10 +41,17 @@ const setup = () => {
   ctx.endGroup();
   const size = { width: 400, height: 400 };
   const world = new World({ scene, size: () => size });
-  world.add(new Surface(ctx.getDocument(), { mesh: panel, width: 200, height: 100, canvas: fakeCanvas() }));
+  world.add(
+    new Surface(ctx.getDocument(), { mesh: panel, width: 200, height: 100, canvas: fakeCanvas() }),
+  );
   /** A point in 3D, as the host's pixels. */
   const screen = (x: number, y: number, z = 0) => {
-    const p = Vector3.Project(new Vector3(x, y, z), Matrix.Identity(), camera.getViewMatrix().multiply(camera.getProjectionMatrix()), camera.viewport.toGlobal(size.width, size.height));
+    const p = Vector3.Project(
+      new Vector3(x, y, z),
+      Matrix.Identity(),
+      camera.getViewMatrix().multiply(camera.getProjectionMatrix()),
+      camera.viewport.toGlobal(size.width, size.height),
+    );
     return { x: p.x, y: p.y };
   };
   return { world, screen, camera, scene };
@@ -80,7 +95,10 @@ describe("a Babylon world of meshes and drawings", () => {
     const { world, camera } = setup();
     const surface = world.all[0]!;
     let t = 0;
-    const focus = new Focus(world, surface.mesh, () => surface, { pixelRatio: () => 1, now: () => t });
+    const focus = new Focus(world, surface.mesh, () => surface, {
+      pixelRatio: () => 1,
+      now: () => t,
+    });
     const far = focus.update()!;
     expect([far.x, far.y, far.width, far.height]).toEqual([0, 0, 200, 100]);
     expect(far.scale).toBe(1);
@@ -106,7 +124,8 @@ describe("a Babylon world of meshes and drawings", () => {
     objects.mount({
       object: scene.getMeshByName("cube")!,
       state: { clicks: 0 },
-      draw: (_o, s, ui) => looks.push(`${s.clicks}${ui.hovered ? " hovered" : ""}${ui.pressed ? " pressed" : ""}`),
+      draw: (_o, s, ui) =>
+        looks.push(`${s.clicks}${ui.hovered ? " hovered" : ""}${ui.pressed ? " pressed" : ""}`),
       on: { click: (_e, c) => c.setState((s) => ({ clicks: s.clicks + 1 })) },
     });
     const at = screen(0.7, 0, -1.2);

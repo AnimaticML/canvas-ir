@@ -42,7 +42,10 @@ const FRAME: Partial<Record<keyof typeof WINDOWS, Place>> = {
 };
 
 /** Where a demo draws from, for its window to have its corner at its place. */
-export const origin = (name: keyof typeof WINDOWS): Place => ({ x: WINDOWS[name].x + (FRAME[name]?.x ?? 0), y: WINDOWS[name].y + (FRAME[name]?.y ?? 0) });
+export const origin = (name: keyof typeof WINDOWS): Place => ({
+  x: WINDOWS[name].x + (FRAME[name]?.x ?? 0),
+  y: WINDOWS[name].y + (FRAME[name]?.y ?? 0),
+});
 
 /** The icons' top left corners, with a slight turn each, as if put down by hand. */
 export const ICONS: Record<string, Place & { readonly tilt: number }> = {
@@ -77,8 +80,22 @@ export const CONTENT: Record<string, Place> = {
 };
 
 const INK = "#1f2937";
-const MARKERS = { red: "#e11d48", blue: "#2563eb", green: "#059669", orange: "#ea580c", violet: "#7c3aed" } as const;
-const NOTES = { yellow: "#fef08a", pink: "#fbcfe8", green: "#bbf7d0", blue: "#bfdbfe", orange: "#fed7aa" } as const;
+
+const MARKERS = {
+  red: "#e11d48",
+  blue: "#2563eb",
+  green: "#059669",
+  orange: "#ea580c",
+  violet: "#7c3aed",
+} as const;
+
+const NOTES = {
+  yellow: "#fef08a",
+  pink: "#fbcfe8",
+  green: "#bbf7d0",
+  blue: "#bfdbfe",
+  orange: "#fed7aa",
+} as const;
 
 /** One drawing on the board: a note, a label or an arrow, each its own thing to move or delete. */
 export interface Drawing {
@@ -89,7 +106,13 @@ export interface Drawing {
 const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 /** A heading written with a marker, turned a little. */
-const label = (id: string, text: string, x: number, y: number, o: { size?: number; color?: string; turn?: number } = {}): Drawing => ({
+const label = (
+  id: string,
+  text: string,
+  x: number,
+  y: number,
+  o: { size?: number; color?: string; turn?: number } = {},
+): Drawing => ({
   id,
   draw: (c) => {
     c.save();
@@ -104,7 +127,13 @@ const label = (id: string, text: string, x: number, y: number, o: { size?: numbe
 });
 
 /** A sticky note with a line or a few of text. */
-const note = (id: string, lines: readonly string[], x: number, y: number, o: { color?: string; turn?: number; width?: number; size?: number } = {}): Drawing => ({
+const note = (
+  id: string,
+  lines: readonly string[],
+  x: number,
+  y: number,
+  o: { color?: string; turn?: number; width?: number; size?: number } = {},
+): Drawing => ({
   id,
   draw: (c) => {
     const size = o.size ?? 30;
@@ -135,36 +164,127 @@ export const DRAWINGS: readonly Drawing[] = [
   label("note/lab", "Lab", 4900, -1450, { color: MARKERS.green, turn: -3 }),
   label("note/out", "Out there", -600, 1290, { color: MARKERS.blue, turn: 3 }),
   label("note/toys", "Toy box", 3000, 1290, { color: MARKERS.orange, turn: -2 }),
-  label("note/tools", "Tools: draw and write on the desk", -740, -90, { size: 40, color: MARKERS.red, turn: -1 }),
+  label("note/tools", "Tools: draw and write on the desk", -740, -90, {
+    size: 40,
+    color: MARKERS.red,
+    turn: -1,
+  }),
 
   // A day at this desk.
   label("note/day", "A day at this desk", 1100, 120, { size: 64, turn: -1 }),
   note("note/woke", ["Woke up"], 1250, 300, { color: NOTES.yellow, turn: -2, width: 230 }),
-  note("note/news", ["Curious what's", "out there?"], 380, 640, { color: NOTES.blue, turn: 3, width: 290 }),
-  note("note/bored", ["Bored?", "Play something"], 1780, 560, { color: NOTES.pink, turn: -3, width: 280 }),
-  note("note/deadline", ["Deadline close?", "Crunch numbers"], 2800, 300, { color: NOTES.green, turn: 2, width: 300 }),
-  note("note/tired", ["Tired?", "Read a chapter"], 1100, 860, { color: NOTES.orange, turn: -2, width: 270 }),
-  note("note/small", ["Feeling small?", "Look at the stars"], 2100, 1060, { color: NOTES.blue, turn: 4, width: 310 }),
+  note("note/news", ["Curious what's", "out there?"], 380, 640, {
+    color: NOTES.blue,
+    turn: 3,
+    width: 290,
+  }),
+  note("note/bored", ["Bored?", "Play something"], 1780, 560, {
+    color: NOTES.pink,
+    turn: -3,
+    width: 280,
+  }),
+  note("note/deadline", ["Deadline close?", "Crunch numbers"], 2800, 300, {
+    color: NOTES.green,
+    turn: 2,
+    width: 300,
+  }),
+  note("note/tired", ["Tired?", "Read a chapter"], 1100, 860, {
+    color: NOTES.orange,
+    turn: -2,
+    width: 270,
+  }),
+  note("note/small", ["Feeling small?", "Look at the stars"], 2100, 1060, {
+    color: NOTES.blue,
+    turn: 4,
+    width: 310,
+  }),
 ];
 
 /** An arrow from one thing to another, by the keys the board knows them by. */
-const arrow = (id: string, from: string, to: string, o: { bend?: number; color?: string; word?: string; seed: number }): { id: string; connector: Connector } => ({
+const arrow = (
+  id: string,
+  from: string,
+  to: string,
+  o: { bend?: number; color?: string; word?: string; seed: number },
+): { id: string; connector: Connector } => ({
   id,
-  connector: { kind: "arrow", from: { key: from, x: 0, y: 0 }, to: { key: to, x: 0, y: 0 }, bend: o.bend ?? 0.15, color: o.color ?? INK, seed: o.seed, ...(o.word ? { word: o.word } : {}) },
+  connector: {
+    kind: "arrow",
+    from: { key: from, x: 0, y: 0 },
+    to: { key: to, x: 0, y: 0 },
+    bend: o.bend ?? 0.15,
+    color: o.color ?? INK,
+    seed: o.seed,
+    ...(o.word ? { word: o.word } : {}),
+  },
 });
 
 /** The flowchart's arrows, from note to note and from the notes to the icons they mean, held on at both ends. */
 export const CONNECTORS: readonly { id: string; connector: Connector }[] = [
-  arrow("note/woke-news", "board:note/woke", "board:note/news", { bend: -0.2, word: "morning", seed: 3 }),
-  arrow("note/woke-bored", "board:note/woke", "board:note/bored", { bend: 0.2, word: "weekend", seed: 5 }),
-  arrow("note/woke-deadline", "board:note/woke", "board:note/deadline", { bend: -0.12, word: "workday", seed: 9 }),
-  arrow("note/news-tired", "board:note/news", "board:note/tired", { bend: 0.25, word: "evening", seed: 11 }),
-  arrow("note/bored-small", "board:note/bored", "board:note/small", { bend: -0.2, word: "at night", seed: 13 }),
-  arrow("note/to-map", "board:note/news", "icon:map", { bend: 0.15, color: MARKERS.blue, seed: 17 }),
-  arrow("note/to-book", "board:note/tired", "icon:book", { bend: -0.12, color: MARKERS.orange, seed: 19 }),
-  arrow("note/to-pelican", "board:note/bored", "icon:pelican", { bend: 0.15, color: MARKERS.violet, seed: 23 }),
-  arrow("note/to-physics", "board:note/bored", "icon:physics", { bend: -0.22, color: MARKERS.orange, word: "or throw things", seed: 29 }),
-  arrow("note/to-table", "board:note/deadline", "icon:table", { bend: 0.15, color: MARKERS.green, seed: 31 }),
-  arrow("note/to-galaxy", "board:note/small", "icon:galaxy", { bend: -0.2, color: MARKERS.blue, seed: 37 }),
-  { id: "note/ring-table", connector: { kind: "ring", from: { key: "icon:table", x: 0, y: 0 }, bend: 0, color: MARKERS.green, seed: 41 } },
+  arrow("note/woke-news", "board:note/woke", "board:note/news", {
+    bend: -0.2,
+    word: "morning",
+    seed: 3,
+  }),
+  arrow("note/woke-bored", "board:note/woke", "board:note/bored", {
+    bend: 0.2,
+    word: "weekend",
+    seed: 5,
+  }),
+  arrow("note/woke-deadline", "board:note/woke", "board:note/deadline", {
+    bend: -0.12,
+    word: "workday",
+    seed: 9,
+  }),
+  arrow("note/news-tired", "board:note/news", "board:note/tired", {
+    bend: 0.25,
+    word: "evening",
+    seed: 11,
+  }),
+  arrow("note/bored-small", "board:note/bored", "board:note/small", {
+    bend: -0.2,
+    word: "at night",
+    seed: 13,
+  }),
+  arrow("note/to-map", "board:note/news", "icon:map", {
+    bend: 0.15,
+    color: MARKERS.blue,
+    seed: 17,
+  }),
+  arrow("note/to-book", "board:note/tired", "icon:book", {
+    bend: -0.12,
+    color: MARKERS.orange,
+    seed: 19,
+  }),
+  arrow("note/to-pelican", "board:note/bored", "icon:pelican", {
+    bend: 0.15,
+    color: MARKERS.violet,
+    seed: 23,
+  }),
+  arrow("note/to-physics", "board:note/bored", "icon:physics", {
+    bend: -0.22,
+    color: MARKERS.orange,
+    word: "or throw things",
+    seed: 29,
+  }),
+  arrow("note/to-table", "board:note/deadline", "icon:table", {
+    bend: 0.15,
+    color: MARKERS.green,
+    seed: 31,
+  }),
+  arrow("note/to-galaxy", "board:note/small", "icon:galaxy", {
+    bend: -0.2,
+    color: MARKERS.blue,
+    seed: 37,
+  }),
+  {
+    id: "note/ring-table",
+    connector: {
+      kind: "ring",
+      from: { key: "icon:table", x: 0, y: 0 },
+      bend: 0,
+      color: MARKERS.green,
+      seed: 41,
+    },
+  },
 ];

@@ -3,8 +3,10 @@
 // so nothing is recorded again while it falls, bounces and turns. Colliders
 // are read off what was drawn: a box, a circle, a convex hull, or the outline
 // itself for the ground.
-import { IDENTITY, type Matrix2D, type Point, type Scene, invert, multiply } from "canvas-ir";
-import { Box, Chain, Circle, MouseJoint, Polygon, Settings, type Body, type Fixture, type Shape, World } from "planck";
+import { IDENTITY, invert, multiply } from "canvas-ir";
+import type { Matrix2D, Point, Scene } from "canvas-ir";
+import { Box, Chain, Circle, MouseJoint, Polygon, Settings, World } from "planck";
+import type { Body, Fixture, Shape } from "planck";
 
 export type ColliderKind = "box" | "circle" | "hull" | "outline";
 
@@ -57,16 +59,21 @@ interface Entry {
   readonly origin: Point;
 }
 
-const cross = (o: Point, a: Point, b: Point): number => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+const cross = (o: Point, a: Point, b: Point): number =>
+  (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
 
 /** The convex hull of points, counterclockwise in a y-up sense (Andrew's monotone chain). */
 export const convexHull = (points: readonly Point[]): Point[] => {
   const sorted = [...points].sort((p, q) => p.x - q.x || p.y - q.y);
-  if (sorted.length < 3) return sorted;
+  if (sorted.length < 3) {
+    return sorted;
+  }
   const half = (list: Point[]): Point[] => {
     const out: Point[] = [];
     for (const p of list) {
-      while (out.length >= 2 && cross(out[out.length - 2]!, out[out.length - 1]!, p) <= 0) out.pop();
+      while (out.length >= 2 && cross(out[out.length - 2]!, out[out.length - 1]!, p) <= 0) {
+        out.pop();
+      }
       out.push(p);
     }
     out.pop();
@@ -82,7 +89,9 @@ export const reduceHull = (hull: readonly Point[], max: number): Point[] => {
     let worst = 0;
     let least = Infinity;
     for (let i = 0; i < out.length; i++) {
-      const area = Math.abs(cross(out[(i + out.length - 1) % out.length]!, out[i]!, out[(i + 1) % out.length]!));
+      const area = Math.abs(
+        cross(out[(i + out.length - 1) % out.length]!, out[i]!, out[(i + 1) % out.length]!),
+      );
       if (area < least) {
         least = area;
         worst = i;
@@ -100,15 +109,24 @@ export const reduceHull = (hull: readonly Point[], max: number): Point[] => {
  */
 export class Physics {
   readonly world: World;
+
   readonly scale: number;
+
   private readonly dt: number;
+
   private carry = 0;
+
   private readonly entries = new Map<string, Entry>();
+
   /** What each body's group was under before it got a body: the body's motion composes onto it. */
   private readonly base = new Map<string, Matrix2D>();
+
   private readonly contacts: Contact[] = [];
+
   private readonly listeners = new Set<(contact: Contact) => void>();
+
   private grabbed: { joint: MouseJoint; id: string } | null = null;
+
   private readonly anchor: Body;
 
   constructor(
@@ -123,7 +141,9 @@ export class Physics {
     this.world.on("begin-contact", (contact) => {
       const a = this.idOf(contact.getFixtureA().getBody());
       const b = this.idOf(contact.getFixtureB().getBody());
-      if (a !== undefined && b !== undefined) this.contacts.push({ a, b });
+      if (a !== undefined && b !== undefined) {
+        this.contacts.push({ a, b });
+      }
     });
   }
 
@@ -170,10 +190,14 @@ export class Physics {
    * drawing as it is now. The body starts where the drawing is.
    */
   add(id: string, options: BodyOptions = {}): Body {
-    if (this.entries.has(id)) throw new Error(`${id} already has a body`);
+    if (this.entries.has(id)) {
+      throw new Error(`${id} already has a body`);
+    }
     const scene = this._scene;
     const box = scene.bounds(id, "paint");
-    if (!box) throw new Error(`${id} paints nothing to collide with`);
+    if (!box) {
+      throw new Error(`${id} paints nothing to collide with`);
+    }
     const s = this.scale;
     const kind = options.collider ?? "box";
     const origin = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -181,16 +205,31 @@ export class Physics {
     const shapes: Shape[] = [];
     // Box2D keeps a thin skin around polygons; boxes shrink by it so drawings touch where they meet.
     const skin = Settings.polygonRadius;
-    if (kind === "box") shapes.push(new Box(Math.max(skin, box.width / 2 / s - skin), Math.max(skin, box.height / 2 / s - skin)));
-    else if (kind === "circle") shapes.push(new Circle(Math.max(box.width, box.height) / 2 / s));
-    else {
+    if (kind === "box") {
+      shapes.push(
+        new Box(
+          Math.max(skin, box.width / 2 / s - skin),
+          Math.max(skin, box.height / 2 / s - skin),
+        ),
+      );
+    } else if (kind === "circle") {
+      shapes.push(new Circle(Math.max(box.width, box.height) / 2 / s));
+    } else {
       // Ground follows the filled areas only: a stroke's box (grass along a hilltop, say) would be a wall.
       const rings = this.rings(id, kind === "hull");
       if (kind === "hull") {
         const hull = reduceHull(convexHull(rings.flat()), 8);
-        shapes.push(hull.length >= 3 ? new Polygon(hull.map(local)) : new Box(box.width / 2 / s, box.height / 2 / s));
+        shapes.push(
+          hull.length >= 3
+            ? new Polygon(hull.map(local))
+            : new Box(box.width / 2 / s, box.height / 2 / s),
+        );
       } else {
-        for (const ring of rings) if (ring.length >= 3) shapes.push(new Chain(ring.map(local), true));
+        for (const ring of rings) {
+          if (ring.length >= 3) {
+            shapes.push(new Chain(ring.map(local), true));
+          }
+        }
       }
     }
     const type = options.type ?? (kind === "outline" ? "static" : "dynamic");
@@ -201,7 +240,9 @@ export class Physics {
       ...(options.angularDamping !== undefined ? { angularDamping: options.angularDamping } : {}),
       ...(options.fixedRotation !== undefined ? { fixedRotation: options.fixedRotation } : {}),
       ...(options.bullet !== undefined ? { bullet: options.bullet } : {}),
-      ...(options.velocity ? { linearVelocity: { x: options.velocity.x / s, y: options.velocity.y / s } } : {}),
+      ...(options.velocity
+        ? { linearVelocity: { x: options.velocity.x / s, y: options.velocity.y / s } }
+        : {}),
     });
     for (const shape of shapes) {
       body.createFixture(shape, {
@@ -225,7 +266,9 @@ export class Physics {
    * the body's position.
    */
   attach(id: string, body: Body, origin?: Point): void {
-    if (this.entries.has(id)) throw new Error(`${id} already has a body`);
+    if (this.entries.has(id)) {
+      throw new Error(`${id} already has a body`);
+    }
     const p = body.getPosition();
     const at = origin ?? { x: p.x * this.scale, y: p.y * this.scale };
     body.setUserData(id);
@@ -246,10 +289,18 @@ export class Physics {
     const strokes: Point[][] = [];
     for (const opId of ids) {
       const region = scene.region(opId);
-      if (region) out.push(...region.rings);
-      else {
+      if (region) {
+        out.push(...region.rings);
+      } else {
         const b = scene.bounds(opId, "paint");
-        if (b) strokes.push([{ x: b.x, y: b.y }, { x: b.x + b.width, y: b.y }, { x: b.x + b.width, y: b.y + b.height }, { x: b.x, y: b.y + b.height }]);
+        if (b) {
+          strokes.push([
+            { x: b.x, y: b.y },
+            { x: b.x + b.width, y: b.y },
+            { x: b.x + b.width, y: b.y + b.height },
+            { x: b.x, y: b.y + b.height },
+          ]);
+        }
       }
     }
     return boxes || out.length === 0 ? [...out, ...strokes] : out;
@@ -257,8 +308,12 @@ export class Physics {
 
   remove(id: string): void {
     const entry = this.entries.get(id);
-    if (!entry) return;
-    if (this.grabbed?.id === id) this.release();
+    if (!entry) {
+      return;
+    }
+    if (this.grabbed?.id === id) {
+      this.release();
+    }
     this.world.destroyBody(entry.body);
     this.entries.delete(id);
     this.base.delete(id);
@@ -277,7 +332,11 @@ export class Physics {
     this.sync();
     if (this.contacts.length > 0) {
       const contacts = this.contacts.splice(0);
-      for (const contact of contacts) for (const listener of this.listeners) listener(contact);
+      for (const contact of contacts) {
+        for (const listener of this.listeners) {
+          listener(contact);
+        }
+      }
     }
   }
 
@@ -285,8 +344,12 @@ export class Physics {
   sync(): void {
     for (const entry of this.entries.values()) {
       const body = entry.body;
-      if (!body.isAwake() && !body.isKinematic()) continue;
-      if (body.isStatic()) continue;
+      if (!body.isAwake() && !body.isKinematic()) {
+        continue;
+      }
+      if (body.isStatic()) {
+        continue;
+      }
       const motion = this.motionOf(entry);
       const base = this.base.get(entry.id);
       this._scene.setTransform(entry.id, base ? multiply(motion, base) : motion);
@@ -301,13 +364,22 @@ export class Physics {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const { x, y } = entry.origin;
-    return { a: cos, b: sin, c: -sin, d: cos, e: p.x * s - (cos * x - sin * y), f: p.y * s - (sin * x + cos * y) };
+    return {
+      a: cos,
+      b: sin,
+      c: -sin,
+      d: cos,
+      e: p.x * s - (cos * x - sin * y),
+      f: p.y * s - (sin * x + cos * y),
+    };
   }
 
   /** Where a body is, in pixels, and how far it has turned. */
   where(id: string): { x: number; y: number; angle: number } | undefined {
     const body = this.entries.get(id)?.body;
-    if (!body) return undefined;
+    if (!body) {
+      return undefined;
+    }
     const p = body.getPosition();
     return { x: p.x * this.scale, y: p.y * this.scale, angle: body.getAngle() };
   }
@@ -323,23 +395,42 @@ export class Physics {
   bodyAt(point: Point): string | undefined {
     const p = { x: point.x / this.scale, y: point.y / this.scale };
     let found: string | undefined;
-    this.world.queryAABB({ lowerBound: { x: p.x - 0.001, y: p.y - 0.001 }, upperBound: { x: p.x + 0.001, y: p.y + 0.001 } }, (fixture: Fixture) => {
-      const body = fixture.getBody();
-      if (!body.isDynamic() || !fixture.testPoint(p)) return true;
-      found = this.idOf(body);
-      return false;
-    });
+    this.world.queryAABB(
+      {
+        lowerBound: { x: p.x - 0.001, y: p.y - 0.001 },
+        upperBound: { x: p.x + 0.001, y: p.y + 0.001 },
+      },
+      (fixture: Fixture) => {
+        const body = fixture.getBody();
+        if (!body.isDynamic() || !fixture.testPoint(p)) {
+          return true;
+        }
+        found = this.idOf(body);
+        return false;
+      },
+    );
     return found;
   }
 
   /** Starts dragging a body by a point on it: it follows `drag` on a spring, still colliding on the way. */
   grab(id: string, point: Point): boolean {
     const body = this.entries.get(id)?.body;
-    if (!body || !body.isDynamic()) return false;
+    if (!body || !body.isDynamic()) {
+      return false;
+    }
     this.release();
     const target = { x: point.x / this.scale, y: point.y / this.scale };
-    const joint = this.world.createJoint(new MouseJoint({ maxForce: 1000 * body.getMass(), frequencyHz: 8, dampingRatio: 0.9 }, this.anchor, body, target));
-    if (!joint) return false;
+    const joint = this.world.createJoint(
+      new MouseJoint(
+        { maxForce: 1000 * body.getMass(), frequencyHz: 8, dampingRatio: 0.9 },
+        this.anchor,
+        body,
+        target,
+      ),
+    );
+    if (!joint) {
+      return false;
+    }
     body.setAwake(true);
     this.grabbed = { joint, id };
     return true;
@@ -350,7 +441,9 @@ export class Physics {
   }
 
   release(): void {
-    if (!this.grabbed) return;
+    if (!this.grabbed) {
+      return;
+    }
     this.world.destroyJoint(this.grabbed.joint);
     this.grabbed = null;
   }

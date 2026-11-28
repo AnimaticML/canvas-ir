@@ -4,8 +4,10 @@
 // board like a drag does. Text is typed into the hidden textarea every text
 // field shares and drawn on the overlay as it is typed. An arrow is drawn from one
 // thing to another and holds on to both (the board draws it; see connectors.ts).
-import { type TextInput, textSink } from "./controls";
-import { RecordingContext, type Matrix2D, type Point, type RecordingContextOptions, type Scene, applyToPoint, fitCurve, simplifyPolyline, traceCurve } from "canvas-ir";
+import { textSink } from "./controls";
+import type { TextInput } from "./controls";
+import { applyToPoint, fitCurve, simplifyPolyline, traceCurve } from "canvas-ir";
+import type { Matrix2D, Point, RecordingContextOptions, Scene, RecordingContext } from "canvas-ir";
 
 export type ToolName = "select" | "pen" | "rect" | "ellipse" | "text" | "arrow";
 
@@ -21,7 +23,10 @@ export interface ToolHost {
   /** The box of what a key names, to show what an arrow's end will hold. */
   readonly boxOf: (key: string) => { x: number; y: number; width: number; height: number } | null;
   /** Puts an arrow on the board, its ends held on to what they were drawn from and to, or loose. */
-  readonly connect: (from: { key: string | null; point: Point }, to: { key: string | null; point: Point }) => void;
+  readonly connect: (
+    from: { key: string | null; point: Point },
+    to: { key: string | null; point: Point },
+  ) => void;
   /** Puts a newly recorded group on the board. */
   readonly commit: (id: string, draw: (ctx: RecordingContext) => void) => void;
   readonly recorder: RecordingContextOptions;
@@ -39,20 +44,29 @@ export interface Style {
 }
 
 let count = 0;
+
 /** Drawings get ids no earlier visit's drawings, kept on the board, already have. */
 const nextId = (kind: string): string => `drawn-${kind}-${Date.now().toString(36)}-${count++}`;
 
 export class Tools {
   current: ToolName = "select";
+
   readonly style: Style = { fill: "#fde68a", stroke: "#1f2937", lineWidth: 3 };
+
   private points: Point[] = [];
+
   private from: Point | null = null;
+
   private to: Point | null = null;
+
   private square = false;
+
   /** The snap shown while drawing. */
   mark: { point: Point; kind: string } | null = null;
+
   /** An arrow being drawn: what its tail holds, and what the pointer is over now. */
   private link: { from: string | null; over: string | null } | null = null;
+
   /** Text being typed: where, what so far, and the caret. */
   private editor: { world: Point; value: string; caret: number } | null = null;
 
@@ -69,7 +83,9 @@ export class Tools {
 
   /** Whether the tool takes this pointer press (anything but select does). */
   down(screen: Point, shift: boolean): boolean {
-    if (this.current === "select") return false;
+    if (this.current === "select") {
+      return false;
+    }
     const p = this.place(screen);
     if (this.current === "text") {
       this.openEditor(screen, p);
@@ -94,7 +110,9 @@ export class Tools {
   }
 
   move(screen: Point, shift: boolean): void {
-    if (!this.from) return;
+    if (!this.from) {
+      return;
+    }
     this.square = shift;
     if (this.current === "pen") {
       this.points.push(this.host.toWorld(screen));
@@ -109,7 +127,9 @@ export class Tools {
   }
 
   up(): void {
-    if (!this.from) return;
+    if (!this.from) {
+      return;
+    }
     if (this.link) {
       const link = this.link;
       const a = this.from;
@@ -118,7 +138,12 @@ export class Tools {
       this.from = null;
       this.to = null;
       // A press without a drag, or one that ends on what it began on, draws nothing.
-      if ((link.from !== null && link.from === link.over) || Math.hypot(b.x - a.x, b.y - a.y) < 8 * this.host.pixel()) return this.host.redraw();
+      if (
+        (link.from !== null && link.from === link.over) ||
+        Math.hypot(b.x - a.x, b.y - a.y) < 8 * this.host.pixel()
+      ) {
+        return this.host.redraw();
+      }
       this.host.connect({ key: link.from, point: a }, { key: link.over, point: b });
       return;
     }
@@ -132,7 +157,9 @@ export class Tools {
     const id = nextId(this.current);
     const { fill, stroke, lineWidth } = this.style;
     if (this.current === "pen") {
-      if (points.length < 2) return this.host.redraw();
+      if (points.length < 2) {
+        return this.host.redraw();
+      }
       // Thin the freehand points, then fit as few curves as stay within a screen pixel or so.
       const px = this.host.pixel();
       const simple = simplifyPolyline(points, 0.6 * px);
@@ -146,21 +173,28 @@ export class Tools {
         traceCurve(ctx, pieces);
         ctx.stroke();
       });
-      this.host.log(`pen: ${points.length} points, simplified to ${simple.length}, fitted with ${pieces.length} curves`);
+      this.host.log(
+        `pen: ${points.length} points, simplified to ${simple.length}, fitted with ${pieces.length} curves`,
+      );
       return;
     }
     const x = Math.min(from.x, to.x);
     const y = Math.min(from.y, to.y);
     const w = Math.abs(to.x - from.x);
     const h = Math.abs(to.y - from.y);
-    if (w < 1 && h < 1) return this.host.redraw();
+    if (w < 1 && h < 1) {
+      return this.host.redraw();
+    }
     this.host.commit(id, (ctx) => {
       ctx.fillStyle = fill;
       ctx.strokeStyle = stroke;
       ctx.lineWidth = lineWidth;
       ctx.beginPath();
-      if (this.current === "rect") ctx.rect(x, y, w, h);
-      else ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+      if (this.current === "rect") {
+        ctx.rect(x, y, w, h);
+      } else {
+        ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+      }
       ctx.fill();
       ctx.stroke();
     });
@@ -173,7 +207,9 @@ export class Tools {
       // What each end will hold, outlined, and a dashed line between the ends.
       for (const key of [this.link.from, this.link.over]) {
         const b = key ? this.host.boxOf(key) : null;
-        if (!b) continue;
+        if (!b) {
+          continue;
+        }
         const p = applyToPoint(device, b.x, b.y);
         const q = applyToPoint(device, b.x + b.width, b.y + b.height);
         ctx.strokeStyle = "#2563eb";
@@ -212,8 +248,19 @@ export class Tools {
       ctx.lineWidth = this.style.lineWidth * Math.hypot(device.a, device.b);
       ctx.globalAlpha = 0.7;
       ctx.beginPath();
-      if (this.current === "rect") ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y);
-      else ctx.ellipse((a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(b.x - a.x) / 2, Math.abs(b.y - a.y) / 2, 0, 0, Math.PI * 2);
+      if (this.current === "rect") {
+        ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y);
+      } else {
+        ctx.ellipse(
+          (a.x + b.x) / 2,
+          (a.y + b.y) / 2,
+          Math.abs(b.x - a.x) / 2,
+          Math.abs(b.y - a.y) / 2,
+          0,
+          0,
+          Math.PI * 2,
+        );
+      }
       ctx.fill();
       ctx.stroke();
       ctx.globalAlpha = 1;
@@ -233,8 +280,11 @@ export class Tools {
       ctx.strokeRect(q.x - 4 * k, q.y - 4 * k, width, lines.length * 24 * k + 4 * k);
       ctx.setLineDash([]);
       ctx.fillStyle = value === "" ? "#94a3b8" : this.style.stroke;
-      if (value === "") ctx.fillText("Type, then Enter", q.x, q.y);
-      else lines.forEach((line, i) => ctx.fillText(line, q.x, q.y + i * 24 * k));
+      if (value === "") {
+        ctx.fillText("Type, then Enter", q.x, q.y);
+      } else {
+        lines.forEach((line, i) => ctx.fillText(line, q.x, q.y + i * 24 * k));
+      }
       const before = value.slice(0, caret).split("\n");
       const row = before.length - 1;
       const cx = q.x + (value === "" ? 0 : ctx.measureText(before.at(-1)!).width);
@@ -256,7 +306,9 @@ export class Tools {
     this.to = null;
     this.points = [];
     this.mark = null;
-    if (this.editor) this.input.release();
+    if (this.editor) {
+      this.input.release();
+    }
   }
 
   /** The pointer in world space, snapped to the board when something is near. */
@@ -268,20 +320,29 @@ export class Tools {
 
   /** With Shift held, a square or circle. */
   private box(from: Point, to: Point): Point {
-    if (!this.square) return to;
+    if (!this.square) {
+      return to;
+    }
     const side = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
-    return { x: from.x + Math.sign(to.x - from.x || 1) * side, y: from.y + Math.sign(to.y - from.y || 1) * side };
+    return {
+      x: from.x + Math.sign(to.x - from.x || 1) * side,
+      y: from.y + Math.sign(to.y - from.y || 1) * side,
+    };
   }
 
   private openEditor(screen: Point, world: Point): void {
     const editor = { world, value: "", caret: 0 };
     let keep = true;
     const finish = (): void => {
-      if (this.editor !== editor) return;
+      if (this.editor !== editor) {
+        return;
+      }
       this.editor = null;
       this.host.redraw();
       const text = editor.value.trimEnd();
-      if (!keep || text === "") return;
+      if (!keep || text === "") {
+        return;
+      }
       const lines = text.split("\n");
       const id = nextId("text");
       this.host.commit(id, (ctx) => {
@@ -290,30 +351,36 @@ export class Tools {
         ctx.textBaseline = "top";
         lines.forEach((line, i) => ctx.fillText(line, world.x, world.y + i * 24));
       });
-      this.host.log(`text "${lines[0]}"${lines.length > 1 ? ` and ${lines.length - 1} more lines` : ""}`);
+      this.host.log(
+        `text "${lines[0]}"${lines.length > 1 ? ` and ${lines.length - 1} more lines` : ""}`,
+      );
     };
     const r = this.host.stage.getBoundingClientRect();
     this.editor = editor;
-    this.input.take("", { x: r.left + screen.x, y: r.top + screen.y }, {
-      onInput: (value, caret) => {
-        editor.value = value;
-        editor.caret = caret;
-        this.host.redraw();
+    this.input.take(
+      "",
+      { x: r.left + screen.x, y: r.top + screen.y },
+      {
+        onInput: (value, caret) => {
+          editor.value = value;
+          editor.caret = caret;
+          this.host.redraw();
+        },
+        // Enter ends the text (Shift+Enter starts a line); Escape drops it.
+        onKey: (e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            this.input.release();
+            return true;
+          }
+          if (e.key === "Escape") {
+            keep = false;
+            this.input.release();
+            return true;
+          }
+          return false;
+        },
+        onBlur: finish,
       },
-      // Enter ends the text (Shift+Enter starts a line); Escape drops it.
-      onKey: (e) => {
-        if (e.key === "Enter" && !e.shiftKey) {
-          this.input.release();
-          return true;
-        }
-        if (e.key === "Escape") {
-          keep = false;
-          this.input.release();
-          return true;
-        }
-        return false;
-      },
-      onBlur: finish,
-    });
+    );
   }
 }

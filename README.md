@@ -8,7 +8,6 @@ Experimental **[motion](docs/motion.md)** (`packages/motion`, the playground's `
 
 Experimental **[AR mode of the original Babylon demo](docs/ar-table.md)** (`ar.html`) runs the same `startBabylon` scene, board, controls, crates, balls, and Havok bodies over a full-screen camera. ArUco places it relative to a group of markers; MediaPipe touch calibration and pinch gestures drive the original components and physics. Interaction traces capture concrete success/failure reasons without a diagnostic dashboard.
 
-
 **[Toolkit](docs/toolkit.md)** (`packages/toolkit`): what apps built on CanvasIR were each writing around it, taken out of the playground: a viewport that pans and zooms about a point within limits, pointers made into taps, drags and pinches, a canvas kept at device pixels and drawn once a frame, actions shared by clicks and the accessibility mirror, cards of controls over the board, window parts, connectors that hold on to what they join, drawing tools, and a `Board` that puts them together (picking, outlines, dragging with snapping, the lasso, the tools, arrows, pinch, wheel pan and zoom, the frame loop), with a toolbar and an inspector made of panels any board can have, with the document and its meaning left to the app. A host can pass in its own text input and theme, and every part disposes what it put on the page. Each part can be imported on its own (`@canvas-ir/toolkit/playback`), and `@canvas-ir/toolkit/react` gives a React hook that makes a board when its stage mounts and disposes it when it unmounts. The playground is a host of a `Board`, and `packages/toolkit/example` has pages built only on its public exports: cards with a document of their own, a board with its own document and undo, and a board in a React app.
 
 ## World documents and simulation
@@ -25,21 +24,21 @@ The [editor Toolkit](docs/toolkit.md) is available today.
 
 All five phases: recording, the IR, serialization and replay; geometry queries; the full Canvas 2D drawing API; rich text layout; groups, events and SVG export, with a playground.
 
-| Works now | Not yet |
-| --- | --- |
-| Paths with the spec's construction rules, including `arc`, `arcTo`, `ellipse`, `roundRect`, and `Path2D` with SVG path data | Pixel access: `getImageData`, `putImageData`, `createImageData` |
-| `fill`, `stroke`, `clip`, the rect helpers, `isPointInPath`, `isPointInStroke` | Patterns or gradients made by another context |
-| Colors (normalized like browsers), gradients and patterns | |
-| `drawImage`, `fillText`, `strokeText`, `measureText`; images hit-test by their opaque pixels when traced | |
-| All transform calls, `save`/`restore`/`reset`, line styles and dashes, alpha, compositing, shadows, filter, image smoothing | Canvas composite operations other than source-over and the blend modes, in SVG export |
-| Replay onto any real 2D context; validated JSON round trip | |
-| A renderer that redraws only what changed, culls what is out of view, caches layers while dragging and simplifies what is too small to see | |
-| Groups, an event router with capture and bubbling, components drawn from state, SVG export | |
-| Morphing between drawings; HTML and WebGL elements placed in drawing order; an accessibility tree | |
-| Live transforms, a Flash-style timeline (clips, motion tweens, labels, frame scripts), 2D physics with planck.js | |
-| Rich text layout: paragraphs, headings, lists, mixed fonts, decorations, links, any-shaped containers, obstacles, bidi, caret and selection | |
-| Geometry: exact bounds, hit tests, rect and lasso queries, closest point, intersections, anchors, snapping, outline offsetting, moving ops | |
-| Connected regions of a labeled image, traced with shared borders that tile it; vectorizing to a fixed palette with its index map | |
+| Works now                                                                                                                                   | Not yet                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Paths with the spec's construction rules, including `arc`, `arcTo`, `ellipse`, `roundRect`, and `Path2D` with SVG path data                 | Pixel access: `getImageData`, `putImageData`, `createImageData`                       |
+| `fill`, `stroke`, `clip`, the rect helpers, `isPointInPath`, `isPointInStroke`                                                              | Patterns or gradients made by another context                                         |
+| Colors (normalized like browsers), gradients and patterns                                                                                   |                                                                                       |
+| `drawImage`, `fillText`, `strokeText`, `measureText`; images hit-test by their opaque pixels when traced                                    |                                                                                       |
+| All transform calls, `save`/`restore`/`reset`, line styles and dashes, alpha, compositing, shadows, filter, image smoothing                 | Canvas composite operations other than source-over and the blend modes, in SVG export |
+| Replay onto any real 2D context; validated JSON round trip                                                                                  |                                                                                       |
+| A renderer that redraws only what changed, culls what is out of view, caches layers while dragging and simplifies what is too small to see  |                                                                                       |
+| Groups, an event router with capture and bubbling, components drawn from state, SVG export                                                  |                                                                                       |
+| Morphing between drawings; HTML and WebGL elements placed in drawing order; an accessibility tree                                           |                                                                                       |
+| Live transforms, a Flash-style timeline (clips, motion tweens, labels, frame scripts), 2D physics with planck.js                            |                                                                                       |
+| Rich text layout: paragraphs, headings, lists, mixed fonts, decorations, links, any-shaped containers, obstacles, bidi, caret and selection |                                                                                       |
+| Geometry: exact bounds, hit tests, rect and lasso queries, closest point, intersections, anchors, snapping, outline offsetting, moving ops  |                                                                                       |
+| Connected regions of a labeled image, traced with shared borders that tile it; vectorizing to a fixed palette with its index map            |                                                                                       |
 
 Unsupported calls throw `UnsupportedCanvasCallError` rather than silently drawing nothing.
 
@@ -56,8 +55,8 @@ ctx.beginPath();
 ctx.arc(0, 0, 20, 0, Math.PI * 2);
 ctx.fillStyle = "#0ea5e9";
 ctx.fill();
-ctx.drawImage(img, 0, 0);    // stored by reference: { src, width, height }
-ctx.fillText("Hi", 10, 80);  // measured when drawn, so geometry needs no fonts
+ctx.drawImage(img, 0, 0); // stored by reference: { src, width, height }
+ctx.fillText("Hi", 10, 80); // measured when drawn, so geometry needs no fonts
 
 const doc = ctx.getDocument();
 const json = serializeDocument(doc);
@@ -67,13 +66,13 @@ replayDocument(canvas.getContext("2d")!, doc, { images: (src) => imageCache.get(
 
 // Anywhere, no browser needed:
 const scene = new Scene(doc);
-scene.hitTest({ x: 55, y: 50 });                           // [{ id: "o0", op }], topmost first
-scene.bounds("o0");                                        // { x: 30, y: 30, width: 40, height: 40 }
+scene.hitTest({ x: 55, y: 50 }); // [{ id: "o0", op }], topmost first
+scene.bounds("o0"); // { x: 30, y: 30, width: 40, height: 40 }
 scene.queryRect({ x: 0, y: 0, width: 100, height: 100 }); // ["o0"]
 scene.transform("o0", { a: 1, b: 0, c: 0, d: 1, e: 10, f: 0 });
-scene.queryPolygon(lassoPoints);                          // ops a lasso touches ("enclosed" for inside only)
-scene.intersections("o0", "o1");                          // where two outlines cross
-scene.anchors("o0");                                      // vertices, midpoints, centers, extremes, box points
+scene.queryPolygon(lassoPoints); // ops a lasso touches ("enclosed" for inside only)
+scene.intersections("o0", "o1"); // where two outlines cross
+scene.anchors("o0"); // vertices, midpoints, centers, extremes, box points
 scene.snap(pointer, { radius: 8, exclude: ["dragged"] }); // { point, kind, ids, distance } or null
 ```
 
@@ -89,7 +88,9 @@ ctx.beginGroup({ id: "badge", meta: { source: "badge.svg" } });
 ctx.endGroup();
 
 const router = new EventRouter(scene, { view }); // view: world to host pixels
-router.on("badge", "drag", (e) => scene.transform("badge", { a: 1, b: 0, c: 0, d: 1, e: e.delta!.x, f: e.delta!.y }));
+router.on("badge", "drag", (e) =>
+  scene.transform("badge", { a: 1, b: 0, c: 0, d: 1, e: e.delta!.x, f: e.delta!.y }),
+);
 router.on("*", "click", (e) => console.log(e.target, e.path)); // op id, then its groups
 canvas.addEventListener("pointerdown", (e) => router.pointerDown({ x: e.offsetX, y: e.offsetY }));
 // ...and pointerMove, pointerUp, pointerLeave, pointerCancel (a pinch or pointercancel: no click), wheel, keyDown, keyUp
@@ -118,7 +119,12 @@ components.mount({
     ctx.fillStyle = ui.pressed ? "#1d4ed8" : ui.hovered ? "#3b82f6" : "#2563eb";
     ctx.fillRect(0, 0, 90, 30);
   },
-  on: { click: (e, c) => { c.setState({ saved: true }); e.stopPropagation(); } },
+  on: {
+    click: (e, c) => {
+      c.setState({ saved: true });
+      e.stopPropagation();
+    },
+  },
 });
 components.move("save", { a: 1, b: 0, c: 0, d: 1, e: 40, f: 0 }); // moves it now and in later drawings
 canvas.style.cursor = components.cursor ?? "";
@@ -145,7 +151,11 @@ const rows = new VirtualGroup(scene, {
   },
 });
 // Scrolled inside a 476-pixel box at (x, y): the transform places the content, the box clips it.
-rows.show({ transform: { a: 1, b: 0, c: 0, d: 1, e: x, f: y - scroll }, visible: { x, y, width: 860, height: 476 }, clip: true });
+rows.show({
+  transform: { a: 1, b: 0, c: 0, d: 1, e: x, f: y - scroll },
+  visible: { x, y, width: 860, height: 476 },
+  clip: true,
+});
 ```
 
 `window`, `bounds` (the whole extent where it is placed), `refresh()` after the data changed, `update(spec)` and `bind(scene)` for a rebuilt scene. Recording and swapping in 18 rows of 8 ops takes under a millisecond in Bun, however many rows there are; the playground's million-row table is the demo: sorting, range selection, copying as tab-separated text, and the keyboard. A view's `detail` is a level of detail of the host's choosing, passed to `draw` as its third argument; the group draws again when it changes. The playground's chart of ten million readings passes the log2 of readings per screen pixel: above one it draws a bar per pixel from a min/max pyramid, below one a line, and zoomed in far enough a dot per reading that the board's tooltip reads.
@@ -160,17 +170,35 @@ rows.show({ transform: { a: 1, b: 0, c: 0, d: 1, e: x, f: y - scroll }, visible:
 import { Components, EventRouter } from "canvas-ir";
 import { Objects, Surface, World } from "@canvas-ir/three";
 
-const world = new World({ root: scene3d, camera, size: () => ({ width: canvas.clientWidth, height: canvas.clientHeight }) });
+const world = new World({
+  root: scene3d,
+  camera,
+  size: () => ({ width: canvas.clientWidth, height: canvas.clientHeight }),
+});
 const router = new EventRouter(world);
-const panel = world.add(new Surface({ version: 1, ops: [] }, { mesh: panelMesh, width: 480, height: 300 }));
+const panel = world.add(
+  new Surface({ version: 1, ops: [] }, { mesh: panelMesh, width: 480, height: 300 }),
+);
 const ui = new Components(panel.scene, router, { onChange: () => panel.invalidate() });
-ui.mount({ id: "spin", state: {}, draw: (ctx, _s, hover) => { /* a button */ }, on: { click: () => (spinning = !spinning) } });
+ui.mount({
+  id: "spin",
+  state: {},
+  draw: (ctx, _s, hover) => {
+    /* a button */
+  },
+  on: { click: () => (spinning = !spinning) },
+});
 router.on("cube", "click", () => select("cube")); // a mesh, by name
-router.on("*", "click", (e) => log(e.path));      // both: ["spin/o1", "spin", "panel", "stand"] or ["cube"]
-const objects = new Objects(router);                // 3D components: state, pointer state, draw and handlers
+router.on("*", "click", (e) => log(e.path)); // both: ["spin/o1", "spin", "panel", "stand"] or ["cube"]
+const objects = new Objects(router); // 3D components: state, pointer state, draw and handlers
 objects.mount({
-  object: ball, state: { picked: false }, cursor: "grab",
-  draw: (o, s, ui) => ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).emissive.set(ui.hovered || s.picked ? 0x334155 : 0),
+  object: ball,
+  state: { picked: false },
+  cursor: "grab",
+  draw: (o, s, ui) =>
+    ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).emissive.set(
+      ui.hovered || s.picked ? 0x334155 : 0,
+    ),
   on: { click: (_e, h) => h.setState({ picked: true }), drag: (e) => slideOnFloor(e) },
 });
 canvas.addEventListener("pointerdown", (e) => router.pointerDown({ x: e.offsetX, y: e.offsetY }));
@@ -184,7 +212,10 @@ The playground's **Drawings in 3D** page is the demo: three shapes and a panel o
 `Renderer` keeps a canvas in step with a scene. It listens to the scene's changes, and each `render()` redraws only where ops were and are now, shadows and filters included, replaying just the ops there, found through the scene's index. Ops out of view are never replayed.
 
 ```ts
-const renderer = new Renderer(scene, canvas.getContext("2d")!, { images: (src) => images.get(src), background: "#fff" });
+const renderer = new Renderer(scene, canvas.getContext("2d")!, {
+  images: (src) => images.get(src),
+  background: "#fff",
+});
 renderer.setView(deviceMatrix, canvas.width, canvas.height);
 scene.transform("g1", { a: 1, b: 0, c: 0, d: 1, e: 5, f: 0 });
 renderer.render(); // { mode: "partial", ops: 12, rects: [...] }
@@ -215,11 +246,26 @@ scene.replaceGroup("scene", m.at(0.4));
 - **Timeline:** Flash's time model. A `Clip` is drawn keyframes and the morph between each pair (a shape tween), looping or held; `motionAt` keyframes a transform (a motion tween). A `Timeline` runs tracks, each a group with a clip, a motion or a nested timeline on its own clock, and a `Player` plays it with `play`, `stop`, `gotoAndPlay(label)` and scripts on frames.
 
 ```ts
-const pedal = new Clip(crankAngles.map((crank, i) => ({ at: i / 8, drawing: () => drawing("rider", (ctx) => drawRider(ctx, crank)) })), { loop: true });
-const timeline = new Timeline([
-  { target: "bike", motion: [{ at: 0, transform: pose({ x: 0 }) }, { at: 4, transform: pose({ x: 800 }) }] },
-  { target: "rider", parent: "bike", clip: pedal, speed: 2 },
-], { labels: { finish: 4 } });
+const pedal = new Clip(
+  crankAngles.map((crank, i) => ({
+    at: i / 8,
+    drawing: () => drawing("rider", (ctx) => drawRider(ctx, crank)),
+  })),
+  { loop: true },
+);
+const timeline = new Timeline(
+  [
+    {
+      target: "bike",
+      motion: [
+        { at: 0, transform: pose({ x: 0 }) },
+        { at: 4, transform: pose({ x: 800 }) },
+      ],
+    },
+    { target: "rider", parent: "bike", clip: pedal, speed: 2 },
+  ],
+  { labels: { finish: 4 } },
+);
 new Player(timeline, scene).play();
 ```
 
@@ -229,7 +275,11 @@ new Player(timeline, scene).play();
 const physics = new Physics(scene, { gravity: { x: 0, y: 980 } });
 physics.add("ground", { collider: "outline" });
 physics.add("crate");
-requestAnimationFrame(function frame(now) { physics.step(1 / 60); renderer.render(); requestAnimationFrame(frame); });
+requestAnimationFrame(function frame(now) {
+  physics.step(1 / 60);
+  renderer.render();
+  requestAnimationFrame(frame);
+});
 ```
 
 - **Embeds:** `ctx.embed(x, y, w, h, { type: "video" })` reserves a place in drawing order for an HTML element. On a canvas it cuts a hole; `EmbedLayer` puts your element beneath the canvas in that hole, so shapes drawn later cover it and earlier ones don't, and lets the pointer through to it.
@@ -249,7 +299,12 @@ router.on("*", "enter", (e) => e.op?.kind === "embed" && layer.passThrough(e.op.
 
 ```ts
 const recorder = new RecordingContext({
-  describeImage: (img) => ({ src: srcOf(img), width: 180, height: 140, outline: traceImageSource(img, 180, 140) }),
+  describeImage: (img) => ({
+    src: srcOf(img),
+    width: 180,
+    height: 140,
+    outline: traceImageSource(img, 180, 140),
+  }),
 });
 ```
 
@@ -279,12 +334,21 @@ const layout = layoutText(
   {
     blocks: [
       { type: "heading", level: 2, content: ["Release notes"] },
-      { type: "paragraph", content: ["Text can be ", { text: "bold", bold: true }, " or ", { text: "code", code: true }, "."] },
+      {
+        type: "paragraph",
+        content: [
+          "Text can be ",
+          { text: "bold", bold: true },
+          " or ",
+          { text: "code", code: true },
+          ".",
+        ],
+      },
       { type: "list", items: [[{ type: "paragraph", content: ["Lists nest and number."] }]] },
     ],
   },
   {
-    container: { x: 0, y: 0, width: 320 },     // or { rings: pathRings(path) } for any shape
+    container: { x: 0, y: 0, width: 320 }, // or { rings: pathRings(path) } for any shape
     obstacles: [{ rings: pathRings(imagePath) }], // text flows around these
     theme: { fontFamily: '"Inter", sans-serif', fontSize: 16 },
   },
@@ -300,13 +364,19 @@ Runs can be `underline`, `strikethrough` or `overline`; the lines are filled rec
 import { LiveText, caretRect, positionAtPoint, selectionRects } from "@canvas-ir/text";
 
 // Text bound to the scene: obstacles are read from it, and update() swaps the block's group.
-const live = new LiveText(scene, { id: "caption", text, container, obstacles: ["photo"], obstacleMargin: 8 });
+const live = new LiveText(scene, {
+  id: "caption",
+  text,
+  container,
+  obstacles: ["photo"],
+  obstacleMargin: 8,
+});
 live.update();
 if (live.dependsOn(movedId)) live.update();
 
 const p = positionAtPoint(live.layout!, point); // { paragraph, run, offset, line }, at a grapheme boundary
-caretRect(live.layout!, p!);                     // { x, top, height, line }
-selectionRects(live.layout!, p!, other);         // one rect per line, bidi-aware
+caretRect(live.layout!, p!); // { x, top, height, line }
+selectionRects(live.layout!, p!, other); // one rect per line, bidi-aware
 ```
 
 ## How the IR stores drawing

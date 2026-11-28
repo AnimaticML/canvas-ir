@@ -1,12 +1,36 @@
 import { describe, expect, test } from "bun:test";
 import {
-  BONES, type BoneName, type Body, type JointName, SCRIPTS, SETUPS, boneDifference, boneLength, coverage, distance, jitter, lag, loadTake,
-  boneFrames, placeRoot, proportionsFor, randomScript, restPose, cross, normalize, rotate, saveTake, sub, solveTake, synthesize, v,
+  BONES,
+  SCRIPTS,
+  SETUPS,
+  boneDifference,
+  boneLength,
+  coverage,
+  distance,
+  jitter,
+  lag,
+  loadTake,
+  boneFrames,
+  placeRoot,
+  proportionsFor,
+  randomScript,
+  restPose,
+  cross,
+  normalize,
+  rotate,
+  saveTake,
+  sub,
+  solveTake,
+  synthesize,
+  v,
 } from "../src";
+import type { BoneName, Body, JointName } from "../src";
 
 const script = (name: string) => SCRIPTS.find((s) => s.name === name)!;
+
 /** Only frames where the bone's far end was seen: a bone that wasn't seen has nothing to be right about. */
-const seenOnly = (bodies: readonly Body[]) => (bone: BoneName, i: number) => bodies[i]!.joints[BONES[bone][1] as JointName].source === "seen";
+const seenOnly = (bodies: readonly Body[]) => (bone: BoneName, i: number) =>
+  bodies[i]!.joints[BONES[bone][1] as JointName].source === "seen";
 
 describe("takes", () => {
   test("save and load keep every frame, to a tenth of a millimeter", () => {
@@ -27,17 +51,33 @@ describe("solving scripted takes", () => {
       const { take, truth } = synthesize(s, { height: 1.9 });
       const raw = solveTake(take, { filter: false });
       const d = boneDifference(raw, truth, seenOnly(raw));
-      for (const [bone, diff] of Object.entries(d)) if (!Number.isNaN(diff.mean)) expect([bone, diff.mean < 13]).toEqual([bone, true]);
+      for (const [bone, diff] of Object.entries(d)) {
+        if (!Number.isNaN(diff.mean)) {
+          expect([bone, diff.mean < 13]).toEqual([bone, true]);
+        }
+      }
       const filtered = solveTake(take);
       const f = boneDifference(filtered, truth, seenOnly(filtered));
-      for (const [bone, diff] of Object.entries(f)) if (!Number.isNaN(diff.mean)) expect([bone, diff.mean < 12]).toEqual([bone, true]);
+      for (const [bone, diff] of Object.entries(f)) {
+        if (!Number.isNaN(diff.mean)) {
+          expect([bone, diff.mean < 12]).toEqual([bone, true]);
+        }
+      }
     });
   }
 
   test("learns the person's proportions from what it sees", () => {
     const { take, proportions } = synthesize(script("Wave"), { height: 1.9 });
     const last = solveTake(take).at(-1)!;
-    for (const key of ["torso", "shoulderWidth", "upperArm", "forearm", "hand", "thigh", "shin"] as const) {
+    for (const key of [
+      "torso",
+      "shoulderWidth",
+      "upperArm",
+      "forearm",
+      "hand",
+      "thigh",
+      "shin",
+    ] as const) {
       expect(Math.abs(last.proportions[key] / proportions[key] - 1)).toBeLessThan(0.03);
     }
   });
@@ -45,9 +85,16 @@ describe("solving scripted takes", () => {
   test("keeps every bone its length, seen or not", () => {
     const bodies = solveTake(synthesize(script("Out of frame")).take);
     for (const b of bodies) {
-      for (const [bone, [from, to]] of Object.entries(BONES) as [BoneName, readonly [JointName, JointName]][]) {
-        if (bone.endsWith("Hand")) continue; // the hand's tip follows the hand's own points when they're seen
-        expect(Math.abs(distance(b.joints[from].p, b.joints[to].p) - boneLength(b.proportions, bone))).toBeLessThan(1e-9);
+      for (const [bone, [from, to]] of Object.entries(BONES) as [
+        BoneName,
+        readonly [JointName, JointName],
+      ][]) {
+        if (bone.endsWith("Hand")) {
+          continue;
+        } // the hand's tip follows the hand's own points when they're seen
+        expect(
+          Math.abs(distance(b.joints[from].p, b.joints[to].p) - boneLength(b.proportions, bone)),
+        ).toBeLessThan(1e-9);
       }
     }
   });
@@ -124,7 +171,9 @@ describe("depth from the image", () => {
       const on = solveTake(take, { filter: false, lift: true });
       const mean = (bodies: readonly Body[]) => {
         const d = boneDifference(bodies, truth, seenOnly(bodies));
-        const m = Object.values(d).map((x) => x.mean).filter(Number.isFinite);
+        const m = Object.values(d)
+          .map((x) => x.mean)
+          .filter(Number.isFinite);
         return m.reduce((a, b) => a + b, 0) / m.length;
       };
       expect([s.name, mean(on) <= mean(off) + 0.5]).toEqual([s.name, true]);
@@ -139,7 +188,11 @@ describe("random movements", () => {
     const c = synthesize(randomScript(2), { fps: 5 });
     expect(a.truth[10]!.joints.leftWrist).toEqual(b.truth[10]!.joints.leftWrist);
     expect(a.truth[10]!.joints.leftWrist).not.toEqual(c.truth[10]!.joints.leftWrist);
-    for (const f of a.truth) for (const q of Object.values(f.joints)) expect(Number.isFinite(q.x + q.y + q.z)).toBe(true);
+    for (const f of a.truth) {
+      for (const q of Object.values(f.joints)) {
+        expect(Number.isFinite(q.x + q.y + q.z)).toBe(true);
+      }
+    }
   });
 
   test("bend both elbows the way elbows bend", () => {
@@ -147,11 +200,14 @@ describe("random movements", () => {
     // reach forward alike, on average, and neither mostly back.
     const forward = { left: 0, right: 0 };
     let n = 0;
-    for (let seed = 1; seed <= 40; seed++)
+    for (let seed = 1; seed <= 40; seed++) {
       for (const f of synthesize(randomScript(seed), { fps: 2 }).truth) {
-        for (const s of ["left", "right"] as const) forward[s] += normalize(sub(f.joints[`${s}Wrist`], f.joints[`${s}Elbow`])).z;
+        for (const s of ["left", "right"] as const) {
+          forward[s] += normalize(sub(f.joints[`${s}Wrist`], f.joints[`${s}Elbow`])).z;
+        }
         n++;
       }
+    }
     expect(forward.left / n).toBeGreaterThan(0.2);
     expect(forward.right / n).toBeGreaterThan(0.2);
     expect(Math.abs(forward.left - forward.right) / n).toBeLessThan(0.15);
@@ -160,7 +216,7 @@ describe("random movements", () => {
   test("standing, squat and step with knees that bend only forward", () => {
     let squats = 0;
     let lifts = 0;
-    for (let seed = 1; seed <= 30; seed++)
+    for (let seed = 1; seed <= 30; seed++) {
       for (const f of synthesize(randomScript(seed, "phone-stand"), { fps: 2 }).truth) {
         const j = f.joints;
         const hipsLeft = normalize(sub(j.leftHip, j.rightHip));
@@ -169,10 +225,15 @@ describe("random movements", () => {
           const shin = normalize(sub(j[`${s}Ankle`], j[`${s}Knee`]));
           const c = cross(thigh, shin);
           expect(c.x * hipsLeft.x + c.y * hipsLeft.y + c.z * hipsLeft.z).toBeGreaterThan(-0.01);
-          if (thigh.y > -0.8) lifts++;
+          if (thigh.y > -0.8) {
+            lifts++;
+          }
         }
-        if (f.root.y < -0.3) squats++;
+        if (f.root.y < -0.3) {
+          squats++;
+        }
       }
+    }
     expect(squats).toBeGreaterThan(20);
     expect(lifts).toBeGreaterThan(20);
   });
@@ -187,12 +248,16 @@ describe("random movements", () => {
         const j = b.joints;
         const low = Math.min(j.leftAnkle.p.y, j.rightAnkle.p.y);
         for (const s of ["left", "right"] as const) {
-          if (j[`${s}Toe`].source !== "seen") continue;
+          if (j[`${s}Toe`].source !== "seen") {
+            continue;
+          }
           const y = rotate(b.bones[`${s}Foot`], v(0, 1, 0)).y;
           if (j[`${s}Ankle`].p.y < low + 0.01) {
             expect(Math.abs(y - flat)).toBeLessThan(1e-6);
             planted++;
-          } else if (j[`${s}Ankle`].p.y > low + 0.2 && Math.abs(y - flat) > 0.05) lifted++;
+          } else if (j[`${s}Ankle`].p.y > low + 0.2 && Math.abs(y - flat) > 0.05) {
+            lifted++;
+          }
         }
       }
     }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { RecordingContext } from "../src/context";
-import { replayDocument, type ReplayTarget } from "../src/replay";
+import { replayDocument } from "../src/replay";
+import type { ReplayTarget } from "../src/replay";
 import { deserializeDocument, parseDocument, serializeDocument } from "../src/serialization";
 import type { FillOp, IRDocument } from "../src/types";
 import { record } from "./helpers";
@@ -87,7 +88,10 @@ describe("replay", () => {
   test("makes plain Canvas calls, setting the transform only when it changes", () => {
     const calls: string[] = [];
     const target = new Proxy({} as Record<string | symbol, unknown>, {
-      get: (_t, name) => (...args: unknown[]) => calls.push(`${String(name)}(${args.join(",")})`),
+      get:
+        (_t, name) =>
+        (...args: unknown[]) =>
+          calls.push(`${String(name)}(${args.join(",")})`),
       set: (_t, name, value) => {
         calls.push(`${String(name)}=${String(value)}`);
         return true;
@@ -125,7 +129,10 @@ describe("replay", () => {
     const calls: string[] = [];
     const values: Record<string | symbol, unknown> = { filter: "none" };
     const target = new Proxy(values, {
-      get: (t, name) => (name in t ? t[name] : (...args: unknown[]) => calls.push(`${String(name)}(${args.join(",")})`)),
+      get: (t, name) =>
+        name in t
+          ? t[name]
+          : (...args: unknown[]) => calls.push(`${String(name)}(${args.join(",")})`),
       set: (t, name, value) => {
         t[name] = value;
         calls.push(`${String(name)}=${String(value)}`);
@@ -143,7 +150,9 @@ describe("replay", () => {
     expect((doc.ops[0] as FillOp).path.subpaths[0]!.startImplied).toBe(true);
     const { target, calls } = callLog();
     replayDocument(target, doc);
-    expect(calls.filter((c) => /^(moveTo|ellipse)\(/.test(c))).toEqual([`ellipse(10,10,5,3,0,0,${Math.PI * 2},false)`]);
+    expect(calls.filter((c) => /^(moveTo|ellipse)\(/.test(c))).toEqual([
+      `ellipse(10,10,5,3,0,0,${Math.PI * 2},false)`,
+    ]);
   });
 
   test("an explicit moveTo before an arc is kept", () => {
@@ -163,7 +172,10 @@ describe("replay", () => {
 
   test("filter is assigned only when it differs from the target's", () => {
     const { target, calls } = callLog();
-    replayDocument(target, record((ctx) => ctx.fillRect(0, 0, 1, 1)));
+    replayDocument(
+      target,
+      record((ctx) => ctx.fillRect(0, 0, 1, 1)),
+    );
     expect(calls.some((c) => c.startsWith("filter="))).toBe(false);
     replayDocument(
       target,

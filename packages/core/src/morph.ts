@@ -52,10 +52,14 @@ export interface Morph {
 export const keyByMeta =
   (field = "name") =>
   (op: Op, document: IRDocument): string | undefined => {
-    if (op.group === undefined) return undefined;
+    if (op.group === undefined) {
+      return undefined;
+    }
     const group = document.groups?.find((g) => g.id === op.group);
     const name = group?.meta?.[field];
-    if (name === undefined) return undefined;
+    if (name === undefined) {
+      return undefined;
+    }
     const siblings = document.ops.filter((o) => o.group === op.group);
     return `${JSON.stringify(name as JsonValue)}#${siblings.indexOf(op)}`;
   };
@@ -63,13 +67,19 @@ export const keyByMeta =
 // --- Numbers, transforms and colors ---
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-const lerpPoint = (p: Point, q: Point, t: number): Point => ({ x: lerp(p.x, q.x, t), y: lerp(p.y, q.y, t) });
+
+const lerpPoint = (p: Point, q: Point, t: number): Point => ({
+  x: lerp(p.x, q.x, t),
+  y: lerp(p.y, q.y, t),
+});
+
 const lerpRect = (p: Rect, q: Rect, t: number): Rect => ({
   x: lerp(p.x, q.x, t),
   y: lerp(p.y, q.y, t),
   width: lerp(p.width, q.width, t),
   height: lerp(p.height, q.height, t),
 });
+
 const pick = <T>(a: T, b: T, t: number): T => (t < 0.5 ? a : b);
 
 interface Decomposed {
@@ -86,7 +96,9 @@ const decompose = (m: Matrix2D): Decomposed => {
   const sx = Math.hypot(m.a, m.b);
   const angle = Math.atan2(m.b, m.a);
   const det = m.a * m.d - m.b * m.c;
-  if (sx === 0) return { x: m.e, y: m.f, angle: 0, sx: 0, sy: Math.hypot(m.c, m.d), skew: 0 };
+  if (sx === 0) {
+    return { x: m.e, y: m.f, angle: 0, sx: 0, sy: Math.hypot(m.c, m.d), skew: 0 };
+  }
   const skew = (m.a * m.c + m.b * m.d) / (sx * sx);
   const sy = det / sx;
   return { x: m.e, y: m.f, angle, sx, sy, skew };
@@ -96,19 +108,31 @@ const compose = ({ x, y, angle, sx, sy, skew }: Decomposed): Matrix2D => {
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   // rotate · [[sx, skew·sx... ]] : columns (sx, 0) and (skew·sx, sy), rotated.
-  return { a: cos * sx, b: sin * sx, c: cos * skew * sx - sin * sy, d: sin * skew * sx + cos * sy, e: x, f: y };
+  return {
+    a: cos * sx,
+    b: sin * sx,
+    c: cos * skew * sx - sin * sy,
+    d: sin * skew * sx + cos * sy,
+    e: x,
+    f: y,
+  };
 };
 
 /** Blends two transforms as move, turn (the short way round), scale and skew, so a turning part turns rather than squashing. */
-export const blendTransforms = (m: Matrix2D, n: Matrix2D, t: number): Matrix2D => lerpMatrix(m, n, t);
+export const blendTransforms = (m: Matrix2D, n: Matrix2D, t: number): Matrix2D =>
+  lerpMatrix(m, n, t);
 
 const lerpMatrix = (m: Matrix2D, n: Matrix2D, t: number): Matrix2D => {
   const p = decompose(m);
   const q = decompose(n);
   // Turn the short way round.
   let turn = q.angle - p.angle;
-  if (turn > Math.PI) turn -= 2 * Math.PI;
-  if (turn < -Math.PI) turn += 2 * Math.PI;
+  if (turn > Math.PI) {
+    turn -= 2 * Math.PI;
+  }
+  if (turn < -Math.PI) {
+    turn += 2 * Math.PI;
+  }
   return compose({
     x: lerp(p.x, q.x, t),
     y: lerp(p.y, q.y, t),
@@ -129,7 +153,9 @@ const fromLinear = (v: number): number => {
 /** sRGB to OKLab (Björn Ottosson's), with alpha. */
 const toOklab = (color: string): Lab | null => {
   const rgba = parseColor(color);
-  if (!rgba) return null;
+  if (!rgba) {
+    return null;
+  }
   return [...srgbToOklab(rgba.r, rgba.g, rgba.b), rgba.a];
 };
 
@@ -149,12 +175,16 @@ const fromOklab = ([L, A, B, alpha]: Lab): string => {
 export const mixColors = (from: string, to: string, t: number): string => {
   const p = toOklab(from);
   const q = toOklab(to);
-  if (!p || !q) return pick(from, to, t);
+  if (!p || !q) {
+    return pick(from, to, t);
+  }
   const a = p[3] === 0 ? ([q[0], q[1], q[2], 0] as const) : p;
   const b = q[3] === 0 ? ([p[0], p[1], p[2], 0] as const) : q;
   // Premultiplied, so a half-transparent color pulls the mix less.
   const alpha = lerp(a[3], b[3], t);
-  if (alpha === 0) return fromOklab([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), 0]);
+  if (alpha === 0) {
+    return fromOklab([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), 0]);
+  }
   const mix = (i: 0 | 1 | 2): number => lerp(a[i] * a[3], b[i] * b[3], t) / alpha;
   return fromOklab([mix(0), mix(1), mix(2), alpha]);
 };
@@ -162,31 +192,66 @@ export const mixColors = (from: string, to: string, t: number): string => {
 /** Gradient stops at the same offsets on both sides: the union of offsets, each side's color read off its own ramp. */
 const alignStops = (p: readonly ColorStop[], q: readonly ColorStop[], t: number): ColorStop[] => {
   const colorAt = (stops: readonly ColorStop[], offset: number): string => {
-    if (stops.length === 0) return "rgba(0, 0, 0, 0)";
-    if (offset <= stops[0]!.offset) return stops[0]!.color;
+    if (stops.length === 0) {
+      return "rgba(0, 0, 0, 0)";
+    }
+    if (offset <= stops[0]!.offset) {
+      return stops[0]!.color;
+    }
     for (let i = 1; i < stops.length; i++) {
       const s = stops[i]!;
       const r = stops[i - 1]!;
-      if (offset <= s.offset) return mixColors(r.color, s.color, s.offset === r.offset ? 1 : (offset - r.offset) / (s.offset - r.offset));
+      if (offset <= s.offset) {
+        return mixColors(
+          r.color,
+          s.color,
+          s.offset === r.offset ? 1 : (offset - r.offset) / (s.offset - r.offset),
+        );
+      }
     }
     return stops[stops.length - 1]!.color;
   };
   const offsets = [...new Set([...p, ...q].map((s) => s.offset))].sort((a, b) => a - b);
-  return offsets.map((offset) => ({ offset, color: mixColors(colorAt(p, offset), colorAt(q, offset), t) }));
+  return offsets.map((offset) => ({
+    offset,
+    color: mixColors(colorAt(p, offset), colorAt(q, offset), t),
+  }));
 };
 
-const solidAs = (color: string, like: GradientPaint): GradientPaint => ({ ...like, stops: [{ offset: 0, color }, { offset: 1, color }] });
+const solidAs = (color: string, like: GradientPaint): GradientPaint => ({
+  ...like,
+  stops: [
+    { offset: 0, color },
+    { offset: 1, color },
+  ],
+});
 
 const lerpPaint = (p: Paint, q: Paint, t: number): Paint => {
-  if (typeof p === "string" && typeof q === "string") return mixColors(p, q, t);
-  if ((typeof p !== "string" && p.kind === "pattern") || (typeof q !== "string" && q.kind === "pattern")) return pick(p, q, t);
+  if (typeof p === "string" && typeof q === "string") {
+    return mixColors(p, q, t);
+  }
+  if (
+    (typeof p !== "string" && p.kind === "pattern") ||
+    (typeof q !== "string" && q.kind === "pattern")
+  ) {
+    return pick(p, q, t);
+  }
   // A color against a gradient blends as a flat gradient of that color.
   const a = typeof p === "string" ? solidAs(p, q as GradientPaint) : (p as GradientPaint);
   const b = typeof q === "string" ? solidAs(q, a) : (q as GradientPaint);
-  if (a.kind !== b.kind) return pick(p, q, t);
+  if (a.kind !== b.kind) {
+    return pick(p, q, t);
+  }
   const stops = alignStops(a.stops, b.stops, t);
   if (a.kind === "linear" && b.kind === "linear") {
-    return { kind: "linear", x0: lerp(a.x0, b.x0, t), y0: lerp(a.y0, b.y0, t), x1: lerp(a.x1, b.x1, t), y1: lerp(a.y1, b.y1, t), stops };
+    return {
+      kind: "linear",
+      x0: lerp(a.x0, b.x0, t),
+      y0: lerp(a.y0, b.y0, t),
+      x1: lerp(a.x1, b.x1, t),
+      y1: lerp(a.y1, b.y1, t),
+      stops,
+    };
   }
   if (a.kind === "radial" && b.kind === "radial") {
     return {
@@ -201,7 +266,13 @@ const lerpPaint = (p: Paint, q: Paint, t: number): Paint => {
     };
   }
   if (a.kind === "conic" && b.kind === "conic") {
-    return { kind: "conic", startAngle: lerp(a.startAngle, b.startAngle, t), x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), stops };
+    return {
+      kind: "conic",
+      startAngle: lerp(a.startAngle, b.startAngle, t),
+      x: lerp(a.x, b.x, t),
+      y: lerp(a.y, b.y, t),
+      stops,
+    };
   }
   return pick(p, q, t);
 };
@@ -222,7 +293,10 @@ const lerpStroke = (p: StrokeStyle, q: StrokeStyle, t: number): StrokeStyle => (
   lineCap: pick(p.lineCap, q.lineCap, t),
   lineJoin: pick(p.lineJoin, q.lineJoin, t),
   miterLimit: lerp(p.miterLimit, q.miterLimit, t),
-  lineDash: p.lineDash.length === q.lineDash.length ? p.lineDash.map((d, i) => lerp(d, q.lineDash[i]!, t)) : pick(p.lineDash, q.lineDash, t),
+  lineDash:
+    p.lineDash.length === q.lineDash.length
+      ? p.lineDash.map((d, i) => lerp(d, q.lineDash[i]!, t))
+      : pick(p.lineDash, q.lineDash, t),
   lineDashOffset: lerp(p.lineDashOffset, q.lineDashOffset, t),
 });
 
@@ -262,17 +336,30 @@ const toContours = (path: PathGeometry, space: Matrix2D): Contour[] => {
           break;
         }
         case "cubic":
-          push([at, applyToPoint(m, segment.cp1.x, segment.cp1.y), applyToPoint(m, segment.cp2.x, segment.cp2.y), applyToPoint(m, segment.to.x, segment.to.y)]);
+          push([
+            at,
+            applyToPoint(m, segment.cp1.x, segment.cp1.y),
+            applyToPoint(m, segment.cp2.x, segment.cp2.y),
+            applyToPoint(m, segment.to.x, segment.to.y),
+          ]);
           break;
         case "arc":
         case "ellipse": {
           const { c, u, v } = ellipseFrame(segment, m);
           const sweep = arcSweep(segment);
-          const point = (a: number): Point => ({ x: c.x + u.x * Math.cos(a) + v.x * Math.sin(a), y: c.y + u.y * Math.cos(a) + v.y * Math.sin(a) });
-          const tangent = (a: number): Point => ({ x: -u.x * Math.sin(a) + v.x * Math.cos(a), y: -u.y * Math.sin(a) + v.y * Math.cos(a) });
+          const point = (a: number): Point => ({
+            x: c.x + u.x * Math.cos(a) + v.x * Math.sin(a),
+            y: c.y + u.y * Math.cos(a) + v.y * Math.sin(a),
+          });
+          const tangent = (a: number): Point => ({
+            x: -u.x * Math.sin(a) + v.x * Math.cos(a),
+            y: -u.y * Math.sin(a) + v.y * Math.cos(a),
+          });
           const first = point(segment.startAngle);
           // An arc starts with a straight line from wherever the path was.
-          if (Math.hypot(first.x - at.x, first.y - at.y) > 1e-9) push(line(at, first));
+          if (Math.hypot(first.x - at.x, first.y - at.y) > 1e-9) {
+            push(line(at, first));
+          }
           const pieces = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2) - 1e-9));
           const step = sweep / pieces;
           const k = (4 / 3) * Math.tan(step / 4);
@@ -283,14 +370,21 @@ const toContours = (path: PathGeometry, space: Matrix2D): Contour[] => {
             const p3 = point(a1);
             const d0 = tangent(a0);
             const d1 = tangent(a1);
-            push([p0, { x: p0.x + k * d0.x, y: p0.y + k * d0.y }, { x: p3.x - k * d1.x, y: p3.y - k * d1.y }, p3]);
+            push([
+              p0,
+              { x: p0.x + k * d0.x, y: p0.y + k * d0.y },
+              { x: p3.x - k * d1.x, y: p3.y - k * d1.y },
+              p3,
+            ]);
           }
           break;
         }
       }
     }
     // A closed subpath gets its closing edge, so both sides of a morph have it to move.
-    if (subpath.closed && Math.hypot(at.x - start.x, at.y - start.y) > 1e-9) push(line(at, start));
+    if (subpath.closed && Math.hypot(at.x - start.x, at.y - start.y) > 1e-9) {
+      push(line(at, start));
+    }
     return { start, cubics, closed: subpath.closed };
   });
 };
@@ -308,14 +402,21 @@ const splitCubic = ([p0, p1, p2, p3]: Cubic): [Cubic, Cubic] => {
   ];
 };
 
-const chord = (c: Cubic): number => Math.hypot(c[3].x - c[0].x, c[3].y - c[0].y) + Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y) + Math.hypot(c[3].x - c[2].x, c[3].y - c[2].y);
+const chord = (c: Cubic): number =>
+  Math.hypot(c[3].x - c[0].x, c[3].y - c[0].y) +
+  Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y) +
+  Math.hypot(c[3].x - c[2].x, c[3].y - c[2].y);
 
 /** Splits the longest pieces in half until there are `count`. */
 const resample = (cubics: readonly Cubic[], count: number): Cubic[] => {
   const out = [...cubics];
   while (out.length < count) {
     let longest = 0;
-    for (let i = 1; i < out.length; i++) if (chord(out[i]!) > chord(out[longest]!)) longest = i;
+    for (let i = 1; i < out.length; i++) {
+      if (chord(out[i]!) > chord(out[longest]!)) {
+        longest = i;
+      }
+    }
     out.splice(longest, 1, ...splitCubic(out[longest]!));
   }
   return out;
@@ -323,11 +424,18 @@ const resample = (cubics: readonly Cubic[], count: number): Cubic[] => {
 
 const centroid = (c: Contour): Point => {
   const points = [c.start, ...c.cubics.map((k) => k[3])];
-  return { x: points.reduce((s, p) => s + p.x, 0) / points.length, y: points.reduce((s, p) => s + p.y, 0) / points.length };
+  return {
+    x: points.reduce((s, p) => s + p.x, 0) / points.length,
+    y: points.reduce((s, p) => s + p.y, 0) / points.length,
+  };
 };
 
 /** A contour shrunk to a point, with `count` pieces: what an unpaired contour grows from or shrinks to. */
-const collapsed = (at: Point, count: number, closed: boolean): Contour => ({ start: at, cubics: Array.from({ length: count }, () => [at, at, at, at] as const), closed });
+const collapsed = (at: Point, count: number, closed: boolean): Contour => ({
+  start: at,
+  cubics: Array.from({ length: count }, () => [at, at, at, at] as const),
+  closed,
+});
 
 const reverse = (c: Contour): Contour => {
   const cubics = [...c.cubics].reverse().map(([a, b, d, e]) => [e, d, b, a] as const);
@@ -356,11 +464,27 @@ const alignContours = (from: Contour[], to: Contour[]): [Contour[], Contour[]] =
   for (let i = 0; i < Math.max(from.length, to.length); i++) {
     let p = from[i];
     let q = to[i];
-    if (!p) p = collapsed(centroid(q!), q!.cubics.length, q!.closed);
-    if (!q) q = collapsed(centroid(p), p.cubics.length, p.closed);
+    if (!p) {
+      p = collapsed(centroid(q!), q!.cubics.length, q!.closed);
+    }
+    if (!q) {
+      q = collapsed(centroid(p), p.cubics.length, p.closed);
+    }
     const count = Math.max(p.cubics.length, q.cubics.length, 1);
-    p = { ...p, cubics: p.cubics.length === 0 ? collapsed(p.start, count, p.closed).cubics : resample(p.cubics, count) };
-    q = { ...q, cubics: q.cubics.length === 0 ? collapsed(q.start, count, q.closed).cubics : resample(q.cubics, count) };
+    p = {
+      ...p,
+      cubics:
+        p.cubics.length === 0
+          ? collapsed(p.start, count, p.closed).cubics
+          : resample(p.cubics, count),
+    };
+    q = {
+      ...q,
+      cubics:
+        q.cubics.length === 0
+          ? collapsed(q.start, count, q.closed).cubics
+          : resample(q.cubics, count),
+    };
     if (p.closed && q.closed && count > 1) {
       let best = q;
       let bestDistance = distance(p, q);
@@ -382,7 +506,12 @@ const alignContours = (from: Contour[], to: Contour[]): [Contour[], Contour[]] =
   return [a, b];
 };
 
-const contoursAt = (p: readonly Contour[], q: readonly Contour[], t: number, matrix: Matrix2D): PathGeometry => ({
+const contoursAt = (
+  p: readonly Contour[],
+  q: readonly Contour[],
+  t: number,
+  matrix: Matrix2D,
+): PathGeometry => ({
   matrices: [matrix],
   subpaths: p.map((c, i) => {
     const d = q[i]!;
@@ -391,7 +520,13 @@ const contoursAt = (p: readonly Contour[], q: readonly Contour[], t: number, mat
       start: lerpPoint(c.start, d.start, t),
       segments: c.cubics.map((k, j) => {
         const l = d.cubics[j]!;
-        return { kind: "cubic", m: 0, cp1: lerpPoint(k[1], l[1], t), cp2: lerpPoint(k[2], l[2], t), to: lerpPoint(k[3], l[3], t) } as const;
+        return {
+          kind: "cubic",
+          m: 0,
+          cp1: lerpPoint(k[1], l[1], t),
+          cp2: lerpPoint(k[2], l[2], t),
+          to: lerpPoint(k[3], l[3], t),
+        } as const;
       }),
       closed: c.closed && d.closed,
     };
@@ -408,15 +543,32 @@ const fontSize = (font: string): { size: number; rest: string } | null => {
 };
 
 const faded = (op: Op, alpha: number): Op =>
-  op.kind === "clear" || op.kind === "embed" ? op : { ...op, compositing: { ...op.compositing, globalAlpha: op.compositing.globalAlpha * alpha } };
+  op.kind === "clear" || op.kind === "embed"
+    ? op
+    : {
+        ...op,
+        compositing: { ...op.compositing, globalAlpha: op.compositing.globalAlpha * alpha },
+      };
 
 /** How a pair of ops blends: a function of t, or null when they can only cross-fade. */
 const blender = (p: Op, q: Op): ((t: number) => Op) | null => {
   if (p.kind === "embed" && q.kind === "embed") {
     // An element keeps its content and moves with its place.
-    return (t) => ({ ...q, transform: lerpMatrix(p.transform, q.transform, t), rect: lerpRect(p.rect, q.rect, t) });
+    return (t) => ({
+      ...q,
+      transform: lerpMatrix(p.transform, q.transform, t),
+      rect: lerpRect(p.rect, q.rect, t),
+    });
   }
-  if (p.kind !== q.kind || p.kind === "clear" || q.kind === "clear" || p.kind === "embed" || q.kind === "embed") return null;
+  if (
+    p.kind !== q.kind ||
+    p.kind === "clear" ||
+    q.kind === "clear" ||
+    p.kind === "embed" ||
+    q.kind === "embed"
+  ) {
+    return null;
+  }
   const clipAt = (t: number) => {
     const clip = sameJson(p.clip, q.clip) ? p.clip : pick(p.clip, q.clip, t);
     return clip ? { clip } : {};
@@ -435,25 +587,50 @@ const blender = (p: Op, q: Op): ((t: number) => Op) | null => {
     const backA = invert(a.transform);
     const backB = invert(b.transform);
     const local = backA !== null && backB !== null;
-    const [ca, cb] = alignContours(toContours(a.path, local ? backA : IDENTITY), toContours(b.path, local ? backB : IDENTITY));
+    const [ca, cb] = alignContours(
+      toContours(a.path, local ? backA : IDENTITY),
+      toContours(b.path, local ? backB : IDENTITY),
+    );
     return (t) => {
       const shared = base(t);
       const path = contoursAt(ca, cb, t, local ? shared.transform : IDENTITY);
-      if (a.kind === "fill" && b.kind === "fill") return { kind: "fill", ...shared, fillRule: pick(a.fillRule, b.fillRule, t), paint: lerpPaint(a.paint, b.paint, t), path };
-      return { kind: "stroke", ...shared, stroke: lerpStroke((a as StrokeOp).stroke, (b as StrokeOp).stroke, t), path };
+      if (a.kind === "fill" && b.kind === "fill") {
+        return {
+          kind: "fill",
+          ...shared,
+          fillRule: pick(a.fillRule, b.fillRule, t),
+          paint: lerpPaint(a.paint, b.paint, t),
+          path,
+        };
+      }
+      return {
+        kind: "stroke",
+        ...shared,
+        stroke: lerpStroke((a as StrokeOp).stroke, (b as StrokeOp).stroke, t),
+        path,
+      };
     };
   }
   if (p.kind === "image") {
     const a = p;
     const b = q as ImageOp;
-    if (a.image.src !== b.image.src) return null;
-    return (t) => ({ ...b, ...base(t), source: lerpRect(a.source, b.source, t), dest: lerpRect(a.dest, b.dest, t) });
+    if (a.image.src !== b.image.src) {
+      return null;
+    }
+    return (t) => ({
+      ...b,
+      ...base(t),
+      source: lerpRect(a.source, b.source, t),
+      dest: lerpRect(a.dest, b.dest, t),
+    });
   }
   const a = p as TextOp;
   const b = q as TextOp;
   const fa = fontSize(a.style.font);
   const fb = fontSize(b.style.font);
-  if (a.text !== b.text || a.mode !== b.mode || !fa || !fb || fa.rest !== fb.rest) return null;
+  if (a.text !== b.text || a.mode !== b.mode || !fa || !fb || fa.rest !== fb.rest) {
+    return null;
+  }
   return (t) => {
     const size = lerp(fa.size, fb.size, t);
     const scale = fb.size === 0 ? 1 : size / fb.size;
@@ -466,7 +643,9 @@ const blender = (p: Op, q: Op): ((t: number) => Op) | null => {
       paint: lerpPaint(a.paint, b.paint, t),
       ...(a.stroke && b.stroke ? { stroke: lerpStroke(a.stroke, b.stroke, t) } : {}),
       // Metrics scale with the size, near enough for bounds while the text is in motion.
-      metrics: Object.fromEntries(Object.entries(b.metrics).map(([k, v]) => [k, v * scale])) as unknown as TextOp["metrics"],
+      metrics: Object.fromEntries(
+        Object.entries(b.metrics).map(([k, v]) => [k, v * scale]),
+      ) as unknown as TextOp["metrics"],
     };
   };
 };
@@ -477,7 +656,9 @@ export const morph = (from: IRDocument, to: IRDocument, options: MorphOptions = 
   const toByKey = new Map<string, Op>();
   for (const op of to.ops) {
     const k = key(op, to);
-    if (k !== undefined && !toByKey.has(k)) toByKey.set(k, op);
+    if (k !== undefined && !toByKey.has(k)) {
+      toByKey.set(k, op);
+    }
   }
   const partner = new Map<Op, Op>();
   const taken = new Set<Op>();
@@ -500,8 +681,11 @@ export const morph = (from: IRDocument, to: IRDocument, options: MorphOptions = 
   let previous: Op | null = null;
   for (const op of from.ops) {
     const other = partner.get(op);
-    if (other) previous = other;
-    else leavingAfter.set(previous, [...(leavingAfter.get(previous) ?? []), op]);
+    if (other) {
+      previous = other;
+    } else {
+      leavingAfter.set(previous, [...(leavingAfter.get(previous) ?? []), op]);
+    }
   }
   const leave = (ops: readonly Op[] | undefined): void => {
     for (const op of ops ?? []) {
@@ -519,8 +703,9 @@ export const morph = (from: IRDocument, to: IRDocument, options: MorphOptions = 
     } else {
       paired++;
       const blend = blender(source, op);
-      if (blend) frames.push((t) => [blend(t)]);
-      else {
+      if (blend) {
+        frames.push((t) => [blend(t)]);
+      } else {
         // Ops that can't blend cross-fade: the old one under the new.
         const old = { ...source, id: oldId(source) } as Op;
         frames.push((t) => [faded(old, 1 - t), faded(op, t)]);
@@ -529,17 +714,29 @@ export const morph = (from: IRDocument, to: IRDocument, options: MorphOptions = 
     }
   }
   const groups = new Map<string, Group>();
-  for (const g of from.groups ?? []) groups.set(g.id, g);
-  for (const g of to.groups ?? []) groups.set(g.id, g);
+  for (const g of from.groups ?? []) {
+    groups.set(g.id, g);
+  }
+  for (const g of to.groups ?? []) {
+    groups.set(g.id, g);
+  }
   const groupList = [...groups.values()];
   return {
     paired,
     removed: from.ops.length - paired,
     added: to.ops.length - paired,
     at(t: number): IRDocument {
-      if (t <= 0) return from;
-      if (t >= 1) return to;
-      const ops = frames.flatMap((frame) => frame(t)).filter((op) => op.kind === "clear" || op.kind === "embed" || op.compositing.globalAlpha > 0);
+      if (t <= 0) {
+        return from;
+      }
+      if (t >= 1) {
+        return to;
+      }
+      const ops = frames
+        .flatMap((frame) => frame(t))
+        .filter(
+          (op) => op.kind === "clear" || op.kind === "embed" || op.compositing.globalAlpha > 0,
+        );
       return groupList.length > 0 ? { version: 1, ops, groups: groupList } : { version: 1, ops };
     },
   };

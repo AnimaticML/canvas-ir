@@ -17,15 +17,23 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { PhysicsMotionType, PhysicsShapeType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import {
+  PhysicsMotionType,
+  PhysicsShapeType,
+} from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
 import type { Scene as BabylonScene } from "@babylonjs/core/scene";
 
 export const WRIST = 0;
+
 export const THUMB_TIP = 4;
+
 export const INDEX_KNUCKLE = 5;
+
 export const INDEX_TIP = 8;
+
 export const MIDDLE_KNUCKLE = 9;
+
 export const PINKY_KNUCKLE = 17;
 
 /** One tracked hand in one frame: a lasting id (the same hand keeps it while it's seen) and its 21 joints in the room. */
@@ -45,16 +53,30 @@ export interface HandSurface {
 }
 
 /** Surface dimensions are in mesh-local units; the edge tolerance is in room units. */
-export const meshHandSurface = (id: string, mesh: AbstractMesh, width: number, height: number, axis: "y" | "z"): HandSurface => {
-  const m = mesh.computeWorldMatrix(true).clone(), inverse = m.clone().invert();
+export const meshHandSurface = (
+  id: string,
+  mesh: AbstractMesh,
+  width: number,
+  height: number,
+  axis: "y" | "z",
+): HandSurface => {
+  const m = mesh.computeWorldMatrix(true).clone(),
+    inverse = m.clone().invert();
   const sx = Vector3.TransformNormal(Vector3.Right(), m).length();
   const sv = Vector3.TransformNormal(axis === "y" ? Vector3.Forward() : Vector3.Up(), m).length();
   return {
-    id, point: m.getTranslation(),
-    normal: Vector3.TransformNormal(axis === "y" ? Vector3.Up() : new Vector3(0, 0, -1), m).normalize(),
+    id,
+    point: m.getTranslation(),
+    normal: Vector3.TransformNormal(
+      axis === "y" ? Vector3.Up() : new Vector3(0, 0, -1),
+      m,
+    ).normalize(),
     contains: (at, margin) => {
       const local = Vector3.TransformCoordinates(at, inverse);
-      return Math.abs(local.x) <= width / 2 + margin / sx && Math.abs(axis === "y" ? local.z : local.y) <= height / 2 + margin / sv;
+      return (
+        Math.abs(local.x) <= width / 2 + margin / sx &&
+        Math.abs(axis === "y" ? local.z : local.y) <= height / 2 + margin / sv
+      );
     },
   };
 };
@@ -64,14 +86,23 @@ export const handOrientation = (j: readonly Vector3[]): Quaternion | null => {
   const x = j[INDEX_KNUCKLE]!.subtract(j[PINKY_KNUCKLE]!);
   const forward = j[MIDDLE_KNUCKLE]!.subtract(j[WRIST]!);
   const z = Vector3.Cross(x, forward);
-  if (x.lengthSquared() < 1e-10 || z.lengthSquared() < 1e-12) return null;
-  x.normalize(); z.normalize();
+  if (x.lengthSquared() < 1e-10 || z.lengthSquared() < 1e-12) {
+    return null;
+  }
+  x.normalize();
+  z.normalize();
   return Quaternion.RotationQuaternionFromAxis(x, Vector3.Cross(z, x).normalize(), z);
 };
 
 export interface HandContact {
-  time: number; handId: string; part: string; target: string; impulse: number;
-  position: Vector3; velocity: Vector3; point: Vector3 | null;
+  time: number;
+  handId: string;
+  part: string;
+  target: string;
+  impulse: number;
+  position: Vector3;
+  velocity: Vector3;
+  point: Vector3 | null;
 }
 
 /** What the board gives the hands. */
@@ -82,7 +113,13 @@ export interface HandHost {
   /** What a fingertip can touch, nearest first when they overlap. */
   surfaces(): HandSurface[];
   /** Presses, moves, lifts or cancels a pointer at a room point: it goes where that point is seen from the camera. `buttons` 0 hovers. */
-  press(phase: "down" | "move" | "up" | "cancel", at: Vector3, pointer: number, time: number, buttons: number): void;
+  press(
+    phase: "down" | "move" | "up" | "cancel",
+    at: Vector3,
+    pointer: number,
+    time: number,
+    buttons: number,
+  ): void;
   /** Holds a thing at a room point, pulled there each frame, or lets it go (`id` null), thrown with the speed it has. */
   hold(pointer: number, id: string | null, at?: Vector3, orientation?: Quaternion): void;
 }
@@ -142,17 +179,26 @@ const SOLID = [
 
 class Hand {
   pinched = false;
+
   /** The pointer a pinch presses with, while it's down. */
   pinchDown = false;
+
   holding: string | null = null;
+
   orientation: Quaternion | null = null;
+
   /** The surface the fingertip is pressing, and where. */
   touching: { surface: string; at: Vector3 } | null = null;
+
   hovering = false;
+
   /** Where the pinch was last seen. */
   mid = Vector3.Zero();
+
   bodies: { mesh: Mesh; body: PhysicsAggregate; on: boolean }[] = [];
+
   state: HandState;
+
   constructor(
     readonly id: string,
     /** Pointer ids: the pinch's, and the fingertip's. */
@@ -164,8 +210,11 @@ class Hand {
 
 export class Hands {
   options: HandOptions;
+
   private readonly hands = new Map<string, Hand>();
+
   private nextPointer = 1000;
+
   /** Bounded real Havok contacts, in room coordinates, for diagnostics. */
   readonly contacts: HandContact[] = [];
 
@@ -183,14 +232,18 @@ export class Hands {
 
   configure(options: Partial<HandOptions>): void {
     this.options = { ...this.options, ...options };
-    for (const h of this.hands.values()) this.makeBodies(h);
+    for (const h of this.hands.values()) {
+      this.makeBodies(h);
+    }
   }
 
   /** Takes this frame's hands; a hand not among them is gone and lets go. `time` is in milliseconds, for double pinches. */
   update(frames: readonly HandFrame[], time = performance.now()): HandState[] {
     const seen = new Set<string>();
     for (const f of frames) {
-      if (f.joints.length < 21) continue;
+      if (f.joints.length < 21) {
+        continue;
+      }
       seen.add(f.id);
       let hand = this.hands.get(f.id);
       if (!hand) {
@@ -200,13 +253,19 @@ export class Hands {
       }
       this.step(hand, f, time);
     }
-    for (const [id, hand] of this.hands) if (!seen.has(id)) this.lose(hand, time);
+    for (const [id, hand] of this.hands) {
+      if (!seen.has(id)) {
+        this.lose(hand, time);
+      }
+    }
     return this.states;
   }
 
   /** Lets go of everything, as if every hand left. */
   clear(time = performance.now()): void {
-    for (const hand of [...this.hands.values()]) this.lose(hand, time);
+    for (const hand of [...this.hands.values()]) {
+      this.lose(hand, time);
+    }
   }
 
   private units(meters: number): number {
@@ -227,33 +286,53 @@ export class Hands {
 
     if (pinching) {
       this.solid(hand, null);
-      if (hand.touching) this.lift(hand, time, true);
+      if (hand.touching) {
+        this.lift(hand, time, true);
+      }
       hand.orientation = handOrientation(j) ?? hand.orientation;
-      if (hand.holding && ![...this.host.things()].some(t => t.id === hand.holding)) {
-        this.host.hold(pinchPointer, null); hand.holding = null;
+      if (hand.holding && ![...this.host.things()].some((t) => t.id === hand.holding)) {
+        this.host.hold(pinchPointer, null);
+        hand.holding = null;
       }
       // A closed pinch may enter the grab zone later. Cancel any prior pointer
       // drag before promoting it to a physical hold; never send a stray click.
       if (!hand.holding) {
         const near = this.nearest(mid, hand);
         if (near && near.gap <= this.units(o.reach)) {
-          if (hand.pinchDown) this.host.press("cancel", mid, pinchPointer, time, 0);
-          hand.pinchDown = false; hand.holding = near.id;
+          if (hand.pinchDown) {
+            this.host.press("cancel", mid, pinchPointer, time, 0);
+          }
+          hand.pinchDown = false;
+          hand.holding = near.id;
         }
       }
-      if (hand.holding) this.host.hold(pinchPointer, hand.holding, mid, hand.orientation ?? undefined);
-      else if (!hand.pinched) {
-        this.host.press("down", mid, pinchPointer, time, 1); hand.pinchDown = true;
-      } else if (hand.pinchDown) this.host.press("move", mid, pinchPointer, time, 1);
+      if (hand.holding) {
+        this.host.hold(pinchPointer, hand.holding, mid, hand.orientation ?? undefined);
+      } else if (!hand.pinched) {
+        this.host.press("down", mid, pinchPointer, time, 1);
+        hand.pinchDown = true;
+      } else if (hand.pinchDown) {
+        this.host.press("move", mid, pinchPointer, time, 1);
+      }
       hand.pinched = true;
-      hand.state = { id: hand.id, action: hand.holding ? "hold" : "pinch", target: hand.holding, gap: null, pinch: ratio };
+      hand.state = {
+        id: hand.id,
+        action: hand.holding ? "hold" : "pinch",
+        target: hand.holding,
+        gap: null,
+        pinch: ratio,
+      };
       return;
     }
 
     // Open.
     if (hand.pinched) {
-      if (hand.holding) this.host.hold(pinchPointer, null);
-      if (hand.pinchDown) this.host.press("up", mid, pinchPointer, time, 0);
+      if (hand.holding) {
+        this.host.hold(pinchPointer, null);
+      }
+      if (hand.pinchDown) {
+        this.host.press("up", mid, pinchPointer, time, 0);
+      }
       hand.holding = null;
       hand.pinchDown = false;
       hand.pinched = false;
@@ -267,13 +346,28 @@ export class Hands {
     const actor = this.nearest(tip, hand);
     if (o.solid && actor && actor.gap <= this.units(SOLID[0].radius)) {
       this.lift(hand, time, true);
-      const contact = [...this.contacts].reverse().find(c => c.handId === hand.id && c.target === actor.id && performance.now() - c.time < 350);
-      hand.state = { id: hand.id, action: contact ? "touch" : "hover", target: actor.id, gap: actor.gap * o.metersPerUnit, pinch: ratio };
+      const contact = [...this.contacts]
+        .reverse()
+        .find(
+          (c) => c.handId === hand.id && c.target === actor.id && performance.now() - c.time < 350,
+        );
+      hand.state = {
+        id: hand.id,
+        action: contact ? "touch" : "hover",
+        target: actor.id,
+        gap: actor.gap * o.metersPerUnit,
+        pinch: ratio,
+      };
       return;
     }
     // The fingertip against the surfaces: pressing one it touches, hovering one it's over.
     const over = this.over(tip, hand.touching?.surface ?? null);
-    if (hand.touching && (!over || over.surface.id !== hand.touching.surface || over.gap > this.units(o.releaseAt))) this.lift(hand, time, false);
+    if (
+      hand.touching &&
+      (!over || over.surface.id !== hand.touching.surface || over.gap > this.units(o.releaseAt))
+    ) {
+      this.lift(hand, time, false);
+    }
     if (over && !hand.touching && over.gap <= this.units(o.pressAt)) {
       const at = this.route(tip, over.surface);
       hand.touching = { surface: over.surface.id, at };
@@ -287,7 +381,9 @@ export class Hands {
       // Hovering: what's under the fingertip lights up as under a mouse.
       hand.hovering = true;
       this.host.press("move", this.route(tip, over.surface), tipPointer, time, 0);
-    } else hand.hovering = false;
+    } else {
+      hand.hovering = false;
+    }
     hand.state = {
       id: hand.id,
       action: hand.touching ? "touch" : over ? "hover" : "idle",
@@ -298,29 +394,44 @@ export class Hands {
   }
 
   /** The surface a fingertip is over and how far above it (negative: pushed into it), the one it's pressing kept while it can. */
-  private over(tip: Vector3, pressing: string | null): { surface: HandSurface; gap: number } | null {
+  private over(
+    tip: Vector3,
+    pressing: string | null,
+  ): { surface: HandSurface; gap: number } | null {
     let best: { surface: HandSurface; gap: number } | null = null;
     const edge = this.units(this.options.edge);
     for (const s of this.host.surfaces()) {
       const gap = Vector3.Dot(tip.subtract(s.point), s.normal);
       // In front of it, not far behind it (a finger pushed into the table), and over it.
-      if (gap > this.units(0.15) || gap < -this.units(0.04)) continue;
+      if (gap > this.units(0.15) || gap < -this.units(0.04)) {
+        continue;
+      }
       const on = tip.subtract(s.normal.scale(gap));
-      if (!s.contains(on, s.id === pressing ? edge : 0)) continue;
-      if (s.id === pressing) return { surface: s, gap };
-      if (!best || Math.abs(gap) < Math.abs(best.gap)) best = { surface: s, gap };
+      if (!s.contains(on, s.id === pressing ? edge : 0)) {
+        continue;
+      }
+      if (s.id === pressing) {
+        return { surface: s, gap };
+      }
+      if (!best || Math.abs(gap) < Math.abs(best.gap)) {
+        best = { surface: s, gap };
+      }
     }
     return best;
   }
 
   /** Where a touching fingertip presses: straight down onto the surface, or where the camera's ray through it meets it. */
   private route(tip: Vector3, s: HandSurface): Vector3 {
-    if (this.options.route === "ray") return tip.clone();
+    if (this.options.route === "ray") {
+      return tip.clone();
+    }
     return tip.subtract(s.normal.scale(Vector3.Dot(tip.subtract(s.point), s.normal)));
   }
 
   private lift(hand: Hand, time: number, cancel: boolean): void {
-    if (!hand.touching) return;
+    if (!hand.touching) {
+      return;
+    }
     this.host.press(cancel ? "cancel" : "up", hand.touching.at, hand.pointers[1], time, 0);
     hand.touching = null;
   }
@@ -329,11 +440,15 @@ export class Hands {
   private nearest(at: Vector3, hand: Hand): { id: string; gap: number } | null {
     let best: { id: string; gap: number } | null = null;
     for (const t of this.host.things()) {
-      if ([...this.hands.values()].some(h => h !== hand && h.holding === t.id)) continue;
+      if ([...this.hands.values()].some((h) => h !== hand && h.holding === t.id)) {
+        continue;
+      }
       t.mesh.computeWorldMatrix(true);
       const box = t.mesh.getBoundingInfo().boundingBox;
       const gap = dist(at, Vector3.Clamp(at, box.minimumWorld, box.maximumWorld));
-      if (!best || gap < best.gap) best = { id: t.id, gap };
+      if (!best || gap < best.gap) {
+        best = { id: t.id, gap };
+      }
     }
     return best;
   }
@@ -344,23 +459,46 @@ export class Hands {
       b.mesh.dispose();
     }
     hand.bodies = [];
-    if (!this.options.solid || !this.host.scene.getPhysicsEngine()) return;
+    if (!this.options.solid || !this.host.scene.getPhysicsEngine()) {
+      return;
+    }
     for (const s of SOLID) {
-      const mesh = CreateSphere(`hand/${hand.id}/${s.name}`, { diameter: 2 * this.units(s.radius) }, this.host.scene);
+      const mesh = CreateSphere(
+        `hand/${hand.id}/${s.name}`,
+        { diameter: 2 * this.units(s.radius) },
+        this.host.scene,
+      );
       mesh.isVisible = false;
       mesh.isPickable = false;
-      const body = new PhysicsAggregate(mesh, PhysicsShapeType.SPHERE, { mass: 0, friction: 0.6, restitution: 0 }, this.host.scene);
+      const body = new PhysicsAggregate(
+        mesh,
+        PhysicsShapeType.SPHERE,
+        { mass: 0, friction: 0.6, restitution: 0 },
+        this.host.scene,
+      );
       body.body.setMotionType(PhysicsMotionType.ANIMATED);
       body.shape.filterCollideMask = 0;
       hand.bodies.push({ mesh, body, on: false });
       body.body.setCollisionCallbackEnabled(true);
-      body.body.getCollisionObservable().add(event => {
+      body.body.getCollisionObservable().add((event) => {
         const other = event.collider === body.body ? event.collidedAgainst : event.collider;
-        const actor = [...this.host.things()].find(t => t.mesh === other.transformNode);
-        if (!actor) return;
-        this.contacts.push({ time: performance.now(), handId: hand.id, part: s.name, target: actor.id, impulse: event.impulse,
-          position: actor.mesh.getAbsolutePosition().clone(), velocity: other.getLinearVelocity().clone(), point: event.point?.clone() ?? null });
-        if (this.contacts.length > 60) this.contacts.shift();
+        const actor = [...this.host.things()].find((t) => t.mesh === other.transformNode);
+        if (!actor) {
+          return;
+        }
+        this.contacts.push({
+          time: performance.now(),
+          handId: hand.id,
+          part: s.name,
+          target: actor.id,
+          impulse: event.impulse,
+          position: actor.mesh.getAbsolutePosition().clone(),
+          velocity: other.getLinearVelocity().clone(),
+          point: event.point?.clone() ?? null,
+        });
+        if (this.contacts.length > 60) {
+          this.contacts.shift();
+        }
       });
     }
   }
@@ -369,7 +507,9 @@ export class Hands {
   private solid(hand: Hand, joints: readonly Vector3[] | null): void {
     SOLID.forEach((s, i) => {
       const b = hand.bodies[i];
-      if (!b) return;
+      if (!b) {
+        return;
+      }
       if (!joints) {
         if (b.on) {
           b.body.shape.filterCollideMask = 0;
@@ -379,28 +519,44 @@ export class Hands {
         return;
       }
       const at =
-        s.joint >= 0 ? joints[s.joint]!.clone() : joints[WRIST]!.add(joints[INDEX_KNUCKLE]!).add(joints[PINKY_KNUCKLE]!).add(joints[MIDDLE_KNUCKLE]!).scaleInPlace(0.25);
+        s.joint >= 0
+          ? joints[s.joint]!.clone()
+          : joints[WRIST]!.add(joints[INDEX_KNUCKLE]!)
+              .add(joints[PINKY_KNUCKLE]!)
+              .add(joints[MIDDLE_KNUCKLE]!)
+              .scaleInPlace(0.25);
       // Never below the table, so a noisy fingertip doesn't push things through it.
       at.y = Math.max(at.y, this.units(s.radius));
       if (!b.on) {
         b.mesh.position.copyFrom(at);
         b.body.body.disablePreStep = false;
         this.host.scene.onAfterPhysicsObservable.addOnce(() => {
-          if (b.mesh.isDisposed()) return;
+          if (b.mesh.isDisposed()) {
+            return;
+          }
           b.body.body.disablePreStep = true;
-          if (!b.mesh.isDisposed() && b.on) b.body.shape.filterCollideMask = 0xffffffff;
+          if (!b.mesh.isDisposed() && b.on) {
+            b.body.shape.filterCollideMask = 0xffffffff;
+          }
         });
         b.on = true;
         return;
       }
-      b.body.body.setTargetTransform(at, b.mesh.rotationQuaternion ?? b.mesh.rotation.toQuaternion());
+      b.body.body.setTargetTransform(
+        at,
+        b.mesh.rotationQuaternion ?? b.mesh.rotation.toQuaternion(),
+      );
     });
   }
 
   private lose(hand: Hand, time: number): void {
     this.lift(hand, time, true);
-    if (hand.holding) this.host.hold(hand.pointers[0], null);
-    if (hand.pinchDown) this.host.press("cancel", hand.mid, hand.pointers[0], time, 0);
+    if (hand.holding) {
+      this.host.hold(hand.pointers[0], null);
+    }
+    if (hand.pinchDown) {
+      this.host.press("cancel", hand.mid, hand.pointers[0], time, 0);
+    }
     this.solid(hand, null);
     for (const b of hand.bodies) {
       b.body.dispose();

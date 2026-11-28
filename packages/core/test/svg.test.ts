@@ -43,7 +43,9 @@ describe("path data", () => {
     ctx.closePath();
     ctx.fill();
     const op = ctx.getDocument().ops[0] as FillOp;
-    expect(svgPathData(op.path)).toBe("M0 0Q10 0 10 10C10 20 0 20 0 10L60 50A10 10 0 0 1 50 60A10 10 0 0 1 40 50Z");
+    expect(svgPathData(op.path)).toBe(
+      "M0 0Q10 0 10 10C10 20 0 20 0 10L60 50A10 10 0 0 1 50 60A10 10 0 0 1 40 50Z",
+    );
   });
 
   test("a counterclockwise arc sweeps the other way", () => {
@@ -83,8 +85,12 @@ describe("toSVG", () => {
     ctx.fillText("x < y & z", 5, 20);
     ctx.endGroup();
     const svg = toSVG(ctx.getDocument(), { width: 100, height: 100 });
-    expect(svg).toContain('<linearGradient id="p0" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0">');
-    expect(svg).toContain('<g data-group="card" data-meta="{&quot;title&quot;:&quot;a \\&quot;b\\&quot; &lt;c&gt;&quot;}">');
+    expect(svg).toContain(
+      '<linearGradient id="p0" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0">',
+    );
+    expect(svg).toContain(
+      '<g data-group="card" data-meta="{&quot;title&quot;:&quot;a \\&quot;b\\&quot; &lt;c&gt;&quot;}">',
+    );
     expect(svg).toContain(">x &lt; y &amp; z</text>");
     expect(svg.match(/clip-path="url\(#c\d+\)"/g)).toHaveLength(2);
     expect(svg.indexOf("data-group")).toBeLessThan(svg.indexOf('data-op="o0"'));

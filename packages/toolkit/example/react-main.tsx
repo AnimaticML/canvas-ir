@@ -19,7 +19,9 @@ const Sketch = () => {
       };
     },
   });
-  if (board) (window as any).reactExample.board = board;
+  if (board) {
+    (window as any).reactExample.board = board;
+  }
   return <BoardStage refs={refs} style={{ position: "fixed", inset: "40px 0 0 0" }} />;
 };
 
@@ -39,4 +41,5 @@ const App = () => {
 };
 
 (window as any).reactExample = { log, board: null };
+
 createRoot(document.getElementById("root")!).render(<App />);

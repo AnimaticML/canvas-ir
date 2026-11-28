@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { RecordingContext } from "canvas-ir";
 import { ImageRegistry } from "../src/index";
 
-const picture = (src = "") => ({ src, naturalWidth: 40, naturalHeight: 20 }) as unknown as CanvasImageSource;
+const picture = (src = "") =>
+  ({ src, naturalWidth: 40, naturalHeight: 20 }) as unknown as CanvasImageSource;
 
 describe("image registry", () => {
   test("a URL loads once however many ask, and the change is said", async () => {
@@ -11,7 +12,10 @@ describe("image registry", () => {
     const images = new ImageRegistry({ trace: false, load: async () => (loads++, img) });
     const changed: string[] = [];
     images.onChange((k) => changed.push(k));
-    const [a, b] = await Promise.all([images.load("cat", "/cat.png"), images.load("cat", "/cat.png")]);
+    const [a, b] = await Promise.all([
+      images.load("cat", "/cat.png"),
+      images.load("cat", "/cat.png"),
+    ]);
     expect(a).toBe(img);
     expect(b).toBe(img);
     expect(await images.load("cat")).toBe(img);
@@ -22,7 +26,10 @@ describe("image registry", () => {
 
   test("a failed load can be tried again", async () => {
     let tries = 0;
-    const images = new ImageRegistry({ trace: false, load: async () => (++tries === 1 ? Promise.reject(new Error("offline")) : picture()) });
+    const images = new ImageRegistry({
+      trace: false,
+      load: async () => (++tries === 1 ? Promise.reject(new Error("offline")) : picture()),
+    });
     await expect(images.load("x")).rejects.toThrow("offline");
     expect(images.has("x")).toBe(false);
     await images.load("x");

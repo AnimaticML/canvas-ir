@@ -3,21 +3,32 @@
 // k-means clusters for a photo) and split into 4-connected regions whose
 // borders are traced once and shared by both sides. The template is drawn
 // from those borders; clicking a region paints it, read off the index map.
-import { type ComponentSpec, RecordingContext, type RegionMap, type RegionOutlines, traceBorders, traceRegionPath } from "canvas-ir";
-import { type PaletteColor, type VectorizeResult, vectorize } from "@canvas-ir/vectorize";
+import { traceBorders, traceRegionPath } from "canvas-ir";
+import type { ComponentSpec, RegionMap, RegionOutlines, RecordingContext } from "canvas-ir";
+import { vectorize } from "@canvas-ir/vectorize";
+import type { PaletteColor, VectorizeResult } from "@canvas-ir/vectorize";
 import { origin } from "./collage";
 
 export const PAINT_ID = "paint-by-numbers";
+
 export const PAINT_AT = origin("paint");
+
 const W = 240;
+
 const H = 160;
+
 /** The previews' width and the template's largest size on the board. */
 const PREVIEW = 240;
+
 const TEMPLATE_W = 480;
+
 const TEMPLATE_H = 360;
+
 const TEMPLATE = { x: PAINT_AT.x + PREVIEW + 30, y: PAINT_AT.y + 40 };
+
 /** A photo is scaled down to this many pixels on its longer side before vectorizing. */
 const PHOTO_SIDE = 320;
+
 const COUNTS = [6, 10, 16, 24];
 
 const PALETTE: PaletteColor[] = [
@@ -35,7 +46,9 @@ const PALETTE: PaletteColor[] = [
 ];
 
 /** The painting: gradients and soft edges, so pixels fall between palette colors. */
-const drawSource = (c: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | RecordingContext): void => {
+const drawSource = (
+  c: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | RecordingContext,
+): void => {
   const sky = c.createLinearGradient(0, 0, 0, 100);
   sky.addColorStop(0, "#60a5fa");
   sky.addColorStop(1, "#dbeafe");
@@ -56,7 +69,9 @@ const drawSource = (c: CanvasRenderingContext2D | OffscreenCanvasRenderingContex
     c.fillStyle = g;
     c.beginPath();
     c.moveTo(0, y);
-    for (let x = 0; x <= W; x += 8) c.lineTo(x, y - Math.sin(x / 40 + wave) * 14);
+    for (let x = 0; x <= W; x += 8) {
+      c.lineTo(x, y - Math.sin(x / 40 + wave) * 14);
+    }
     c.lineTo(W, H);
     c.lineTo(0, H);
     c.closePath();
@@ -122,9 +137,15 @@ export const paintingSource = (): PaintSource => {
 };
 
 /** A picture, scaled down to at most PHOTO_SIDE pixels on its longer side. */
-export const pictureSource = (name: string, image: CanvasImageSource & { width: number; height: number }): PaintSource => {
+export const pictureSource = (
+  name: string,
+  image: CanvasImageSource & { width: number; height: number },
+): PaintSource => {
   const scale = Math.min(1, PHOTO_SIDE / Math.max(image.width, image.height));
-  const canvas = new OffscreenCanvas(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)));
+  const canvas = new OffscreenCanvas(
+    Math.max(1, Math.round(image.width * scale)),
+    Math.max(1, Math.round(image.height * scale)),
+  );
   const c = canvas.getContext("2d")!;
   c.imageSmoothingQuality = "high";
   // A slight blur first takes out grain that would otherwise speckle every region.
@@ -140,7 +161,12 @@ export const preparePaint = (source: PaintSource, colors: number): PaintDemo => 
   const minArea = source.palette ? 24 : Math.max(24, Math.round(width * height * 0.0008));
   const common = { layout: "regions", minArea, tolerance: 0.75, curves: true } as const;
   const t0 = performance.now();
-  const result = vectorize(pixels, source.palette ? { ...common, palette: source.palette } : { ...common, quantize: "kmeans", maxColors: colors, smooth: 3 });
+  const result = vectorize(
+    pixels,
+    source.palette
+      ? { ...common, palette: source.palette }
+      : { ...common, quantize: "kmeans", maxColors: colors, smooth: 3 },
+  );
   const t1 = performance.now();
   const outlines = traceBorders(result.regions!, { tolerance: 0.75, curves: true });
   return { result, outlines, minArea, ms: { vectorize: t1 - t0, borders: performance.now() - t1 } };
@@ -150,27 +176,59 @@ export const preparePaint = (source: PaintSource, colors: number): PaintDemo => 
 const labelSpots = (map: RegionMap): { x: number; y: number; d: number }[] => {
   const { width: w, height: h, labels } = map;
   const d = new Float32Array(w * h);
-  const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= w || y >= h ? -2 : labels[y * w + x]!);
+  const at = (x: number, y: number): number =>
+    x < 0 || y < 0 || x >= w || y >= h ? -2 : labels[y * w + x]!;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const l = at(x, y);
-      d[y * w + x] = at(x - 1, y) !== l || at(x + 1, y) !== l || at(x, y - 1) !== l || at(x, y + 1) !== l ? 1 : 1e9;
+      d[y * w + x] =
+        at(x - 1, y) !== l || at(x + 1, y) !== l || at(x, y - 1) !== l || at(x, y + 1) !== l
+          ? 1
+          : 1e9;
     }
   }
   const relax = (x: number, y: number, dx: number, dy: number, cost: number): void => {
     const nx = x + dx;
     const ny = y + dy;
-    if (nx < 0 || ny < 0 || nx >= w || ny >= h) return;
+    if (nx < 0 || ny < 0 || nx >= w || ny >= h) {
+      return;
+    }
     const i = y * w + x;
     const v = d[ny * w + nx]! + cost;
-    if (v < d[i]!) d[i] = v;
+    if (v < d[i]!) {
+      d[i] = v;
+    }
   };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (const [dx, dy, k] of [[-1, 0, 1], [0, -1, 1], [-1, -1, 1.4], [1, -1, 1.4]] as const) relax(x, y, dx, dy, k);
-  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) for (const [dx, dy, k] of [[1, 0, 1], [0, 1, 1], [1, 1, 1.4], [-1, 1, 1.4]] as const) relax(x, y, dx, dy, k);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      for (const [dx, dy, k] of [
+        [-1, 0, 1],
+        [0, -1, 1],
+        [-1, -1, 1.4],
+        [1, -1, 1.4],
+      ] as const) {
+        relax(x, y, dx, dy, k);
+      }
+    }
+  }
+  for (let y = h - 1; y >= 0; y--) {
+    for (let x = w - 1; x >= 0; x--) {
+      for (const [dx, dy, k] of [
+        [1, 0, 1],
+        [0, 1, 1],
+        [1, 1, 1.4],
+        [-1, 1, 1.4],
+      ] as const) {
+        relax(x, y, dx, dy, k);
+      }
+    }
+  }
   const spots = map.regions.map(() => ({ x: 0, y: 0, d: 0 }));
   for (let i = 0; i < w * h; i++) {
     const spot = spots[labels[i]!];
-    if (spot && d[i]! > spot.d) Object.assign(spot, { x: (i % w) + 0.5, y: Math.floor(i / w) + 0.5, d: d[i]! });
+    if (spot && d[i]! > spot.d) {
+      Object.assign(spot, { x: (i % w) + 0.5, y: Math.floor(i / w) + 0.5, d: d[i]! });
+    }
   }
   return spots;
 };
@@ -181,7 +239,10 @@ export const paintComponent = (source: PaintSource): ComponentSpec<PaintState> =
   const S = Math.min(TEMPLATE_W / w, TEMPLATE_H / h);
   const P = PREVIEW / w;
   const legendY = TEMPLATE.y + h * S + 18;
-  const prepared = new Map<number, { demo: PaintDemo; spots: { x: number; y: number; d: number }[] }>();
+  const prepared = new Map<
+    number,
+    { demo: PaintDemo; spots: { x: number; y: number; d: number }[] }
+  >();
   const get = (colors: number) => {
     const key = source.palette ? 0 : colors;
     let entry = prepared.get(key);
@@ -192,13 +253,29 @@ export const paintComponent = (source: PaintSource): ComponentSpec<PaintState> =
     }
     return entry;
   };
-  const swatch = (k: number): { x: number; y: number } => ({ x: TEMPLATE.x + (k % 6) * 80, y: legendY + Math.floor(k / 6) * 30 });
-  const chip = (i: number): { x: number; y: number } => ({ x: PAINT_AT.x + i * 44, y: PAINT_AT.y + 40 + 2 * h * P + 102 });
-  const inside = (x: number, y: number, b: { x: number; y: number }, bw: number, bh: number): boolean => x >= b.x && x < b.x + bw && y >= b.y && y < b.y + bh;
+  const swatch = (k: number): { x: number; y: number } => ({
+    x: TEMPLATE.x + (k % 6) * 80,
+    y: legendY + Math.floor(k / 6) * 30,
+  });
+  const chip = (i: number): { x: number; y: number } => ({
+    x: PAINT_AT.x + i * 44,
+    y: PAINT_AT.y + 40 + 2 * h * P + 102,
+  });
+  const inside = (
+    x: number,
+    y: number,
+    b: { x: number; y: number },
+    bw: number,
+    bh: number,
+  ): boolean => x >= b.x && x < b.x + bw && y >= b.y && y < b.y + bh;
   return {
     id: PAINT_ID,
     state: { painted: [], colors: 16 },
-    meta: { source: "paint by numbers", role: "img", label: "Paint by numbers: click a region or a palette color" },
+    meta: {
+      source: "paint by numbers",
+      role: "img",
+      label: "Paint by numbers: click a region or a palette color",
+    },
     cursor: "pointer",
     draw: (c, { painted, colors }) => {
       const { demo, spots } = get(colors);
@@ -227,16 +304,32 @@ export const paintComponent = (source: PaintSource): ComponentSpec<PaintState> =
       const right = legendY + Math.ceil(result.colors.length / 6) * 30 + 10;
       c.fillStyle = "#f8fafc";
       c.beginPath();
-      c.roundRect(PAINT_AT.x - 16, PAINT_AT.y - 16, PREVIEW + 30 + TEMPLATE_W + 32, Math.max(left, right) - PAINT_AT.y + 16, 12);
+      c.roundRect(
+        PAINT_AT.x - 16,
+        PAINT_AT.y - 16,
+        PREVIEW + 30 + TEMPLATE_W + 32,
+        Math.max(left, right) - PAINT_AT.y + 16,
+        12,
+      );
       c.fill();
       c.font = "600 13px system-ui, sans-serif";
       c.fillStyle = "#475569";
       c.textBaseline = "top";
-      c.fillText("Paint by numbers: click a region, or a color to fill all of its regions", PAINT_AT.x, PAINT_AT.y);
+      c.fillText(
+        "Paint by numbers: click a region, or a color to fill all of its regions",
+        PAINT_AT.x,
+        PAINT_AT.y,
+      );
       c.font = "11px system-ui, sans-serif";
       c.fillStyle = "#64748b";
       c.fillText(`${source.name}, ${w}×${h}`, PAINT_AT.x, PAINT_AT.y + 24);
-      c.fillText(source.palette ? `Vectorized to ${used} of ${result.colors.length} fixed colors` : `Vectorized to ${used} clustered colors`, PAINT_AT.x, PAINT_AT.y + 24 + h * P + 22);
+      c.fillText(
+        source.palette
+          ? `Vectorized to ${used} of ${result.colors.length} fixed colors`
+          : `Vectorized to ${used} clustered colors`,
+        PAINT_AT.x,
+        PAINT_AT.y + 24 + h * P + 22,
+      );
       // The picture itself, then its regions as fills.
       c.drawImage(source.canvas, PAINT_AT.x, PAINT_AT.y + 40, w * P, h * P);
       c.save();
@@ -246,8 +339,16 @@ export const paintComponent = (source: PaintSource): ComponentSpec<PaintState> =
       c.restore();
       c.fillStyle = "#64748b";
       const y = PAINT_AT.y + 40 + 2 * h * P + 30;
-      c.fillText(`${map.regions.length} regions, ${outlines.borders.length} shared borders`, PAINT_AT.x, y);
-      c.fillText(`Areas under ${demo.minArea} px merged; ${demo.ms.vectorize.toFixed(0)} ms`, PAINT_AT.x, y + 16);
+      c.fillText(
+        `${map.regions.length} regions, ${outlines.borders.length} shared borders`,
+        PAINT_AT.x,
+        y,
+      );
+      c.fillText(
+        `Areas under ${demo.minArea} px merged; ${demo.ms.vectorize.toFixed(0)} ms`,
+        PAINT_AT.x,
+        y + 16,
+      );
       c.fillText(`${painted.length} of ${map.regions.length} painted`, PAINT_AT.x, y + 32);
       if (!source.palette) {
         c.fillText("Colors:", PAINT_AT.x, y + 54);
@@ -277,13 +378,19 @@ export const paintComponent = (source: PaintSource): ComponentSpec<PaintState> =
       c.beginPath();
       for (const border of outlines.borders) {
         const open = (r: number): boolean => r >= 0 && !done.has(r);
-        if (!open(border.left) && !open(border.right)) continue;
+        if (!open(border.left) && !open(border.right)) {
+          continue;
+        }
         if (border.pieces && border.pieces.length > 0) {
           c.moveTo(border.pieces[0]!.from.x, border.pieces[0]!.from.y);
-          for (const p of border.pieces) c.bezierCurveTo(p.c1.x, p.c1.y, p.c2.x, p.c2.y, p.to.x, p.to.y);
+          for (const p of border.pieces) {
+            c.bezierCurveTo(p.c1.x, p.c1.y, p.c2.x, p.c2.y, p.to.x, p.to.y);
+          }
         } else {
           border.points.forEach((p, i) => (i === 0 ? c.moveTo(p.x, p.y) : c.lineTo(p.x, p.y)));
-          if (border.closed) c.closePath();
+          if (border.closed) {
+            c.closePath();
+          }
         }
       }
       c.stroke();
@@ -294,7 +401,9 @@ export const paintComponent = (source: PaintSource): ComponentSpec<PaintState> =
         const spot = spots[region.id]!;
         // Numbers a few screen pixels high, as big as the region allows.
         const size = Math.min(14, spot.d * S * 0.9) / S;
-        if (done.has(region.id) || size * S < 5) continue;
+        if (done.has(region.id) || size * S < 5) {
+          continue;
+        }
         c.font = `${size}px system-ui, sans-serif`;
         c.fillText(label(region.value), spot.x, spot.y);
       }
@@ -336,14 +445,26 @@ export const paintComponent = (source: PaintSource): ComponentSpec<PaintState> =
         const py = Math.floor((y - TEMPLATE.y) / S);
         const region = px < 0 || py < 0 || px >= w || py >= h ? -1 : map.labels[py * w + px]!;
         if (region >= 0) {
-          component.setState({ painted: painted.includes(region) ? painted.filter((r) => r !== region) : [...painted, region] });
+          component.setState({
+            painted: painted.includes(region)
+              ? painted.filter((r) => r !== region)
+              : [...painted, region],
+          });
           return;
         }
-        const k = get(colors).demo.result.colors.findIndex((_, k) => inside(x, y, swatch(k), 72, 24));
-        if (k < 0) return;
+        const k = get(colors).demo.result.colors.findIndex((_, k) =>
+          inside(x, y, swatch(k), 72, 24),
+        );
+        if (k < 0) {
+          return;
+        }
         const all = map.regions.filter((r) => r.value === k).map((r) => r.id);
         const filled = all.every((r) => painted.includes(r));
-        component.setState({ painted: filled ? painted.filter((r) => !all.includes(r)) : [...new Set([...painted, ...all])] });
+        component.setState({
+          painted: filled
+            ? painted.filter((r) => !all.includes(r))
+            : [...new Set([...painted, ...all])],
+        });
       },
     },
   };

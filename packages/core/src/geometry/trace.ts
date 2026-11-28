@@ -38,13 +38,20 @@ export interface TraceMaskOptions {
  * pixel space, along pixel boundaries: the nonzero fill of the rings is exactly
  * the set. Outer edges run clockwise on screen and holes counterclockwise.
  */
-export const traceMask = (width: number, height: number, inside: (x: number, y: number) => boolean, options: TraceMaskOptions = {}): Point[][] => {
+export const traceMask = (
+  width: number,
+  height: number,
+  inside: (x: number, y: number) => boolean,
+  options: TraceMaskOptions = {},
+): Point[][] => {
   const b = options.bounds;
   const x0 = Math.max(0, b?.x ?? 0);
   const y0 = Math.max(0, b?.y ?? 0);
   const x1 = Math.min(width, b ? b.x + b.width : width);
   const y1 = Math.min(height, b ? b.y + b.height : height);
-  if (x1 <= x0 || y1 <= y0) return [];
+  if (x1 <= x0 || y1 <= y0) {
+    return [];
+  }
   // Vertices are keyed within the box, so a small region's keys stay small.
   const W = x1 - x0 + 1;
   const key = (x: number, y: number): number => (y - y0) * W + (x - x0);
@@ -53,17 +60,31 @@ export const traceMask = (width: number, height: number, inside: (x: number, y: 
   const add = (ax: number, ay: number, bx: number, by: number): void => {
     const from = key(ax, ay);
     const list = out.get(from);
-    if (list) list.push(key(bx, by));
-    else out.set(from, [key(bx, by)]);
+    if (list) {
+      list.push(key(bx, by));
+    } else {
+      out.set(from, [key(bx, by)]);
+    }
   };
-  const at = (x: number, y: number): boolean => x >= x0 && y >= y0 && x < x1 && y < y1 && inside(x, y);
+  const at = (x: number, y: number): boolean =>
+    x >= x0 && y >= y0 && x < x1 && y < y1 && inside(x, y);
   for (let y = y0; y < y1; y++) {
     for (let x = x0; x < x1; x++) {
-      if (!inside(x, y)) continue;
-      if (!at(x, y - 1)) add(x, y, x + 1, y);
-      if (!at(x + 1, y)) add(x + 1, y, x + 1, y + 1);
-      if (!at(x, y + 1)) add(x + 1, y + 1, x, y + 1);
-      if (!at(x - 1, y)) add(x, y + 1, x, y);
+      if (!inside(x, y)) {
+        continue;
+      }
+      if (!at(x, y - 1)) {
+        add(x, y, x + 1, y);
+      }
+      if (!at(x + 1, y)) {
+        add(x + 1, y, x + 1, y + 1);
+      }
+      if (!at(x, y + 1)) {
+        add(x + 1, y + 1, x, y + 1);
+      }
+      if (!at(x - 1, y)) {
+        add(x, y + 1, x, y);
+      }
     }
   }
   // Link edges into rings. The winding of every point depends only on the edges,
@@ -114,7 +135,9 @@ const simplifyOpen = (points: readonly Point[], tolerance: number): Point[] => {
     let far = 0;
     for (let k = i + 1; k < j; k++) {
       const d = segmentDistance(points[k]!, points[i]!, points[j]!);
-      if (d > far) [far, worst] = [d, k];
+      if (d > far) {
+        [far, worst] = [d, k];
+      }
     }
     if (worst >= 0 && far > tolerance) {
       keep[worst] = 1;
@@ -130,13 +153,17 @@ const simplifyOpen = (points: readonly Point[], tolerance: number): Point[] => {
  * points, which every simplification keeps, and each half simplified.
  */
 export const simplifyRing = (ring: readonly Point[], tolerance: number): Point[] => {
-  if (ring.length <= 4 || tolerance <= 0) return [...ring];
+  if (ring.length <= 4 || tolerance <= 0) {
+    return [...ring];
+  }
   const farthest = (from: Point): number => {
     let best = 0;
     let far = -1;
     ring.forEach((p, i) => {
       const d = (p.x - from.x) ** 2 + (p.y - from.y) ** 2;
-      if (d > far) [far, best] = [d, i];
+      if (d > far) {
+        [far, best] = [d, i];
+      }
     });
     return best;
   };
@@ -161,8 +188,14 @@ export const traceImageOutline = (image: PixelData, options: TraceOptions = {}):
   const tolerance = options.tolerance ?? 0.75;
   const minArea = options.minArea ?? 0;
   const { width, data } = image;
-  const rings = traceMask(image.width, image.height, (x, y) => data[(y * width + x) * 4 + 3]! >= threshold);
-  return rings.filter((r) => Math.abs(ringArea(r)) >= minArea).map((r) => simplifyRing(r, tolerance));
+  const rings = traceMask(
+    image.width,
+    image.height,
+    (x, y) => data[(y * width + x) * 4 + 3]! >= threshold,
+  );
+  return rings
+    .filter((r) => Math.abs(ringArea(r)) >= minArea)
+    .map((r) => simplifyRing(r, tolerance));
 };
 
 /**
@@ -176,7 +209,9 @@ export const traceImageSource = (
   options: TraceOptions = {},
 ): Point[][] => {
   const ctx = new OffscreenCanvas(width, height).getContext("2d");
-  if (!ctx) throw new Error("no 2D context to read the image with");
+  if (!ctx) {
+    throw new Error("no 2D context to read the image with");
+  }
   ctx.drawImage(image, 0, 0, width, height);
   return traceImageOutline(ctx.getImageData(0, 0, width, height), options);
 };

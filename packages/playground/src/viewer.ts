@@ -30,10 +30,19 @@ export interface RoomWindow {
  * there: an off-axis frustum, through the window's edges. `screen` is the screen's size in meters; the window has the
  * screen's shape. Babylon's left-handed projection, row vectors, depth -1 to 1 (WebGL).
  */
-export const throughWindow = (eye: Eye, screen: { width: number; height: number }, w: RoomWindow, near: number, far: number): { position: Vector3; projection: Matrix } => {
+export const throughWindow = (
+  eye: Eye,
+  screen: { width: number; height: number },
+  w: RoomWindow,
+  near: number,
+  far: number,
+): { position: Vector3; projection: Matrix } => {
   // Room units per meter at the window.
   const k = w.halfHeight / (screen.height / 2);
-  const position = w.center.add(w.right.scale(eye.x * k)).add(w.up.scale(eye.y * k)).subtract(w.forward.scale(eye.z * k));
+  const position = w.center
+    .add(w.right.scale(eye.x * k))
+    .add(w.up.scale(eye.y * k))
+    .subtract(w.forward.scale(eye.z * k));
   const toCenter = w.center.subtract(position);
   const d = Math.max(1e-4, Vector3.Dot(toCenter, w.forward));
   const dx = Vector3.Dot(toCenter, w.right);
@@ -60,16 +69,21 @@ export const throughWindow = (eye: Eye, screen: { width: number; height: number 
  */
 export class OneEuro {
   private x: number | null = null;
+
   private dx = 0;
+
   private t = 0;
+
   constructor(
     private readonly minCutoff = 1,
     private readonly beta = 0.02,
     private readonly dCutoff = 1,
   ) {}
+
   reset(): void {
     this.x = null;
   }
+
   filter(value: number, ms: number): number {
     if (this.x === null) {
       this.x = value;
@@ -88,7 +102,11 @@ export class OneEuro {
 }
 
 /** A guess at the screen's size in meters, from its size in CSS pixels: about 96 to the inch on a computer, finer on a phone. */
-export const screenMeters = (cssWidth: number, cssHeight: number, coarse: boolean): { width: number; height: number } => {
+export const screenMeters = (
+  cssWidth: number,
+  cssHeight: number,
+  coarse: boolean,
+): { width: number; height: number } => {
   const meters = coarse ? 0.00016 : 0.00026;
   return { width: cssWidth * meters, height: cssHeight * meters };
 };
@@ -113,6 +131,9 @@ export const screenGeometry = (o: {
   return {
     width: o.canvas.width / perMeter,
     height: o.canvas.height / perMeter,
-    camera: { x: (o.screen.width / 2 - cx) / perMeter + (o.webcam?.x ?? 0), y: cy / perMeter + (o.webcam?.y ?? 0.008) },
+    camera: {
+      x: (o.screen.width / 2 - cx) / perMeter + (o.webcam?.x ?? 0),
+      y: cy / perMeter + (o.webcam?.y ?? 0.008),
+    },
   };
 };

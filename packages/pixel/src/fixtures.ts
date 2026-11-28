@@ -24,6 +24,7 @@ export interface Fixture {
 }
 
 export const WIDTH = 200;
+
 export const HEIGHT = 160;
 
 export const fixtures: readonly Fixture[] = [
@@ -462,8 +463,12 @@ export const fixtures: readonly Fixture[] = [
   {
     name: "Path2D and SVG path data",
     draw: (ctx, { Path2D }) => {
-      const heart = new Path2D("M100 40 c-10-30-60-30-60 10 c0 30 40 50 60 70 c20-20 60-40 60-70 c0-40-50-40-60-10 z");
-      const ring = new Path2D("M30 120 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0 Z M40 120 A10 10 0 0 1 60 120 A10 10 0 0 1 40 120Z");
+      const heart = new Path2D(
+        "M100 40 c-10-30-60-30-60 10 c0 30 40 50 60 70 c20-20 60-40 60-70 c0-40-50-40-60-10 z",
+      );
+      const ring = new Path2D(
+        "M30 120 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0 Z M40 120 A10 10 0 0 1 60 120 A10 10 0 0 1 40 120Z",
+      );
       const both = new Path2D();
       both.addPath(ring, { a: 1, b: 0, c: 0, d: 1, e: 110, f: 0 });
       both.addPath(ring);

@@ -83,9 +83,13 @@ describe("focus", () => {
   test("far away the whole panel is drawn at the detail its size on screen needs; up close only the part in view, finer", () => {
     const { world } = setup();
     const surface = world.all[0]!;
-    const camera = (world as unknown as { options: { camera: THREE.PerspectiveCamera } }).options.camera;
+    const camera = (world as unknown as { options: { camera: THREE.PerspectiveCamera } }).options
+      .camera;
     let t = 0;
-    const focus = new Focus(world, surface.mesh, () => surface, { pixelRatio: () => 1, now: () => t });
+    const focus = new Focus(world, surface.mesh, () => surface, {
+      pixelRatio: () => 1,
+      now: () => t,
+    });
     const far = focus.update()!;
     expect([far.x, far.y, far.width, far.height]).toEqual([0, 0, 200, 100]);
     // Seen 5 away by a 50° camera on 400 pixels, the panel's 2 meters are about 172 pixels for 200 units: 0.86 a unit, so a step of 1.
@@ -107,7 +111,9 @@ describe("focus", () => {
     // The texture's size in steps of 256 pixels, within the default budget for a 400 by 400 host: a million pixels.
     expect((near.width * near.scale) % 256).toBeCloseTo(0, 6);
     expect((near.height * near.scale) % 256).toBeCloseTo(0, 6);
-    expect(near.width * near.scale * near.height * near.scale).toBeLessThanOrEqual(2 ** 20 + 512 * 1024);
+    expect(near.width * near.scale * near.height * near.scale).toBeLessThanOrEqual(
+      2 ** 20 + 512 * 1024,
+    );
     // Lines meant to look one pixel wide on the host: texture pixels per host pixel where the panel is closest.
     expect(near.ui).toBeGreaterThan(0);
   });
@@ -125,7 +131,8 @@ describe("objects", () => {
       object: cube,
       state: { clicks: 0 },
       cursor: "grab",
-      draw: (_o, s, ui) => looks.push(`${s.clicks}${ui.hovered ? " hovered" : ""}${ui.pressed ? " pressed" : ""}`),
+      draw: (_o, s, ui) =>
+        looks.push(`${s.clicks}${ui.hovered ? " hovered" : ""}${ui.pressed ? " pressed" : ""}`),
       on: { click: (_e, c) => (order.push("cube"), c.setState((s) => ({ clicks: s.clicks + 1 }))) },
     });
     router.on("*", "click", () => order.push("*"));

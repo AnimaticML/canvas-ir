@@ -6,17 +6,27 @@
 // turn, and the wing a clip of grip, up and down poses, morphed between.
 import { Clip, RecordingContext, Renderer, Scene, drawing, easings } from "canvas-ir";
 import { Physics } from "@canvas-ir/physics";
-import { Box, Circle, type Body, type Contact, type Fixture, WheelJoint } from "planck";
-import { PELICAN_GEOMETRY, type WingPose, drawPelican, drawWheel, drawWing } from "./pelican";
+import { Box, Circle, WheelJoint } from "planck";
+import type { Body, Contact, Fixture } from "planck";
+import { PELICAN_GEOMETRY, drawPelican, drawWheel, drawWing } from "./pelican";
+import type { WingPose } from "./pelican";
 
 // --- The course ---
 
 /** The pelican drawing's scale in the game. */
 const K = 0.42;
+
 const WHEEL_R = PELICAN_GEOMETRY.wheelRadius * K;
-const AXLES = { x: (PELICAN_GEOMETRY.rear.x + PELICAN_GEOMETRY.front.x) / 2, y: PELICAN_GEOMETRY.rear.y };
+
+const AXLES = {
+  x: (PELICAN_GEOMETRY.rear.x + PELICAN_GEOMETRY.front.x) / 2,
+  y: PELICAN_GEOMETRY.rear.y,
+};
+
 const HALF_BASE = ((PELICAN_GEOMETRY.front.x - PELICAN_GEOMETRY.rear.x) / 2) * K;
+
 const BASE = 420;
+
 const END = 7000;
 
 /** Lakes: no ground between their ends, water below. */
@@ -26,11 +36,14 @@ const LAKES = [
 ];
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
+
 const bump = (x: number, at: number, width: number, height: number): number => {
   const d = Math.abs(x - at) / width;
   return d >= 1 ? 0 : -height * smooth(1 - d);
 };
-const rampUp = (x: number, from: number, to: number, height: number): number => (x <= from ? 0 : x >= to ? -height : -height * smooth((x - from) / (to - from)));
+
+const rampUp = (x: number, from: number, to: number, height: number): number =>
+  x <= from ? 0 : x >= to ? -height : -height * smooth((x - from) / (to - from));
 
 /** The ground's height at x (smaller is higher). */
 const groundY = (x: number): number =>
@@ -55,8 +68,14 @@ const inLake = (x: number): boolean => LAKES.some((l) => x > l.from && x < l.to)
 
 /** Fish to catch: over the lakes, where only a flight reaches, and a few on the hills. */
 const FISH: { x: number; y: number }[] = [
-  ...[0.2, 0.4, 0.6, 0.8].map((t) => ({ x: LAKES[0]!.from + t * (LAKES[0]!.to - LAKES[0]!.from), y: BASE - 200 - Math.sin(t * Math.PI) * 60 })),
-  ...[0.12, 0.3, 0.5, 0.7, 0.88].map((t) => ({ x: LAKES[1]!.from + t * (LAKES[1]!.to - LAKES[1]!.from), y: BASE - 290 - Math.sin(t * Math.PI) * 70 })),
+  ...[0.2, 0.4, 0.6, 0.8].map((t) => ({
+    x: LAKES[0]!.from + t * (LAKES[0]!.to - LAKES[0]!.from),
+    y: BASE - 200 - Math.sin(t * Math.PI) * 60,
+  })),
+  ...[0.12, 0.3, 0.5, 0.7, 0.88].map((t) => ({
+    x: LAKES[1]!.from + t * (LAKES[1]!.to - LAKES[1]!.from),
+    y: BASE - 290 - Math.sin(t * Math.PI) * 70,
+  })),
   { x: 900, y: groundY(900) - 50 },
   { x: 3150, y: groundY(3150) - 60 },
   { x: 5200, y: groundY(5200) - 60 },
@@ -119,7 +138,9 @@ const drawCloud = (ctx: RecordingContext, x: number, y: number, s: number): void
 /** The scenery, the ground in chunks, the lakes and the flag: drawn once. */
 const drawCourse = (ctx: RecordingContext): { chunks: string[]; lakes: string[] } => {
   ctx.beginGroup({ id: "sky", meta: { name: "sky" } });
-  for (let x = 200, i = 0; x < END + 600; x += 520 + ((i * 137) % 300), i++) drawCloud(ctx, x, 90 + ((i * 53) % 110), 0.7 + ((i * 29) % 50) / 100);
+  for (let x = 200, i = 0; x < END + 600; x += 520 + ((i * 137) % 300), i++) {
+    drawCloud(ctx, x, 90 + ((i * 53) % 110), 0.7 + ((i * 29) % 50) / 100);
+  }
   ctx.endGroup();
 
   const lakes: string[] = [];
@@ -148,7 +169,9 @@ const drawCourse = (ctx: RecordingContext): { chunks: string[]; lakes: string[] 
   // cut into chunks would catch the wheels on the walls where two chunks meet.)
   const chunks: string[] = [];
   const edges: number[] = [-800];
-  for (const lake of LAKES) edges.push(lake.from, lake.to);
+  for (const lake of LAKES) {
+    edges.push(lake.from, lake.to);
+  }
   // Ground runs on past the finish.
   edges.push(END + 900);
   for (let e = 0; e < edges.length - 1; e += 2) {
@@ -161,12 +184,18 @@ const drawCourse = (ctx: RecordingContext): { chunks: string[]; lakes: string[] 
       chunks.push(id);
       ctx.beginGroup({ id, meta: { name: "ground" } });
       const top: { x: number; y: number }[] = [];
-      for (let x = x0; x <= x1; x += 10) top.push({ x, y: groundY(x) });
-      if (top.at(-1)!.x !== x1) top.push({ x: x1, y: groundY(x1) });
+      for (let x = x0; x <= x1; x += 10) {
+        top.push({ x, y: groundY(x) });
+      }
+      if (top.at(-1)!.x !== x1) {
+        top.push({ x: x1, y: groundY(x1) });
+      }
       ctx.fillStyle = C.dirt;
       ctx.beginPath();
       ctx.moveTo(x0, BASE + 400);
-      for (const p of top) ctx.lineTo(p.x, p.y);
+      for (const p of top) {
+        ctx.lineTo(p.x, p.y);
+      }
       ctx.lineTo(x1, BASE + 400);
       ctx.closePath();
       ctx.fill();
@@ -175,12 +204,16 @@ const drawCourse = (ctx: RecordingContext): { chunks: string[]; lakes: string[] 
       ctx.lineWidth = 10;
       ctx.lineJoin = "round";
       ctx.beginPath();
-      for (const p of top) ctx.lineTo(p.x, p.y + 4);
+      for (const p of top) {
+        ctx.lineTo(p.x, p.y + 4);
+      }
       ctx.stroke();
       ctx.strokeStyle = C.grassDark;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      for (const p of top) ctx.lineTo(p.x, p.y + 9);
+      for (const p of top) {
+        ctx.lineTo(p.x, p.y + 9);
+      }
       ctx.stroke();
       ctx.endGroup();
     }
@@ -238,15 +271,31 @@ const atScale = (draw: (ctx: CanvasRenderingContext2D) => void) => (ctx: Recordi
 };
 
 const POSES = 8;
+
 const riderClip = new Clip(
   Array.from({ length: POSES }, (_, i) => ({
     at: i / POSES,
-    drawing: () => drawing("bike/rider", atScale((ctx) => drawPelican(ctx, { crank: (i * 2 * Math.PI) / POSES, travel: 0 }, { scenery: false, wheels: false, wing: false }))),
+    drawing: () =>
+      drawing(
+        "bike/rider",
+        atScale((ctx) =>
+          drawPelican(
+            ctx,
+            { crank: (i * 2 * Math.PI) / POSES, travel: 0 },
+            { scenery: false, wheels: false, wing: false },
+          ),
+        ),
+      ),
   })),
   { loop: true },
 );
 
-const wingDrawing = (pose: WingPose) => () => drawing("bike/wing", atScale((ctx) => drawWing(ctx, pose)));
+const wingDrawing = (pose: WingPose) => () =>
+  drawing(
+    "bike/wing",
+    atScale((ctx) => drawWing(ctx, pose)),
+  );
+
 const flapClip = new Clip(
   [
     { at: 0, drawing: wingDrawing("up"), ease: easings.inOut },
@@ -254,10 +303,12 @@ const flapClip = new Clip(
   ],
   { loop: true, duration: 0.22 },
 );
+
 const unfoldClip = new Clip([
   { at: 0, drawing: wingDrawing("grip"), ease: easings.out },
   { at: 0.12, drawing: wingDrawing("up") },
 ]);
+
 const foldClip = new Clip([
   { at: 0, drawing: wingDrawing("down"), ease: easings.inOut },
   { at: 0.3, drawing: wingDrawing("grip") },
@@ -267,7 +318,13 @@ const foldClip = new Clip([
 
 export interface GameUi {
   readonly canvas: HTMLCanvasElement;
-  readonly hud: (state: { fish: number; total: number; stamina: number; time: number; speed: number }) => void;
+  readonly hud: (state: {
+    fish: number;
+    total: number;
+    stamina: number;
+    time: number;
+    speed: number;
+  }) => void;
   readonly message: (text: string | null) => void;
 }
 
@@ -279,8 +336,12 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
   const { chunks, lakes } = drawCourse(record);
   const scene = new Scene(record.getDocument());
   const physics = new Physics(scene, { gravity: { x: 0, y: 900 } });
-  for (const id of chunks) physics.add(id, { collider: "outline", friction: 0.9 });
-  for (const id of lakes) physics.add(id, { type: "static", sensor: true });
+  for (const id of chunks) {
+    physics.add(id, { collider: "outline", friction: 0.9 });
+  }
+  for (const id of lakes) {
+    physics.add(id, { type: "static", sensor: true });
+  }
 
   // Crates: a wall to push through or hop over, and a stack on the big hill.
   const crates: string[] = [];
@@ -303,13 +364,26 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
     );
     physics.add(id, { density: 1.2, friction: 0.7 });
   };
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 2 - r; c++) crate(2620 + c * 34 + r * 17, groundY(2620) - 17 - r * 34, 32);
-  for (let r = 0; r < 2; r++) crate(5850, groundY(5850) - 17 - r * 34, 32);
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 2 - r; c++) {
+      crate(2620 + c * 34 + r * 17, groundY(2620) - 17 - r * 34, 32);
+    }
+  }
+  for (let r = 0; r < 2; r++) {
+    crate(5850, groundY(5850) - 17 - r * 34, 32);
+  }
 
   const fish = FISH.map((_, i) => `fish ${i}`);
   const addFish = (i: number): void => {
     const id = fish[i]!;
-    scene.replaceGroup(id, drawing(id, (ctx) => drawFish(ctx, FISH[i]!.x, FISH[i]!.y), { name: "fish", role: "img", label: "A fish" }));
+    scene.replaceGroup(
+      id,
+      drawing(id, (ctx) => drawFish(ctx, FISH[i]!.x, FISH[i]!.y), {
+        name: "fish",
+        role: "img",
+        label: "A fish",
+      }),
+    );
     physics.add(id, { type: "static", sensor: true, collider: "circle" });
   };
   fish.forEach((_, i) => addFish(i));
@@ -324,7 +398,10 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
       }),
     );
   }
-  scene.addGroup({ id: "bike", meta: { name: "bike", role: "img", label: "A pelican riding a bicycle" } });
+  scene.addGroup({
+    id: "bike",
+    meta: { name: "bike", role: "img", label: "A pelican riding a bicycle" },
+  });
   scene.replaceGroup("bike/rider", riderClip.frame(0), { parent: "bike" });
   scene.replaceGroup("bike/wing", wingDrawing("grip")(), { parent: "bike" });
 
@@ -335,15 +412,32 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
   const m = (px: number): number => px / physics.scale;
   // Fixtures in px around the axle midpoint: the frame low between the wheels, the body above it, the head as a sensor.
   const bikeFilter = { filterGroupIndex: -1 };
-  chassis.createFixture(new Box(m(HALF_BASE * 0.85), m(9), { x: 0, y: m(-18) }, 0), { density: 3, friction: 0.3, ...bikeFilter });
-  chassis.createFixture(new Circle({ x: m(-22), y: m(-66) }, m(20)), { density: 0.3, friction: 0.3, ...bikeFilter });
-  const head = chassis.createFixture(new Circle({ x: m(2), y: m(-118) }, m(11)), { density: 0.05, isSensor: true, ...bikeFilter });
+  chassis.createFixture(new Box(m(HALF_BASE * 0.85), m(9), { x: 0, y: m(-18) }, 0), {
+    density: 3,
+    friction: 0.3,
+    ...bikeFilter,
+  });
+  chassis.createFixture(new Circle({ x: m(-22), y: m(-66) }, m(20)), {
+    density: 0.3,
+    friction: 0.3,
+    ...bikeFilter,
+  });
+  const head = chassis.createFixture(new Circle({ x: m(2), y: m(-118) }, m(11)), {
+    density: 0.05,
+    isSensor: true,
+    ...bikeFilter,
+  });
   head.setUserData("head");
   physics.attach("bike", chassis, { x: 0, y: 0 });
 
   const wheelBody = (dx: number): Body => {
     const b = world.createBody({ type: "dynamic", position: { x: start.x + m(dx), y: start.y } });
-    b.createFixture(new Circle(m(WHEEL_R)), { density: 1, friction: 1.4, restitution: 0.05, ...bikeFilter });
+    b.createFixture(new Circle(m(WHEEL_R)), {
+      density: 1,
+      friction: 1.4,
+      restitution: 0.05,
+      ...bikeFilter,
+    });
     return b;
   };
   const rear = wheelBody(-HALF_BASE);
@@ -351,8 +445,24 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
   physics.attach("wheel rear", rear, { x: 0, y: 0 });
   physics.attach("wheel front", front, { x: 0, y: 0 });
   const axis = { x: 0, y: 1 };
-  const drive = world.createJoint(new WheelJoint({ enableMotor: true, maxMotorTorque: 0, motorSpeed: 0, frequencyHz: 4.5, dampingRatio: 0.7 }, chassis, rear, rear.getPosition(), axis))!;
-  world.createJoint(new WheelJoint({ frequencyHz: 4.5, dampingRatio: 0.7 }, chassis, front, front.getPosition(), axis));
+  const drive = world.createJoint(
+    new WheelJoint(
+      { enableMotor: true, maxMotorTorque: 0, motorSpeed: 0, frequencyHz: 4.5, dampingRatio: 0.7 },
+      chassis,
+      rear,
+      rear.getPosition(),
+      axis,
+    ),
+  )!;
+  world.createJoint(
+    new WheelJoint(
+      { frequencyHz: 4.5, dampingRatio: 0.7 },
+      chassis,
+      front,
+      front.getPosition(),
+      axis,
+    ),
+  );
 
   // Contacts, kept until the step is over: the world can't change during one.
   const events: { kind: "crash" | "splash" | "fish"; id?: string }[] = [];
@@ -367,11 +477,17 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
       [a, b],
       [b, a],
     ] as const) {
-      if (!isBike(mine) || isBike(other)) continue;
+      if (!isBike(mine) || isBike(other)) {
+        continue;
+      }
       const id = physics.idOf(other.getBody()) ?? "";
-      if (id.startsWith("fish")) events.push({ kind: "fish", id });
-      else if (id.startsWith("lake")) events.push({ kind: "splash" });
-      else if (mine.getUserData() === "head" && !other.isSensor()) events.push({ kind: "crash" });
+      if (id.startsWith("fish")) {
+        events.push({ kind: "fish", id });
+      } else if (id.startsWith("lake")) {
+        events.push({ kind: "splash" });
+      } else if (mine.getUserData() === "head" && !other.isSensor()) {
+        events.push({ kind: "crash" });
+      }
     }
   });
 
@@ -409,7 +525,9 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
 
   const restart = (): void => {
     fish.forEach((id, i) => {
-      if (!physics.body(id)) addFish(i);
+      if (!physics.body(id)) {
+        addFish(i);
+      }
     });
     caught = 0;
     stamina = 1;
@@ -425,7 +543,9 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
     const p = wheel.getPosition();
     let hit = false;
     world.rayCast(p, { x: p.x, y: p.y + m(WHEEL_R + 5) }, (fixture) => {
-      if (isBike(fixture) || fixture.isSensor()) return -1;
+      if (isBike(fixture) || fixture.isSensor()) {
+        return -1;
+      }
       hit = true;
       return 0;
     });
@@ -451,8 +571,12 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
       drive.setMaxMotorTorque(0.4);
     }
     if (!onGround && dead === null) {
-      if (input.right) chassis.applyTorque(4);
-      if (input.left) chassis.applyTorque(-4);
+      if (input.right) {
+        chassis.applyTorque(4);
+      }
+      if (input.left) {
+        chassis.applyTorque(-4);
+      }
     }
     // Flapping: lift and a push forward while stamina lasts. Fish refill it.
     const flapping = dead === null && !finished && input.flap && stamina > 0;
@@ -464,10 +588,14 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
       // A flying pelican keeps itself level.
       chassis.applyTorque(-chassis.getAngle() * 14 - chassis.getAngularVelocity() * 3);
       stamina = Math.max(0, stamina - dt * 0.4);
-    } else if (onGround) stamina = Math.min(1, stamina + dt * 0.08);
+    } else if (onGround) {
+      stamina = Math.min(1, stamina + dt * 0.08);
+    }
 
     physics.step(dt);
-    if (!finished && dead === null) time += dt;
+    if (!finished && dead === null) {
+      time += dt;
+    }
 
     for (const e of events.splice(0)) {
       if (e.kind === "fish" && e.id && physics.body(e.id)) {
@@ -477,7 +605,9 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
         stamina = Math.min(1, stamina + 0.45);
       } else if ((e.kind === "crash" || e.kind === "splash") && dead === null && !finished) {
         dead = now;
-        ui.message(e.kind === "splash" ? "Splash! Flap over the water." : "Ouch! Keep the beak up.");
+        ui.message(
+          e.kind === "splash" ? "Splash! Flap over the water." : "Ouch! Keep the beak up.",
+        );
       }
     }
     const p = chassis.getPosition();
@@ -488,8 +618,17 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
       ui.message("Splash! Flap over the water.");
     }
     // Pedaling and going nowhere for a while: say how to get out.
-    if (dead === null && !finished && input.right && Math.abs(chassis.getLinearVelocity().x) < 0.2 && onGround) stuck += dt;
-    else stuck = 0;
+    if (
+      dead === null &&
+      !finished &&
+      input.right &&
+      Math.abs(chassis.getLinearVelocity().x) < 0.2 &&
+      onGround
+    ) {
+      stuck += dt;
+    } else {
+      stuck = 0;
+    }
     if (stuck > 2.5 && !hinted) {
       hinted = true;
       ui.message("Stuck? Flap to hop, or press R to start over.");
@@ -502,10 +641,18 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
       place(CHECKPOINTS[checkpoint]!);
       ui.message(null);
     }
-    while (checkpoint + 1 < CHECKPOINTS.length && x > CHECKPOINTS[checkpoint + 1]! + 60 && !inLake(x)) checkpoint++;
+    while (
+      checkpoint + 1 < CHECKPOINTS.length &&
+      x > CHECKPOINTS[checkpoint + 1]! + 60 &&
+      !inLake(x)
+    ) {
+      checkpoint++;
+    }
     if (!finished && x > END - 300) {
       finished = true;
-      ui.message(`Finished in ${time.toFixed(1)} s with ${caught} of ${FISH.length} fish! Press R to ride again.`);
+      ui.message(
+        `Finished in ${time.toFixed(1)} s with ${caught} of ${FISH.length} fish! Press R to ride again.`,
+      );
     }
 
     // The rider pedals as the rear wheel turns: the crank turns once for two turns of the wheel.
@@ -517,13 +664,27 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
     }
     // The wing: grip on the ground, unfold and flap while flapping, fold back after.
     const before = wing.mode;
-    if (flapping) wing = wing.mode === "grip" || wing.mode === "fold" ? { mode: "unfold", t: 0 } : wing;
-    else if (wing.mode === "flap" || wing.mode === "unfold") wing = { mode: "fold", t: 0 };
+    if (flapping) {
+      wing = wing.mode === "grip" || wing.mode === "fold" ? { mode: "unfold", t: 0 } : wing;
+    } else if (wing.mode === "flap" || wing.mode === "unfold") {
+      wing = { mode: "fold", t: 0 };
+    }
     wing.t += dt;
-    if (wing.mode === "unfold" && wing.t >= unfoldClip.duration) wing = { mode: "flap", t: 0 };
-    if (wing.mode === "fold" && wing.t >= foldClip.duration) wing = { mode: "grip", t: 0 };
+    if (wing.mode === "unfold" && wing.t >= unfoldClip.duration) {
+      wing = { mode: "flap", t: 0 };
+    }
+    if (wing.mode === "fold" && wing.t >= foldClip.duration) {
+      wing = { mode: "grip", t: 0 };
+    }
     if (wing.mode !== "grip" || before !== "grip") {
-      const clip = wing.mode === "unfold" ? unfoldClip : wing.mode === "flap" ? flapClip : wing.mode === "fold" ? foldClip : null;
+      const clip =
+        wing.mode === "unfold"
+          ? unfoldClip
+          : wing.mode === "flap"
+            ? flapClip
+            : wing.mode === "fold"
+              ? foldClip
+              : null;
       scene.replaceGroup("bike/wing", clip ? clip.frame(wing.t) : wingDrawing("grip")());
     }
 
@@ -532,19 +693,40 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
     const width = ui.canvas.clientWidth;
     const height = ui.canvas.clientHeight;
     const v = chassis.getLinearVelocity();
-    const target = { x: x - width * 0.35 + v.x * physics.scale * 0.25, y: Math.min(y - height * 0.55, BASE + 140 - height) };
-    cam = { x: cam.x + (target.x - cam.x) * Math.min(1, dt * 4), y: cam.y + (target.y - cam.y) * Math.min(1, dt * 3) };
-    if (ui.canvas.width !== Math.round(width * dpr) || ui.canvas.height !== Math.round(height * dpr)) {
+    const target = {
+      x: x - width * 0.35 + v.x * physics.scale * 0.25,
+      y: Math.min(y - height * 0.55, BASE + 140 - height),
+    };
+    cam = {
+      x: cam.x + (target.x - cam.x) * Math.min(1, dt * 4),
+      y: cam.y + (target.y - cam.y) * Math.min(1, dt * 3),
+    };
+    if (
+      ui.canvas.width !== Math.round(width * dpr) ||
+      ui.canvas.height !== Math.round(height * dpr)
+    ) {
       ui.canvas.width = Math.round(width * dpr);
       ui.canvas.height = Math.round(height * dpr);
     }
-    renderer.setView({ a: dpr, b: 0, c: 0, d: dpr, e: -Math.round(cam.x * dpr), f: -Math.round(cam.y * dpr) }, ui.canvas.width, ui.canvas.height);
+    renderer.setView(
+      { a: dpr, b: 0, c: 0, d: dpr, e: -Math.round(cam.x * dpr), f: -Math.round(cam.y * dpr) },
+      ui.canvas.width,
+      ui.canvas.height,
+    );
     renderer.render();
     ui.hud({ fish: caught, total: FISH.length, stamina, time, speed: Math.abs(v.x) });
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
   // For tests and the curious: where the bike is.
-  (globalThis as { pelicanRide?: unknown }).pelicanRide = { chassis, rear, front, physics, scene, drive, state: () => ({ dead, finished, checkpoint, input }) };
+  (globalThis as { pelicanRide?: unknown }).pelicanRide = {
+    chassis,
+    rear,
+    front,
+    physics,
+    scene,
+    drive,
+    state: () => ({ dead, finished, checkpoint, input }),
+  };
   return { restart, scene };
 };

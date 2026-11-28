@@ -27,7 +27,10 @@ describe("transparent paints", () => {
       ctx.fillRect(0, 0, 10, 10);
     });
     expect(s.hitTest({ x: 50, y: 50 }).map((h) => h.id)).toEqual(["o0"]);
-    expect(s.hitTest({ x: 50, y: 50 }, { includeInvisible: true }).map((h) => h.id)).toEqual(["o1", "o0"]);
+    expect(s.hitTest({ x: 50, y: 50 }, { includeInvisible: true }).map((h) => h.id)).toEqual([
+      "o1",
+      "o0",
+    ]);
     expect(s.hitTest({ x: 5, y: 5 }).map((h) => h.id)).toEqual(["o0"]);
     expect(s.queryRect({ x: 40, y: 40, width: 20, height: 20 })).toEqual(["o0"]);
   });
@@ -45,9 +48,23 @@ describe("transparent paints", () => {
 describe("anchors", () => {
   test("a rect has its corners, edge midpoints and box points", () => {
     const s = scene((ctx) => ctx.strokeRect(0, 0, 40, 20));
-    const of = (kind: string) => s.anchors("o0").filter((a) => a.kind === kind).map((a) => [a.point.x, a.point.y]);
-    expect(of("vertex")).toEqual([[0, 0], [40, 0], [40, 20], [0, 20]]);
-    expect(of("midpoint")).toEqual([[20, 0], [40, 10], [20, 20], [0, 10]]);
+    const of = (kind: string) =>
+      s
+        .anchors("o0")
+        .filter((a) => a.kind === kind)
+        .map((a) => [a.point.x, a.point.y]);
+    expect(of("vertex")).toEqual([
+      [0, 0],
+      [40, 0],
+      [40, 20],
+      [0, 20],
+    ]);
+    expect(of("midpoint")).toEqual([
+      [20, 0],
+      [40, 10],
+      [20, 20],
+      [0, 10],
+    ]);
     expect(of("bounds")).toContainEqual([20, 10]);
   });
 
@@ -87,7 +104,12 @@ describe("anchors", () => {
     ctx.fillRect(20, 0, 10, 10);
     ctx.endGroup();
     const s = new Scene(ctx.getDocument());
-    expect(s.anchors("g").filter((a) => a.kind === "bounds").map((a) => a.point)).toContainEqual({ x: 15, y: 5 });
+    expect(
+      s
+        .anchors("g")
+        .filter((a) => a.kind === "bounds")
+        .map((a) => a.point),
+    ).toContainEqual({ x: 15, y: 5 });
   });
 });
 
@@ -98,7 +120,10 @@ describe("intersections", () => {
       ctx.strokeRect(20, 10, 40, 20);
     });
     const points = s.intersections("o0", "o1").sort((a, b) => a.y - b.y);
-    expect(points).toEqual([{ x: 40, y: 10 }, { x: 40, y: 30 }]);
+    expect(points).toEqual([
+      { x: 40, y: 10 },
+      { x: 40, y: 30 },
+    ]);
   });
 
   test("a circle and a line meet within the scene's tolerance", () => {
@@ -125,17 +150,28 @@ describe("snapping", () => {
   });
 
   test("a vertex within the radius beats a nearer crossing, and the outline is the last resort", () => {
-    expect(s.snap({ x: 41, y: 12 }, { radius: 5 })).toMatchObject({ kind: "intersection", point: { x: 40, y: 10 } });
+    expect(s.snap({ x: 41, y: 12 }, { radius: 5 })).toMatchObject({
+      kind: "intersection",
+      point: { x: 40, y: 10 },
+    });
     const snap = s.snap({ x: 39, y: 8 }, { radius: 12 })!;
     expect(snap.kind).toBe("vertex");
     expect(snap.point).toEqual({ x: 40, y: 0 });
-    expect(s.snap({ x: 5, y: 1 }, { radius: 2 })).toMatchObject({ kind: "path", point: { x: 5, y: 0 } });
+    expect(s.snap({ x: 5, y: 1 }, { radius: 2 })).toMatchObject({
+      kind: "path",
+      point: { x: 5, y: 0 },
+    });
     expect(s.snap({ x: 100, y: 100 }, { radius: 2 })).toBeNull();
   });
 
   test("kinds and exclusions narrow the candidates", () => {
-    expect(s.snap({ x: 39, y: 8 }, { radius: 12, kinds: ["intersection"] })).toMatchObject({ point: { x: 40, y: 10 } });
-    expect(s.snap({ x: 41, y: 12 }, { radius: 5, exclude: ["o1"] })).toMatchObject({ kind: "path", ids: ["o0"] });
+    expect(s.snap({ x: 39, y: 8 }, { radius: 12, kinds: ["intersection"] })).toMatchObject({
+      point: { x: 40, y: 10 },
+    });
+    expect(s.snap({ x: 41, y: 12 }, { radius: 5, exclude: ["o1"] })).toMatchObject({
+      kind: "path",
+      ids: ["o0"],
+    });
   });
 });
 
@@ -146,17 +182,37 @@ describe("lasso", () => {
       ctx.fillRect(30, 0, 10, 10);
       ctx.fillRect(0, 30, 10, 10);
     });
-    const triangle: Point[] = [{ x: -5, y: -5 }, { x: 80, y: -5 }, { x: -5, y: 36 }];
+    const triangle: Point[] = [
+      { x: -5, y: -5 },
+      { x: 80, y: -5 },
+      { x: -5, y: 36 },
+    ];
     expect(s.queryPolygon(triangle)).toEqual(["o0", "o1", "o2"]);
     expect(s.queryPolygon(triangle, "enclosed")).toEqual(["o0", "o1"]);
     // A polygon wholly inside an op touches it.
-    expect(s.queryPolygon([{ x: 2, y: 2 }, { x: 8, y: 2 }, { x: 5, y: 8 }])).toEqual(["o0"]);
+    expect(
+      s.queryPolygon([
+        { x: 2, y: 2 },
+        { x: 8, y: 2 },
+        { x: 5, y: 8 },
+      ]),
+    ).toEqual(["o0"]);
   });
 });
 
 describe("offsetting", () => {
-  const square: Point[] = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }];
-  const hole: Point[] = [{ x: 40, y: 40 }, { x: 60, y: 40 }, { x: 60, y: 60 }, { x: 40, y: 60 }];
+  const square: Point[] = [
+    { x: 0, y: 0 },
+    { x: 100, y: 0 },
+    { x: 100, y: 100 },
+    { x: 0, y: 100 },
+  ];
+  const hole: Point[] = [
+    { x: 40, y: 40 },
+    { x: 60, y: 40 },
+    { x: 60, y: 60 },
+    { x: 40, y: 60 },
+  ];
 
   test("normalizing makes an even-odd hole a nonzero hole", () => {
     const rings = normalizeRings([square, hole], "evenodd");
@@ -174,9 +230,13 @@ describe("offsetting", () => {
     for (let i = 0; i < 4000; i++) {
       const p = { x: random(), y: random() };
       const d = Math.min(...rings.map((r) => distanceToRing(p, r)));
-      if (Math.abs(d - 12) < 0.15) continue;
+      if (Math.abs(d - 12) < 0.15) {
+        continue;
+      }
       const expected = insideFill(p, rings, "evenodd") || d <= 12;
-      if (insideFill(p, grown, "nonzero") !== expected) throw new Error(`(${p.x}, ${p.y}) at distance ${d}`);
+      if (insideFill(p, grown, "nonzero") !== expected) {
+        throw new Error(`(${p.x}, ${p.y}) at distance ${d}`);
+      }
     }
   });
 
@@ -206,18 +266,36 @@ describe("intersections against a fine oracle", () => {
         ctx.beginPath();
         switch ((round + k) % 4) {
           case 0:
-            ctx.arc(between(-10, 10), between(-10, 10), between(20, 60), between(0, 3), between(3, 7));
+            ctx.arc(
+              between(-10, 10),
+              between(-10, 10),
+              between(20, 60),
+              between(0, 3),
+              between(3, 7),
+            );
             break;
           case 1:
             ctx.moveTo(between(-60, 0), between(-60, 60));
-            ctx.bezierCurveTo(between(-60, 60), between(-60, 60), between(-60, 60), between(-60, 60), between(0, 60), between(-60, 60));
+            ctx.bezierCurveTo(
+              between(-60, 60),
+              between(-60, 60),
+              between(-60, 60),
+              between(-60, 60),
+              between(0, 60),
+              between(-60, 60),
+            );
             break;
           case 2:
             ctx.ellipse(0, 0, between(20, 60), between(10, 40), between(0, 3), 0, Math.PI * 2);
             break;
           case 3:
             ctx.moveTo(between(-60, 60), between(-60, 60));
-            ctx.quadraticCurveTo(between(-60, 60), between(-60, 60), between(-60, 60), between(-60, 60));
+            ctx.quadraticCurveTo(
+              between(-60, 60),
+              between(-60, 60),
+              between(-60, 60),
+              between(-60, 60),
+            );
             ctx.lineTo(between(-60, 60), between(-60, 60));
             break;
         }
@@ -228,9 +306,14 @@ describe("intersections against a fine oracle", () => {
       const coarse = new Scene(doc).intersections("o0", "o1");
       const fine = new Scene(doc, { tolerance: 0.001 }).intersections("o0", "o1");
       // Every crossing found one way is found the other way too, nearby.
-      const near = (p: Point, others: Point[]) => others.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 0.5);
-      for (const p of fine) expect(near(p, coarse)).toBe(true);
-      for (const p of coarse) expect(near(p, fine)).toBe(true);
+      const near = (p: Point, others: Point[]) =>
+        others.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 0.5);
+      for (const p of fine) {
+        expect(near(p, coarse)).toBe(true);
+      }
+      for (const p of coarse) {
+        expect(near(p, fine)).toBe(true);
+      }
       checked += fine.length;
     }
     expect(checked).toBeGreaterThan(30);

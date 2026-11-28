@@ -95,7 +95,9 @@ export interface PathGeometry {
 }
 
 export type FillRule = "nonzero" | "evenodd";
+
 export type LineCap = "butt" | "round" | "square";
+
 export type LineJoin = "miter" | "round" | "bevel";
 
 export interface ColorStop {
@@ -192,7 +194,8 @@ export interface ClipPath {
 }
 
 /** Any JSON value, for caller metadata. */
-export type JsonValue = null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };
+export type JsonValue =
+  null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };
 
 /**
  * A named set of ops, such as an SVG asset or a text block, so it can be hit,
@@ -268,7 +271,9 @@ export interface ImageOp extends OpBase {
 }
 
 export type TextAlign = "start" | "end" | "left" | "right" | "center";
+
 export type TextBaseline = "top" | "hanging" | "middle" | "alphabetic" | "ideographic" | "bottom";
+
 export type TextDirection = "ltr" | "rtl" | "inherit";
 
 /** The text properties of the drawing state. */

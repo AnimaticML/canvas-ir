@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { RecordingContext } from "../src/context";
 import { Scene } from "../src/geometry/scene";
-import { Renderer, type Surface } from "../src/render";
+import { Renderer } from "../src/render";
+import type { Surface } from "../src/render";
 import type { ImageRef, Op } from "../src/types";
 
 const IDENTITY = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+
 const measureText = (text: string) => ({
   width: text.length * 5,
   actualBoundingBoxLeft: 0,
@@ -17,8 +19,16 @@ const measureText = (text: string) => ({
 
 /** Layers and image copies are recording contexts too; drawing one records an image op with its id. */
 const surfaces: { context: RecordingContext; image: { src: string } }[] = [];
-const describeImage = (image: unknown): ImageRef => ({ src: (image as { src?: string }).src ?? "canvas", width: 10, height: 10 });
-const target = (): RecordingContext => new RecordingContext({ width: 200, height: 100, measureText, describeImage });
+
+const describeImage = (image: unknown): ImageRef => ({
+  src: (image as { src?: string }).src ?? "canvas",
+  width: 10,
+  height: 10,
+});
+
+const target = (): RecordingContext =>
+  new RecordingContext({ width: 200, height: 100, measureText, describeImage });
+
 const createSurface = (): Surface & { context: RecordingContext } => {
   const image = { src: `surface-${surfaces.length}` };
   const surface = { context: target(), image };
@@ -38,7 +48,8 @@ const board = (draw?: (ctx: RecordingContext) => void): Scene => {
   return new Scene(ctx.getDocument());
 };
 
-const painted = (ctx: RecordingContext): Op[] => ctx.getDocument().ops.filter((op) => op.kind !== "clear");
+const painted = (ctx: RecordingContext): Op[] =>
+  ctx.getDocument().ops.filter((op) => op.kind !== "clear");
 
 describe("renderer", () => {
   test("the first render draws what is in view, and then nothing until something changes", () => {
@@ -144,13 +155,23 @@ describe("renderer", () => {
     expect(painted(surfaces[0]!.context).length).toBe(1);
     expect(painted(surfaces[1]!.context).length).toBe(2);
     // The first frame composites the whole canvas.
-    expect(renderer.render()).toMatchObject({ mode: "layers", ops: 1, rects: [{ x: 0, y: 0, width: 200, height: 100 }] });
+    expect(renderer.render()).toMatchObject({
+      mode: "layers",
+      ops: 1,
+      rects: [{ x: 0, y: 0, width: 200, height: 100 }],
+    });
     scene.transform(green!.id, { a: 1, b: 0, c: 0, d: 1, e: 5, f: 5 });
     const before = out.getDocument().ops.length;
     expect(renderer.render()).toMatchObject({ mode: "layers", ops: 1 });
-    const names = (ops: readonly Op[]) => ops.map((op) => (op.kind === "image" ? op.image.src : op.kind));
+    const names = (ops: readonly Op[]) =>
+      ops.map((op) => (op.kind === "image" ? op.image.src : op.kind));
     // Where green was and is: on the scratch canvas, the lower layer, green, the upper layer; then copied over.
-    expect(names(surfaces[2]!.context.getDocument().ops)).toEqual(["clear", "surface-0", "fill", "surface-1"]);
+    expect(names(surfaces[2]!.context.getDocument().ops)).toEqual([
+      "clear",
+      "surface-0",
+      "fill",
+      "surface-1",
+    ]);
     expect(names(out.getDocument().ops.slice(before))).toEqual(["clear", "surface-2"]);
     // A change below redraws that part of the lower layer only.
     scene.transform(red!.id, { a: 1, b: 0, c: 0, d: 1, e: 0, f: 40 });

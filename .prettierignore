@@ -1,0 +1,11 @@
+node_modules
+dist
+bun.lock
+eslint-suppressions.json
+packages/playground/.ar-cache
+# Generated or captured data, written by scripts, not by hand.
+packages/text/test/captured.json
+packages/playground/src/motion/correction.json
+packages/playground/bench/budgets.json
+packages/pixel/corpus
+tools/fixtures

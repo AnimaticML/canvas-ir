@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "noEmit": true, "composite": false, "lib": ["ES2022"] },
+  "include": ["tools", "eslint.config.ts", "dependency-cruiser.config.ts", "knip.config.ts"],
+  "exclude": ["tools/fixtures/lint"]
+}

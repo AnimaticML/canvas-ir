@@ -17,44 +17,64 @@ export interface VectorizeReport {
   readonly error?: string;
 }
 
-const run = async (sources: readonly { name: string; png: string }[]): Promise<VectorizeReport[]> => {
+const run = async (
+  sources: readonly { name: string; png: string }[],
+): Promise<VectorizeReport[]> => {
   const out: VectorizeReport[] = [];
-  for (const { name: source, png } of sources) for (const curves of [false, true]) {
-    const name = curves ? `${source}, curves` : source;
-    try {
-      const img = new Image();
-      img.src = `data:image/png;base64,${png}`;
-      await img.decode();
-      const { width, height } = img;
-      const source = new OffscreenCanvas(width, height).getContext("2d")!;
-      source.drawImage(img, 0, 0);
-      const pixels = source.getImageData(0, 0, width, height);
-      const result = vectorize(pixels, { curves });
-      const replay = new OffscreenCanvas(width, height).getContext("2d")!;
-      replayDocument(replay as unknown as CanvasRenderingContext2D, result.document);
-      const a = pixels.data;
-      const b = replay.getImageData(0, 0, width, height).data;
-      let sum = 0;
-      let off = 0;
-      for (let i = 0; i < a.length; i += 4) {
-        // Composite both over white, as the sources were shot.
-        const over = (d: Uint8ClampedArray, k: number) => 255 - ((255 - d[i + k]!) * d[i + 3]!) / 255;
-        const delta = Math.max(Math.abs(over(a, 0) - over(b, 0)), Math.abs(over(a, 1) - over(b, 1)), Math.abs(over(a, 2) - over(b, 2)));
-        sum += delta;
-        if (delta > 32) off++;
+  for (const { name: source, png } of sources) {
+    for (const curves of [false, true]) {
+      const name = curves ? `${source}, curves` : source;
+      try {
+        const img = new Image();
+        img.src = `data:image/png;base64,${png}`;
+        await img.decode();
+        const { width, height } = img;
+        const source = new OffscreenCanvas(width, height).getContext("2d")!;
+        source.drawImage(img, 0, 0);
+        const pixels = source.getImageData(0, 0, width, height);
+        const result = vectorize(pixels, { curves });
+        const replay = new OffscreenCanvas(width, height).getContext("2d")!;
+        replayDocument(replay as unknown as CanvasRenderingContext2D, result.document);
+        const a = pixels.data;
+        const b = replay.getImageData(0, 0, width, height).data;
+        let sum = 0;
+        let off = 0;
+        for (let i = 0; i < a.length; i += 4) {
+          // Composite both over white, as the sources were shot.
+          const over = (d: Uint8ClampedArray, k: number) =>
+            255 - ((255 - d[i + k]!) * d[i + 3]!) / 255;
+          const delta = Math.max(
+            Math.abs(over(a, 0) - over(b, 0)),
+            Math.abs(over(a, 1) - over(b, 1)),
+            Math.abs(over(a, 2) - over(b, 2)),
+          );
+          sum += delta;
+          if (delta > 32) {
+            off++;
+          }
+        }
+        const pixelCount = a.length / 4;
+        out.push({
+          name,
+          colors: result.palette.length,
+          rings: result.rings,
+          points: result.points,
+          meanDelta: sum / pixelCount,
+          off: off / pixelCount,
+          svgBytes: toSVG(result.document, { width, height }).length,
+        });
+      } catch (error) {
+        out.push({
+          name,
+          colors: 0,
+          rings: 0,
+          points: 0,
+          meanDelta: NaN,
+          off: NaN,
+          svgBytes: 0,
+          error: String(error),
+        });
       }
-      const pixelCount = a.length / 4;
-      out.push({
-        name,
-        colors: result.palette.length,
-        rings: result.rings,
-        points: result.points,
-        meanDelta: sum / pixelCount,
-        off: off / pixelCount,
-        svgBytes: toSVG(result.document, { width, height }).length,
-      });
-    } catch (error) {
-      out.push({ name, colors: 0, rings: 0, points: 0, meanDelta: NaN, off: NaN, svgBytes: 0, error: String(error) });
     }
   }
   return out;

@@ -3,9 +3,17 @@
 // mirror the way the stock controls do (`controls.ts`, which are these with the toolkit's look). An app with its own
 // look (a round transport button, a knob, a fader) draws it, and gets the same clicks, drags, keys and screen reader
 // labels as every other control on the board.
-import type { ComponentHandle, ComponentSpec, ComponentUi, JsonValue, RecordingContext, RouterEvent } from "canvas-ir";
+import type {
+  ComponentHandle,
+  ComponentSpec,
+  ComponentUi,
+  JsonValue,
+  RecordingContext,
+  RouterEvent,
+} from "canvas-ir";
 
 type Draw<S> = (c: RecordingContext, state: S, ui: ComponentUi) => void;
+
 type Meta = { readonly [key: string]: JsonValue };
 
 const keyOf = (e: RouterEvent): string => (e.input as { key?: string }).key ?? "";
@@ -24,7 +32,11 @@ export const pressable = <S>(o: {
 }): ComponentSpec<S> => ({
   id: o.id,
   state: o.state,
-  meta: (s): Meta => ({ role: "button", label: typeof o.label === "function" ? o.label(s) : o.label, ...(o.pressed?.(s) ? { pressed: true } : {}) }),
+  meta: (s): Meta => ({
+    role: "button",
+    label: typeof o.label === "function" ? o.label(s) : o.label,
+    ...(o.pressed?.(s) ? { pressed: true } : {}),
+  }),
   cursor: o.cursor ?? "pointer",
   draw: o.draw,
   on: {
@@ -34,7 +46,9 @@ export const pressable = <S>(o: {
     },
     keydown: (e, self) => {
       const key = keyOf(e);
-      if (key === "Enter" || key === " ") o.onPress(self);
+      if (key === "Enter" || key === " ") {
+        o.onPress(self);
+      }
     },
   },
 });
@@ -67,7 +81,9 @@ export const checkable = (o: {
       },
       keydown: (e, self) => {
         const key = keyOf(e);
-        if (key === " " || key === "Enter") flip(self);
+        if (key === " " || key === "Enter") {
+          flip(self);
+        }
       },
     },
   };
@@ -104,7 +120,9 @@ export const ranged = (o: RangeOptions): ComponentSpec<{ value: number }> => {
   const page = o.page ?? step * 10;
   const set = (self: ComponentHandle<{ value: number }>, v: number): void => {
     const value = Math.min(o.max, Math.max(o.min, Math.round((v - o.min) / step) * step + o.min));
-    if (value === self.state.value) return;
+    if (value === self.state.value) {
+      return;
+    }
     self.setState({ value });
     o.onChange(value);
   };
@@ -119,14 +137,20 @@ export const ranged = (o: RangeOptions): ComponentSpec<{ value: number }> => {
     on: {
       down: (e, self) => {
         e.stopPropagation();
-        if (o.relative) from = { value: self.state.value, at: o.valueAt(e) };
-        else set(self, o.valueAt(e));
+        if (o.relative) {
+          from = { value: self.state.value, at: o.valueAt(e) };
+        } else {
+          set(self, o.valueAt(e));
+        }
       },
       dragstart: (e) => e.stopPropagation(),
       drag: (e, self) => {
         e.stopPropagation();
-        if (o.relative && from) set(self, from.value + o.valueAt(e) - from.at);
-        else set(self, o.valueAt(e));
+        if (o.relative && from) {
+          set(self, from.value + o.valueAt(e) - from.at);
+        } else {
+          set(self, o.valueAt(e));
+        }
       },
       up: () => {
         from = null;
@@ -134,12 +158,19 @@ export const ranged = (o: RangeOptions): ComponentSpec<{ value: number }> => {
       keydown: (e, self) => {
         const key = keyOf(e);
         const v = self.state.value;
-        if (key === "ArrowRight" || key === "ArrowUp") set(self, v + step);
-        else if (key === "ArrowLeft" || key === "ArrowDown") set(self, v - step);
-        else if (key === "PageUp") set(self, v + page);
-        else if (key === "PageDown") set(self, v - page);
-        else if (key === "Home") set(self, o.min);
-        else if (key === "End") set(self, o.max);
+        if (key === "ArrowRight" || key === "ArrowUp") {
+          set(self, v + step);
+        } else if (key === "ArrowLeft" || key === "ArrowDown") {
+          set(self, v - step);
+        } else if (key === "PageUp") {
+          set(self, v + page);
+        } else if (key === "PageDown") {
+          set(self, v - page);
+        } else if (key === "Home") {
+          set(self, o.min);
+        } else if (key === "End") {
+          set(self, o.max);
+        }
       },
     },
   };

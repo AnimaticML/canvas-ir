@@ -1,13 +1,18 @@
 // Two drawings recorded separately, day and night, and the morph between them.
 // Parts pair up by the names on their groups; what has no partner fades.
-import { type ComponentHandle, type ComponentSpec, type IRDocument, type Morph, RecordingContext, applyToPoint, invert, keyByMeta, morph } from "canvas-ir";
+import { RecordingContext, applyToPoint, invert, keyByMeta, morph } from "canvas-ir";
+import type { ComponentHandle, ComponentSpec, IRDocument, Morph } from "canvas-ir";
 import { origin } from "./collage";
 
 export const MORPH_ID = "morph-demo";
+
 export const MORPH_AT = origin("morph");
+
 const at = MORPH_AT;
 
-const scene = (draw: (ctx: RecordingContext, part: (name: string, body: () => void) => void) => void): IRDocument => {
+const scene = (
+  draw: (ctx: RecordingContext, part: (name: string, body: () => void) => void) => void,
+): IRDocument => {
   const ctx = new RecordingContext();
   ctx.beginGroup({ id: MORPH_ID, meta: { source: "morph demo" } });
   ctx.translate(at.x, at.y);
@@ -147,7 +152,10 @@ export const dayToNight = (): Morph => (prepared ??= morph(day, night, { key: ke
  * through the scene's event router like anything else drawn there.
  */
 // biome-ignore lint: components of any state
-export const morphControls = (morphTo: (t: number) => void, get: <S>(id: string) => ComponentHandle<S> | undefined): ComponentSpec<any>[] => {
+export const morphControls = (
+  morphTo: (t: number) => void,
+  get: <S>(id: string) => ComponentHandle<S> | undefined,
+): ComponentSpec<any>[] => {
   const y = at.y + 290;
   const X0 = at.x + 120;
   const X1 = at.x + 500;
@@ -169,12 +177,17 @@ export const morphControls = (morphTo: (t: number) => void, get: <S>(id: string)
     const mine = ++run;
     get<{ playing: boolean }>(PLAY)?.setState({ playing: true });
     const frame = (now: number): void => {
-      if (mine !== run) return;
+      if (mine !== run) {
+        return;
+      }
       const k = Math.min(1, (now - start) / (1600 * Math.abs(to - from) || 1));
       const eased = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
       set(from + (to - from) * eased);
-      if (k < 1) requestAnimationFrame(frame);
-      else stop();
+      if (k < 1) {
+        requestAnimationFrame(frame);
+      } else {
+        stop();
+      }
     };
     requestAnimationFrame(frame);
   };
@@ -186,7 +199,11 @@ export const morphControls = (morphTo: (t: number) => void, get: <S>(id: string)
   const button: ComponentSpec<{ playing: boolean }> = {
     id: PLAY,
     state: { playing: false },
-    meta: ({ playing }) => ({ source: "morph controls", role: "button", label: playing ? "Pause the morph" : "Play the morph" }),
+    meta: ({ playing }) => ({
+      source: "morph controls",
+      role: "button",
+      label: playing ? "Pause the morph" : "Play the morph",
+    }),
     cursor: "pointer",
     draw: (c, { playing }, ui) => {
       c.fillStyle = ui.pressed ? "#1d4ed8" : ui.hovered ? "#3b82f6" : "#2563eb";
@@ -217,15 +234,25 @@ export const morphControls = (morphTo: (t: number) => void, get: <S>(id: string)
     on: {
       click: (e) => {
         e.stopPropagation();
-        if (get<{ playing: boolean }>(PLAY)?.state.playing) stop();
-        else play();
+        if (get<{ playing: boolean }>(PLAY)?.state.playing) {
+          stop();
+        } else {
+          play();
+        }
       },
     },
   };
   const slider: ComponentSpec<{ t: number }> = {
     id: SLIDER,
     state: { t: 0 },
-    meta: ({ t }) => ({ source: "morph controls", role: "slider", label: "Day to night", value: Math.round(t * 100), min: 0, max: 100 }),
+    meta: ({ t }) => ({
+      source: "morph controls",
+      role: "slider",
+      label: "Day to night",
+      value: Math.round(t * 100),
+      min: 0,
+      max: 100,
+    }),
     cursor: "pointer",
     draw: (c, { t }, ui) => {
       c.beginGroup({ meta: { hitArea: true } });
@@ -266,8 +293,15 @@ export const morphControls = (morphTo: (t: number) => void, get: <S>(id: string)
       },
       keydown: (e, s) => {
         const key = (e.input as { key: string }).key;
-        const step = key === "ArrowRight" || key === "ArrowUp" ? 0.05 : key === "ArrowLeft" || key === "ArrowDown" ? -0.05 : 0;
-        if (step === 0) return;
+        const step =
+          key === "ArrowRight" || key === "ArrowUp"
+            ? 0.05
+            : key === "ArrowLeft" || key === "ArrowDown"
+              ? -0.05
+              : 0;
+        if (step === 0) {
+          return;
+        }
         stop();
         set(Math.min(1, Math.max(0, s.state.t + step)));
       },

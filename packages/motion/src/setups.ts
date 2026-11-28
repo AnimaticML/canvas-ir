@@ -3,7 +3,8 @@
 // camera moves with the hand holding it, and a phone's rear camera looks at someone else, a hand or a table. A setup
 // says what to expect, so the solver knows what a missing part most likely is doing and what the ground is.
 
-export type SetupId = "desk" | "phone-stand" | "selfie" | "rear-person" | "rear-hand" | "rear-table";
+export type SetupId =
+  "desk" | "phone-stand" | "selfie" | "rear-person" | "rear-hand" | "rear-table";
 
 export interface Setup {
   readonly id: SetupId;
@@ -27,10 +28,76 @@ export interface Setup {
 }
 
 export const SETUPS: Record<SetupId, Setup> = {
-  desk: { id: "desk", label: "Desktop webcam", facing: "user", cameraMoves: false, sees: "upper-body", stance: "seated", ground: "none", fov: 63, distance: 0.8, hipsBelow: 0.45 },
-  "phone-stand": { id: "phone-stand", label: "Phone on a stand", facing: "user", cameraMoves: false, sees: "full-body", stance: "standing", ground: "floor", fov: 65, distance: 2.5, hipsBelow: 0.1 },
-  selfie: { id: "selfie", label: "Handheld selfie", facing: "user", cameraMoves: true, sees: "upper-body", stance: "standing", ground: "none", fov: 70, distance: 0.5, hipsBelow: 0.6 },
-  "rear-person": { id: "rear-person", label: "Rear camera on another person", facing: "environment", cameraMoves: true, sees: "full-body", stance: "standing", ground: "floor", fov: 68, distance: 3, hipsBelow: 0.1 },
-  "rear-hand": { id: "rear-hand", label: "Rear camera on a hand", facing: "environment", cameraMoves: true, sees: "hand", stance: "standing", ground: "none", fov: 68, distance: 0.35, hipsBelow: 0.45 },
-  "rear-table": { id: "rear-table", label: "Rear camera on a table", facing: "environment", cameraMoves: true, sees: "hand", stance: "seated", ground: "table", fov: 68, distance: 0.5, hipsBelow: 0.45 },
+  desk: {
+    id: "desk",
+    label: "Desktop webcam",
+    facing: "user",
+    cameraMoves: false,
+    sees: "upper-body",
+    stance: "seated",
+    ground: "none",
+    fov: 63,
+    distance: 0.8,
+    hipsBelow: 0.45,
+  },
+  "phone-stand": {
+    id: "phone-stand",
+    label: "Phone on a stand",
+    facing: "user",
+    cameraMoves: false,
+    sees: "full-body",
+    stance: "standing",
+    ground: "floor",
+    fov: 65,
+    distance: 2.5,
+    hipsBelow: 0.1,
+  },
+  selfie: {
+    id: "selfie",
+    label: "Handheld selfie",
+    facing: "user",
+    cameraMoves: true,
+    sees: "upper-body",
+    stance: "standing",
+    ground: "none",
+    fov: 70,
+    distance: 0.5,
+    hipsBelow: 0.6,
+  },
+  "rear-person": {
+    id: "rear-person",
+    label: "Rear camera on another person",
+    facing: "environment",
+    cameraMoves: true,
+    sees: "full-body",
+    stance: "standing",
+    ground: "floor",
+    fov: 68,
+    distance: 3,
+    hipsBelow: 0.1,
+  },
+  "rear-hand": {
+    id: "rear-hand",
+    label: "Rear camera on a hand",
+    facing: "environment",
+    cameraMoves: true,
+    sees: "hand",
+    stance: "standing",
+    ground: "none",
+    fov: 68,
+    distance: 0.35,
+    hipsBelow: 0.45,
+  },
+  "rear-table": {
+    id: "rear-table",
+    label: "Rear camera on a table",
+    facing: "environment",
+    cameraMoves: true,
+    sees: "hand",
+    stance: "seated",
+    ground: "table",
+    fov: 68,
+    distance: 0.5,
+    hipsBelow: 0.45,
+  },
 };

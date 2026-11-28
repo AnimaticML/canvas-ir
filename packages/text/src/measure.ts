@@ -22,9 +22,13 @@ type MeasureContext = { font: string; measureText(text: string): TextMetrics };
 export const canvasMeasurer = (): TextMeasurer => {
   let ctx: MeasureContext | null = null;
   const context = (): MeasureContext => {
-    if (ctx) return ctx;
+    if (ctx) {
+      return ctx;
+    }
     if (typeof OffscreenCanvas === "undefined") {
-      throw new Error("No OffscreenCanvas to measure text with: pass a measurer, or install a measuring shim.");
+      throw new Error(
+        "No OffscreenCanvas to measure text with: pass a measurer, or install a measuring shim.",
+      );
     }
     ctx = new OffscreenCanvas(1, 1).getContext("2d") as unknown as MeasureContext;
     return ctx;
@@ -43,7 +47,10 @@ export const canvasMeasurer = (): TextMeasurer => {
         c.font = font;
         const t = c.measureText("");
         // Browsers lay out lines with the font's ascent and descent rounded to whole pixels.
-        m = { ascent: Math.round(t.fontBoundingBoxAscent), descent: Math.round(t.fontBoundingBoxDescent) };
+        m = {
+          ascent: Math.round(t.fontBoundingBoxAscent),
+          descent: Math.round(t.fontBoundingBoxDescent),
+        };
         metrics.set(font, m);
       }
       return m;

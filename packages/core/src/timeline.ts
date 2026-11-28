@@ -4,7 +4,8 @@
 import { RecordingContext } from "./context";
 import type { Scene } from "./geometry/scene";
 import { IDENTITY } from "./math";
-import { type Morph, type MorphOptions, blendTransforms, morph } from "./morph";
+import { blendTransforms, morph } from "./morph";
+import type { Morph, MorphOptions } from "./morph";
 import type { IRDocument, JsonValue, Matrix2D } from "./types";
 
 /** Maps progress through a tween (0 to 1) to how far along the blend is. */
@@ -23,7 +24,11 @@ export const easings = {
  * Records a drawing into a group with the given id, as a clip's keyframe or a
  * component's frame: what `Scene.replaceGroup` swaps in under that id.
  */
-export const drawing = (id: string, draw: (ctx: RecordingContext) => void, meta?: { readonly [key: string]: JsonValue }): IRDocument => {
+export const drawing = (
+  id: string,
+  draw: (ctx: RecordingContext) => void,
+  meta?: { readonly [key: string]: JsonValue },
+): IRDocument => {
   const ctx = new RecordingContext();
   ctx.beginGroup({ id, ...(meta ? { meta } : {}) });
   draw(ctx);
@@ -56,14 +61,24 @@ export interface ClipOptions {
  */
 export class Clip {
   readonly duration: number;
+
   readonly loop: boolean;
+
   readonly labels: { readonly [name: string]: number };
+
   private readonly keys: readonly Keyframe[];
+
   private readonly drawn = new Map<number, IRDocument>();
+
   private readonly morphs = new Map<number, Morph>();
 
-  constructor(keyframes: readonly Keyframe[], private readonly options: ClipOptions = {}) {
-    if (keyframes.length === 0) throw new Error("a clip needs a keyframe");
+  constructor(
+    keyframes: readonly Keyframe[],
+    private readonly options: ClipOptions = {},
+  ) {
+    if (keyframes.length === 0) {
+      throw new Error("a clip needs a keyframe");
+    }
     this.keys = [...keyframes].sort((a, b) => a.at - b.at);
     this.loop = options.loop ?? false;
     const last = this.keys.at(-1)!.at;
@@ -74,8 +89,12 @@ export class Clip {
 
   /** The clip's time for a playhead time: wrapped when looping, held at the ends otherwise. */
   local(t: number): number {
-    if (this.duration <= 0) return 0;
-    if (this.loop) return ((t % this.duration) + this.duration) % this.duration;
+    if (this.duration <= 0) {
+      return 0;
+    }
+    if (this.loop) {
+      return ((t % this.duration) + this.duration) % this.duration;
+    }
     return Math.min(this.duration, Math.max(0, t));
   }
 
@@ -84,18 +103,30 @@ export class Clip {
     const time = this.local(t);
     const keys = this.keys;
     let i = keys.length - 1;
-    while (i > 0 && keys[i]!.at > time) i--;
+    while (i > 0 && keys[i]!.at > time) {
+      i--;
+    }
     const key = keys[i]!;
     const looping = this.loop && i === keys.length - 1 && keys.length > 1;
     const next = i + 1 < keys.length ? i + 1 : looping ? 0 : -1;
-    if (next < 0 || time <= key.at) return this.keyframe(i);
+    if (next < 0 || time <= key.at) {
+      return this.keyframe(i);
+    }
     const end = next === 0 ? this.duration : keys[next]!.at;
     const k = (key.ease ?? easings.linear)((time - key.at) / (end - key.at));
-    if (k <= 0) return this.keyframe(i);
-    if (k >= 1) return this.keyframe(next);
+    if (k <= 0) {
+      return this.keyframe(i);
+    }
+    if (k >= 1) {
+      return this.keyframe(next);
+    }
     let m = this.morphs.get(i);
     if (!m) {
-      m = morph(this.keyframe(i), this.keyframe(next), this.options.key ? { key: this.options.key } : {});
+      m = morph(
+        this.keyframe(i),
+        this.keyframe(next),
+        this.options.key ? { key: this.options.key } : {},
+      );
       this.morphs.set(i, m);
     }
     return m.at(k);
@@ -121,17 +152,41 @@ export interface MotionKey {
 
 /** Where a motion tween puts its group at time `t`, held before the first and after the last key. */
 export const motionAt = (keys: readonly MotionKey[], t: number): Matrix2D => {
-  if (keys.length === 0) return IDENTITY;
+  if (keys.length === 0) {
+    return IDENTITY;
+  }
   let i = keys.length - 1;
-  while (i > 0 && keys[i]!.at > t) i--;
+  while (i > 0 && keys[i]!.at > t) {
+    i--;
+  }
   const key = keys[i]!;
   const next = keys[i + 1];
-  if (!next || t <= key.at) return key.transform;
-  return blendTransforms(key.transform, next.transform, (key.ease ?? easings.linear)((t - key.at) / (next.at - key.at)));
+  if (!next || t <= key.at) {
+    return key.transform;
+  }
+  return blendTransforms(
+    key.transform,
+    next.transform,
+    (key.ease ?? easings.linear)((t - key.at) / (next.at - key.at)),
+  );
 };
 
 /** The usual pieces of a transform, as a matrix: move, then turn and scale about the origin. */
-export const pose = ({ x = 0, y = 0, angle = 0, scale = 1, scaleX = scale, scaleY = scale }: { x?: number; y?: number; angle?: number; scale?: number; scaleX?: number; scaleY?: number }): Matrix2D => {
+export const pose = ({
+  x = 0,
+  y = 0,
+  angle = 0,
+  scale = 1,
+  scaleX = scale,
+  scaleY = scale,
+}: {
+  x?: number;
+  y?: number;
+  angle?: number;
+  scale?: number;
+  scaleX?: number;
+  scaleY?: number;
+}): Matrix2D => {
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   return { a: cos * scaleX, b: sin * scaleX, c: -sin * scaleY, d: cos * scaleY, e: x, f: y };
@@ -172,15 +227,26 @@ export interface TimelineOptions {
  */
 export class Timeline {
   readonly duration: number;
+
   readonly loop: boolean;
+
   readonly labels: { readonly [name: string]: number };
+
   private readonly scripts: { at: number; run: (player: Player) => void }[] = [];
+
   /** The clip time each target was last drawn at, so a held frame isn't drawn again. */
   private readonly shown = new Map<string, { clip: Clip; at: number }>();
 
-  constructor(readonly tracks: readonly Track[], options: TimelineOptions = {}) {
+  constructor(
+    readonly tracks: readonly Track[],
+    options: TimelineOptions = {},
+  ) {
     const end = (track: Track): number => {
-      const length = Math.max(track.clip && !track.clip.loop ? track.clip.duration : 0, track.motion?.at(-1)?.at ?? 0, track.timeline && !track.timeline.loop ? track.timeline.duration : 0);
+      const length = Math.max(
+        track.clip && !track.clip.loop ? track.clip.duration : 0,
+        track.motion?.at(-1)?.at ?? 0,
+        track.timeline && !track.timeline.loop ? track.timeline.duration : 0,
+      );
       return (track.start ?? 0) + length / (track.speed ?? 1);
     };
     this.duration = options.duration ?? Math.max(0, ...tracks.map(end));
@@ -196,16 +262,24 @@ export class Timeline {
 
   /** A label's time, or the time itself. */
   time(at: number | string): number {
-    if (typeof at === "number") return at;
+    if (typeof at === "number") {
+      return at;
+    }
     const t = this.labels[at];
-    if (t === undefined) throw new Error(`no label ${at}`);
+    if (t === undefined) {
+      throw new Error(`no label ${at}`);
+    }
     return t;
   }
 
   /** The timeline's time for a playhead time: wrapped when looping, held at the ends otherwise. */
   local(t: number): number {
-    if (this.duration <= 0) return 0;
-    if (this.loop) return ((t % this.duration) + this.duration) % this.duration;
+    if (this.duration <= 0) {
+      return 0;
+    }
+    if (this.loop) {
+      return ((t % this.duration) + this.duration) % this.duration;
+    }
     return Math.min(this.duration, Math.max(0, t));
   }
 
@@ -218,26 +292,38 @@ export class Timeline {
         const at = track.clip.local(own);
         const last = this.shown.get(track.target);
         if (!last || last.clip !== track.clip || last.at !== at || !scene.getGroup(track.target)) {
-          scene.replaceGroup(track.target, track.clip.frame(at), track.parent !== undefined ? { parent: track.parent } : {});
+          scene.replaceGroup(
+            track.target,
+            track.clip.frame(at),
+            track.parent !== undefined ? { parent: track.parent } : {},
+          );
           this.shown.set(track.target, { clip: track.clip, at });
         }
       }
-      if (track.motion && scene.getGroup(track.target)) scene.setTransform(track.target, motionAt(track.motion, own));
+      if (track.motion && scene.getGroup(track.target)) {
+        scene.setTransform(track.target, motionAt(track.motion, own));
+      }
       track.timeline?.seek(scene, own);
     }
   }
 
   /** Scripts whose time lies in (from, to], in order, across a loop's end. */
   scriptsBetween(from: number, to: number): ((player: Player) => void)[] {
-    if (this.scripts.length === 0 || to <= from) return [];
+    if (this.scripts.length === 0 || to <= from) {
+      return [];
+    }
     const out: { at: number; run: (player: Player) => void }[] = [];
     const span = this.loop && this.duration > 0 ? this.duration : Infinity;
     for (const s of this.scripts) {
       // Each pass of the playhead over the script's time, looping or not.
       const first = span === Infinity ? s.at : s.at + Math.ceil((from - s.at) / span) * span;
       for (let at = first === from ? first + span : first; at <= to; at += span) {
-        if (at > from) out.push({ at, run: s.run });
-        if (span === Infinity) break;
+        if (at > from) {
+          out.push({ at, run: s.run });
+        }
+        if (span === Infinity) {
+          break;
+        }
       }
     }
     return out.sort((a, b) => a.at - b.at).map((s) => s.run);
@@ -252,10 +338,15 @@ export class Timeline {
 export class Player {
   /** The playhead, in timeline seconds; it runs on past a loop's end, and the timeline wraps it. */
   time = 0;
+
   speed = 1;
+
   private playing = false;
+
   private last: number | null = null;
+
   private frame: number | null = null;
+
   private readonly listeners = new Set<(time: number) => void>();
 
   constructor(
@@ -274,7 +365,9 @@ export class Player {
   }
 
   play(): void {
-    if (this.playing) return;
+    if (this.playing) {
+      return;
+    }
     this.playing = true;
     this.last = null;
     this.schedule();
@@ -283,7 +376,9 @@ export class Player {
   stop(): void {
     this.playing = false;
     this.last = null;
-    if (this.frame !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(this.frame);
+    if (this.frame !== null && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(this.frame);
+    }
     this.frame = null;
   }
 
@@ -301,35 +396,53 @@ export class Player {
   seek(time: number): void {
     this.time = time;
     this.timeline.seek(this.scene, time);
-    for (const listener of this.listeners) listener(time);
+    for (const listener of this.listeners) {
+      listener(time);
+    }
   }
 
   /** Advances by the time since the last tick, in ms as `requestAnimationFrame` gives it, running the scripts passed. */
   tick(now: number): void {
-    if (!this.playing) return;
+    if (!this.playing) {
+      return;
+    }
     const dt = this.last === null ? 0 : Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     let to = this.time + dt * this.speed;
-    if (!this.timeline.loop && to >= this.timeline.duration) to = this.timeline.duration;
+    if (!this.timeline.loop && to >= this.timeline.duration) {
+      to = this.timeline.duration;
+    }
     const from = this.time;
     this.time = to;
     this.timeline.seek(this.scene, to);
     for (const script of this.timeline.scriptsBetween(from, to)) {
       script(this);
       // A script that jumped or stopped the playhead ends this frame's scripts.
-      if (this.time !== to || !this.playing) break;
+      if (this.time !== to || !this.playing) {
+        break;
+      }
     }
-    for (const listener of this.listeners) listener(this.time);
-    if (!this.timeline.loop && this.time >= this.timeline.duration) this.stop();
+    for (const listener of this.listeners) {
+      listener(this.time);
+    }
+    if (!this.timeline.loop && this.time >= this.timeline.duration) {
+      this.stop();
+    }
   }
 
   private schedule(): void {
-    if (typeof requestAnimationFrame !== "function") return;
+    if (typeof requestAnimationFrame !== "function") {
+      return;
+    }
     this.frame = requestAnimationFrame((now) => {
       this.frame = null;
-      if (!this.playing) return;
+      if (!this.playing) {
+        return;
+      }
       this.tick(now);
-      if (this.playing) this.schedule();
+      if (this.playing) {
+        this.schedule();
+      }
     });
   }
 }

@@ -1,14 +1,14 @@
 // Text layout checks, bundled into the browser page with page.ts.
-import { DEFAULT_THEME, type Paragraph, type TextLayout, type Theme, layoutText, runFont } from "@canvas-ir/text";
+import { DEFAULT_THEME, layoutText, runFont } from "@canvas-ir/text";
+import type { Paragraph, TextLayout, Theme } from "@canvas-ir/text";
 import { setLocale } from "@chenglou/pretext";
 import {
-  type MeasurementTable,
-  type TextFixture,
   fixtureOptions,
   layoutSnapshot,
   measurementKey,
   textFixtures,
 } from "../../text/test/fixtures";
+import type { MeasurementTable, TextFixture } from "../../text/test/fixtures";
 
 export interface TextLineComparison {
   /** The line's text with whitespace removed, as laid out and as the DOM wrapped it. */
@@ -58,11 +58,15 @@ const buildDom = (layout: TextLayout, fixture: TextFixture, theme: Theme): HTMLD
       span.style.font = runFont(run, p, theme);
       // The font shorthand resets line-height; inherit the paragraph's unitless one.
       span.style.lineHeight = "inherit";
-      if (run.color) span.style.color = run.color;
+      if (run.color) {
+        span.style.color = run.color;
+      }
       span.textContent = run.text;
       div.appendChild(span);
     }
-    if (p.runs.every((r) => r.text.length === 0)) div.appendChild(document.createElement("br"));
+    if (p.runs.every((r) => r.text.length === 0)) {
+      div.appendChild(document.createElement("br"));
+    }
     root.appendChild(div);
   });
   document.body.appendChild(root);
@@ -70,13 +74,15 @@ const buildDom = (layout: TextLayout, fixture: TextFixture, theme: Theme): HTMLD
 };
 
 /** Lines as the browser wrapped them: characters grouped by line box, in logical order. */
-const domLines = (div: HTMLElement): { text: string; top: number; left: number; right: number }[] => {
+const domLines = (
+  div: HTMLElement,
+): { text: string; top: number; left: number; right: number }[] => {
   const lines: { text: string; top: number; bottom: number; left: number; right: number }[] = [];
   const walker = document.createTreeWalker(div, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node.textContent ?? "";
-    for (let i = 0; i < text.length; ) {
+    for (let i = 0; i < text.length;) {
       const cp = text.codePointAt(i)!;
       const len = cp > 0xffff ? 2 : 1;
       range.setStart(node, i);
@@ -84,8 +90,12 @@ const domLines = (div: HTMLElement): { text: string; top: number; left: number; 
       const rect = Array.from(range.getClientRects()).find((r) => r.width > 0 || r.height > 0);
       const ch = text.slice(i, i + len);
       i += len;
-      if (!rect) continue;
-      if (/\s/.test(ch)) continue;
+      if (!rect) {
+        continue;
+      }
+      if (/\s/.test(ch)) {
+        continue;
+      }
       const mid = (rect.top + rect.bottom) / 2;
       let line = lines.find((l) => mid >= l.top && mid <= l.bottom);
       if (!line) {
@@ -118,11 +128,15 @@ const runText = (fixture: TextFixture): TextResult => {
       const dom = domLines(root.children[index] as HTMLElement);
       for (let i = 0; i < Math.max(ours.length, dom.length); i++) {
         const line = ours[i];
-        const logical = line ? [...line.fragments].sort((a, b) => a.run - b.run || a.sourceStart - b.sourceStart) : [];
+        const logical = line
+          ? [...line.fragments].sort((a, b) => a.run - b.run || a.sourceStart - b.sourceStart)
+          : [];
         lines.push({
           ours: compact(logical.map((f) => f.text).join("")),
           dom: dom[i]?.text ?? "",
-          oursTop: line ? Math.min(...line.fragments.map((f) => line.baseline - ascent(f.font)), Infinity) : NaN,
+          oursTop: line
+            ? Math.min(...line.fragments.map((f) => line.baseline - ascent(f.font)), Infinity)
+            : NaN,
           domTop: dom[i]?.top ?? NaN,
           oursLeft: line ? Math.min(...line.fragments.map((f) => f.x)) : NaN,
           oursRight: line ? Math.max(...line.fragments.map((f) => f.x + f.width)) : NaN,
@@ -131,7 +145,12 @@ const runText = (fixture: TextFixture): TextResult => {
         });
       }
     });
-    return { name: fixture.name, lines, height: layout.bottom - layout.top, domHeight: root.getBoundingClientRect().height };
+    return {
+      name: fixture.name,
+      lines,
+      height: layout.bottom - layout.top,
+      domHeight: root.getBoundingClientRect().height,
+    };
   } finally {
     root.remove();
   }
@@ -141,20 +160,25 @@ export const runTextLayouts = async (): Promise<TextResult[]> => {
   document.documentElement.lang = "en";
   setLocale("en");
   await document.fonts.ready;
-  return textFixtures.filter((f) => f.width !== undefined).map((f) => {
-    try {
-      return runText(f);
-    } catch (error) {
-      return { name: f.name, lines: [], height: 0, domHeight: 0, error: String(error) };
-    }
-  });
+  return textFixtures
+    .filter((f) => f.width !== undefined)
+    .map((f) => {
+      try {
+        return runText(f);
+      } catch (error) {
+        return { name: f.name, lines: [], height: 0, domHeight: 0, error: String(error) };
+      }
+    });
 };
 
 /**
  * Lays out every fixture with canvas measurement logged, and returns what was
  * measured and what came out, for the Bun tests to replay without a browser.
  */
-export const captureText = async (): Promise<{ measurements: MeasurementTable; layouts: Record<string, unknown> }> => {
+export const captureText = async (): Promise<{
+  measurements: MeasurementTable;
+  layouts: Record<string, unknown>;
+}> => {
   document.documentElement.lang = "en";
   setLocale("en");
   await document.fonts.ready;
@@ -196,7 +220,9 @@ export const captureText = async (): Promise<{ measurements: MeasurementTable; l
   });
   try {
     const layouts: Record<string, unknown> = {};
-    for (const f of textFixtures) layouts[f.name] = layoutSnapshot(layoutText(f.text, fixtureOptions(f)));
+    for (const f of textFixtures) {
+      layouts[f.name] = layoutSnapshot(layoutText(f.text, fixtureOptions(f)));
+    }
     return { measurements, layouts };
   } finally {
     protos.forEach((proto, i) => {
@@ -207,4 +233,5 @@ export const captureText = async (): Promise<{ measurements: MeasurementTable; l
 };
 
 (globalThis as { runTextLayouts?: typeof runTextLayouts }).runTextLayouts = runTextLayouts;
+
 (globalThis as { captureText?: typeof captureText }).captureText = captureText;

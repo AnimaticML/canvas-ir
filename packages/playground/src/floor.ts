@@ -15,7 +15,8 @@ import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene as BabylonScene } from "@babylonjs/core/scene";
 import type { World } from "@canvas-ir/babylon";
-import { Focus, type FocusRegion, type FocusWorld, type Matrix2D, type Point, Renderer, type Scene } from "canvas-ir";
+import { Focus, Renderer } from "canvas-ir";
+import type { FocusRegion, FocusWorld, Matrix2D, Point, Scene } from "canvas-ir";
 
 /** The table under the board, in meters. */
 export const TABLE = { thickness: 0.12, height: 1.6 };
@@ -91,13 +92,21 @@ interface Tile {
  */
 class Layer {
   private readonly board = document.createElement("canvas");
+
   private readonly cards = document.createElement("canvas");
+
   private readonly tiles: Tile[] = [];
+
   private boardRenderer: Renderer | null = null;
+
   private cardsRenderer: Renderer | null = null;
+
   private scenes: [Scene, Scene] | null = null;
+
   private region: FocusRegion | null = null;
+
   private visible = false;
+
   private stale = true;
 
   constructor(
@@ -117,7 +126,16 @@ class Layer {
   show(region: FocusRegion): void {
     const r = this.region;
     this.setVisible(true);
-    if (r && r.x === region.x && r.y === region.y && r.width === region.width && r.height === region.height && r.scale === region.scale) return;
+    if (
+      r &&
+      r.x === region.x &&
+      r.y === region.y &&
+      r.width === region.width &&
+      r.height === region.height &&
+      r.scale === region.scale
+    ) {
+      return;
+    }
     this.region = region;
     const w = Math.max(1, Math.round(region.width * region.scale));
     const h = Math.max(1, Math.round(region.height * region.scale));
@@ -128,11 +146,23 @@ class Layer {
       }
       this.layout(w, h);
     }
-    const view = { a: region.scale, b: 0, c: 0, d: region.scale, e: -region.x * region.scale, f: -region.y * region.scale };
-    for (const renderer of this.renderers()) renderer.setView(view, w, h);
+    const view = {
+      a: region.scale,
+      b: 0,
+      c: 0,
+      d: region.scale,
+      e: -region.x * region.scale,
+      f: -region.y * region.scale,
+    };
+    for (const renderer of this.renderers()) {
+      renderer.setView(view, w, h);
+    }
     // Each tile covers its piece of the region on the floor: board x is the room's x, board y runs toward -z.
     for (const t of this.tiles) {
-      const c = this.floor.toRoom({ x: region.x + (t.x + t.width / 2) / region.scale, y: region.y + (t.y + t.height / 2) / region.scale });
+      const c = this.floor.toRoom({
+        x: region.x + (t.x + t.width / 2) / region.scale,
+        y: region.y + (t.y + t.height / 2) / region.scale,
+      });
       t.mesh.position.set(c.x, this.lift, c.z);
       t.mesh.scaling.set(t.width / region.scale / UNITS, 1, t.height / region.scale / UNITS);
     }
@@ -150,16 +180,36 @@ class Layer {
 
   /** Draws what changed on the board since the last time, if the layer is showing. Returns whether it did. */
   draw(): boolean {
-    if (!this.region || !this.visible) return false;
+    if (!this.region || !this.visible) {
+      return false;
+    }
     const [board, cards] = this.renderers();
     const a = board.render();
     const b = cards.render();
-    const all = this.stale || a.mode === "full" || a.mode === "layers" || b.mode === "full" || b.mode === "layers";
-    if (!all && a.mode === "idle" && b.mode === "idle") return false;
+    const all =
+      this.stale ||
+      a.mode === "full" ||
+      a.mode === "layers" ||
+      b.mode === "full" ||
+      b.mode === "layers";
+    if (!all && a.mode === "idle" && b.mode === "idle") {
+      return false;
+    }
     this.stale = false;
     const rects = all ? [] : [...a.rects, ...b.rects];
     for (const t of this.tiles) {
-      if (!all && !rects.some((r) => r.x < t.x + t.width && r.x + r.width > t.x && r.y < t.y + t.height && r.y + r.height > t.y)) continue;
+      if (
+        !all &&
+        !rects.some(
+          (r) =>
+            r.x < t.x + t.width &&
+            r.x + r.width > t.x &&
+            r.y < t.y + t.height &&
+            r.y + r.height > t.y,
+        )
+      ) {
+        continue;
+      }
       const ctx = t.texture.getContext() as unknown as CanvasRenderingContext2D;
       ctx.fillStyle = this.floor.background;
       ctx.fillRect(0, 0, t.width, t.height);
@@ -172,7 +222,9 @@ class Layer {
         const y = (hole.y - r.y) * r.scale - t.y;
         const w = hole.width * r.scale;
         const h = hole.height * r.scale;
-        if (x > t.width || y > t.height || x + w < 0 || y + h < 0) continue;
+        if (x > t.width || y > t.height || x + w < 0 || y + h < 0) {
+          continue;
+        }
         ctx.fillStyle = this.floor.background;
         ctx.fillRect(x, y, w, h);
         ctx.fillStyle = "rgba(15, 23, 42, 0.06)";
@@ -192,7 +244,9 @@ class Layer {
 
   private setVisible(visible: boolean): void {
     this.visible = visible;
-    for (const t of this.tiles) t.mesh.isVisible = visible;
+    for (const t of this.tiles) {
+      t.mesh.isVisible = visible;
+    }
   }
 
   /** Cuts a w by h canvas into tiles, reusing the meshes and textures there are. */
@@ -217,7 +271,13 @@ class Layer {
         const canvas = document.createElement("canvas");
         canvas.width = width;
         canvas.height = height;
-        const texture = new DynamicTexture(`${this.name}/${i}`, canvas, this.scene, this.mipmaps, this.mipmaps ? Texture.TRILINEAR_SAMPLINGMODE : Texture.BILINEAR_SAMPLINGMODE);
+        const texture = new DynamicTexture(
+          `${this.name}/${i}`,
+          canvas,
+          this.scene,
+          this.mipmaps,
+          this.mipmaps ? Texture.TRILINEAR_SAMPLINGMODE : Texture.BILINEAR_SAMPLINGMODE,
+        );
         texture.anisotropicFilteringLevel = 4;
         const material = new StandardMaterial(`${this.name}/${i}`, this.scene);
         material.diffuseTexture = texture;
@@ -227,7 +287,9 @@ class Layer {
         mesh.material = material;
         t = { mesh, canvas, texture, x, y, width, height };
         this.tiles.push(t);
-      } else if (t.width !== width || t.height !== height) t.texture.scaleTo(width, height);
+      } else if (t.width !== width || t.height !== height) {
+        t.texture.scaleTo(width, height);
+      }
       Object.assign(t, { x, y, width, height });
       t.mesh.isVisible = this.visible;
     }
@@ -238,10 +300,19 @@ class Layer {
     const page = this.floor.page;
     const board = page.scene();
     const cards = page.cards();
-    if (!this.scenes || this.scenes[0] !== board || this.scenes[1] !== cards || !this.boardRenderer || !this.cardsRenderer) {
+    if (
+      !this.scenes ||
+      this.scenes[0] !== board ||
+      this.scenes[1] !== cards ||
+      !this.boardRenderer ||
+      !this.cardsRenderer
+    ) {
       this.boardRenderer?.dispose();
       this.cardsRenderer?.dispose();
-      this.boardRenderer = new Renderer(board, this.board.getContext("2d")!, { images: (src) => page.images(src), ...(page.lod() ? {} : { lod: false }) });
+      this.boardRenderer = new Renderer(board, this.board.getContext("2d")!, {
+        images: (src) => page.images(src),
+        ...(page.lod() ? {} : { lod: false }),
+      });
       this.cardsRenderer = new Renderer(cards, this.cards.getContext("2d")!, { lod: false });
       this.scenes = [board, cards];
       const r = this.region;
@@ -260,28 +331,49 @@ class Layer {
 export class Floor {
   /** The board point at the room's origin. */
   readonly origin: Point;
+
   /** Boxes on the board the floor leaves empty: the places of windows lifted off as tablets. */
   private _holes: readonly Box[] = [];
+
   background = "#f8fafc";
+
   private readonly base: Layer;
+
   private readonly detail: Layer;
+
   private readonly focus: Focus<Mesh>;
+
   /** A plane under the board's area that the near focus measures the view on. */
   private readonly measure: Mesh;
+
   /** The board's extent drawn as the base layer, with a margin. */
   private area: Box;
+
   private lastBase = 0;
-  private fixedArea: Box|null = null;
+
+  private fixedArea: Box | null = null;
+
   /** AR field dimensions, independent of the page content extent. Rebuilds the physical slab. */
-  setFieldSize(width:number,depth:number):void {
-    this.fixedArea={x:this.origin.x-width*UNITS/2,y:this.origin.y-depth*UNITS/2,width:width*UNITS,height:depth*UNITS};
-    this.area={...this.fixedArea};this.detail.hide();this.showBase();
+  setFieldSize(width: number, depth: number): void {
+    this.fixedArea = {
+      x: this.origin.x - (width * UNITS) / 2,
+      y: this.origin.y - (depth * UNITS) / 2,
+      width: width * UNITS,
+      height: depth * UNITS,
+    };
+    this.area = { ...this.fixedArea };
+    this.detail.hide();
+    this.showBase();
   }
+
   /** The table the board lies on: its top is the board's area, and what rolls past its edge falls to the room's floor. */
   readonly top: Mesh;
+
   private readonly legs: Mesh[] = [];
+
   /** The room's floor, below the table. */
   readonly ground: Mesh;
+
   /** Called when the table changes size, as the board grows: the host gives it a body again. */
   onResize: ((top: Mesh) => void) | null = null;
 
@@ -306,7 +398,11 @@ export class Floor {
     wood.diffuseColor = Color3.FromHexString("#94a3b8");
     wood.specularColor = new Color3(0.1, 0.1, 0.1);
     for (let i = 0; i < 4; i++) {
-      const leg = CreateCylinder(`table/leg-${i}`, { height: TABLE.height - TABLE.thickness, diameter: 0.35 }, scene);
+      const leg = CreateCylinder(
+        `table/leg-${i}`,
+        { height: TABLE.height - TABLE.thickness, diameter: 0.35 },
+        scene,
+      );
       leg.material = wood;
       leg.isPickable = false;
       this.legs.push(leg);
@@ -327,7 +423,9 @@ export class Floor {
     const near: FocusWorld<Mesh> = {
       inView: (mesh, width, height) => {
         const seen = world.inView(mesh, width, height);
-        if (!seen) return null;
+        if (!seen) {
+          return null;
+        }
         const camera = world.camera.globalPosition;
         const foot = this.toBoard(camera);
         const reach = Math.max(2.5, camera.y * 2.5) * UNITS;
@@ -344,7 +442,10 @@ export class Floor {
       },
       pose: (mesh) => world.pose(mesh),
     };
-    this.focus = new Focus(near, this.measure, () => this.area, { maxPixels: 4_194_304, maxScale: 8 });
+    this.focus = new Focus(near, this.measure, () => this.area, {
+      maxPixels: 4_194_304,
+      maxScale: 8,
+    });
     this.showBase();
   }
 
@@ -377,17 +478,27 @@ export class Floor {
   /** Draws the floor for this frame: the near part when the view needs it, and the whole board at most a few times a second as it changes. */
   draw(): void {
     const area = this.extent();
-    if (area.x < this.area.x || area.y < this.area.y || area.x + area.width > this.area.x + this.area.width || area.y + area.height > this.area.y + this.area.height) {
+    if (
+      area.x < this.area.x ||
+      area.y < this.area.y ||
+      area.x + area.width > this.area.x + this.area.width ||
+      area.y + area.height > this.area.y + this.area.height
+    ) {
       this.area = area;
       this.showBase();
     }
     const now = performance.now();
-    if (now - this.lastBase > 400 && this.base.draw()) this.lastBase = now;
+    if (now - this.lastBase > 400 && this.base.draw()) {
+      this.lastBase = now;
+    }
     const region = this.focus.update();
     if (region) {
       // A region no finer than the base needs no layer of its own.
-      if (region.scale <= this.baseScale() * 1.5) this.detail.hide();
-      else this.detail.show({ ...region, x: region.x + this.area.x, y: region.y + this.area.y });
+      if (region.scale <= this.baseScale() * 1.5) {
+        this.detail.hide();
+      } else {
+        this.detail.show({ ...region, x: region.x + this.area.x, y: region.y + this.area.y });
+      }
     }
     this.detail.draw();
   }
@@ -405,7 +516,10 @@ export class Floor {
 
   /** The table's top, in the room: its center and size in meters. */
   get table(): { center: Vector3; width: number; depth: number } {
-    const c = this.toRoom({ x: this.area.x + this.area.width / 2, y: this.area.y + this.area.height / 2 });
+    const c = this.toRoom({
+      x: this.area.x + this.area.width / 2,
+      y: this.area.y + this.area.height / 2,
+    });
     return { center: c, width: this.area.width / UNITS, depth: this.area.height / UNITS };
   }
 
@@ -419,14 +533,20 @@ export class Floor {
     this.top.scaling.set(width, 1, depth);
     this.top.computeWorldMatrix(true);
     this.legs.forEach((leg, i) => {
-      leg.position.set(c.x + (i % 2 ? 1 : -1) * (width / 2 - 0.6), -TABLE.thickness - (TABLE.height - TABLE.thickness) / 2, c.z + (i < 2 ? 1 : -1) * (depth / 2 - 0.6));
+      leg.position.set(
+        c.x + (i % 2 ? 1 : -1) * (width / 2 - 0.6),
+        -TABLE.thickness - (TABLE.height - TABLE.thickness) / 2,
+        c.z + (i < 2 ? 1 : -1) * (depth / 2 - 0.6),
+      );
     });
     this.onResize?.(this.top);
   }
 
   /** The board's extent with a margin, at least the room's size around its origin. */
   private extent(): Box {
-    if(this.fixedArea)return {...this.fixedArea};
+    if (this.fixedArea) {
+      return { ...this.fixedArea };
+    }
     const b = this.page.bounds() ?? { x: this.origin.x, y: this.origin.y, width: 0, height: 0 };
     const pad = 2 * UNITS;
     const x0 = Math.min(b.x, this.origin.x - 6 * UNITS) - pad;
@@ -440,6 +560,8 @@ export class Floor {
 /** A CSS color as #rrggbb. */
 const toHex = (css: string): string => {
   const m = css.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-  if (!m) return css.startsWith("#") ? css : "#f8fafc";
+  if (!m) {
+    return css.startsWith("#") ? css : "#f8fafc";
+  }
   return `#${[m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, "0")).join("")}`;
 };

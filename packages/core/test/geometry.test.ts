@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { RecordingContext } from "../src/context";
+import type { RecordingContext } from "../src/context";
 import { Scene, transformOp } from "../src/geometry/scene";
 import { applyToPoint } from "../src/math";
 import type { Matrix2D, Point, Rect } from "../src/types";
@@ -15,7 +15,8 @@ const expectRect = (actual: Rect | null, expected: Rect, digits = 6): void => {
   expect(actual!.height).toBeCloseTo(expected.height, digits);
 };
 
-const ids = (s: Scene, p: Point, tolerance = 0): string[] => s.hitTest(p, { tolerance }).map((h) => h.id);
+const ids = (s: Scene, p: Point, tolerance = 0): string[] =>
+  s.hitTest(p, { tolerance }).map((h) => h.id);
 
 describe("bounds", () => {
   test("a filled rect", () => {
@@ -360,7 +361,10 @@ describe("transforming then querying equals querying then transforming", () => {
     const doc = record(draw);
     const before = new Scene(doc, { tolerance: 0.01 });
     for (const matrix of matrices) {
-      const after = new Scene({ version: 1, ops: doc.ops.map((op) => transformOp(op, matrix)) }, { tolerance: 0.01 });
+      const after = new Scene(
+        { version: 1, ops: doc.ops.map((op) => transformOp(op, matrix)) },
+        { tolerance: 0.01 },
+      );
       let compared = 0;
       for (let k = 0; k < 400; k++) {
         const p = { x: between(-20, 120), y: between(-20, 120) };
@@ -373,7 +377,9 @@ describe("transforming then querying equals querying then transforming", () => {
           [0, 0.5],
           [0, -0.5],
         ].some(([dx, dy]) => hit({ x: p.x + dx!, y: p.y + dy! }) !== here);
-        if (nearEdge) continue;
+        if (nearEdge) {
+          continue;
+        }
         compared++;
         expect(after.hitTest(applyToPoint(matrix, p.x, p.y)).length > 0).toBe(here);
       }
@@ -387,7 +393,9 @@ describe("replaceGroup", () => {
     record((ctx) => {
       ctx.beginGroup({ id: "card", meta: { v: count } });
       ctx.fillStyle = color;
-      for (let i = 0; i < count; i++) ctx.fillRect(i * 20, 0, 10, 10);
+      for (let i = 0; i < count; i++) {
+        ctx.fillRect(i * 20, 0, 10, 10);
+      }
       ctx.beginGroup({ id: "label" });
       ctx.fillRect(0, 20, 50, 5);
       ctx.endGroup();
@@ -410,7 +418,11 @@ describe("replaceGroup", () => {
     expect(ids.every((id) => id.startsWith("card/"))).toBe(true);
     expect(s.document.ops.map((op) => op.id)).toEqual([before!, ...ids, after!]);
     const groups = s.document.groups!;
-    expect(groups.find((g) => g.id === "card")).toEqual({ id: "card", parent: "board", meta: { v: 3 } });
+    expect(groups.find((g) => g.id === "card")).toEqual({
+      id: "card",
+      parent: "board",
+      meta: { v: 3 },
+    });
     expect(groups.find((g) => g.id === "card/label")?.parent).toBe("card");
     expect(s.hitTest({ x: 45, y: 5 })[0]?.groups).toEqual(["card", "board"]);
     expect(s.hitTest({ x: 5, y: 22 })[0]?.groups).toEqual(["card/label", "card", "board"]);
@@ -449,6 +461,11 @@ describe("replaceGroup", () => {
 
   test("refuses ops outside the group", () => {
     const s = scene((ctx) => ctx.fillRect(0, 0, 5, 5));
-    expect(() => s.replaceGroup("card", record((ctx) => ctx.fillRect(0, 0, 1, 1)))).toThrow("is not inside card");
+    expect(() =>
+      s.replaceGroup(
+        "card",
+        record((ctx) => ctx.fillRect(0, 0, 1, 1)),
+      ),
+    ).toThrow("is not inside card");
   });
 });

@@ -16,13 +16,26 @@ import {
 } from "chart.js";
 import { scaleBand, scaleLinear } from "d3-scale";
 import { arc, area, curveMonotoneX, line, pie } from "d3-shape";
-import { type JsonValue, type Point, RecordingContext, RecordingPath2D, type Scene, applyToPoint, invert, replayDocument } from "canvas-ir";
+import { RecordingContext, RecordingPath2D, applyToPoint, invert, replayDocument } from "canvas-ir";
+import type { JsonValue, Point, Scene } from "canvas-ir";
 import type { Sample } from "./samples";
 
-Chart.register(BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, Legend, Title);
+Chart.register(
+  BarController,
+  BarElement,
+  CategoryScale,
+  LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  Legend,
+  Title,
+);
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 const visits = [42, 51, 48, 63, 72, 69, 81, 77, 90, 86, 98, 104];
+
 const signups = [8, 11, 9, 14, 18, 15, 21, 19, 24, 22, 27, 31];
 
 /** D3 scales and shape generators, drawing straight onto the recorder. Each point and slice is a group carrying its datum. */
@@ -32,7 +45,13 @@ export const d3Chart: Sample = {
     const at = { x: 40, y: 720 };
     const width = 380;
     const height = 200;
-    ctx.beginGroup({ meta: { source: "D3 chart", role: "figure", label: "Visits by month, and signups by quarter" } });
+    ctx.beginGroup({
+      meta: {
+        source: "D3 chart",
+        role: "figure",
+        label: "Visits by month, and signups by quarter",
+      },
+    });
     ctx.save();
     ctx.translate(at.x, at.y);
     ctx.fillStyle = "#ffffff";
@@ -60,7 +79,9 @@ export const d3Chart: Sample = {
     }
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    for (const m of months) ctx.fillText(m, x(m)! + x.bandwidth() / 2, height + 6);
+    for (const m of months) {
+      ctx.fillText(m, x(m)! + x.bandwidth() / 2, height + 6);
+    }
     const cx = (i: number): number => x(months[i]!)! + x.bandwidth() / 2;
     // The area and line through the points, from d3-shape with the recorder as their context.
     ctx.beginPath();
@@ -82,7 +103,13 @@ export const d3Chart: Sample = {
     ctx.lineWidth = 2.5;
     ctx.stroke();
     visits.forEach((v, i) => {
-      ctx.beginGroup({ meta: { datum: { month: months[i]!, visits: v }, role: "img", label: `${months[i]}: ${v} visits` } });
+      ctx.beginGroup({
+        meta: {
+          datum: { month: months[i]!, visits: v },
+          role: "img",
+          label: `${months[i]}: ${v} visits`,
+        },
+      });
       ctx.beginPath();
       ctx.arc(cx(i), y(v), 4.5, 0, Math.PI * 2);
       ctx.fillStyle = "#ffffff";
@@ -92,12 +119,23 @@ export const d3Chart: Sample = {
     });
     // A donut of signups by quarter, from d3.pie and d3.arc.
     ctx.translate(width + 90, height / 2);
-    const quarters = [0, 1, 2, 3].map((q) => ({ quarter: `Q${q + 1}`, signups: signups.slice(q * 3, q * 3 + 3).reduce((a, b) => a + b, 0) }));
-    const slices = pie<{ quarter: string; signups: number }>().value((d) => d.signups).padAngle(0.03)(quarters);
-    const ring = arc<(typeof slices)[number]>().innerRadius(36).outerRadius(64).cornerRadius(3).context(ctx as unknown as CanvasRenderingContext2D);
+    const quarters = [0, 1, 2, 3].map((q) => ({
+      quarter: `Q${q + 1}`,
+      signups: signups.slice(q * 3, q * 3 + 3).reduce((a, b) => a + b, 0),
+    }));
+    const slices = pie<{ quarter: string; signups: number }>()
+      .value((d) => d.signups)
+      .padAngle(0.03)(quarters);
+    const ring = arc<(typeof slices)[number]>()
+      .innerRadius(36)
+      .outerRadius(64)
+      .cornerRadius(3)
+      .context(ctx as unknown as CanvasRenderingContext2D);
     const colors = ["#a5b4fc", "#818cf8", "#6366f1", "#4338ca"];
     slices.forEach((s, i) => {
-      ctx.beginGroup({ meta: { datum: s.data, role: "img", label: `${s.data.quarter}: ${s.data.signups} signups` } });
+      ctx.beginGroup({
+        meta: { datum: s.data, role: "img", label: `${s.data.quarter}: ${s.data.signups} signups` },
+      });
       ctx.beginPath();
       ring(s);
       ctx.fillStyle = colors[i]!;
@@ -136,20 +174,39 @@ export const chartJs: Sample = {
     let chart: Chart;
     try {
       chart = new Chart(canvas as unknown as HTMLCanvasElement, {
-      platform: BasicPlatform,
-      type: "bar",
-      data: {
-        labels: months,
-        datasets: [
-          { type: "bar", label: "Visits", data: visits, backgroundColor: "#c7d2fe", borderColor: "#6366f1", borderWidth: 1, borderRadius: 3 },
-          { type: "line", label: "Signups ×3", data: signups.map((s) => s * 3), borderColor: "#f97316", backgroundColor: "#f97316", tension: 0.35, pointRadius: 3 },
-        ],
-      },
-      options: {
-        responsive: false,
-        animation: false,
-        devicePixelRatio: 1,
-          plugins: { title: { display: true, text: "Chart.js, recorded" }, legend: { position: "bottom" } },
+        platform: BasicPlatform,
+        type: "bar",
+        data: {
+          labels: months,
+          datasets: [
+            {
+              type: "bar",
+              label: "Visits",
+              data: visits,
+              backgroundColor: "#c7d2fe",
+              borderColor: "#6366f1",
+              borderWidth: 1,
+              borderRadius: 3,
+            },
+            {
+              type: "line",
+              label: "Signups ×3",
+              data: signups.map((s) => s * 3),
+              borderColor: "#f97316",
+              backgroundColor: "#f97316",
+              tension: 0.35,
+              pointRadius: 3,
+            },
+          ],
+        },
+        options: {
+          responsive: false,
+          animation: false,
+          devicePixelRatio: 1,
+          plugins: {
+            title: { display: true, text: "Chart.js, recorded" },
+            legend: { position: "bottom" },
+          },
         },
       });
     } finally {
@@ -157,7 +214,12 @@ export const chartJs: Sample = {
     }
     const document = recorder.getDocument();
     const id = ctx.beginGroup({
-      meta: { source: "Chart.js chart", chart: true, role: "img", label: `Bar chart of visits by month, ${visits.join(", ")}, with signups as a line` },
+      meta: {
+        source: "Chart.js chart",
+        chart: true,
+        role: "img",
+        label: `Bar chart of visits by month, ${visits.join(", ")}, with signups as a line`,
+      },
     });
     ctx.save();
     ctx.fillStyle = "#ffffff";
@@ -167,7 +229,11 @@ export const chartJs: Sample = {
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-    replayDocument(ctx, { ...document, ops: document.ops.filter((op) => op.kind !== "clear") }, { view: { a: 1, b: 0, c: 0, d: 1, e: at.x, f: at.y } });
+    replayDocument(
+      ctx,
+      { ...document, ops: document.ops.filter((op) => op.kind !== "clear") },
+      { view: { a: 1, b: 0, c: 0, d: 1, e: at.x, f: at.y } },
+    );
     ctx.endGroup();
     chartInstances.set(id, { chart, at });
   },
@@ -184,7 +250,9 @@ const show = (datum: JsonValue): string =>
 export const datumAt = (scene: Scene, path: readonly string[], world: Point): string | null => {
   for (const id of path) {
     const meta = scene.getGroup(id)?.meta;
-    if (meta?.["datum"] !== undefined) return show(meta["datum"]);
+    if (meta?.["datum"] !== undefined) {
+      return show(meta["datum"]);
+    }
     const live = chartInstances.get(id);
     if (live) {
       // Chart.js finds the element under a point in its own pixels; the group's first op, its frame, says where those are now.
@@ -192,8 +260,15 @@ export const datumAt = (scene: Scene, path: readonly string[], world: Point): st
       const back = frame ? invert(frame.transform) : null;
       const p = back ? applyToPoint(back, world.x, world.y) : world;
       const position = { native: null, x: p.x - live.at.x, y: p.y - live.at.y };
-      const [hit] = live.chart.getElementsAtEventForMode(position as unknown as Event, "nearest", { intersect: true }, false);
-      if (!hit) return null;
+      const [hit] = live.chart.getElementsAtEventForMode(
+        position as unknown as Event,
+        "nearest",
+        { intersect: true },
+        false,
+      );
+      if (!hit) {
+        return null;
+      }
       const dataset = live.chart.data.datasets[hit.datasetIndex]!;
       return `${String(live.chart.data.labels?.[hit.index])}\n${dataset.label}: ${String(dataset.data[hit.index])}`;
     }

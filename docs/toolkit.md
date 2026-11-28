@@ -13,20 +13,21 @@ The toolkit decides what the pointers did, how the view moves and when to draw. 
 
 These were checked against Playground at `a174b16` and Harmonica at [`5bad403`](https://github.com/alexandr-panchenko/harmonica/tree/5bad4032ef2577edfd63c1dcb3b93b0a2286ee1b).
 
-| Mechanism | Playground | Harmonica (`canvas-workbench/InfiniteCanvasBoard.tsx`) |
-| --- | --- | --- |
-| **View: pan, zoom about a point, limits** | `main.ts`: a `view` matrix; wheel zoom by `exp(-dy·0.0015)` about the pointer; pan in `dragstart`/`drag`; `setView` callers fly and fit. | A `camera` `{x, y, zoom}` in React state; `toWorld()`; wheel steps ×1.1/×0.9, limited to 0.45–2.4, **about the origin, not the pointer**; pan from a drag. Every camera change rebuilds the whole scene, renderer, router and accessibility layer, because `camera` is in the effect's dependencies. |
-| **Pointers to gestures: tap vs drag, pinch, cancel** | The router's drag threshold (3 px). No pinch. | `dragState` kinds: note, card, pan. No pinch, no cancel handling. |
-| **Wheel units** | Lines ×33, pages ×height. | Sign only. |
-| **Canvas host: device pixels, frame scheduling, resize** | `draw()` sizes three canvases to the device ratio, coalesces frames, and draws a part for the 3D host's capture. | Sized once per effect, at the device ratio, from the container. |
-| **Actions by id, shared with the accessibility mirror** | `AccessibilityLayer.onActivate` presses the control as a click would. | `AccessibilityLayer` with no activation. |
-| **Card frames and dragging** | `ui/cards.ts` (`CardLayer`), `ui/window.ts` (`windowFrame`). | Frame and title bar drawn per card. A title-bar drag calls `collabDoc.moveBoardCard()` on every move. |
-| **Connectors** | `connectors.ts`: `edgePoint`, `route`, `drawArrow`, with ends that hold on to what they join. | `drawConnectorArrow()`: from the dominant axis's edge, a quadratic curve, a dashed line and a label. |
-| **Drawing tools** | `tools.ts` with `ToolHost`: preview, snapping, commit. | None. |
+| Mechanism                                                | Playground                                                                                                                               | Harmonica (`canvas-workbench/InfiniteCanvasBoard.tsx`)                                                                                                                                                                                                                                               |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **View: pan, zoom about a point, limits**                | `main.ts`: a `view` matrix; wheel zoom by `exp(-dy·0.0015)` about the pointer; pan in `dragstart`/`drag`; `setView` callers fly and fit. | A `camera` `{x, y, zoom}` in React state; `toWorld()`; wheel steps ×1.1/×0.9, limited to 0.45–2.4, **about the origin, not the pointer**; pan from a drag. Every camera change rebuilds the whole scene, renderer, router and accessibility layer, because `camera` is in the effect's dependencies. |
+| **Pointers to gestures: tap vs drag, pinch, cancel**     | The router's drag threshold (3 px). No pinch.                                                                                            | `dragState` kinds: note, card, pan. No pinch, no cancel handling.                                                                                                                                                                                                                                    |
+| **Wheel units**                                          | Lines ×33, pages ×height.                                                                                                                | Sign only.                                                                                                                                                                                                                                                                                           |
+| **Canvas host: device pixels, frame scheduling, resize** | `draw()` sizes three canvases to the device ratio, coalesces frames, and draws a part for the 3D host's capture.                         | Sized once per effect, at the device ratio, from the container.                                                                                                                                                                                                                                      |
+| **Actions by id, shared with the accessibility mirror**  | `AccessibilityLayer.onActivate` presses the control as a click would.                                                                    | `AccessibilityLayer` with no activation.                                                                                                                                                                                                                                                             |
+| **Card frames and dragging**                             | `ui/cards.ts` (`CardLayer`), `ui/window.ts` (`windowFrame`).                                                                             | Frame and title bar drawn per card. A title-bar drag calls `collabDoc.moveBoardCard()` on every move.                                                                                                                                                                                                |
+| **Connectors**                                           | `connectors.ts`: `edgePoint`, `route`, `drawArrow`, with ends that hold on to what they join.                                            | `drawConnectorArrow()`: from the dominant axis's edge, a quadratic curve, a dashed line and a label.                                                                                                                                                                                                 |
+| **Drawing tools**                                        | `tools.ts` with `ToolHost`: preview, snapping, commit.                                                                                   | None.                                                                                                                                                                                                                                                                                                |
 
 ## What the toolkit holds
 
 It came out in four steps:
+
 1. The view and input mechanisms, came first.
 2. The playground's reusable board UI came out whole: cards, window parts, connectors, drawing tools and controls, which only it had built in full.
 3. The board itself, which wires them together, came out of the playground's `main.ts`.
@@ -43,6 +44,7 @@ It came out in four steps:
   - a cancelled pointer never taps.
 
   It is pure, so tests feed it points.
+
 - **`bindGestures(element, gestures, { wheel, leave, raw })`** feeds an element's pointer and wheel events to it in the element's CSS pixels, with pointer capture.
 - **`mountCanvas(canvas, { draw, maxPixelRatio, measure })`** keeps a canvas at its laid-out size in device pixels and draws at most once a frame (`schedule`, `flush`, `dispose`). It also redraws on resize.
 - **`Actions`** keeps what a board's controls do by id. A tap's hit path, Enter on the mirror and an agent's call all run the same function, and `list()` says what can be done.
@@ -60,6 +62,7 @@ These moved from the playground unchanged in behavior, and the playground import
   - `CardOptions.onMove(x, y)` is called once when a drag of the frame ends, so a host that keeps card positions in its document commits them there.
   - `card.moveTo(x, y)` and `card.position` let the host put a card back on undo.
   - `CardLayer` is a `PointerLayer`, so `bindGestures(canvas, gestures, { above: layer })` sends presses and hovers over a card to the cards and the rest to the board's gestures. The playground's `main.ts` still routes them by hand.
+
 - **Window parts** (`window.ts`):
   - the close button (`closeBox`, `drawClose`, `inBox`, `TITLE_LEFT`), which every demo window shares;
   - `windowFrame()`, a title bar and border around content drawn straight on the board.
@@ -71,12 +74,14 @@ These moved from the playground unchanged in behavior, and the playground import
   - `toMeta()` and `fromMeta()` keep a connector in its group's meta, so it is saved like any drawing.
 
   What the keys mean, and when to draw again, is the host's.
+
 - **Drawing tools** (`tools.ts`): pen, rectangle, ellipse, text and arrow, behind a `ToolHost`. The host says:
   - how to snap;
   - what a key at a point is, and its box;
   - how to commit a recorded group, and how to connect two ends.
 
   The tools draw previews and record the new drawing.
+
 - **Controls** (`controls.ts`): button, toggle, slider, swatches, text box and field, section headings, the palette, and the text sink (one hidden textarea that takes typing for every text field). They mount on a `Surface`, which a card is.
 - **Desktop and windows** (`desktop.ts`):
   - `Desktop` keeps icons on the cards' layer, so they zoom with the board but stay out of its drawing. Pressing one opens its window, or closes it when it is open, and a dot under its name shows it open, as a dock does; one without a window is an action. Dragged, an icon moves and the host is told where it was let go (`onMoved`), and `moved` puts it back there next time. `onToggle` lets the host place a window it just opened and fly to it. What an icon shows inside its tile (`draw`, `tint`) and what opening it does (`show`, `hide`) are the host's.
@@ -88,6 +93,7 @@ These moved from the playground unchanged in behavior, and the playground import
   - `load(key, url)` loads once however many drawings ask, and a failed load can be tried again; `onChange` says when an image arrives, to draw again; `draw(ctx, key, ...)` draws one by key, or starts its load.
 
   The playground and the board example use it.
+
 - **Behaviours** (`behaviours.ts`): what a control does, apart from its look, for an app that draws its own.
   - `pressable` clicks on a press released on it, or on Enter or Space.
   - `checkable` flips on or off, as a checkbox or a switch.
@@ -98,6 +104,7 @@ These moved from the playground unchanged in behavior, and the playground import
 ### The board
 
 `Board` (`board.ts`) is a scene on a canvas with everything that makes it a board. The host gives it a stage with three canvases (the board, its cards and an overlay), and optionally a `CardLayer`, recorder and renderer options, and snap settings. The board then:
+
 - picks what is clicked (the outermost group, or the op itself with Alt) and outlines the hovered and selected things;
 - drags the selection, snapping its anchors to what is near (Ctrl turns it off), and lassoes with Shift;
 - pans on empty board, pans or zooms with a wheel burst where nothing scrolls (through `WheelGesture`), and pinches with two fingers;
@@ -109,6 +116,7 @@ These moved from the playground unchanged in behavior, and the playground import
 - gives its drawings as documents (`documents`, `documentOf`) and loads them again (`load`), for a host's undo or save.
 
 What is on it, and what a change means, stays the host's, through `BoardHooks`:
+
 - `changed` says a drag ended, a drawing or arrow was added, or things were deleted, for the host to commit;
 - `grab` lets the host drag something itself (a simulated body);
 - `expand` and `moved` say what moves with a thing;
@@ -132,25 +140,27 @@ The playground's `main.ts` is now a host of a `Board`. It went from 1,799 lines 
 
 ### The host contract
 
-| The toolkit | The host |
-| --- | --- |
-| Says a press, drag, tap or pinch happened, in screen pixels. | Hit tests (with `viewport.toWorld` and its `Scene`) to decide what was pressed, and what a drag of it means. |
-| Moves the view, within the limits and clamp it was given. | Owns the drawing. It redraws on `viewport.onChange` by setting views only, without re-recording. |
-| Calls `cancel` when a press is abandoned. | Puts back any preview, and commits nothing. |
-| Calls `dragEnd` once. | Decides whether a drag commits once at the end (the example) or as it goes (Harmonica's Codec moves), and records that in its own history. |
-| Runs an action by id. | Registers the actions, and what they change in its document. |
-| A card's widget calls back; a card's frame ends a drag (`onMove`). | Commits what the widget means, or the card's new place, and calls `moveTo` to put a card back. |
-| A connector asks for the box of a key. | Says what the key is and where it is, and records connectors in its drawing. |
-| A tool records a drawing and asks the host to commit it. | Puts it in its scene and its history. |
+| The toolkit                                                               | The host                                                                                                                                   |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Says a press, drag, tap or pinch happened, in screen pixels.              | Hit tests (with `viewport.toWorld` and its `Scene`) to decide what was pressed, and what a drag of it means.                               |
+| Moves the view, within the limits and clamp it was given.                 | Owns the drawing. It redraws on `viewport.onChange` by setting views only, without re-recording.                                           |
+| Calls `cancel` when a press is abandoned.                                 | Puts back any preview, and commits nothing.                                                                                                |
+| Calls `dragEnd` once.                                                     | Decides whether a drag commits once at the end (the example) or as it goes (Harmonica's Codec moves), and records that in its own history. |
+| Runs an action by id.                                                     | Registers the actions, and what they change in its document.                                                                               |
+| A card's widget calls back; a card's frame ends a drag (`onMove`).        | Commits what the widget means, or the card's new place, and calls `moveTo` to put a card back.                                             |
+| A connector asks for the box of a key.                                    | Says what the key is and where it is, and records connectors in its drawing.                                                               |
+| A tool records a drawing and asks the host to commit it.                  | Puts it in its scene and its history.                                                                                                      |
 | The board reports a change (`changed`): moved, drawn, connected, removed. | Commits it: reads `board.documents()` into its document and history, or saves the layout. On undo, `board.load(...)` puts a document back. |
 
 ### What the host passes in, and taking it off the page
 
 Two things the toolkit used to find on the page, a host can now give it:
+
 - **Text input** (`TextInput`): where typing goes while a field or the text tool is being edited. The default is one shared hidden textarea (`textSink()`); a host passes its own `new TextSink(parent)` to the `CardLayer` and the `Board` (the board takes the cards' when it has none), or anything with `take`, `release` and `active`, such as an input of its own framework.
 - **Theme** (`Theme`): the cards' colors and the board's outlines. The default `systemTheme()` reads the page's CSS custom properties and follows its light or dark preference; `fixedTheme({...})` gives colors outright. Cards rebuild when a theme says its colors changed.
 
 Each part takes off the page what it put there:
+
 - `board.dispose()` removes its listeners on the canvas and the keys, its resize observer, its pending frame and flight, its mirror and its renderer.
 - `cards.dispose()` does the same for the cards' layer, and `cards.removeCard(card)` or `panel.dispose()` takes one card off.
 - `feed.detach(panel)` stops a `BoardFeed` refreshing a panel.
@@ -162,6 +172,7 @@ What the host gave (the cards to the board, the text input to both) it disposes 
 Each module is its own entry, so an app can import only what it uses and its bundle leaves the rest out: `@canvas-ir/toolkit/playback`, `/gestures`, `/viewport`, `/images`, `/desktop`, `/connectors`, `/controls` and so on, one per file in `src`. `@canvas-ir/toolkit` still gives all of them but React.
 
 `@canvas-ir/toolkit/react` is the one part that needs React (an optional peer dependency, 18 or later):
+
 - `useBoard({ board, layer, setup })` makes a `Board` with a `CardLayer` over it when its stage mounts, runs `setup(board, layer)` (whose return runs before disposing), and disposes both on unmount, so a view that comes and goes leaves nothing listening. Unless the app gives a text input, the board gets one inside its own stage, which goes with it. It returns the refs, and the board and layer once mounted.
 - `<BoardStage refs={refs} style={...} />` is the markup it needs: a stage with the board's canvas, the cards' and the overlay stacked.
 
@@ -172,6 +183,7 @@ Each module is its own entry, so an app can import only what it uses and its bun
 ### In the playground
 
 The playground imports the cards, window parts, connectors, tools and controls from the toolkit. Its board in `main.ts` keeps its view in a `Viewport`:
+
 - wheel bursts pan or zoom through `WheelGesture`, with zoom anchored at the pointer;
 - a drag on empty board pans with `panBy`;
 - the matrix arithmetic it replaces is gone.
@@ -183,6 +195,7 @@ The 3D pages feed `Gestures` the same way, in place of the finger maps each kept
 ### The examples
 
 `packages/toolkit/example` is a separate page with its own state that imports only the public `canvas-ir` and `@canvas-ir/toolkit` exports. It has:
+
 - cards with title bars to drag;
 - a button on each, pressed by pointer or by Enter on the mirror;
 - connectors between the cards that follow them as they move;

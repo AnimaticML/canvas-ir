@@ -8,18 +8,35 @@
 // text and jumps to each match; a bigger or smaller font lays the document
 // out again. Selection is a pair of places in the document, drawn per section
 // with the text package's selection rects and copied as plain text.
-import { type ComponentHandle, type ComponentSpec, type Components, type EventRouter, type RecordingContext, type RecordingContextOptions, type Scene, VirtualGroup } from "canvas-ir";
-import { type Block, type Direction, type Inline, type TextLayout, type TextPosition, canvasMeasurer, layoutText, positionAtPoint, selectionRects } from "@canvas-ir/text";
+import { VirtualGroup } from "canvas-ir";
+import type {
+  ComponentHandle,
+  ComponentSpec,
+  Components,
+  EventRouter,
+  RecordingContext,
+  RecordingContextOptions,
+  Scene,
+} from "canvas-ir";
+import { canvasMeasurer, layoutText, positionAtPoint, selectionRects } from "@canvas-ir/text";
+import type { Block, Direction, Inline, TextLayout, TextPosition } from "@canvas-ir/text";
 import { fit, textSink, TITLE_LEFT, closeBox, drawClose } from "@canvas-ir/toolkit";
 
 const TITLE = 46;
+
 const STATUS = 28;
+
 const GUTTER = 14;
+
 const ROW = 22;
+
 const SIZES = [14, 15, 17, 19, 22, 26];
+
 const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
+
 /** Space between chapters, in px at the body size. */
 const GAP = 2.5;
+
 /** Time a slice of background layout may take, in ms: well inside a frame. */
 const SLICE = 10;
 
@@ -103,8 +120,13 @@ interface Place {
   readonly offset: number;
 }
 
-const compare = (a: Place, b: Place): number => a.section - b.section || a.block - b.block || a.offset - b.offset;
-const words = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("en", { granularity: "word" }) : null;
+const compare = (a: Place, b: Place): number =>
+  a.section - b.section || a.block - b.block || a.offset - b.offset;
+
+const words =
+  typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? new Intl.Segmenter("en", { granularity: "word" })
+    : null;
 
 interface Match {
   readonly paragraph: number;
@@ -135,48 +157,85 @@ const fold = (text: string): string => {
   const folded = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   return folded.length === text.length ? folded : text.toLowerCase();
 };
+
 export class Reader {
   private x: number;
+
   private y: number;
+
   private paragraphs: string[] = [];
+
   /** Each paragraph's heading level, 0 for body text. */
   private levels: Uint8Array = new Uint8Array(0);
+
   private lower: string[] | null = null;
+
   private sections: Section[] = [];
+
   private entries: Entry[] = [];
+
   /** The section of each paragraph. */
   private sectionOf = new Uint16Array(0);
+
   private links: ReadonlyMap<number, readonly Link[]> = new Map();
+
   private title: string;
+
   private subtitle: string;
+
   private readonly w: number;
+
   private readonly body: number;
+
   private readonly side: number;
+
   private readonly area: number;
+
   private readonly column: number;
+
   private readonly textX: number;
+
   /** Each section's top and the bottom of the last, in the book's coordinates. */
   private tops = new Float64Array(1);
+
   private scroll = 0;
+
   private size = 17;
+
   private matches: Match[] = [];
+
   private byParagraph = new Map<number, number[]>();
+
   private match = -1;
+
   private pump = 0;
+
   private started = 0;
+
   private busy = 0;
+
   private recorded = { lines: 0, ms: 0 };
+
   /** Where a selection started, and where it ends now; the same place when nothing is selected. */
   private anchorAt: Place | null = null;
+
   private focusAt: Place | null = null;
+
   private clicks = { count: 0, time: 0 };
+
   private chosen = 0;
+
   /** Where a selecting drag is, and the frame that scrolls while it is past an edge. */
   private pointer: { x: number; y: number } | null = null;
+
   private edge = 0;
+
   private readonly measurer = canvasMeasurer();
+
   private readonly text: VirtualGroup;
+
   private readonly frame: ComponentHandle<FrameState>;
+
   private unlisten: (() => void)[] = [];
 
   constructor(
@@ -196,7 +255,11 @@ export class Reader {
     this.area = this.w - GUTTER - this.side;
     this.column = Math.min(640, this.area - 48);
     this.textX = this.side + (this.area - this.column) / 2;
-    scene.addGroup({ id: spec.id, ...(spec.parent ? { parent: spec.parent } : {}), meta: { role: "figure", label: spec.title, source: spec.id } });
+    scene.addGroup({
+      id: spec.id,
+      ...(spec.parent ? { parent: spec.parent } : {}),
+      meta: { role: "figure", label: spec.title, source: spec.id },
+    });
     this.frame = host.components().mount(this.frameSpec());
     this.text = new VirtualGroup(
       scene,
@@ -212,7 +275,9 @@ export class Reader {
     );
     this.show();
     this.listen();
-    if (spec.url) void this.load(spec.url);
+    if (spec.url) {
+      void this.load(spec.url);
+    }
   }
 
   get alive(): boolean {
@@ -225,12 +290,16 @@ export class Reader {
 
   /** Takes the reader off the board. */
   close(): void {
-    for (const off of this.unlisten) off();
+    for (const off of this.unlisten) {
+      off();
+    }
     this.unlisten = [];
     window.clearTimeout(this.pump);
     cancelAnimationFrame(this.edge);
     this.host.components().unmount(`${this.spec.id}:frame`);
-    if (this.alive) this.scene.remove(this.spec.id);
+    if (this.alive) {
+      this.scene.remove(this.spec.id);
+    }
     this.host.render();
   }
 
@@ -269,7 +338,9 @@ export class Reader {
     const source = await (await fetch(url)).text();
     this.take(this.spec.parse(source));
     const words = source.split(/\s+/).length;
-    this.log(`${words.toLocaleString("en-US")} words in ${this.sections.length} ${this.spec.sections} read in ${(performance.now() - t0).toFixed(0)} ms`);
+    this.log(
+      `${words.toLocaleString("en-US")} words in ${this.sections.length} ${this.spec.sections} read in ${(performance.now() - t0).toFixed(0)} ms`,
+    );
   }
 
   private take(doc: ReaderDocument): void {
@@ -298,9 +369,14 @@ export class Reader {
   /** Lays the book out again from scratch, the chapters in view first. */
   private relayout(): void {
     const at = this.anchor();
-    for (const s of this.sections) s.layout = null;
+    for (const s of this.sections) {
+      s.layout = null;
+    }
     this.measure();
-    this.scroll = this.sections.length > 0 ? this.tops[at.section]! + at.fraction * this.heightOf(at.section) : 0;
+    this.scroll =
+      this.sections.length > 0
+        ? this.tops[at.section]! + at.fraction * this.heightOf(at.section)
+        : 0;
     this.started = performance.now();
     this.busy = 0;
     this.show(true);
@@ -313,7 +389,14 @@ export class Reader {
       fontSize: this.size,
       lineHeight: 1.6,
       color: "#1f2937",
-      headingSizes: [Math.round(this.size * 1.8), this.size * 1.3, Math.round(this.size * 1.05), this.size, this.size, this.size] as [number, number, number, number, number, number],
+      headingSizes: [
+        Math.round(this.size * 1.8),
+        this.size * 1.3,
+        Math.round(this.size * 1.05),
+        this.size,
+        this.size,
+        this.size,
+      ] as [number, number, number, number, number, number],
       headingWeight: 600,
       paragraphSpacing: Math.round(this.size * 0.7),
       headingSpacingBefore: this.size * 1.4,
@@ -332,7 +415,16 @@ export class Reader {
     for (let i = s.first; i < s.first + s.count; i++) {
       const level = this.levels[i]!;
       const content = this.runsOf(i);
-      blocks.push(level > 0 ? { type: "heading", level: level as 1 | 2 | 3 | 4 | 5 | 6, direction: s.direction, content } : { type: "paragraph", direction: s.direction, content });
+      blocks.push(
+        level > 0
+          ? {
+              type: "heading",
+              level: level as 1 | 2 | 3 | 4 | 5 | 6,
+              direction: s.direction,
+              content,
+            }
+          : { type: "paragraph", direction: s.direction, content },
+      );
     }
     return blocks;
   }
@@ -341,22 +433,30 @@ export class Reader {
   private runsOf(paragraph: number): Inline[] {
     const text = this.paragraphs[paragraph]!;
     const links = this.links.get(paragraph);
-    if (!links) return [text];
+    if (!links) {
+      return [text];
+    }
     const runs: Inline[] = [];
     let at = 0;
     for (const l of links) {
-      if (l.start > at) runs.push(text.slice(at, l.start));
+      if (l.start > at) {
+        runs.push(text.slice(at, l.start));
+      }
       runs.push({ text: text.slice(l.start, l.end), href: l.href });
       at = l.end;
     }
-    if (at < text.length) runs.push(text.slice(at));
+    if (at < text.length) {
+      runs.push(text.slice(at));
+    }
     return runs;
   }
 
   /** Where each run of a laid-out block starts in the block's text. */
   private starts(layout: TextLayout, block: number): number[] {
     const out = [0];
-    for (const r of layout.paragraphs[block]!.runs) out.push(out[out.length - 1]! + r.text.length);
+    for (const r of layout.paragraphs[block]!.runs) {
+      out.push(out[out.length - 1]! + r.text.length);
+    }
     return out;
   }
 
@@ -364,9 +464,13 @@ export class Reader {
   private position(layout: TextLayout, block: number, offset: number): TextPosition {
     const starts = this.starts(layout, block);
     const runs = starts.length - 1;
-    if (offset === Infinity) return { paragraph: block, run: runs - 1, offset: Infinity };
+    if (offset === Infinity) {
+      return { paragraph: block, run: runs - 1, offset: Infinity };
+    }
     let run = 0;
-    while (run < runs - 1 && starts[run + 1]! <= offset) run++;
+    while (run < runs - 1 && starts[run + 1]! <= offset) {
+      run++;
+    }
     return { paragraph: block, run, offset: offset - starts[run]! };
   }
 
@@ -374,21 +478,38 @@ export class Reader {
   private linkAt(at: Place): string | null {
     const s = this.sections[at.section]!;
     const paragraph = s.first + at.block - s.heads.length;
-    if (at.block < s.heads.length) return null;
-    for (const l of this.links.get(paragraph) ?? []) if (l.start <= at.offset && at.offset < l.end) return l.href;
+    if (at.block < s.heads.length) {
+      return null;
+    }
+    for (const l of this.links.get(paragraph) ?? []) {
+      if (l.start <= at.offset && at.offset < l.end) {
+        return l.href;
+      }
+    }
     return null;
   }
 
   private lay(i: number): void {
     const s = this.sections[i]!;
-    if (s.layout) return;
-    s.layout = layoutText({ blocks: this.blocks(s) }, { container: { x: 0, y: 0, width: this.column }, theme: this.theme(), measurer: this.measurer });
+    if (s.layout) {
+      return;
+    }
+    s.layout = layoutText(
+      { blocks: this.blocks(s) },
+      {
+        container: { x: 0, y: 0, width: this.column },
+        theme: this.theme(),
+        measurer: this.measurer,
+      },
+    );
   }
 
   /** A section's height: laid out, or guessed from its length and the chapters laid out so far. */
   private heightOf(i: number): number {
     const s = this.sections[i]!;
-    if (s.layout) return s.layout.bottom - s.layout.top + GAP * this.size;
+    if (s.layout) {
+      return s.layout.bottom - s.layout.top + GAP * this.size;
+    }
     return s.chars * this.perChar + (2 * s.heads.length + 1) * this.size + GAP * this.size;
   }
 
@@ -399,14 +520,19 @@ export class Reader {
     let chars = 0;
     let height = 0;
     for (const s of this.sections) {
-      if (!s.layout) continue;
+      if (!s.layout) {
+        continue;
+      }
       chars += s.chars;
       height += s.layout.bottom - s.layout.top - (2 * s.heads.length + 1) * this.size;
     }
     // About half an em a character, before anything is laid out.
-    this.perChar = chars > 0 ? height / chars : (1.6 * this.size) / (this.column / (0.47 * this.size));
+    this.perChar =
+      chars > 0 ? height / chars : (1.6 * this.size) / (this.column / (0.47 * this.size));
     const tops = new Float64Array(this.sections.length + 1);
-    for (let i = 0; i < this.sections.length; i++) tops[i + 1] = tops[i]! + this.heightOf(i);
+    for (let i = 0; i < this.sections.length; i++) {
+      tops[i + 1] = tops[i]! + this.heightOf(i);
+    }
     this.tops = tops;
   }
 
@@ -420,52 +546,71 @@ export class Reader {
     let hi = this.sections.length - 1;
     while (lo < hi) {
       const mid = (lo + hi + 1) >> 1;
-      if (this.tops[mid]! <= y) lo = mid;
-      else hi = mid - 1;
+      if (this.tops[mid]! <= y) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
+      }
     }
     return lo;
   }
 
   /** Where the reader is: the section at the top of the view, and how far into it. */
   private anchor(): { section: number; fraction: number } {
-    if (this.sections.length === 0) return { section: 0, fraction: 0 };
+    if (this.sections.length === 0) {
+      return { section: 0, fraction: 0 };
+    }
     const section = this.sectionAt(this.scroll);
     return { section, fraction: (this.scroll - this.tops[section]!) / this.heightOf(section) };
   }
 
   /** Lays out the sections in view, keeping what the reader sees in place as heights above it change. */
   private fill(): void {
-    if (this.sections.length === 0) return;
+    if (this.sections.length === 0) {
+      return;
+    }
     for (let round = 0; round < 8; round++) {
       const first = this.sectionAt(this.scroll);
       const last = this.sectionAt(this.scroll + this.body);
       let laid = false;
       for (let i = first; i <= last; i++) {
-        if (this.sections[i]!.layout) continue;
+        if (this.sections[i]!.layout) {
+          continue;
+        }
         const at = this.anchor();
         this.lay(i);
         this.measure();
         this.scroll = this.tops[at.section]! + at.fraction * this.heightOf(at.section);
         laid = true;
       }
-      if (!laid) break;
+      if (!laid) {
+        break;
+      }
     }
     this.scroll = Math.max(0, Math.min(this.total - this.body, this.scroll));
   }
 
   /** Lays out the rest of the book a slice at a time between frames. */
   private schedule(): void {
-    if (this.pump) return;
+    if (this.pump) {
+      return;
+    }
     this.pump = window.setTimeout(() => {
       this.pump = 0;
-      if (!this.alive) return;
+      if (!this.alive) {
+        return;
+      }
       const t0 = performance.now();
       const at = this.anchor();
       const before = this.sections.findIndex((s) => !s.layout);
-      if (before < 0) return;
+      if (before < 0) {
+        return;
+      }
       let i = before;
       while (i < this.sections.length && performance.now() - t0 < SLICE) {
-        if (!this.sections[i]!.layout) this.lay(i);
+        if (!this.sections[i]!.layout) {
+          this.lay(i);
+        }
         i++;
       }
       this.measure();
@@ -476,21 +621,32 @@ export class Reader {
       const done = this.sections.every((s) => s.layout);
       if (done) {
         const lines = this.sections.reduce((n, s) => n + s.layout!.lines.length, 0);
-        this.log(`laid out ${lines.toLocaleString("en-US")} lines at ${this.size}px in ${this.busy.toFixed(0)} ms, in slices over ${(performance.now() - this.started).toFixed(0)} ms`);
+        this.log(
+          `laid out ${lines.toLocaleString("en-US")} lines at ${this.size}px in ${this.busy.toFixed(0)} ms, in slices over ${(performance.now() - this.started).toFixed(0)} ms`,
+        );
       }
-      if (moved) this.show(true);
-      else this.note();
-      if (!done) this.schedule();
+      if (moved) {
+        this.show(true);
+      } else {
+        this.note();
+      }
+      if (!done) {
+        this.schedule();
+      }
     }, 0);
   }
 
   private listen(): void {
-    for (const off of this.unlisten) off();
+    for (const off of this.unlisten) {
+      off();
+    }
     const text = `${this.spec.id}:text`;
     this.unlisten = [
       this.router.on(this.spec.id, "wheel", (e) => {
         const input = e.input as { deltaY?: number; ctrlKey?: boolean; metaKey?: boolean };
-        if (input.ctrlKey || input.metaKey) return;
+        if (input.ctrlKey || input.metaKey) {
+          return;
+        }
         e.stopPropagation();
         this.scrollTo(this.scroll + (input.deltaY ?? 0));
       }),
@@ -498,15 +654,27 @@ export class Reader {
       this.router.on(text, "down", (e) => {
         e.stopPropagation();
         const at = this.placeAt(e.point);
-        if (!at) return;
+        if (!at) {
+          return;
+        }
         const now = performance.now();
-        this.clicks = { count: now - this.clicks.time < 400 ? this.clicks.count + 1 : 1, time: now };
-        if ("shiftKey" in e.input && e.input.shiftKey && this.anchorAt) this.focusAt = at;
-        else if (this.clicks.count === 2) [this.anchorAt, this.focusAt] = this.word(at);
-        else if (this.clicks.count >= 3) {
+        this.clicks = {
+          count: now - this.clicks.time < 400 ? this.clicks.count + 1 : 1,
+          time: now,
+        };
+        if ("shiftKey" in e.input && e.input.shiftKey && this.anchorAt) {
+          this.focusAt = at;
+        } else if (this.clicks.count === 2) {
+          [this.anchorAt, this.focusAt] = this.word(at);
+        } else if (this.clicks.count >= 3) {
           this.anchorAt = { ...at, offset: 0 };
-          this.focusAt = { ...at, offset: this.blockText(this.sections[at.section]!, at.block).length };
-        } else this.anchorAt = this.focusAt = at;
+          this.focusAt = {
+            ...at,
+            offset: this.blockText(this.sections[at.section]!, at.block).length,
+          };
+        } else {
+          this.anchorAt = this.focusAt = at;
+        }
         this.selected();
       }),
       this.router.on(text, "dragstart", (e) => e.stopPropagation()),
@@ -520,8 +688,16 @@ export class Reader {
             this.edge = 0;
             const p = this.pointer;
             const top = this.y + TITLE;
-            const past = !p ? 0 : p.y < top ? p.y - top : p.y > top + this.body ? p.y - top - this.body : 0;
-            if (past === 0) return;
+            const past = !p
+              ? 0
+              : p.y < top
+                ? p.y - top
+                : p.y > top + this.body
+                  ? p.y - top - this.body
+                  : 0;
+            if (past === 0) {
+              return;
+            }
             this.scrollTo(this.scroll + past / 3);
             this.extend();
             this.edge = requestAnimationFrame(step);
@@ -534,10 +710,14 @@ export class Reader {
       }),
       // A click on a link, not a drag that selects, follows it.
       this.router.on(text, "click", (e) => {
-        if (!this.spec.onLink || this.selection()) return;
+        if (!this.spec.onLink || this.selection()) {
+          return;
+        }
         const at = this.placeAt(e.point);
         const href = at && this.linkAt(at);
-        if (!href) return;
+        if (!href) {
+          return;
+        }
         e.stopPropagation();
         this.spec.onLink(href);
       }),
@@ -552,15 +732,30 @@ export class Reader {
           e.stopPropagation();
           const last = this.sections.length - 1;
           this.anchorAt = { section: 0, block: 0, offset: 0 };
-          this.focusAt = { section: last, block: this.blockCount(this.sections[last]!) - 1, offset: Infinity };
+          this.focusAt = {
+            section: last,
+            block: this.blockCount(this.sections[last]!) - 1,
+            offset: Infinity,
+          };
           this.selected();
           return;
         }
-        const step: Record<string, number> = { ArrowDown: 40, ArrowUp: -40, PageDown: this.body - 60, PageUp: -(this.body - 60), " ": this.body - 60 };
-        if (k.key === "Home") this.scrollTo(0);
-        else if (k.key === "End") this.scrollTo(this.total);
-        else if (step[k.key] !== undefined) this.scrollTo(this.scroll + step[k.key]!);
-        else return;
+        const step: Record<string, number> = {
+          ArrowDown: 40,
+          ArrowUp: -40,
+          PageDown: this.body - 60,
+          PageUp: -(this.body - 60),
+          " ": this.body - 60,
+        };
+        if (k.key === "Home") {
+          this.scrollTo(0);
+        } else if (k.key === "End") {
+          this.scrollTo(this.total);
+        } else if (step[k.key] !== undefined) {
+          this.scrollTo(this.scroll + step[k.key]!);
+        } else {
+          return;
+        }
         e.stopPropagation();
       }),
     ];
@@ -568,7 +763,9 @@ export class Reader {
 
   private scrollTo(y: number): void {
     const next = Math.max(0, Math.min(this.total - this.body, y));
-    if (next === this.scroll) return;
+    if (next === this.scroll) {
+      return;
+    }
     this.scroll = next;
     this.show();
   }
@@ -578,11 +775,25 @@ export class Reader {
     this.fill();
     const t0 = performance.now();
     const view = {
-      transform: { a: 1, b: 0, c: 0, d: 1, e: this.x + this.textX, f: this.y + TITLE - this.scroll },
-      visible: { x: this.x + this.side + 1, y: this.y + TITLE, width: this.area - 1, height: this.body },
+      transform: {
+        a: 1,
+        b: 0,
+        c: 0,
+        d: 1,
+        e: this.x + this.textX,
+        f: this.y + TITLE - this.scroll,
+      },
+      visible: {
+        x: this.x + this.side + 1,
+        y: this.y + TITLE,
+        width: this.area - 1,
+        height: this.body,
+      },
       clip: true,
     };
-    if (!this.text.show(view) && redraw) this.text.refresh();
+    if (!this.text.show(view) && redraw) {
+      this.text.refresh();
+    }
     this.recorded.ms = performance.now() - t0;
     this.note();
     this.host.render();
@@ -592,15 +803,36 @@ export class Reader {
     const current = this.sections.length > 0 ? this.sectionAt(this.scroll + 1) : 0;
     const laid = this.sections.filter((s) => s.layout).length;
     const lines = this.sections.reduce((n, s) => n + (s.layout?.lines.length ?? 0), 0);
-    const layout = this.sections.length === 0 ? "Loading" : laid < this.sections.length ? `Laying out: ${laid} of ${this.sections.length} ${this.spec.sections}` : `${lines.toLocaleString("en-US")} lines laid out in ${this.busy.toFixed(0)} ms`;
-    const search = this.matches.length > 0 ? `; match ${this.match + 1} of ${this.matches.length.toLocaleString("en-US")}` : this.frame.state.query.length > 1 ? "; no matches" : "";
-    const chosen = this.chosen > 0 && this.selection() ? `; ${this.chosen.toLocaleString("en-US")} characters selected` : "";
+    const layout =
+      this.sections.length === 0
+        ? "Loading"
+        : laid < this.sections.length
+          ? `Laying out: ${laid} of ${this.sections.length} ${this.spec.sections}`
+          : `${lines.toLocaleString("en-US")} lines laid out in ${this.busy.toFixed(0)} ms`;
+    const search =
+      this.matches.length > 0
+        ? `; match ${this.match + 1} of ${this.matches.length.toLocaleString("en-US")}`
+        : this.frame.state.query.length > 1
+          ? "; no matches"
+          : "";
+    const chosen =
+      this.chosen > 0 && this.selection()
+        ? `; ${this.chosen.toLocaleString("en-US")} characters selected`
+        : "";
     const note = `${layout}; ${this.recorded.lines} lines recorded in ${this.recorded.ms.toFixed(1)} ms${search}${chosen}`;
     const s = this.frame.state;
     let contents = s.contents;
     const row = this.entries.findIndex((e) => !e.group && e.section === current);
     const rows = Math.floor(this.body / ROW);
-    if (row >= 0 && current !== s.current) contents = Math.max(0, Math.min(this.entries.length - rows, row < contents + 2 || row > contents + rows - 3 ? row - Math.floor(rows / 3) : contents));
+    if (row >= 0 && current !== s.current) {
+      contents = Math.max(
+        0,
+        Math.min(
+          this.entries.length - rows,
+          row < contents + 2 || row > contents + rows - 3 ? row - Math.floor(rows / 3) : contents,
+        ),
+      );
+    }
     this.frame.setState({ scroll: this.scroll, current, contents, note });
   }
 
@@ -618,7 +850,9 @@ export class Reader {
       const last = this.sectionAt(window.y + window.height);
       for (let i = first; i <= last; i++) {
         const layout = this.sections[i]!.layout;
-        if (!layout) continue;
+        if (!layout) {
+          continue;
+        }
         const dy = this.tops[i]! - layout.top;
         const s = this.sections[i]!;
         const heads = s.heads.length;
@@ -627,22 +861,30 @@ export class Reader {
           ctx.fillStyle = "rgba(37, 99, 235, 0.2)";
           for (const r of selectionRects(layout, range[0], range[1], this.measurer)) {
             const top = dy + r.y;
-            if (top + r.height >= window.y && top <= window.y + window.height) ctx.fillRect(r.x, top, r.width, r.height);
+            if (top + r.height >= window.y && top <= window.y + window.height) {
+              ctx.fillRect(r.x, top, r.width, r.height);
+            }
           }
         }
         let open = -1;
         for (const line of layout.lines) {
           const top = dy + line.top;
-          if (top + line.height < window.y || top > window.y + window.height) continue;
+          if (top + line.height < window.y || top > window.y + window.height) {
+            continue;
+          }
           const block = layout.paragraphs[line.paragraph]!.block;
           if (block !== open) {
-            if (open >= 0) ctx.endGroup();
+            if (open >= 0) {
+              ctx.endGroup();
+            }
             const paragraph = block >= heads ? s.first + block - heads : -1;
             ctx.beginGroup({ id: paragraph >= 0 ? `p${paragraph}` : `s${i}h${block}` });
             open = block;
           }
           const starts = this.starts(layout, line.paragraph);
-          if (block >= heads) this.highlight(ctx, s.first + block - heads, line, top, starts);
+          if (block >= heads) {
+            this.highlight(ctx, s.first + block - heads, line, top, starts);
+          }
           const runs = layout.paragraphs[line.paragraph]!.runs;
           for (const f of line.fragments) {
             ctx.font = f.font;
@@ -650,11 +892,15 @@ export class Reader {
             // A fragment is one direction's run, already in visual order; the canvas lays out its letters that way.
             ctx.direction = f.direction;
             ctx.fillText(f.text, f.x, dy + line.baseline);
-            if (f.run >= 0 && runs[f.run]!.href !== undefined) ctx.fillRect(f.x, dy + line.baseline + 2, f.width, 1);
+            if (f.run >= 0 && runs[f.run]!.href !== undefined) {
+              ctx.fillRect(f.x, dy + line.baseline + 2, f.width, 1);
+            }
           }
           recorded++;
         }
-        if (open >= 0) ctx.endGroup();
+        if (open >= 0) {
+          ctx.endGroup();
+        }
       }
     }
     this.recorded.lines = recorded;
@@ -672,13 +918,21 @@ export class Reader {
 
   /** The place under a board point in the text, laying out its section if need be. */
   private placeAt(point: { x: number; y: number }): Place | null {
-    if (this.sections.length === 0) return null;
+    if (this.sections.length === 0) {
+      return null;
+    }
     const y = point.y - this.y - TITLE + this.scroll;
     const section = this.sectionAt(Math.max(0, y));
     this.lay(section);
     const layout = this.sections[section]!.layout!;
-    const p = positionAtPoint(layout, { x: point.x - this.x - this.textX, y: y - this.tops[section]! + layout.top }, this.measurer);
-    if (!p) return null;
+    const p = positionAtPoint(
+      layout,
+      { x: point.x - this.x - this.textX, y: y - this.tops[section]! + layout.top },
+      this.measurer,
+    );
+    if (!p) {
+      return null;
+    }
     const block = layout.paragraphs[p.paragraph]!.block;
     return { section, block, offset: this.starts(layout, p.paragraph)[p.run]! + p.offset };
   }
@@ -686,10 +940,14 @@ export class Reader {
   /** Moves the selection's end to the pointer, held inside the page. */
   private extend(): void {
     const p = this.pointer;
-    if (!p || !this.anchorAt) return;
+    if (!p || !this.anchorAt) {
+      return;
+    }
     const top = this.y + TITLE;
     const at = this.placeAt({ x: p.x, y: Math.max(top, Math.min(top + this.body - 1, p.y)) });
-    if (!at) return;
+    if (!at) {
+      return;
+    }
     this.focusAt = at;
     this.selected();
   }
@@ -699,7 +957,10 @@ export class Reader {
     const text = this.blockText(this.sections[at.section]!, at.block);
     for (const w of words?.segment(text) ?? []) {
       if (w.index <= at.offset && at.offset < w.index + w.segment.length && w.isWordLike) {
-        return [{ ...at, offset: w.index }, { ...at, offset: w.index + w.segment.length }];
+        return [
+          { ...at, offset: w.index },
+          { ...at, offset: w.index + w.segment.length },
+        ];
       }
     }
     return [at, at];
@@ -707,26 +968,40 @@ export class Reader {
 
   /** The selection, start first; null when nothing is selected. */
   private selection(): [Place, Place] | null {
-    if (!this.anchorAt || !this.focusAt) return null;
+    if (!this.anchorAt || !this.focusAt) {
+      return null;
+    }
     const order = compare(this.anchorAt, this.focusAt);
-    if (order === 0) return null;
+    if (order === 0) {
+      return null;
+    }
     return order < 0 ? [this.anchorAt, this.focusAt] : [this.focusAt, this.anchorAt];
   }
 
   /** The part of the selection in a section, as positions in its layout. */
   private rangeIn(section: number): [TextPosition, TextPosition] | null {
     const sel = this.selection();
-    if (!sel || section < sel[0].section || section > sel[1].section) return null;
+    if (!sel || section < sel[0].section || section > sel[1].section) {
+      return null;
+    }
     const from = sel[0].section === section ? sel[0] : { block: 0, offset: 0 };
-    const to = sel[1].section === section ? sel[1] : { block: this.blockCount(this.sections[section]!) - 1, offset: Infinity };
+    const to =
+      sel[1].section === section
+        ? sel[1]
+        : { block: this.blockCount(this.sections[section]!) - 1, offset: Infinity };
     const layout = this.sections[section]!.layout!;
-    return [this.position(layout, from.block, from.offset), this.position(layout, to.block, to.offset)];
+    return [
+      this.position(layout, from.block, from.offset),
+      this.position(layout, to.block, to.offset),
+    ];
   }
 
   /** The selected text, paragraphs apart by a blank line, as a book copies. */
   private selectedText(): string {
     const sel = this.selection();
-    if (!sel) return "";
+    if (!sel) {
+      return "";
+    }
     const [from, to] = sel;
     const out: string[] = [];
     for (let i = from.section; i <= to.section; i++) {
@@ -735,7 +1010,12 @@ export class Reader {
       const last = i === to.section ? to.block : this.blockCount(s) - 1;
       for (let b = first; b <= last; b++) {
         const text = this.blockText(s, b);
-        out.push(text.slice(i === from.section && b === from.block ? from.offset : 0, i === to.section && b === to.block ? to.offset : text.length));
+        out.push(
+          text.slice(
+            i === from.section && b === from.block ? from.offset : 0,
+            i === to.section && b === to.block ? to.offset : text.length,
+          ),
+        );
       }
     }
     return out.join("\n\n");
@@ -751,7 +1031,9 @@ export class Reader {
 
   private copy(): void {
     const text = this.selectedText();
-    if (text === "") return;
+    if (text === "") {
+      return;
+    }
     void navigator.clipboard.writeText(text).then(
       () => this.log(`copied ${text.length.toLocaleString("en-US")} characters`),
       () => this.log("the browser didn't let the page write to the clipboard"),
@@ -759,20 +1041,32 @@ export class Reader {
   }
 
   /** Marks the search's matches on a line, the current one stronger. */
-  private highlight(ctx: RecordingContext, paragraph: number, line: TextLayout["lines"][number], top: number, runStarts: readonly number[]): void {
+  private highlight(
+    ctx: RecordingContext,
+    paragraph: number,
+    line: TextLayout["lines"][number],
+    top: number,
+    runStarts: readonly number[],
+  ): void {
     const starts = this.byParagraph.get(paragraph);
-    if (!starts) return;
+    if (!starts) {
+      return;
+    }
     const n = this.frame.state.query.length;
     const current = this.matches[this.match];
     for (const f of line.fragments) {
-      if (f.run < 0) continue;
+      if (f.run < 0) {
+        continue;
+      }
       // Where the fragment is in the paragraph's text, past the runs before it.
       const from = runStarts[f.run]! + f.sourceStart;
       const to = runStarts[f.run]! + f.sourceEnd;
       for (const start of starts) {
         const a = Math.max(start, from);
         const b = Math.min(start + n, to);
-        if (a >= b) continue;
+        if (a >= b) {
+          continue;
+        }
         // Right-to-left fragments run from their right edge.
         const at = (k: number): number => {
           const w = this.measurer.width(f.font, f.text.slice(0, k - from));
@@ -780,7 +1074,10 @@ export class Reader {
         };
         const x0 = Math.min(at(a), at(b));
         const x1 = Math.max(at(a), at(b));
-        ctx.fillStyle = current && current.paragraph === paragraph && current.start === start ? "#fb923c" : "#fde68a";
+        ctx.fillStyle =
+          current && current.paragraph === paragraph && current.start === start
+            ? "#fb923c"
+            : "#fde68a";
         ctx.fillRect(x0, top + 2, x1 - x0, line.height - 4);
       }
     }
@@ -798,13 +1095,20 @@ export class Reader {
       this.lower.forEach((p, paragraph) => {
         for (let i = p.indexOf(q); i >= 0; i = p.indexOf(q, i + q.length)) {
           this.matches.push({ paragraph, start: i });
-          (this.byParagraph.get(paragraph) ?? (this.byParagraph.set(paragraph, []), this.byParagraph.get(paragraph)!)).push(i);
+          (
+            this.byParagraph.get(paragraph) ??
+            (this.byParagraph.set(paragraph, []), this.byParagraph.get(paragraph)!)
+          ).push(i);
         }
       });
-      this.log(`${this.matches.length} matches of "${query}" in ${(performance.now() - t0).toFixed(1)} ms`);
+      this.log(
+        `${this.matches.length} matches of "${query}" in ${(performance.now() - t0).toFixed(1)} ms`,
+      );
       const here = this.sectionAt(this.scroll + 1);
       const next = this.matches.findIndex((m) => this.sectionOf[m.paragraph]! >= here);
-      if (this.matches.length > 0) this.go(next < 0 ? 0 : next);
+      if (this.matches.length > 0) {
+        this.go(next < 0 ? 0 : next);
+      }
     }
     this.show(true);
   }
@@ -812,7 +1116,9 @@ export class Reader {
   /** Scrolls a match into view, a third of the way down. */
   private go(index: number): void {
     const m = this.matches[index];
-    if (!m) return;
+    if (!m) {
+      return;
+    }
     this.match = index;
     const section = this.sectionOf[m.paragraph]!;
     const at = this.anchor();
@@ -823,8 +1129,16 @@ export class Reader {
     const layout = s.layout!;
     const block = m.paragraph - s.first + s.heads.length;
     const starts = this.starts(layout, block);
-    const line = layout.lines.find((l) => layout.paragraphs[l.paragraph]!.block === block && l.fragments.some((f) => f.run >= 0 && starts[f.run]! + f.sourceEnd > m.start)) ?? layout.lines[0]!;
-    this.scroll = Math.max(0, Math.min(this.total - this.body, this.tops[section]! - layout.top + line.top - this.body / 3));
+    const line =
+      layout.lines.find(
+        (l) =>
+          layout.paragraphs[l.paragraph]!.block === block &&
+          l.fragments.some((f) => f.run >= 0 && starts[f.run]! + f.sourceEnd > m.start),
+      ) ?? layout.lines[0]!;
+    this.scroll = Math.max(
+      0,
+      Math.min(this.total - this.body, this.tops[section]! - layout.top + line.top - this.body / 3),
+    );
     this.show(true);
   }
 
@@ -837,7 +1151,9 @@ export class Reader {
 
   private resize(step: number): void {
     const i = SIZES.indexOf(this.size) + step;
-    if (i < 0 || i >= SIZES.length) return;
+    if (i < 0 || i >= SIZES.length) {
+      return;
+    }
     this.size = SIZES[i]!;
     this.relayout();
   }
@@ -852,20 +1168,39 @@ export class Reader {
     const field = { x: right - 2 * 34 - 8 - searchWidth, y: 10, width: searchWidth, height: 26 };
     const smaller = { x: right - 2 * 34 - 4, y: 10, width: 34, height: 26 };
     const bigger = { x: right - 34, y: 10, width: 34, height: 26 };
-    const hint = this.spec.hint ?? "Wheel to read, drag to select, Ctrl+C copies, click the contents to go there.";
-    const inside = (p: { x: number; y: number }, b: { x: number; y: number; width: number; height: number }): boolean => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
-    const local = (point: { x: number; y: number }) => ({ x: point.x - this.x, y: point.y - this.y });
+    const hint =
+      this.spec.hint ??
+      "Wheel to read, drag to select, Ctrl+C copies, click the contents to go there.";
+    const inside = (
+      p: { x: number; y: number },
+      b: { x: number; y: number; width: number; height: number },
+    ): boolean => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
+    const local = (point: { x: number; y: number }) => ({
+      x: point.x - this.x,
+      y: point.y - this.y,
+    });
     const track = { x: this.w - GUTTER + 4, y: TITLE + 4, width: 6, height: this.body - 8 };
     const thumb = (s: FrameState): { top: number; height: number } => {
       const total = Math.max(this.body, this.total);
       const height = Math.max(28, (track.height * this.body) / total);
-      return { top: track.y + ((track.height - height) * s.scroll) / Math.max(1, total - this.body), height };
+      return {
+        top: track.y + ((track.height - height) * s.scroll) / Math.max(1, total - this.body),
+        height,
+      };
     };
     let grab: number | null = null;
     return {
       id: `${this.spec.id}:frame`,
       parent: this.spec.id,
-      state: { scroll: 0, current: 0, contents: 0, query: "", caret: 0, editing: false, note: "Loading" },
+      state: {
+        scroll: 0,
+        current: 0,
+        contents: 0,
+        query: "",
+        caret: 0,
+        editing: false,
+        note: "Loading",
+      },
       transform: { a: 1, b: 0, c: 0, d: 1, e: this.x, f: this.y },
       cursor: () => "default",
       draw: (c, s) => {
@@ -889,8 +1224,12 @@ export class Reader {
         const after = left + c.measureText(title).width + 8;
         c.font = `12px ${FONT}`;
         c.fillStyle = "#64748b";
-        if (room - (after - left) > 40) c.fillText(fit(c, this.subtitle, room - (after - left)), after, TITLE / 2 + 1);
-        if (this.spec.onClose) drawClose(c, close);
+        if (room - (after - left) > 40) {
+          c.fillText(fit(c, this.subtitle, room - (after - left)), after, TITLE / 2 + 1);
+        }
+        if (this.spec.onClose) {
+          drawClose(c, close);
+        }
         // The search field.
         c.beginPath();
         c.roundRect(field.x + 0.5, field.y + 0.5, field.width - 1, field.height - 1, 6);
@@ -918,7 +1257,10 @@ export class Reader {
           }
           c.restore();
         }
-        for (const [b, text, on] of [[smaller, "A−", this.size > SIZES[0]!], [bigger, "A+", this.size < SIZES[SIZES.length - 1]!]] as const) {
+        for (const [b, text, on] of [
+          [smaller, "A−", this.size > SIZES[0]!],
+          [bigger, "A+", this.size < SIZES[SIZES.length - 1]!],
+        ] as const) {
           c.beginPath();
           c.roundRect(b.x, b.y, b.width, b.height, 6);
           c.fillStyle = "#f1f5f9";
@@ -944,7 +1286,9 @@ export class Reader {
           const rows = Math.ceil(this.body / ROW);
           for (let r = 0; r < rows; r++) {
             const entry = this.entries[s.contents + r];
-            if (!entry) break;
+            if (!entry) {
+              break;
+            }
             const y = TITLE + 4 + r * ROW;
             if (!entry.group && entry.section === s.current) {
               c.fillStyle = "#dbeafe";
@@ -952,7 +1296,11 @@ export class Reader {
             }
             c.font = entry.group ? `600 12.5px ${FONT}` : `12.5px ${FONT}`;
             c.fillStyle = entry.group ? "#0f172a" : "#475569";
-            c.fillText(fit(c, entry.text, this.side - (entry.group ? 24 : 38)), entry.group ? 14 : 28, y + ROW / 2 + 0.5);
+            c.fillText(
+              fit(c, entry.text, this.side - (entry.group ? 24 : 38)),
+              entry.group ? 14 : 28,
+              y + ROW / 2 + 0.5,
+            );
           }
           c.restore();
         }
@@ -969,30 +1317,48 @@ export class Reader {
       on: {
         wheel: (e, self) => {
           const p = local(e.point);
-          if (p.x > this.side || p.y < TITLE) return;
+          if (p.x > this.side || p.y < TITLE) {
+            return;
+          }
           e.stopPropagation();
           const rows = Math.floor(this.body / ROW);
           const dy = (e.input as { deltaY?: number }).deltaY ?? 0;
-          const contents = Math.max(0, Math.min(this.entries.length - rows, self.state.contents + Math.round(dy / ROW)));
-          if (contents !== self.state.contents) self.setState({ contents });
+          const contents = Math.max(
+            0,
+            Math.min(this.entries.length - rows, self.state.contents + Math.round(dy / ROW)),
+          );
+          if (contents !== self.state.contents) {
+            self.setState({ contents });
+          }
         },
         down: (e, self) => {
           const p = local(e.point);
-          if (p.x < this.w - GUTTER || p.y < TITLE || p.y > TITLE + this.body) return;
+          if (p.x < this.w - GUTTER || p.y < TITLE || p.y > TITLE + this.body) {
+            return;
+          }
           e.stopPropagation();
           const t = thumb(self.state);
           // A press on the thumb holds it where it was pressed; elsewhere on the track, the thumb's middle comes there.
           grab = p.y >= t.top && p.y <= t.top + t.height ? p.y - t.top : t.height / 2;
-          this.scrollTo(((p.y - grab - track.y) / (track.height - t.height)) * (this.total - this.body));
+          this.scrollTo(
+            ((p.y - grab - track.y) / (track.height - t.height)) * (this.total - this.body),
+          );
         },
         dragstart: (e) => {
-          if (grab !== null) e.stopPropagation();
+          if (grab !== null) {
+            e.stopPropagation();
+          }
         },
         drag: (e, self) => {
-          if (grab === null) return;
+          if (grab === null) {
+            return;
+          }
           e.stopPropagation();
           const t = thumb(self.state);
-          this.scrollTo(((local(e.point).y - grab - track.y) / (track.height - t.height)) * (this.total - this.body));
+          this.scrollTo(
+            ((local(e.point).y - grab - track.y) / (track.height - t.height)) *
+              (this.total - this.body),
+          );
         },
         up: () => {
           grab = null;
@@ -1007,30 +1373,45 @@ export class Reader {
             this.resize(inside(p, smaller) ? -1 : 1);
           } else if (inside(p, field)) {
             e.stopPropagation();
-            if (self.state.editing) return;
-            textSink().take(self.state.query, this.host.toPage(this.x + field.x + 10, this.y + field.y + field.height), {
-              onInput: (query, caret) => {
-                const changed = query !== self.state.query;
-                self.setState({ query, caret, editing: true });
-                if (changed) this.search(query);
+            if (self.state.editing) {
+              return;
+            }
+            textSink().take(
+              self.state.query,
+              this.host.toPage(this.x + field.x + 10, this.y + field.y + field.height),
+              {
+                onInput: (query, caret) => {
+                  const changed = query !== self.state.query;
+                  self.setState({ query, caret, editing: true });
+                  if (changed) {
+                    this.search(query);
+                  }
+                },
+                onKey: (k) => {
+                  if (k.key === "Enter") {
+                    if (this.matches.length > 0) {
+                      this.go(
+                        (this.match + (k.shiftKey ? this.matches.length - 1 : 1)) %
+                          this.matches.length,
+                      );
+                    }
+                    return true;
+                  }
+                  if (k.key === "Escape") {
+                    textSink().release();
+                    return true;
+                  }
+                  return false;
+                },
+                onBlur: () => self.setState({ editing: false }),
               },
-              onKey: (k) => {
-                if (k.key === "Enter") {
-                  if (this.matches.length > 0) this.go((this.match + (k.shiftKey ? this.matches.length - 1 : 1)) % this.matches.length);
-                  return true;
-                }
-                if (k.key === "Escape") {
-                  textSink().release();
-                  return true;
-                }
-                return false;
-              },
-              onBlur: () => self.setState({ editing: false }),
-            });
+            );
           } else if (p.x < this.side && p.y > TITLE && p.y < TITLE + this.body) {
             e.stopPropagation();
             const entry = this.entries[self.state.contents + Math.floor((p.y - TITLE - 4) / ROW)];
-            if (entry) this.jump(entry.section);
+            if (entry) {
+              this.jump(entry.section);
+            }
           }
         },
       },

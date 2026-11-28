@@ -72,7 +72,10 @@ export type RouterHandler = (event: RouterEvent) => void;
  */
 export interface Pickable {
   /** What is under a point in the router's world (a host pixel through the inverse view), topmost first. */
-  hitTest(point: Point, options?: { tolerance?: number }): readonly { readonly id: string; readonly groups: readonly string[] }[];
+  hitTest(
+    point: Point,
+    options?: { tolerance?: number },
+  ): readonly { readonly id: string; readonly groups: readonly string[] }[];
   get(id: string): Op | undefined;
   getGroup(id: string): unknown;
   /** The groups an op or group is in, innermost first. */
@@ -119,14 +122,23 @@ interface Press {
  */
 export class EventRouter {
   private view: Matrix2D;
+
   private inverse: Matrix2D;
+
   private readonly tolerance: number;
+
   private readonly dragThreshold: number;
+
   private readonly listeners = new Map<string, Map<RouterEventType, Listener[]>>();
+
   private hoverPath: string[] = [];
+
   private press: Press | null = null;
+
   private focus: string | null = null;
+
   private focusPath: readonly string[] = [];
+
   private lastPointer: PointerInput | null = null;
 
   constructor(
@@ -141,22 +153,35 @@ export class EventRouter {
 
   setView(view: Matrix2D): void {
     const inverse = invert(view);
-    if (!inverse) throw new Error("the view matrix is not invertible");
+    if (!inverse) {
+      throw new Error("the view matrix is not invertible");
+    }
     this.view = view;
     this.inverse = inverse;
   }
 
   /** Listens on an op id, a group id, or "*" for every event. Returns a function that stops listening. */
-  on(id: string, type: RouterEventType, handler: RouterHandler, options: { capture?: boolean } = {}): () => void {
+  on(
+    id: string,
+    type: RouterEventType,
+    handler: RouterHandler,
+    options: { capture?: boolean } = {},
+  ): () => void {
     let byType = this.listeners.get(id);
-    if (!byType) this.listeners.set(id, (byType = new Map()));
+    if (!byType) {
+      this.listeners.set(id, (byType = new Map()));
+    }
     let list = byType.get(type);
-    if (!list) byType.set(type, (list = []));
+    if (!list) {
+      byType.set(type, (list = []));
+    }
     const listener = { handler, capture: options.capture ?? false };
     list.push(listener);
     return () => {
       const i = list.indexOf(listener);
-      if (i >= 0) list.splice(i, 1);
+      if (i >= 0) {
+        list.splice(i, 1);
+      }
     };
   }
 
@@ -180,7 +205,12 @@ export class EventRouter {
    * changed under a still pointer, such as an object that moved or was redrawn.
    */
   refreshHover(): void {
-    if (this.lastPointer) this.updateHover(this.pick({ x: this.lastPointer.x, y: this.lastPointer.y }).path, this.lastPointer);
+    if (this.lastPointer) {
+      this.updateHover(
+        this.pick({ x: this.lastPointer.x, y: this.lastPointer.y }).path,
+        this.lastPointer,
+      );
+    }
   }
 
   /** The world-space point under a host pixel. */
@@ -196,7 +226,9 @@ export class EventRouter {
   /** The topmost op under a host pixel, with its group path. */
   pick(screen: Point): { target: string | null; path: string[] } {
     const world = this.toWorld(screen);
-    const scale = Math.sqrt(Math.abs(this.inverse.a * this.inverse.d - this.inverse.b * this.inverse.c));
+    const scale = Math.sqrt(
+      Math.abs(this.inverse.a * this.inverse.d - this.inverse.b * this.inverse.c),
+    );
     const [hit] = this.scene.hitTest(world, { tolerance: this.tolerance * scale });
     return hit ? { target: hit.id, path: [hit.id, ...hit.groups] } : { target: null, path: [] };
   }
@@ -206,14 +238,35 @@ export class EventRouter {
     const screen = { x: input.x, y: input.y };
     this.updateHover(this.pick(screen).path, input);
     const press = this.press;
-    if (!press) return;
+    if (!press) {
+      return;
+    }
     const world = this.worldFor(screen, press.target);
     if (!press.dragging) {
-      if (Math.hypot(screen.x - press.startScreen.x, screen.y - press.startScreen.y) < this.dragThreshold) return;
+      if (
+        Math.hypot(screen.x - press.startScreen.x, screen.y - press.startScreen.y) <
+        this.dragThreshold
+      ) {
+        return;
+      }
       press.dragging = true;
-      this.dispatch("dragstart", press.target, input, screen, { delta: sub(world, press.startWorld), total: sub(world, press.startWorld) }, press.path);
+      this.dispatch(
+        "dragstart",
+        press.target,
+        input,
+        screen,
+        { delta: sub(world, press.startWorld), total: sub(world, press.startWorld) },
+        press.path,
+      );
     }
-    this.dispatch("drag", press.target, input, screen, { delta: sub(world, press.lastWorld), total: sub(world, press.startWorld) }, press.path);
+    this.dispatch(
+      "drag",
+      press.target,
+      input,
+      screen,
+      { delta: sub(world, press.lastWorld), total: sub(world, press.startWorld) },
+      press.path,
+    );
     press.lastWorld = world;
   }
 
@@ -223,7 +276,14 @@ export class EventRouter {
     const { target, path } = this.pick(screen);
     this.updateHover(path, input);
     const world = this.worldFor(screen, target);
-    this.press = { target, path, startScreen: screen, startWorld: world, lastWorld: world, dragging: false };
+    this.press = {
+      target,
+      path,
+      startScreen: screen,
+      startWorld: world,
+      lastWorld: world,
+      dragging: false,
+    };
     this.focus = target;
     this.focusPath = path;
     this.dispatch("down", target, input, screen);
@@ -238,16 +298,28 @@ export class EventRouter {
     this.press = null;
     if (press?.dragging) {
       const world = this.worldFor(screen, press.target);
-      this.dispatch("dragend", press.target, input, screen, { delta: sub(world, press.lastWorld), total: sub(world, press.startWorld) }, press.path);
+      this.dispatch(
+        "dragend",
+        press.target,
+        input,
+        screen,
+        { delta: sub(world, press.lastWorld), total: sub(world, press.startWorld) },
+        press.path,
+      );
     }
     this.dispatch("up", target, input, screen);
-    if (!press || press.dragging) return;
+    if (!press || press.dragging) {
+      return;
+    }
     // A click goes where the press and release agree: the same op, or else the innermost group both were in,
     // as when a press redrew the op under a new id. A press and release on empty space click empty space.
-    if (press.target === target) this.dispatch("click", target, input, screen, {}, path);
-    else {
+    if (press.target === target) {
+      this.dispatch("click", target, input, screen, {}, path);
+    } else {
       const common = path.findIndex((id) => press.path.includes(id));
-      if (common >= 0) this.dispatch("click", path[common]!, input, screen, {}, path.slice(common));
+      if (common >= 0) {
+        this.dispatch("click", path[common]!, input, screen, {}, path.slice(common));
+      }
     }
   }
 
@@ -264,7 +336,14 @@ export class EventRouter {
       const at = this.lastPointer ?? { x: press.startScreen.x, y: press.startScreen.y };
       const screen = { x: at.x, y: at.y };
       if (press.dragging) {
-        this.dispatch("dragend", press.target, at, screen, { delta: { x: 0, y: 0 }, total: sub(press.lastWorld, press.startWorld) }, press.path);
+        this.dispatch(
+          "dragend",
+          press.target,
+          at,
+          screen,
+          { delta: { x: 0, y: 0 }, total: sub(press.lastWorld, press.startWorld) },
+          press.path,
+        );
       }
       this.dispatch("up", press.target, at, screen, {}, press.path);
       this.updateHover([], at);
@@ -304,19 +383,37 @@ export class EventRouter {
 
   private updateHover(path: string[], input: PointerInput): void {
     const before = this.hoverPath;
-    if (before.length === path.length && before.every((id, i) => id === path[i])) return;
+    if (before.length === path.length && before.every((id, i) => id === path[i])) {
+      return;
+    }
     this.hoverPath = path;
     const screen = { x: input.x, y: input.y };
     // Leave from the inside out, then enter from the outside in, skipping groups the pointer stays in.
-    for (const id of before) if (!path.includes(id)) this.deliver(id, "leave", before, screen, input);
-    for (const id of [...path].reverse()) if (!before.includes(id)) this.deliver(id, "enter", path, screen, input);
+    for (const id of before) {
+      if (!path.includes(id)) {
+        this.deliver(id, "leave", before, screen, input);
+      }
+    }
+    for (const id of [...path].reverse()) {
+      if (!before.includes(id)) {
+        this.deliver(id, "enter", path, screen, input);
+      }
+    }
   }
 
   /** `enter` and `leave` reach only their own id's handlers and "*". */
-  private deliver(id: string, type: "enter" | "leave", path: string[], screen: Point, input: PointerInput): void {
+  private deliver(
+    id: string,
+    type: "enter" | "leave",
+    path: string[],
+    screen: Point,
+    input: PointerInput,
+  ): void {
     const event = this.makeEvent(type, path[0] ?? null, path, screen, input);
     for (const current of [id, "*"]) {
-      for (const l of this.listenersFor(current, type)) l.handler({ ...event, currentTarget: current });
+      for (const l of this.listenersFor(current, type)) {
+        l.handler({ ...event, currentTarget: current });
+      }
     }
   }
 
@@ -329,24 +426,37 @@ export class EventRouter {
     given?: readonly string[],
   ): void {
     // An op redrawn since the press is gone; its groups, remembered from then, still get the event.
-    const live = target !== null && (this.scene.get(target) !== undefined || this.scene.getGroup(target) !== undefined);
-    const path = target === null ? [] : live || !given ? [target, ...this.scene.groupChain(target)] : given.filter((id) => this.scene.getGroup(id));
+    const live =
+      target !== null &&
+      (this.scene.get(target) !== undefined || this.scene.getGroup(target) !== undefined);
+    const path =
+      target === null
+        ? []
+        : live || !given
+          ? [target, ...this.scene.groupChain(target)]
+          : given.filter((id) => this.scene.getGroup(id));
     const base = this.makeEvent(type, target, path, screen, input, extra);
     let stopped = false;
     const run = (current: string, capture: boolean): void => {
       for (const l of this.listenersFor(current, type)) {
-        if (l.capture !== capture) continue;
+        if (l.capture !== capture) {
+          continue;
+        }
         l.handler({ ...base, currentTarget: current, stopPropagation: () => (stopped = true) });
       }
     };
     // Capture: "*", then the outermost group down to the target. Bubble: the target up to "*".
     for (const current of ["*", ...[...path].reverse()]) {
       run(current, true);
-      if (stopped) return;
+      if (stopped) {
+        return;
+      }
     }
     for (const current of [...path, "*"]) {
       run(current, false);
-      if (stopped) return;
+      if (stopped) {
+        return;
+      }
     }
   }
 
@@ -358,7 +468,7 @@ export class EventRouter {
     input: PointerInput | WheelInput | KeyInput,
     extra: { delta?: Point; total?: Point } = {},
   ): RouterEvent {
-    const op = target === null ? null : this.scene.get(target) ?? null;
+    const op = target === null ? null : (this.scene.get(target) ?? null);
     const at = screen ?? { x: NaN, y: NaN };
     const point = screen ? this.worldFor(screen, target) : { x: NaN, y: NaN };
     const toLocal = op && screen ? invert(op.transform) : null;

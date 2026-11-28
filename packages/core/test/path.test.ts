@@ -9,7 +9,12 @@ describe("ensure there is a subpath", () => {
       ctx.lineTo(10, 5);
     });
     expect(path.subpaths).toEqual([
-      { m: 0, start: { x: 5, y: 5 }, segments: [{ kind: "line", m: 0, to: { x: 10, y: 5 } }], closed: false },
+      {
+        m: 0,
+        start: { x: 5, y: 5 },
+        segments: [{ kind: "line", m: 0, to: { x: 10, y: 5 } }],
+        closed: false,
+      },
     ]);
   });
 
@@ -73,7 +78,9 @@ describe("arc and ellipse", () => {
   });
 
   test("a negative radius throws IndexSizeError", () => {
-    expect(() => pathOf((c) => c.arc(0, 0, -1, 0, 1))).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
+    expect(() => pathOf((c) => c.arc(0, 0, -1, 0, 1))).toThrow(
+      expect.objectContaining({ name: "IndexSizeError" }),
+    );
     expect(() => pathOf((c) => c.ellipse(0, 0, 1, -1, 0, 0, 1))).toThrow(
       expect.objectContaining({ name: "IndexSizeError" }),
     );
@@ -88,7 +95,9 @@ describe("arcTo", () => {
     });
     const [line, arc] = path.subpaths[0]!.segments;
     expect(line).toEqual({ kind: "line", m: 0, to: { x: 8, y: 0 } });
-    if (arc?.kind !== "arc") throw new Error("expected an arc segment");
+    if (arc?.kind !== "arc") {
+      throw new Error("expected an arc segment");
+    }
     expect(arc.center.x).toBeCloseTo(8);
     expect(arc.center.y).toBeCloseTo(2);
     expect(arc.radius).toBe(2);
@@ -191,7 +200,12 @@ describe("arguments the spec ignores", () => {
       ctx.lineTo(5, 5);
     });
     expect(path.subpaths).toEqual([
-      { m: 0, start: { x: 0, y: 0 }, segments: [{ kind: "line", m: 0, to: { x: 5, y: 5 } }], closed: false },
+      {
+        m: 0,
+        start: { x: 0, y: 0 },
+        segments: [{ kind: "line", m: 0, to: { x: 5, y: 5 } }],
+        closed: false,
+      },
     ]);
   });
 });
@@ -265,12 +279,19 @@ describe("painting", () => {
     });
     expect(doc.ops).toHaveLength(1);
     const op = doc.ops[0]!;
-    expect(op.kind === "stroke" && op.path.subpaths[0]!.segments).toEqual([{ kind: "line", m: 0, to: { x: 10, y: 0 } }]);
+    expect(op.kind === "stroke" && op.path.subpaths[0]!.segments).toEqual([
+      { kind: "line", m: 0, to: { x: 10, y: 0 } },
+    ]);
   });
 
   test("clearRect records a clear op", () => {
     const doc = record((ctx) => ctx.clearRect(0, 0, 5, 5));
-    expect(doc.ops[0]).toEqual({ kind: "clear", id: "o0", transform: IDENTITY, rect: { x: 0, y: 0, width: 5, height: 5 } });
+    expect(doc.ops[0]).toEqual({
+      kind: "clear",
+      id: "o0",
+      transform: IDENTITY,
+      rect: { x: 0, y: 0, width: 5, height: 5 },
+    });
   });
 
   test("an invalid fill rule throws TypeError", () => {

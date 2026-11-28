@@ -1,4 +1,5 @@
-import { type ComponentSpec, type IRDocument, type Morph, RecordingContext, morph } from "canvas-ir";
+import { RecordingContext, morph } from "canvas-ir";
+import type { ComponentSpec, IRDocument, Morph } from "canvas-ir";
 
 // A pelican riding a bicycle, drawn with plain canvas calls. Every moving
 // part is drawn in its own frame (translate, then rotate), so a pose is a set
@@ -26,17 +27,29 @@ export const TRAVEL_PER_TURN = 2 * 2 * Math.PI * 74;
 export const PELICAN_SIZE = { width: 640, height: 440 };
 
 const GROUND = 396;
+
 const WHEEL_R = 74;
+
 const REAR = { x: 168, y: GROUND - WHEEL_R };
+
 const FRONT = { x: 478, y: GROUND - WHEEL_R };
+
 const BB = { x: 300, y: 316 };
+
 const SEAT = { x: 262, y: 206 };
+
 const HEAD_TOP = { x: 420, y: 196 };
+
 const HEAD_BOTTOM = { x: 432, y: 236 };
+
 const BAR = { x: 412, y: 166 };
+
 const CRANK = 26;
+
 const HIP = { x: 264, y: 182 };
+
 const THIGH = 92;
+
 const SHIN = 72;
 
 const C = {
@@ -70,7 +83,10 @@ const legFor = (pedal: { x: number; y: number }) => {
   const toPedal = Math.atan2(dy, dx);
   const bend = Math.acos((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d));
   // Of the two knees, the one forward of the line (a rider's knee points ahead).
-  const options = [toPedal - bend, toPedal + bend].map((a) => ({ a, knee: { x: HIP.x + THIGH * Math.cos(a), y: HIP.y + THIGH * Math.sin(a) } }));
+  const options = [toPedal - bend, toPedal + bend].map((a) => ({
+    a,
+    knee: { x: HIP.x + THIGH * Math.cos(a), y: HIP.y + THIGH * Math.sin(a) },
+  }));
   const { a, knee } = options[0]!.knee.x > options[1]!.knee.x ? options[0]! : options[1]!;
   const shin = Math.atan2(pedal.y - knee.y, pedal.x - knee.x);
   return { thigh: a, knee, shin };
@@ -84,7 +100,15 @@ export interface PelicanParts {
 }
 
 /** Where the drawing's parts are, for the game's bodies: wheel centers and radius, the bottom bracket, the head. */
-export const PELICAN_GEOMETRY = { rear: REAR, front: FRONT, wheelRadius: WHEEL_R, bottomBracket: BB, head: { x: 332, y: 40 }, seat: SEAT, ground: GROUND };
+export const PELICAN_GEOMETRY = {
+  rear: REAR,
+  front: FRONT,
+  wheelRadius: WHEEL_R,
+  bottomBracket: BB,
+  head: { x: 332, y: 40 },
+  seat: SEAT,
+  ground: GROUND,
+};
 
 /** A wheel, centered on the origin, turned by `angle`. */
 export const drawWheel = (ctx: Ctx, angle: number): void => {
@@ -177,7 +201,10 @@ export const drawWing = (ctx: Ctx, pose: WingPose): void => {
 };
 
 export const drawPelican = (ctx: Ctx, pose: Pose, parts: PelicanParts = {}): void => {
-  const rec = ctx as unknown as { beginGroup?: (o: { id?: string; meta?: object }) => string; endGroup?: () => void };
+  const rec = ctx as unknown as {
+    beginGroup?: (o: { id?: string; meta?: object }) => string;
+    endGroup?: () => void;
+  };
   const part = (name: string, body: () => void): void => {
     rec.beginGroup?.({ meta: { name } });
     ctx.save();
@@ -191,51 +218,59 @@ export const drawPelican = (ctx: Ctx, pose: Pose, parts: PelicanParts = {}): voi
   const wheel = crank * 2;
   const bob = Math.sin(crank * 2) * 1.5;
 
-  if (parts.scenery !== false) part("sky", () => {
-    const g = ctx.createLinearGradient(0, 0, 0, GROUND);
-    g.addColorStop(0, "#bae6fd");
-    g.addColorStop(1, "#f0f9ff");
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.roundRect(0, 0, PELICAN_SIZE.width, GROUND + 20, 14);
-    ctx.fill();
-    // Clouds stay in the sky as they drift out of it.
-    ctx.clip();
-    // Clouds drift back slowly, a little each turn of the crank.
-    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-    for (const [x, y, s] of [[90, 70, 1], [520, 110, 0.8], [600, 240, 0.55]] as const) {
-      // Wrapped into [-80, 720) where the clouds were at wrapFrom, then moved on from there.
-      const at0 = x - wrapFrom * 0.05 * s;
-      const cx = (((at0 + 80) % 800) + 800) % 800 - 80 - (travel - wrapFrom) * 0.05 * s;
+  if (parts.scenery !== false) {
+    part("sky", () => {
+      const g = ctx.createLinearGradient(0, 0, 0, GROUND);
+      g.addColorStop(0, "#bae6fd");
+      g.addColorStop(1, "#f0f9ff");
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.ellipse(cx, y, 34 * s, 13 * s, 0, 0, Math.PI * 2);
-      ctx.ellipse(cx + 20 * s, y - 9 * s, 22 * s, 14 * s, 0, 0, Math.PI * 2);
-      ctx.ellipse(cx - 18 * s, y - 5 * s, 18 * s, 11 * s, 0, 0, Math.PI * 2);
+      ctx.roundRect(0, 0, PELICAN_SIZE.width, GROUND + 20, 14);
       ctx.fill();
-    }
-  });
+      // Clouds stay in the sky as they drift out of it.
+      ctx.clip();
+      // Clouds drift back slowly, a little each turn of the crank.
+      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+      for (const [x, y, s] of [
+        [90, 70, 1],
+        [520, 110, 0.8],
+        [600, 240, 0.55],
+      ] as const) {
+        // Wrapped into [-80, 720) where the clouds were at wrapFrom, then moved on from there.
+        const at0 = x - wrapFrom * 0.05 * s;
+        const cx = ((((at0 + 80) % 800) + 800) % 800) - 80 - (travel - wrapFrom) * 0.05 * s;
+        ctx.beginPath();
+        ctx.ellipse(cx, y, 34 * s, 13 * s, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 20 * s, y - 9 * s, 22 * s, 14 * s, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - 18 * s, y - 5 * s, 18 * s, 11 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  }
 
-  if (parts.scenery !== false) part("road", () => {
-    ctx.fillStyle = C.road;
-    ctx.beginPath();
-    ctx.roundRect(0, GROUND, PELICAN_SIZE.width, 28, 6);
-    ctx.fill();
-    // Dashes slide back as the bike moves: the dash offset follows the wheel.
-    ctx.strokeStyle = C.roadLine;
-    ctx.lineWidth = 4;
-    ctx.setLineDash([26, 22]);
-    ctx.lineDashOffset = travel;
-    ctx.beginPath();
-    ctx.moveTo(8, GROUND + 14);
-    ctx.lineTo(PELICAN_SIZE.width - 8, GROUND + 14);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // The bike's shadow.
-    ctx.fillStyle = "rgba(15, 23, 42, 0.18)";
-    ctx.beginPath();
-    ctx.ellipse((REAR.x + FRONT.x) / 2, GROUND + 2, 200, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
-  });
+  if (parts.scenery !== false) {
+    part("road", () => {
+      ctx.fillStyle = C.road;
+      ctx.beginPath();
+      ctx.roundRect(0, GROUND, PELICAN_SIZE.width, 28, 6);
+      ctx.fill();
+      // Dashes slide back as the bike moves: the dash offset follows the wheel.
+      ctx.strokeStyle = C.roadLine;
+      ctx.lineWidth = 4;
+      ctx.setLineDash([26, 22]);
+      ctx.lineDashOffset = travel;
+      ctx.beginPath();
+      ctx.moveTo(8, GROUND + 14);
+      ctx.lineTo(PELICAN_SIZE.width - 8, GROUND + 14);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // The bike's shadow.
+      ctx.fillStyle = "rgba(15, 23, 42, 0.18)";
+      ctx.beginPath();
+      ctx.ellipse((REAR.x + FRONT.x) / 2, GROUND + 2, 200, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
 
   const pedalAt = (a: number) => ({ x: BB.x + CRANK * Math.cos(a), y: BB.y + CRANK * Math.sin(a) });
   const near = pedalAt(crank);
@@ -423,7 +458,9 @@ export const drawPelican = (ctx: Ctx, pose: Pose, parts: PelicanParts = {}): voi
       ctx.fill();
       ctx.stroke();
     });
-    if (parts.wing !== false) part("wing", () => drawWing(ctx, "grip"));
+    if (parts.wing !== false) {
+      part("wing", () => drawWing(ctx, "grip"));
+    }
     part("head", () => {
       ctx.translate(332, 40);
       // Pouch under the beak, then the beak, then the head over its root.
@@ -480,7 +517,6 @@ export const drawPelican = (ctx: Ctx, pose: Pose, parts: PelicanParts = {}): voi
       ctx.fill();
     });
   });
-
 };
 
 export const PELICAN_ID = "pelican";
@@ -488,7 +524,10 @@ export const PELICAN_ID = "pelican";
 /** One pose, recorded as the pelican's group at `at` on the board. */
 const recordPose = (pose: Pose, at: { x: number; y: number }): IRDocument => {
   const ctx = new RecordingContext();
-  ctx.beginGroup({ id: PELICAN_ID, meta: { source: "pelican", role: "img", label: "A pelican riding a bicycle" } });
+  ctx.beginGroup({
+    id: PELICAN_ID,
+    meta: { source: "pelican", role: "img", label: "A pelican riding a bicycle" },
+  });
   ctx.translate(at.x, at.y);
   drawPelican(ctx as unknown as CanvasRenderingContext2D, pose);
   ctx.endGroup();
@@ -497,6 +536,7 @@ const recordPose = (pose: Pose, at: { x: number; y: number }): IRDocument => {
 
 /** Poses drawn per turn of the crank; the morph fills in between them. */
 export const POSES_PER_TURN = 8;
+
 const STEP = TRAVEL_PER_TURN / POSES_PER_TURN;
 
 /**
@@ -507,6 +547,7 @@ const STEP = TRAVEL_PER_TURN / POSES_PER_TURN;
  */
 export class Ride {
   private pair = -1;
+
   private current: Morph | null = null;
 
   constructor(private readonly at: { x: number; y: number }) {}
@@ -519,25 +560,41 @@ export class Ride {
     const k = Math.floor(p);
     if (k !== this.pair || !this.current) {
       this.pair = k;
-      this.current = morph(recordPose(this.pose(k), this.at), recordPose(this.pose(k + 1, k * STEP), this.at));
+      this.current = morph(
+        recordPose(this.pose(k), this.at),
+        recordPose(this.pose(k + 1, k * STEP), this.at),
+      );
     }
     return this.current.at(p - k);
   }
 
   /** How many ops the last morph paired, faded out and faded in. */
   get stats(): { paired: number; removed: number; added: number } | null {
-    return this.current && { paired: this.current.paired, removed: this.current.removed, added: this.current.added };
+    return (
+      this.current && {
+        paired: this.current.paired,
+        removed: this.current.removed,
+        added: this.current.added,
+      }
+    );
   }
 }
 
 /** A Ride / Stop button drawn on the board under the picture. */
-export const rideButton = (at: { x: number; y: number }, toggle: () => void): ComponentSpec<{ riding: boolean }> => {
+export const rideButton = (
+  at: { x: number; y: number },
+  toggle: () => void,
+): ComponentSpec<{ riding: boolean }> => {
   const x = at.x;
   const y = at.y + PELICAN_SIZE.height + 22;
   return {
     id: "pelican-ride",
     state: { riding: true },
-    meta: ({ riding }) => ({ source: "pelican controls", role: "button", label: riding ? "Stop pedaling" : "Ride" }),
+    meta: ({ riding }) => ({
+      source: "pelican controls",
+      role: "button",
+      label: riding ? "Stop pedaling" : "Ride",
+    }),
     cursor: "pointer",
     draw: (c, { riding }, ui) => {
       c.fillStyle = ui.pressed ? "#c2410c" : ui.hovered ? "#fb923c" : "#f97316";
@@ -550,8 +607,9 @@ export const rideButton = (at: { x: number; y: number }, toggle: () => void): Co
         c.stroke();
       }
       c.fillStyle = "#ffffff";
-      if (riding) c.fillRect(x + 18, y - 6, 12, 12);
-      else {
+      if (riding) {
+        c.fillRect(x + 18, y - 6, 12, 12);
+      } else {
         c.beginPath();
         c.moveTo(x + 18, y - 8);
         c.lineTo(x + 31, y);
@@ -564,7 +622,11 @@ export const rideButton = (at: { x: number; y: number }, toggle: () => void): Co
       c.fillText(riding ? "Stop" : "Ride", x + 40, y + 1);
       c.fillStyle = "#6b7280";
       c.font = "12px system-ui, sans-serif";
-      c.fillText(`${POSES_PER_TURN} poses drawn per pedal turn; the morph draws every frame between them`, x + 112, y + 1);
+      c.fillText(
+        `${POSES_PER_TURN} poses drawn per pedal turn; the morph draws every frame between them`,
+        x + 112,
+        y + 1,
+      );
     },
     on: {
       click: (e) => {

@@ -77,12 +77,17 @@ export const svgPathData = (path: PathGeometry, space: Matrix2D = IDENTITY): str
         case "arc":
         case "ellipse": {
           const { c, u, v } = ellipseFrame(s, toSpace[s.m]!);
-          const at = (t: number): Point => ({ x: c.x + u.x * Math.cos(t) + v.x * Math.sin(t), y: c.y + u.y * Math.cos(t) + v.y * Math.sin(t) });
+          const at = (t: number): Point => ({
+            x: c.x + u.x * Math.cos(t) + v.x * Math.sin(t),
+            y: c.y + u.y * Math.cos(t) + v.y * Math.sin(t),
+          });
           const start = at(s.startAngle);
           // Canvas draws a line from the current point to the arc's start.
           const before = current;
           const startXY = xy(start);
-          if (startXY !== before) out.push(`L${startXY}`);
+          if (startXY !== before) {
+            out.push(`L${startXY}`);
+          }
           const sweep = arcSweep(s);
           const { rx, ry, rotation } = ellipseAxes(u, v);
           if (rx === 0 || ry === 0 || sweep === 0) {
@@ -102,7 +107,9 @@ export const svgPathData = (path: PathGeometry, space: Matrix2D = IDENTITY): str
         }
       }
     }
-    if (subpath.closed) out.push("Z");
+    if (subpath.closed) {
+      out.push("Z");
+    }
   }
   return out.join("");
 };
@@ -144,16 +151,26 @@ export const toSVG = (document: IRDocument, options: SvgOptions = {}): string =>
   const groups = new Map((document.groups ?? []).map((g) => [g.id, g]));
   const chainOf = (id: string | undefined): Group[] => {
     const out: Group[] = [];
-    for (let g = id === undefined ? undefined : groups.get(id); g; g = g.parent === undefined ? undefined : groups.get(g.parent)) out.unshift(g);
+    for (
+      let g = id === undefined ? undefined : groups.get(id);
+      g;
+      g = g.parent === undefined ? undefined : groups.get(g.parent)
+    ) {
+      out.unshift(g);
+    }
     return out;
   };
 
   const imageHref = (src: string): string => escapeXml(href(src));
 
   const paintRef = (paint: Paint, op: Op): string => {
-    if (typeof paint === "string") return escapeXml(paint);
+    if (typeof paint === "string") {
+      return escapeXml(paint);
+    }
     const stops = (list: readonly { offset: number; color: string }[]) =>
-      list.map((s) => `<stop offset="${num(s.offset)}" stop-color="${escapeXml(s.color)}"/>`).join("");
+      list
+        .map((s) => `<stop offset="${num(s.offset)}" stop-color="${escapeXml(s.color)}"/>`)
+        .join("");
     switch (paint.kind) {
       case "linear": {
         const id = defId("p");
@@ -185,9 +202,22 @@ export const toSVG = (document: IRDocument, options: SvgOptions = {}): string =>
           applyToPoint(toPattern, box.maxX, box.maxY),
           applyToPoint(toPattern, box.minX, box.maxY),
         ];
-        const span = (size: number, values: number[]): number => Math.ceil(Math.max(size, Math.max(...values), size - Math.min(...values))) + 1;
-        const w = repetition === "repeat" || repetition === "repeat-x" ? image.width : span(image.width, corners.map((p) => p.x));
-        const h = repetition === "repeat" || repetition === "repeat-y" ? image.height : span(image.height, corners.map((p) => p.y));
+        const span = (size: number, values: number[]): number =>
+          Math.ceil(Math.max(size, Math.max(...values), size - Math.min(...values))) + 1;
+        const w =
+          repetition === "repeat" || repetition === "repeat-x"
+            ? image.width
+            : span(
+                image.width,
+                corners.map((p) => p.x),
+              );
+        const h =
+          repetition === "repeat" || repetition === "repeat-y"
+            ? image.height
+            : span(
+                image.height,
+                corners.map((p) => p.y),
+              );
         defs.push(
           `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${num(w)}" height="${num(h)}"${matrixAttr(paint.transform).replace("transform=", "patternTransform=")}><image width="${num(image.width)}" height="${num(image.height)}" href="${imageHref(image.src)}" preserveAspectRatio="none"/></pattern>`,
         );
@@ -270,7 +300,8 @@ export const toSVG = (document: IRDocument, options: SvgOptions = {}): string =>
       op.maxWidth !== undefined && op.metrics.width > op.maxWidth
         ? ` textLength="${num(op.maxWidth)}" lengthAdjust="spacingAndGlyphs"`
         : "";
-    const painted = op.mode === "stroke" && op.stroke ? strokeAttrs(op.stroke, paint) : ` fill="${paint}"`;
+    const painted =
+      op.mode === "stroke" && op.stroke ? strokeAttrs(op.stroke, paint) : ` fill="${paint}"`;
     return (
       `<text${tag}${matrixAttr(op.transform)} x="${num(op.x)}" y="${num(op.y)}" text-anchor="${anchor}" dominant-baseline="${baseline}" direction="${rtl ? "rtl" : "ltr"}"${squeeze}${painted} style="${escapeXml(css)}">` +
       `${escapeXml(op.text.replace(/[\t\n\f\r]/g, " "))}</text>`
@@ -292,7 +323,9 @@ export const toSVG = (document: IRDocument, options: SvgOptions = {}): string =>
     const x1 = Math.max(...corners.map((p) => p.x)) + 1;
     const y1 = Math.max(...corners.map((p) => p.y)) + 1;
     const mask = defId("m");
-    defs.push(`<mask id="${mask}" maskUnits="userSpaceOnUse" x="-1e7" y="-1e7" width="2e7" height="2e7">${shape}</mask>`);
+    defs.push(
+      `<mask id="${mask}" maskUnits="userSpaceOnUse" x="-1e7" y="-1e7" width="2e7" height="2e7">${shape}</mask>`,
+    );
     // Canvas angles start at 3 o'clock; CSS conic gradients at 12.
     const from = (paint.startAngle * 180) / Math.PI + 90;
     const stops = paint.stops.map((s) => `${s.color} ${num(s.offset * 100)}%`).join(", ");
@@ -305,11 +338,17 @@ export const toSVG = (document: IRDocument, options: SvgOptions = {}): string =>
    * clipped and composited on its own with globalAlpha and the blend mode. Clip
    * paths isolate their contents, so the blend mode sits outside them.
    */
-  const composite = (drawn: string, c: Compositing, clip: readonly ClipPath[] | undefined): string => {
-    const filtered = c.filter !== "none" ? `<g style="${escapeXml(`filter: ${c.filter}`)}">${drawn}</g>` : drawn;
+  const composite = (
+    drawn: string,
+    c: Compositing,
+    clip: readonly ClipPath[] | undefined,
+  ): string => {
+    const filtered =
+      c.filter !== "none" ? `<g style="${escapeXml(`filter: ${c.filter}`)}">${drawn}</g>` : drawn;
     const layers = [filtered];
     // Canvas shadows are in device space, unaffected by the transform: a filter on an untransformed group.
-    const shadowVisible = !/^rgba\(.*,\s*0\)$/.test(c.shadowColor) && c.shadowColor !== "transparent";
+    const shadowVisible =
+      !/^rgba\(.*,\s*0\)$/.test(c.shadowColor) && c.shadowColor !== "transparent";
     if (shadowVisible && (c.shadowBlur > 0 || c.shadowOffsetX !== 0 || c.shadowOffsetY !== 0)) {
       const id = defId("f");
       defs.push(
@@ -320,11 +359,16 @@ export const toSVG = (document: IRDocument, options: SvgOptions = {}): string =>
       );
       layers.unshift(`<g filter="url(#${id})">${filtered}</g>`);
     }
-    const blend = BLEND_MODES.has(c.globalCompositeOperation) ? ` style="mix-blend-mode: ${c.globalCompositeOperation}"` : "";
+    const blend = BLEND_MODES.has(c.globalCompositeOperation)
+      ? ` style="mix-blend-mode: ${c.globalCompositeOperation}"`
+      : "";
     const alpha = c.globalAlpha !== 1 ? ` opacity="${num(c.globalAlpha)}"` : "";
     return layers
       .map((layer) => {
-        const clipped = (clip ?? []).reduceRight((acc, cp) => `<g clip-path="url(#${clipRef(cp)})">${acc}</g>`, layer);
+        const clipped = (clip ?? []).reduceRight(
+          (acc, cp) => `<g clip-path="url(#${clipRef(cp)})">${acc}</g>`,
+          layer,
+        );
         return alpha || blend ? `<g${alpha}${blend}>${clipped}</g>` : clipped;
       })
       .join("");
@@ -343,10 +387,17 @@ export const toSVG = (document: IRDocument, options: SvgOptions = {}): string =>
     if (op.kind === "clear" || op.kind === "embed") {
       closeGroups(0);
       const { x, y, width: w, height: h } = op.rect;
-      if (w === 0 || h === 0) continue;
+      if (w === 0 || h === 0) {
+        continue;
+      }
       const id = defId("m");
-      const hole = (op.clip ?? []).reduceRight((acc, cp) => `<g clip-path="url(#${clipRef(cp)})">${acc}</g>`, `<rect${matrixAttr(op.transform)} x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" fill="#000"/>`);
-      defs.push(`<mask id="${id}" maskUnits="userSpaceOnUse" x="-1e7" y="-1e7" width="2e7" height="2e7"><rect x="-1e7" y="-1e7" width="2e7" height="2e7" fill="#fff"/>${hole}</mask>`);
+      const hole = (op.clip ?? []).reduceRight(
+        (acc, cp) => `<g clip-path="url(#${clipRef(cp)})">${acc}</g>`,
+        `<rect${matrixAttr(op.transform)} x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" fill="#000"/>`,
+      );
+      defs.push(
+        `<mask id="${id}" maskUnits="userSpaceOnUse" x="-1e7" y="-1e7" width="2e7" height="2e7"><rect x="-1e7" y="-1e7" width="2e7" height="2e7" fill="#fff"/>${hole}</mask>`,
+      );
       body = `<g mask="url(#${id})">${body}</g>`;
       // An embed's element goes in the hole: HTML or a page as an iframe, anything else as an empty placeholder carrying its content.
       if (op.kind === "embed") {
@@ -358,20 +409,30 @@ export const toSVG = (document: IRDocument, options: SvgOptions = {}): string =>
               ? `<iframe xmlns="http://www.w3.org/1999/xhtml" src="${escapeXml(src)}" style="border:0;width:100%;height:100%"></iframe>`
               : "";
         const element = `<foreignObject data-op="${escapeXml(op.id)}" data-embed="${escapeXml(JSON.stringify(op.content))}"${matrixAttr(op.transform)} x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}">${frame}</foreignObject>`;
-        body += (op.clip ?? []).reduceRight((acc, cp) => `<g clip-path="url(#${clipRef(cp)})">${acc}</g>`, element);
+        body += (op.clip ?? []).reduceRight(
+          (acc, cp) => `<g clip-path="url(#${clipRef(cp)})">${acc}</g>`,
+          element,
+        );
       }
       continue;
     }
     const chain = chainOf(op.group);
     let keep = 0;
-    while (keep < open.length && keep < chain.length && open[keep] === chain[keep]!.id) keep++;
+    while (keep < open.length && keep < chain.length && open[keep] === chain[keep]!.id) {
+      keep++;
+    }
     closeGroups(keep);
     for (const g of chain.slice(keep)) {
       const meta = g.meta ? ` data-meta="${escapeXml(JSON.stringify(g.meta))}"` : "";
       body += `<g data-group="${escapeXml(g.id)}"${meta}>`;
       open = [...open, g.id];
     }
-    const paint = op.kind === "fill" || op.kind === "text" ? op.paint : op.kind === "stroke" ? op.stroke.paint : null;
+    const paint =
+      op.kind === "fill" || op.kind === "text"
+        ? op.paint
+        : op.kind === "stroke"
+          ? op.stroke.paint
+          : null;
     const drawn =
       paint !== null && typeof paint !== "string" && paint.kind === "conic"
         ? conicElement(op, paint, element(op, "#fff"))

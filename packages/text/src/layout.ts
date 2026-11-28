@@ -1,26 +1,21 @@
 import {
-  type PreparedRichInline,
-  type RichInlineCursor,
-  type RichInlineFragment,
   layoutNextRichInlineLineRange,
   materializeRichInlineLineRange,
   prepareRichInline,
 } from "@chenglou/pretext/rich-inline";
+import type {
+  PreparedRichInline,
+  RichInlineCursor,
+  RichInlineFragment,
+} from "@chenglou/pretext/rich-inline";
 import { normalizeRings, offsetRings, outlineBand } from "canvas-ir";
-import { type Interval, type Region, bandIntervals, regionTopBottom } from "./bands";
+import { bandIntervals, regionTopBottom } from "./bands";
+import type { Interval, Region } from "./bands";
 import { baseDirection, hasRtl, visualRuns } from "./bidi";
-import { type TextMeasurer, canvasMeasurer } from "./measure";
-import {
-  type Block,
-  DEFAULT_THEME,
-  type Direction,
-  type TextAlign,
-  type TextRun,
-  type RichText,
-  type Theme,
-  asRun,
-  runFont,
-} from "./model";
+import { canvasMeasurer } from "./measure";
+import type { TextMeasurer } from "./measure";
+import { DEFAULT_THEME, asRun, runFont } from "./model";
+import type { Block, Direction, TextAlign, TextRun, RichText, Theme } from "./model";
 
 /** The Pretext release this layout follows; stored in every layout's fingerprint. */
 export const PRETEXT_VERSION = "1.0.0";
@@ -125,15 +120,29 @@ export interface TextLayout {
 }
 
 /** Flattens blocks into paragraphs: headings and list items get their fonts, indents, markers and spacing. */
-export const flattenBlocks = (text: RichText, theme: Theme = DEFAULT_THEME, direction: Direction = "ltr"): Paragraph[] => {
+export const flattenBlocks = (
+  text: RichText,
+  theme: Theme = DEFAULT_THEME,
+  direction: Direction = "ltr",
+): Paragraph[] => {
   const out: Paragraph[] = [];
   const body = { size: theme.fontSize, weight: 400 };
   const font = (b: { size: number; weight: number }): string => runFont({ text: "" }, b, theme);
-  const visit = (block: Block, index: number, indent: number, depth: number, marker: string | undefined, last: boolean): void => {
+  const visit = (
+    block: Block,
+    index: number,
+    indent: number,
+    depth: number,
+    marker: string | undefined,
+    last: boolean,
+  ): void => {
     switch (block.type) {
       case "paragraph":
       case "heading": {
-        const style = block.type === "heading" ? { size: theme.headingSizes[block.level - 1]!, weight: theme.headingWeight } : body;
+        const style =
+          block.type === "heading"
+            ? { size: theme.headingSizes[block.level - 1]!, weight: theme.headingWeight }
+            : body;
         const inList = depth > 0;
         out.push({
           block: index,
@@ -148,14 +157,20 @@ export const flattenBlocks = (text: RichText, theme: Theme = DEFAULT_THEME, dire
           ...(marker !== undefined ? { marker } : {}),
           spaceBefore: block.type === "heading" ? theme.headingSpacingBefore : 0,
           spaceAfter:
-            block.type === "heading" ? theme.headingSpacingAfter : inList && !last ? theme.paragraphSpacing / 3 : theme.paragraphSpacing,
+            block.type === "heading"
+              ? theme.headingSpacingAfter
+              : inList && !last
+                ? theme.paragraphSpacing / 3
+                : theme.paragraphSpacing,
         });
         return;
       }
       case "list": {
         const first = block.start ?? 1;
         block.items.forEach((item, i) => {
-          const mark = block.ordered ? `${first + i}.` : theme.bullets[depth % theme.bullets.length]!;
+          const mark = block.ordered
+            ? `${first + i}.`
+            : theme.bullets[depth % theme.bullets.length]!;
           item.forEach((child, j) =>
             visit(
               child,
@@ -176,10 +191,17 @@ export const flattenBlocks = (text: RichText, theme: Theme = DEFAULT_THEME, dire
 };
 
 const detectEngine = (): string => {
-  const ua = typeof navigator === "undefined" ? "" : (navigator as { userAgent?: string }).userAgent ?? "";
-  if (ua.includes("Firefox/")) return "gecko";
-  if (ua.includes("AppleWebKit/537.36") && /Chrom(e|ium)\//.test(ua)) return "blink";
-  if (ua.includes("AppleWebKit/") && !ua.includes("AppleWebKit/537.36")) return "webkit";
+  const ua =
+    typeof navigator === "undefined" ? "" : ((navigator as { userAgent?: string }).userAgent ?? "");
+  if (ua.includes("Firefox/")) {
+    return "gecko";
+  }
+  if (ua.includes("AppleWebKit/537.36") && /Chrom(e|ium)\//.test(ua)) {
+    return "blink";
+  }
+  if (ua.includes("AppleWebKit/") && !ua.includes("AppleWebKit/537.36")) {
+    return "webkit";
+  }
   // Pretext falls back to Blink's rules for engines it doesn't recognize.
   return "blink";
 };
@@ -227,16 +249,36 @@ export const layoutText = (text: RichText, options: LayoutOptions): TextLayout =
   const padding = Math.max(0, options.padding ?? 0);
   const margin = Math.max(0, options.obstacleMargin ?? 0);
   // A rectangle shrinks; any other container keeps its outline and gets a band along it as one more obstacle.
-  const container = isRect(options.container) && padding > 0 ? insetRect(options.container, padding) : options.container;
+  const container =
+    isRect(options.container) && padding > 0
+      ? insetRect(options.container, padding)
+      : options.container;
   const region = isRect(container) ? rectRegion(container) : container;
   const { top: outlineTop, bottom: regionBottom } = regionTopBottom(region);
   const regionTop = isRect(container) ? outlineTop : outlineTop + padding;
   const obstacles = [
     ...(options.obstacles ?? []).map((o): Region =>
-      margin > 0 ? { rings: offsetRings(o.rings, margin, { fillRule: o.fillRule ?? "nonzero", tolerance: BAND_TOLERANCE }), fillRule: "nonzero" } : o,
+      margin > 0
+        ? {
+            rings: offsetRings(o.rings, margin, {
+              fillRule: o.fillRule ?? "nonzero",
+              tolerance: BAND_TOLERANCE,
+            }),
+            fillRule: "nonzero",
+          }
+        : o,
     ),
     ...(!isRect(container) && padding > 0
-      ? [{ rings: outlineBand(normalizeRings(region.rings, region.fillRule ?? "nonzero"), padding, BAND_TOLERANCE), fillRule: "nonzero" as const }]
+      ? [
+          {
+            rings: outlineBand(
+              normalizeRings(region.rings, region.fillRule ?? "nonzero"),
+              padding,
+              BAND_TOLERANCE,
+            ),
+            fillRule: "nonzero" as const,
+          },
+        ]
       : []),
   ];
   const minWidth = options.minLineWidth ?? theme.fontSize * 2;
@@ -257,14 +299,18 @@ export const layoutText = (text: RichText, options: LayoutOptions): TextLayout =
   let overflow = false;
 
   paragraphs.forEach((paragraph, index) => {
-    if (overflow) return;
+    if (overflow) {
+      return;
+    }
     y += paragraph.spaceBefore;
     const fontsOf = paragraph.runs.map((run) => runFont(run, paragraph, theme));
     const sizesOf = paragraph.runs.map((run) => run.size ?? paragraph.size);
     // Pretext needs at least one item; empty runs are dropped and mapped back by index.
     const kept = paragraph.runs.map((_, i) => i).filter((i) => paragraph.runs[i]!.text.length > 0);
     const prepared: PreparedRichInline | null =
-      kept.length > 0 ? prepareRichInline(kept.map((i) => ({ text: paragraph.runs[i]!.text, font: fontsOf[i]! }))) : null;
+      kept.length > 0
+        ? prepareRichInline(kept.map((i) => ({ text: paragraph.runs[i]!.text, font: fontsOf[i]! })))
+        : null;
     const strut = inlineBox(paragraph.font, paragraph.size);
     const strutHeight = strut.bottom - strut.top;
     const allText = paragraph.runs.map((r) => r.text).join("");
@@ -273,7 +319,9 @@ export const layoutText = (text: RichText, options: LayoutOptions): TextLayout =
 
     const usable = (y0: number, y1: number): Interval[] =>
       bandIntervals(region, obstacles, y0, y1)
-        .map(([l, r]): Interval => (startIsLeft ? [l + paragraph.indent, r] : [l, r - paragraph.indent]))
+        .map(([l, r]): Interval =>
+          startIsLeft ? [l + paragraph.indent, r] : [l, r - paragraph.indent],
+        )
         .filter(([l, r]) => r - l >= minWidth);
 
     let cursor: RichInlineCursor | undefined;
@@ -296,11 +344,15 @@ export const layoutText = (text: RichText, options: LayoutOptions): TextLayout =
         placed = [];
         next = cursor;
         if (prepared === null) {
-          if (intervals.length > 0) placed.push({ interval: intervals[0]!, fragments: [], width: 0 });
+          if (intervals.length > 0) {
+            placed.push({ interval: intervals[0]!, fragments: [], width: 0 });
+          }
         } else {
           for (const interval of intervals) {
             const range = layoutNextRichInlineLineRange(prepared, interval[1] - interval[0], next);
-            if (range === null) break;
+            if (range === null) {
+              break;
+            }
             const line = materializeRichInlineLineRange(prepared, range);
             placed.push({ interval, fragments: line.fragments, width: line.width });
             next = line.end;
@@ -314,16 +366,23 @@ export const layoutText = (text: RichText, options: LayoutOptions): TextLayout =
             return { top: Math.min(b.top, own.top), bottom: Math.max(b.bottom, own.bottom) };
           }, strut);
         const height = box.bottom - box.top;
-        if (height <= bandHeight + 1e-9 || isRect(container)) break;
+        if (height <= bandHeight + 1e-9 || isRect(container)) {
+          break;
+        }
         bandHeight = height;
       }
       if (!fits) {
-        overflow = prepared === null || cursor === undefined || layoutNextRichInlineLineRange(prepared, 1e9, cursor) !== null;
+        overflow =
+          prepared === null ||
+          cursor === undefined ||
+          layoutNextRichInlineLineRange(prepared, 1e9, cursor) !== null;
         break;
       }
       if (placed.length === 0) {
         // Every interval was there but the text has run out: the paragraph is done.
-        if (intervalCount > 0) break;
+        if (intervalCount > 0) {
+          break;
+        }
         // No room in this band: try a little lower.
         y += Math.max(1, bandHeight / 4);
         continue;
@@ -331,7 +390,17 @@ export const layoutText = (text: RichText, options: LayoutOptions): TextLayout =
       const height = box.bottom - box.top;
       const baseline = y - box.top;
       placed.forEach(({ interval, fragments, width }, piece) => {
-        const line = placeLine(fragments, width, interval, direction, paragraph, kept, fontsOf, theme, measurer);
+        const line = placeLine(
+          fragments,
+          width,
+          interval,
+          direction,
+          paragraph,
+          kept,
+          fontsOf,
+          theme,
+          measurer,
+        );
         const marker =
           first && piece === 0 && paragraph.marker !== undefined
             ? markerFragment(paragraph, interval, direction, theme, measurer)
@@ -362,7 +431,11 @@ export const layoutText = (text: RichText, options: LayoutOptions): TextLayout =
     top,
     bottom: y,
     overflow,
-    fingerprint: { pretext: PRETEXT_VERSION, engine: options.engine ?? detectEngine(), fonts: [...fonts].sort() },
+    fingerprint: {
+      pretext: PRETEXT_VERSION,
+      engine: options.engine ?? detectEngine(),
+      fonts: [...fonts].sort(),
+    },
   };
 };
 
@@ -425,14 +498,18 @@ const placeLine = (
   // Logical pieces: each fragment, with the collapsed space before it as a piece of its own.
   const pieces: { text: string; run: number; sourceStart: number }[] = [];
   for (const f of fragments) {
-    if (f.gapBefore > 0) pieces.push({ text: " ", run: kept[f.gapItemIndex] ?? kept[f.itemIndex]!, sourceStart: -1 });
+    if (f.gapBefore > 0) {
+      pieces.push({ text: " ", run: kept[f.gapItemIndex] ?? kept[f.itemIndex]!, sourceStart: -1 });
+    }
     pieces.push({ text: f.text, run: kept[f.itemIndex]!, sourceStart: f.sourceStart });
   }
   // Spaces at the line's end hang past it and take no room, as Pretext's line width says.
   for (let last = pieces.length - 1; last >= 0; last--) {
     const trimmed = pieces[last]!.text.replace(/\s+$/u, "");
     pieces[last] = { ...pieces[last]!, text: trimmed };
-    if (trimmed.length > 0) break;
+    if (trimmed.length > 0) {
+      break;
+    }
   }
   const runs = visualRuns(
     pieces.map((p) => p.text),
@@ -474,6 +551,19 @@ const markerFragment = (
 ): TextFragment => {
   const text = paragraph.marker!;
   const width = measurer.width(paragraph.font, text);
-  const x = direction === "ltr" ? interval[0] - theme.listMarkerGap - width : interval[1] + theme.listMarkerGap;
-  return { text, x, width, font: paragraph.font, color: theme.color, direction, run: -1, sourceStart: 0, sourceEnd: text.length };
+  const x =
+    direction === "ltr"
+      ? interval[0] - theme.listMarkerGap - width
+      : interval[1] + theme.listMarkerGap;
+  return {
+    text,
+    x,
+    width,
+    font: paragraph.font,
+    color: theme.color,
+    direction,
+    run: -1,
+    sourceStart: 0,
+    sourceEnd: text.length,
+  };
 };

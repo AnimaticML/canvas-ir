@@ -14,7 +14,9 @@
         margin: 0;
         height: 100%;
         background: #f8fafc;
-        font: 14px system-ui, sans-serif;
+        font:
+          14px system-ui,
+          sans-serif;
         color: #0f172a;
       }
       header {
@@ -46,10 +48,15 @@
   <body>
     <header>
       <strong>Toolkit board</strong>
-      <span>Drag shapes, draw with the tools (V P R O T A), join them with arrows, Delete, Ctrl+Z.</span>
+      <span
+        >Drag shapes, draw with the tools (V P R O T A), join them with arrows, Delete,
+        Ctrl+Z.</span
+      >
       <a href="./index.html">Cards example</a>
     </header>
-    <div id="stage"><canvas id="board"></canvas><canvas id="cards"></canvas><canvas id="overlay"></canvas></div>
+    <div id="stage">
+      <canvas id="board"></canvas><canvas id="cards"></canvas><canvas id="overlay"></canvas>
+    </div>
     <script type="module" src="./board-main.ts"></script>
   </body>
 </html>

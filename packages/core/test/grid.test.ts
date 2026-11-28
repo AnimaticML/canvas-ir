@@ -5,6 +5,7 @@ import { RecordingContext } from "../src/context";
 import { Scene } from "../src/geometry/scene";
 
 let seed = 7;
+
 const random = (): number => {
   seed = (seed * 1103515245 + 12345) % 2 ** 31;
   return seed / 2 ** 31;
@@ -18,7 +19,8 @@ const randomBox = (): Box => {
   return { minX: x, minY: y, maxX: x + size * random(), maxY: y + size * random() };
 };
 
-const meets = (a: Box, b: Box): boolean => a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
+const meets = (a: Box, b: Box): boolean =>
+  a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
 
 describe("hierarchical grid", () => {
   test("a query finds every item whose box meets it, at any scale, after moves and removals", () => {
@@ -38,14 +40,23 @@ describe("hierarchical grid", () => {
       } else {
         const b = boxes.get(id) ?? randomBox();
         const dx = (random() - 0.5) * 10 ** (random() * 6);
-        const moved = random() < 0.5 ? { minX: b.minX + dx, minY: b.minY - dx, maxX: b.maxX + dx, maxY: b.maxY - dx } : randomBox();
+        const moved =
+          random() < 0.5
+            ? { minX: b.minX + dx, minY: b.minY - dx, maxX: b.maxX + dx, maxY: b.maxY - dx }
+            : randomBox();
         boxes.set(id, moved);
         grid.insert(id, moved);
       }
       const query = randomBox();
       const found = grid.query(query);
-      for (const [i, b] of boxes) if (meets(b, query)) expect(found.has(i)).toBe(true);
-      for (const i of found) expect(boxes.has(i)).toBe(true);
+      for (const [i, b] of boxes) {
+        if (meets(b, query)) {
+          expect(found.has(i)).toBe(true);
+        }
+      }
+      for (const i of found) {
+        expect(boxes.has(i)).toBe(true);
+      }
     }
   });
 
@@ -53,7 +64,9 @@ describe("hierarchical grid", () => {
     const grid = new Grid<string>(1);
     grid.insert("everywhere", { minX: -Infinity, minY: -Infinity, maxX: Infinity, maxY: Infinity });
     grid.insert("here", { minX: 0, minY: 0, maxX: 1, maxY: 1 });
-    expect([...grid.query({ minX: 1e12, minY: 1e12, maxX: 1e12 + 1, maxY: 1e12 + 1 })]).toEqual(["everywhere"]);
+    expect([...grid.query({ minX: 1e12, minY: 1e12, maxX: 1e12 + 1, maxY: 1e12 + 1 })]).toEqual([
+      "everywhere",
+    ]);
   });
 });
 
@@ -72,14 +85,18 @@ describe("scene index", () => {
 
   test("opsIn finds ops by their index box, in drawing order", () => {
     const scene = board();
-    expect(scene.opsIn({ x: 5, y: 5, width: 40, height: 1 }).map((id) => scene.indexOf(id))).toEqual([0, 1, 2]);
+    expect(
+      scene.opsIn({ x: 5, y: 5, width: 40, height: 1 }).map((id) => scene.indexOf(id)),
+    ).toEqual([0, 1, 2]);
     expect(scene.opsIn({ x: 12, y: 0, width: 5, height: 5 })).toEqual([]);
   });
 
   test("changes report where an op was and is", () => {
     const scene = board();
     const seen: string[] = [];
-    const off = scene.onChange((c) => seen.push(`${c.id} ${c.before?.box?.x ?? "-"} ${c.after?.box?.x ?? "-"}`));
+    const off = scene.onChange((c) =>
+      seen.push(`${c.id} ${c.before?.box?.x ?? "-"} ${c.after?.box?.x ?? "-"}`),
+    );
     const [first, second, third] = scene.document.ops.map((op) => op.id);
     scene.transform("a", { a: 1, b: 0, c: 0, d: 1, e: 100, f: 0 });
     scene.remove(third!);

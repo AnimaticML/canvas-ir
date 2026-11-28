@@ -1,8 +1,10 @@
 import { parseColor } from "./color";
-import { type Box, expandBox, isEmptyBox, rectToBox } from "./geometry/bounds";
+import { expandBox, isEmptyBox, rectToBox } from "./geometry/bounds";
+import type { Box } from "./geometry/bounds";
 import type { Scene, SceneChange } from "./geometry/scene";
 import { applyToPoint, invert, multiply } from "./math";
-import { type ReplayTarget, replayOp } from "./replay";
+import { replayOp } from "./replay";
+import type { ReplayTarget } from "./replay";
 import type { FillOp, ImageOp, Matrix2D, Op, Rect, TextOp } from "./types";
 
 /** An offscreen canvas the renderer draws a layer or a downscaled image into: its context, and what to pass to `drawImage`. */
@@ -44,12 +46,23 @@ export interface RenderStats {
 }
 
 /** Composite operations that change pixels outside what the op paints: they clear what the source doesn't cover. */
-const UNBOUNDED = new Set(["copy", "source-in", "source-out", "destination-in", "destination-atop"]);
+const UNBOUNDED = new Set([
+  "copy",
+  "source-in",
+  "source-out",
+  "destination-in",
+  "destination-atop",
+]);
 
 /** Pixels an anti-aliased edge, smoothing or a text's overhang may reach past an op's box. */
 const BLEED = 2;
 
-const AA_FREE = (r: Box): Box => ({ minX: Math.floor(r.minX), minY: Math.floor(r.minY), maxX: Math.ceil(r.maxX), maxY: Math.ceil(r.maxY) });
+const AA_FREE = (r: Box): Box => ({
+  minX: Math.floor(r.minX),
+  minY: Math.floor(r.minY),
+  maxX: Math.ceil(r.maxX),
+  maxY: Math.ceil(r.maxY),
+});
 
 const area = (b: Box): number => Math.max(0, b.maxX - b.minX) * Math.max(0, b.maxY - b.minY);
 
@@ -60,7 +73,8 @@ const union = (a: Box, b: Box): Box => ({
   maxY: Math.max(a.maxY, b.maxY),
 });
 
-const meets = (a: Box, b: Box): boolean => a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
+const meets = (a: Box, b: Box): boolean =>
+  a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
 
 /** The device box of a world rect under the view. */
 const toDevice = (view: Matrix2D, r: Rect): Box => {
@@ -87,13 +101,20 @@ const toWorld = (inverse: Matrix2D, b: Box): Rect => {
   ];
   const minX = Math.min(...corners.map((p) => p.x));
   const minY = Math.min(...corners.map((p) => p.y));
-  return { x: minX, y: minY, width: Math.max(...corners.map((p) => p.x)) - minX, height: Math.max(...corners.map((p) => p.y)) - minY };
+  return {
+    x: minX,
+    y: minY,
+    width: Math.max(...corners.map((p) => p.x)) - minX,
+    height: Math.max(...corners.map((p) => p.y)) - minY,
+  };
 };
 
 /** A length in a canvas `filter`, in pixels; null for units that depend on fonts or the viewport. */
 const filterLength = (value: string): number | null => {
   const m = /^(-?[\d.]+(?:e-?\d+)?)(px)?$/i.exec(value.trim());
-  if (!m) return null;
+  if (!m) {
+    return null;
+  }
   const n = Number(m[1]);
   return m[2] || n === 0 ? n : null;
 };
@@ -105,26 +126,61 @@ const filterLength = (value: string): number | null => {
  * lengths, ignore the transform, so they are device pixels already.
  */
 const effectReach = (op: Op): ((b: Box) => Box) | null => {
-  if (op.kind === "clear" || op.kind === "embed") return (b) => b;
+  if (op.kind === "clear" || op.kind === "embed") {
+    return (b) => b;
+  }
   const { shadowColor, shadowBlur, shadowOffsetX, shadowOffsetY, filter } = op.compositing;
   const steps: ((b: Box) => Box)[] = [];
-  const shadow = (dx: number, dy: number, blur: number) => (b: Box) => union(b, expandBox({ minX: b.minX + dx, minY: b.minY + dy, maxX: b.maxX + dx, maxY: b.maxY + dy }, blur * 2));
-  if ((parseColor(shadowColor)?.a ?? 1) > 0 && (shadowBlur > 0 || shadowOffsetX !== 0 || shadowOffsetY !== 0)) steps.push(shadow(shadowOffsetX, shadowOffsetY, shadowBlur));
+  const shadow = (dx: number, dy: number, blur: number) => (b: Box) =>
+    union(
+      b,
+      expandBox(
+        { minX: b.minX + dx, minY: b.minY + dy, maxX: b.maxX + dx, maxY: b.maxY + dy },
+        blur * 2,
+      ),
+    );
+  if (
+    (parseColor(shadowColor)?.a ?? 1) > 0 &&
+    (shadowBlur > 0 || shadowOffsetX !== 0 || shadowOffsetY !== 0)
+  ) {
+    steps.push(shadow(shadowOffsetX, shadowOffsetY, shadowBlur));
+  }
   if (filter && filter !== "none") {
     const functions = filter.match(/[a-z-]+\([^()]*(?:\([^()]*\)[^()]*)*\)/gi) ?? [];
-    if (functions.join(" ").replace(/\s+/g, "") !== filter.replace(/\s+/g, "")) return null;
+    if (functions.join(" ").replace(/\s+/g, "") !== filter.replace(/\s+/g, "")) {
+      return null;
+    }
     for (const f of functions) {
       const name = f.slice(0, f.indexOf("(")).toLowerCase();
       const args = f.slice(f.indexOf("(") + 1, -1).trim();
       if (name === "blur") {
         const r = filterLength(args || "0");
-        if (r === null) return null;
+        if (r === null) {
+          return null;
+        }
         steps.push((b) => expandBox(b, r * 3));
       } else if (name === "drop-shadow") {
-        const lengths = args.replace(/(rgba?|hsla?)\([^)]*\)/gi, "").split(/\s+/).map(filterLength).filter((n): n is number => n !== null);
-        if (lengths.length < 2) return null;
+        const lengths = args
+          .replace(/(rgba?|hsla?)\([^)]*\)/gi, "")
+          .split(/\s+/)
+          .map(filterLength)
+          .filter((n): n is number => n !== null);
+        if (lengths.length < 2) {
+          return null;
+        }
         steps.push(shadow(lengths[0]!, lengths[1]!, lengths[2] ?? 0));
-      } else if (!["brightness", "contrast", "grayscale", "hue-rotate", "invert", "opacity", "saturate", "sepia"].includes(name)) {
+      } else if (
+        ![
+          "brightness",
+          "contrast",
+          "grayscale",
+          "hue-rotate",
+          "invert",
+          "opacity",
+          "saturate",
+          "sepia",
+        ].includes(name)
+      ) {
         return null;
       }
     }
@@ -182,12 +238,19 @@ const greeked = (op: TextOp): FillOp => {
 const surfaceLike =
   (target: ReplayTarget) =>
   (width: number, height: number): Surface | null => {
-    if (typeof OffscreenCanvas === "undefined") return null;
-    const attributes = (target as { getContextAttributes?: () => CanvasRenderingContext2DSettings }).getContextAttributes?.() ?? {};
+    if (typeof OffscreenCanvas === "undefined") {
+      return null;
+    }
+    const attributes =
+      (
+        target as { getContextAttributes?: () => CanvasRenderingContext2DSettings }
+      ).getContextAttributes?.() ?? {};
     const canvas = new OffscreenCanvas(Math.max(1, width), Math.max(1, height));
     const context = canvas.getContext("2d", attributes) as unknown as ReplayTarget | null;
     // A stand-in OffscreenCanvas, such as one that only measures text, can't be drawn on.
-    return typeof context?.drawImage === "function" && typeof context.save === "function" ? { context, image: canvas } : null;
+    return typeof context?.drawImage === "function" && typeof context.save === "function"
+      ? { context, image: canvas }
+      : null;
   };
 
 interface Lifted {
@@ -216,20 +279,34 @@ interface Lifted {
  */
 export class Renderer {
   private view: Matrix2D = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+
   private inverse: Matrix2D = this.view;
+
   private width = 0;
+
   private height = 0;
+
   private full = true;
+
   private damage: Box[] = [];
+
   /** Ops whose shadow or filter paints past their box, with how far; and ops that need a full redraw whenever they change. */
   private readonly effects = new Map<string, (b: Box) => Box>();
+
   private readonly unbounded = new Set<string>();
+
   private readonly mips = new Map<string, Surface[]>();
+
   private lifted: Lifted | null = null;
+
   private scratchSurface: Surface | null = null;
+
   private scratchSize = "";
+
   private readonly makeSurface: (width: number, height: number) => Surface | null;
+
   private readonly lod: LevelOfDetail | null;
+
   private readonly unlisten: () => void;
 
   constructor(
@@ -239,7 +316,9 @@ export class Renderer {
   ) {
     this.makeSurface = options.createSurface ?? surfaceLike(target);
     this.lod = options.lod === false ? null : (options.lod ?? {});
-    for (const op of scene.document.ops) this.classify(op);
+    for (const op of scene.document.ops) {
+      this.classify(op);
+    }
     this.unlisten = scene.onChange((change) => this.changed(change));
   }
 
@@ -265,19 +344,35 @@ export class Renderer {
       Math.abs(dy - Math.round(dy)) < 1e-9;
     this.width = width;
     this.height = height;
-    if (pan && !this.full && !this.lifted && this.unbounded.size === 0 && this.scroll(Math.round(dx), Math.round(dy))) return;
+    if (
+      pan &&
+      !this.full &&
+      !this.lifted &&
+      this.unbounded.size === 0 &&
+      this.scroll(Math.round(dx), Math.round(dy))
+    ) {
+      return;
+    }
     this.full = true;
-    if (this.lifted) this.lift([...this.lifted.ids]);
+    if (this.lifted) {
+      this.lift([...this.lifted.ids]);
+    }
   }
 
   /** Moves the canvas's pixels by whole pixels, through the scratch canvas, and marks the uncovered strips as damaged. */
   private scroll(dx: number, dy: number): boolean {
-    if (dx === 0 && dy === 0) return true;
+    if (dx === 0 && dy === 0) {
+      return true;
+    }
     const { width: w, height: h } = this;
-    if (Math.abs(dx) >= w || Math.abs(dy) >= h) return false;
+    if (Math.abs(dx) >= w || Math.abs(dy) >= h) {
+      return false;
+    }
     const source = (this.target as { canvas?: unknown }).canvas;
     const scratch = source ? this.scratch() : null;
-    if (!source || !scratch) return false;
+    if (!source || !scratch) {
+      return false;
+    }
     const s = scratch.context;
     s.save();
     s.setTransform(1, 0, 0, 1, 0, 0);
@@ -292,18 +387,34 @@ export class Renderer {
     t.clearRect(0, 0, w, h);
     t.drawImage(scratch.image as never, 0, 0, w, h, dx, dy, w, h);
     t.restore();
-    this.damage = this.damage.map((b) => ({ minX: b.minX + dx, minY: b.minY + dy, maxX: b.maxX + dx, maxY: b.maxY + dy }));
-    if (dx > 0) this.merge({ minX: 0, minY: 0, maxX: dx, maxY: h });
-    if (dx < 0) this.merge({ minX: w + dx, minY: 0, maxX: w, maxY: h });
-    if (dy > 0) this.merge({ minX: 0, minY: 0, maxX: w, maxY: dy });
-    if (dy < 0) this.merge({ minX: 0, minY: h + dy, maxX: w, maxY: h });
+    this.damage = this.damage.map((b) => ({
+      minX: b.minX + dx,
+      minY: b.minY + dy,
+      maxX: b.maxX + dx,
+      maxY: b.maxY + dy,
+    }));
+    if (dx > 0) {
+      this.merge({ minX: 0, minY: 0, maxX: dx, maxY: h });
+    }
+    if (dx < 0) {
+      this.merge({ minX: w + dx, minY: 0, maxX: w, maxY: h });
+    }
+    if (dy > 0) {
+      this.merge({ minX: 0, minY: 0, maxX: w, maxY: dy });
+    }
+    if (dy < 0) {
+      this.merge({ minX: 0, minY: h + dy, maxX: w, maxY: h });
+    }
     return true;
   }
 
   /** Marks a device-pixel rect, or the whole canvas, to be redrawn: after an image loads, or after the host drew over the canvas. */
   invalidate(rect?: Rect): void {
-    if (!rect) this.full = true;
-    else this.addDamage(rectToBox(rect));
+    if (!rect) {
+      this.full = true;
+    } else {
+      this.addDamage(rectToBox(rect));
+    }
   }
 
   /** Stops listening to the scene. */
@@ -325,29 +436,62 @@ export class Renderer {
     this.lifted = null;
     const set = new Set<string>();
     for (const id of ids) {
-      if (this.scene.getGroup(id)) for (const opId of this.scene.groupOps(id)) set.add(opId);
-      else if (this.scene.get(id)) set.add(id);
+      if (this.scene.getGroup(id)) {
+        for (const opId of this.scene.groupOps(id)) {
+          set.add(opId);
+        }
+      } else if (this.scene.get(id)) {
+        set.add(id);
+      }
     }
-    if (set.size === 0) return false;
+    if (set.size === 0) {
+      return false;
+    }
     const order = [...set].sort((a, b) => this.scene.indexOf(a) - this.scene.indexOf(b));
     const top = this.scene.indexOf(order.at(-1)!);
     const ops = this.scene.document.ops;
-    for (let i = top + 1; i < ops.length; i++) if (!this.layerable(ops[i]!)) return false;
+    for (let i = top + 1; i < ops.length; i++) {
+      if (!this.layerable(ops[i]!)) {
+        return false;
+      }
+    }
     const make = this.makeSurface;
     const lower = make(this.width, this.height);
     const upper = make(this.width, this.height);
-    if (!lower || !upper) return false;
-    this.lifted = { ids: set, first: order[0]!, last: order.at(-1)!, lower, upper, lowerDamage: [], upperDamage: [] };
+    if (!lower || !upper) {
+      return false;
+    }
+    this.lifted = {
+      ids: set,
+      first: order[0]!,
+      last: order.at(-1)!,
+      lower,
+      upper,
+      lowerDamage: [],
+      upperDamage: [],
+    };
     const bounds = this.layerBounds();
-    this.draw(lower.context, [{ minX: 0, minY: 0, maxX: this.width, maxY: this.height }], (z) => z < bounds.first, true);
-    this.draw(upper.context, [{ minX: 0, minY: 0, maxX: this.width, maxY: this.height }], (z) => z > bounds.last, false);
+    this.draw(
+      lower.context,
+      [{ minX: 0, minY: 0, maxX: this.width, maxY: this.height }],
+      (z) => z < bounds.first,
+      true,
+    );
+    this.draw(
+      upper.context,
+      [{ minX: 0, minY: 0, maxX: this.width, maxY: this.height }],
+      (z) => z > bounds.last,
+      false,
+    );
     this.full = true;
     return true;
   }
 
   /** Ends `lift`. The next render redraws everything, so no difference a layer made lingers. */
   drop(): void {
-    if (!this.lifted) return;
+    if (!this.lifted) {
+      return;
+    }
     this.lifted = null;
     this.full = true;
   }
@@ -359,38 +503,70 @@ export class Renderer {
   /** Brings the canvas up to date. */
   render(): RenderStats {
     const screen: Box = { minX: 0, minY: 0, maxX: this.width, maxY: this.height };
-    if (this.lifted) return this.renderLayers(screen);
-    if (!this.full && this.damage.length === 0) return { mode: "idle", ops: 0, rects: [] };
-    const rects = this.full ? [] : disjoint(this.damage.map((b) => clamp(AA_FREE(b), screen)).filter((b) => !isEmptyBox(b) && area(b) > 0));
+    if (this.lifted) {
+      return this.renderLayers(screen);
+    }
+    if (!this.full && this.damage.length === 0) {
+      return { mode: "idle", ops: 0, rects: [] };
+    }
+    const rects = this.full
+      ? []
+      : disjoint(
+          this.damage
+            .map((b) => clamp(AA_FREE(b), screen))
+            .filter((b) => !isEmptyBox(b) && area(b) > 0),
+        );
     const share = rects.reduce((sum, r) => sum + area(r), 0) / Math.max(1, area(screen));
     this.damage = [];
     if (this.full || share > (this.options.fullRedrawShare ?? 0.5)) {
       this.full = false;
       return { mode: "full", ops: this.draw(this.target, [screen], () => true, true), rects: [] };
     }
-    if (rects.length === 0) return { mode: "idle", ops: 0, rects: [] };
-    return { mode: "partial", ops: this.draw(this.target, rects, () => true, true), rects: rects.map(boxRect) };
+    if (rects.length === 0) {
+      return { mode: "idle", ops: 0, rects: [] };
+    }
+    return {
+      mode: "partial",
+      ops: this.draw(this.target, rects, () => true, true),
+      rects: rects.map(boxRect),
+    };
   }
 
   private renderLayers(screen: Box): RenderStats {
     const lifted = this.lifted!;
     const bounds = this.layerBounds();
     let count = 0;
-    const settle = (damage: Box[]): Box[] => disjoint(damage.map((b) => clamp(AA_FREE(b), screen)).filter((b) => area(b) > 0));
+    const settle = (damage: Box[]): Box[] =>
+      disjoint(damage.map((b) => clamp(AA_FREE(b), screen)).filter((b) => area(b) > 0));
     const lowerRects = settle(lifted.lowerDamage);
     const upperRects = settle(lifted.upperDamage);
     lifted.lowerDamage = [];
     lifted.upperDamage = [];
-    if (lowerRects.length > 0) count += this.draw(lifted.lower.context, lowerRects, (z) => z < bounds.first, true);
-    if (upperRects.length > 0) count += this.draw(lifted.upper.context, upperRects, (z) => z > bounds.last, false);
+    if (lowerRects.length > 0) {
+      count += this.draw(lifted.lower.context, lowerRects, (z) => z < bounds.first, true);
+    }
+    if (upperRects.length > 0) {
+      count += this.draw(lifted.upper.context, upperRects, (z) => z > bounds.last, false);
+    }
     let rects = this.full ? [screen] : settle(this.damage);
     this.full = false;
     this.damage = [];
-    if (rects.length === 0) return { mode: "idle", ops: count, rects: [] };
+    if (rects.length === 0) {
+      return { mode: "idle", ops: count, rects: [] };
+    }
     const share = rects.reduce((sum, r) => sum + area(r), 0) / Math.max(1, area(screen));
-    if (share > (this.options.fullRedrawShare ?? 0.5)) rects = [screen];
+    if (share > (this.options.fullRedrawShare ?? 0.5)) {
+      rects = [screen];
+    }
     // The lower layer, the lifted ops and whatever lies between them, and the upper layer, in the damaged rects.
-    count += this.draw(this.target, rects, (z) => z >= bounds.first && z <= bounds.last, false, true, lifted);
+    count += this.draw(
+      this.target,
+      rects,
+      (z) => z >= bounds.first && z <= bounds.last,
+      false,
+      true,
+      lifted,
+    );
     return { mode: "layers", ops: count, rects: rects.map(boxRect) };
   }
 
@@ -401,7 +577,11 @@ export class Renderer {
 
   /** Whether an op above the lifted ones can live in the cached upper layer. */
   private layerable(op: Op): boolean {
-    return op.kind !== "clear" && op.kind !== "embed" && op.compositing.globalCompositeOperation === "source-over";
+    return (
+      op.kind !== "clear" &&
+      op.kind !== "embed" &&
+      op.compositing.globalCompositeOperation === "source-over"
+    );
   }
 
   /**
@@ -423,14 +603,25 @@ export class Renderer {
     layers?: { readonly lower: Surface; readonly upper: Surface },
   ): number {
     const ids = new Set<string>(this.unbounded);
-    for (const id of this.effects.keys()) ids.add(id);
-    for (const r of rects) for (const id of this.scene.opsIn(toWorld(this.inverse, expandBox(r, BLEED)))) ids.add(id);
+    for (const id of this.effects.keys()) {
+      ids.add(id);
+    }
+    for (const r of rects) {
+      for (const id of this.scene.opsIn(toWorld(this.inverse, expandBox(r, BLEED)))) {
+        ids.add(id);
+      }
+    }
     const ops = [...ids]
       .map((id) => ({ id, z: this.scene.indexOf(id) }))
       .filter(({ z }) => z >= 0 && keep(z))
       .sort((a, b) => a.z - b.z)
       .map(({ id }) => this.scene.get(id)!);
-    const whole = rects.length === 1 && rects[0]!.minX <= 0 && rects[0]!.minY <= 0 && rects[0]!.maxX >= this.width && rects[0]!.maxY >= this.height;
+    const whole =
+      rects.length === 1 &&
+      rects[0]!.minX <= 0 &&
+      rects[0]!.minY <= 0 &&
+      rects[0]!.maxX >= this.width &&
+      rects[0]!.maxY >= this.height;
     const scratch = whole || !clear ? null : this.scratch();
     const into = scratch ? scratch.context : target;
     into.save();
@@ -449,9 +640,12 @@ export class Renderer {
       }
     };
     if (clear) {
-      for (const r of rects) into.clearRect(r.minX, r.minY, r.maxX - r.minX, r.maxY - r.minY);
-      if (layers) blit(layers.lower);
-      else if (background && this.options.background) {
+      for (const r of rects) {
+        into.clearRect(r.minX, r.minY, r.maxX - r.minX, r.maxY - r.minY);
+      }
+      if (layers) {
+        blit(layers.lower);
+      } else if (background && this.options.background) {
         into.fillStyle = this.options.background;
         rectsPath(into, rects);
         into.fill();
@@ -461,8 +655,12 @@ export class Renderer {
     for (const op of ops) {
       if (!this.unbounded.has(op.id)) {
         const box = this.deviceBox(op);
-        if (!box || !rects.some((r) => meets(box, r))) continue;
-        if (this.tooSmall(op, box)) continue;
+        if (!box || !rects.some((r) => meets(box, r))) {
+          continue;
+        }
+        if (this.tooSmall(op, box)) {
+          continue;
+        }
       }
       this.replay(into, op);
       count++;
@@ -490,7 +688,9 @@ export class Renderer {
 
   /** The scratch canvas partial redraws are drawn on, the size of the target. */
   private scratch(): Surface | null {
-    if (this.scratchSurface && this.scratchSize === `${this.width}x${this.height}`) return this.scratchSurface;
+    if (this.scratchSurface && this.scratchSize === `${this.width}x${this.height}`) {
+      return this.scratchSurface;
+    }
     this.scratchSurface = this.makeSurface(this.width, this.height);
     this.scratchSize = `${this.width}x${this.height}`;
     return this.scratchSurface;
@@ -519,21 +719,33 @@ export class Renderer {
 
   /** An image op drawn from a halved copy when it appears at under half its size. */
   private downscaled(op: ImageOp): { op: ImageOp; image: unknown } | null {
-    const shown = scaleOf(multiply(this.view, op.transform)) * Math.sqrt((op.dest.width * op.dest.height) / Math.max(1e-9, op.source.width * op.source.height));
+    const shown =
+      scaleOf(multiply(this.view, op.transform)) *
+      Math.sqrt(
+        (op.dest.width * op.dest.height) / Math.max(1e-9, op.source.width * op.source.height),
+      );
     const level = Math.min(8, Math.floor(Math.log2(1 / shown)));
-    if (!(level >= 1)) return null;
+    if (!(level >= 1)) {
+      return null;
+    }
     const source = this.options.images?.(op.image.src);
-    if (source === undefined || source === null) return null;
+    if (source === undefined || source === null) {
+      return null;
+    }
     const make = this.makeSurface;
     let chain = this.mips.get(op.image.src);
-    if (!chain) this.mips.set(op.image.src, (chain = []));
+    if (!chain) {
+      this.mips.set(op.image.src, (chain = []));
+    }
     const { width, height } = op.image;
     while (chain.length < level) {
       const k = chain.length + 1;
       const w = Math.max(1, Math.ceil(width / 2 ** k));
       const h = Math.max(1, Math.ceil(height / 2 ** k));
       const surface = make(w, h);
-      if (!surface) return null;
+      if (!surface) {
+        return null;
+      }
       const from = k === 1 ? source : chain[k - 2]!.image;
       const fw = k === 1 ? width : Math.max(1, Math.ceil(width / 2 ** (k - 1)));
       const fh = k === 1 ? height : Math.max(1, Math.ceil(height / 2 ** (k - 1)));
@@ -549,15 +761,22 @@ export class Renderer {
     const sy = h / height;
     const src = op.source;
     return {
-      op: { ...op, source: { x: src.x * sx, y: src.y * sy, width: src.width * sx, height: src.height * sy } },
+      op: {
+        ...op,
+        source: { x: src.x * sx, y: src.y * sy, width: src.width * sx, height: src.height * sy },
+      },
       image: chain[level - 1]!.image,
     };
   }
 
   private tooSmall(op: Op, box: Box): boolean {
-    if (!this.lod || op.kind === "clear" || op.kind === "embed") return false;
+    if (!this.lod || op.kind === "clear" || op.kind === "embed") {
+      return false;
+    }
     const below = this.lod.skipBelow ?? 0.5;
-    if (below <= 0) return false;
+    if (below <= 0) {
+      return false;
+    }
     // The box has the bleed added on each side.
     return box.maxX - box.minX - 2 * BLEED < below && box.maxY - box.minY - 2 * BLEED < below;
   }
@@ -565,7 +784,9 @@ export class Renderer {
   /** Where an op paints on the canvas: its index box under the view, grown by its shadow or filter and the bleed. */
   private deviceBox(op: Op): Box | null {
     const rect = this.scene.bounds(op.id, "index");
-    if (!rect) return null;
+    if (!rect) {
+      return null;
+    }
     return this.grow(op, toDevice(this.view, rect));
   }
 
@@ -577,17 +798,29 @@ export class Renderer {
   private classify(op: Op): void {
     this.effects.delete(op.id);
     this.unbounded.delete(op.id);
-    if (op.kind !== "clear" && op.kind !== "embed" && UNBOUNDED.has(op.compositing.globalCompositeOperation)) {
+    if (
+      op.kind !== "clear" &&
+      op.kind !== "embed" &&
+      UNBOUNDED.has(op.compositing.globalCompositeOperation)
+    ) {
       this.unbounded.add(op.id);
       return;
     }
     const reach = effectReach(op);
-    if (reach === null) this.unbounded.add(op.id);
-    else if (op.kind !== "clear" && op.kind !== "embed" && (op.compositing.filter !== "none" || (op.compositing.shadowColor && (parseColor(op.compositing.shadowColor)?.a ?? 1) > 0))) {
+    if (reach === null) {
+      this.unbounded.add(op.id);
+    } else if (
+      op.kind !== "clear" &&
+      op.kind !== "embed" &&
+      (op.compositing.filter !== "none" ||
+        (op.compositing.shadowColor && (parseColor(op.compositing.shadowColor)?.a ?? 1) > 0))
+    ) {
       // Only ops whose effect actually reaches past their box need the slow path.
       const probe = { minX: 0, minY: 0, maxX: 1, maxY: 1 };
       const grown = reach(probe);
-      if (grown.minX < 0 || grown.minY < 0 || grown.maxX > 1 || grown.maxY > 1) this.effects.set(op.id, reach);
+      if (grown.minX < 0 || grown.minY < 0 || grown.maxX > 1 || grown.maxY > 1) {
+        this.effects.set(op.id, reach);
+      }
     }
   }
 
@@ -595,14 +828,22 @@ export class Renderer {
     const { before, after, id } = change;
     let everything = false;
     if (before) {
-      if (this.unbounded.has(id)) everything = true;
+      if (this.unbounded.has(id)) {
+        everything = true;
+      }
       // The old box grows by the old effects: classify hasn't seen the new op yet.
-      if (before.box) this.addDamage(this.grow(before.op, toDevice(this.view, before.box)), before.op, change);
+      if (before.box) {
+        this.addDamage(this.grow(before.op, toDevice(this.view, before.box)), before.op, change);
+      }
     }
     if (after) {
       this.classify(after.op);
-      if (this.unbounded.has(id)) everything = true;
-      if (after.box) this.addDamage(this.grow(after.op, toDevice(this.view, after.box)), after.op, change);
+      if (this.unbounded.has(id)) {
+        everything = true;
+      }
+      if (after.box) {
+        this.addDamage(this.grow(after.op, toDevice(this.view, after.box)), after.op, change);
+      }
     } else {
       this.effects.delete(id);
       this.unbounded.delete(id);
@@ -630,8 +871,12 @@ export class Renderer {
         return;
       }
       // Removed ops were in whichever layer their box was drawn into: redraw both there.
-      if (z < first) lifted.lowerDamage.push(box);
-      if (z > last || z < 0) lifted.upperDamage.push(box);
+      if (z < first) {
+        lifted.lowerDamage.push(box);
+      }
+      if (z > last || z < 0) {
+        lifted.upperDamage.push(box);
+      }
     } else if (lifted) {
       lifted.lowerDamage.push(box);
       lifted.upperDamage.push(box);
@@ -651,7 +896,9 @@ export class Renderer {
       }
     }
     this.damage.push(box);
-    if (this.damage.length > 16) this.damage = [this.damage.reduce(union)];
+    if (this.damage.length > 16) {
+      this.damage = [this.damage.reduce(union)];
+    }
   }
 }
 
@@ -662,14 +909,24 @@ const disjoint = (rects: readonly Box[]): Box[] => {
     let pieces = [rect];
     for (const taken of out) {
       pieces = pieces.flatMap((p) => {
-        if (!meets(p, taken)) return [p];
+        if (!meets(p, taken)) {
+          return [p];
+        }
         const parts: Box[] = [];
-        if (p.minY < taken.minY) parts.push({ ...p, maxY: taken.minY });
-        if (p.maxY > taken.maxY) parts.push({ ...p, minY: taken.maxY });
+        if (p.minY < taken.minY) {
+          parts.push({ ...p, maxY: taken.minY });
+        }
+        if (p.maxY > taken.maxY) {
+          parts.push({ ...p, minY: taken.maxY });
+        }
         const minY = Math.max(p.minY, taken.minY);
         const maxY = Math.min(p.maxY, taken.maxY);
-        if (p.minX < taken.minX) parts.push({ minX: p.minX, maxX: taken.minX, minY, maxY });
-        if (p.maxX > taken.maxX) parts.push({ minX: taken.maxX, maxX: p.maxX, minY, maxY });
+        if (p.minX < taken.minX) {
+          parts.push({ minX: p.minX, maxX: taken.minX, minY, maxY });
+        }
+        if (p.maxX > taken.maxX) {
+          parts.push({ minX: taken.maxX, maxX: p.maxX, minY, maxY });
+        }
         return parts;
       });
     }
@@ -678,9 +935,19 @@ const disjoint = (rects: readonly Box[]): Box[] => {
   return out.filter((b) => area(b) > 0);
 };
 
-const clamp = (b: Box, to: Box): Box => ({ minX: Math.max(b.minX, to.minX), minY: Math.max(b.minY, to.minY), maxX: Math.min(b.maxX, to.maxX), maxY: Math.min(b.maxY, to.maxY) });
+const clamp = (b: Box, to: Box): Box => ({
+  minX: Math.max(b.minX, to.minX),
+  minY: Math.max(b.minY, to.minY),
+  maxX: Math.min(b.maxX, to.maxX),
+  maxY: Math.min(b.maxY, to.maxY),
+});
 
-const boxRect = (b: Box): Rect => ({ x: b.minX, y: b.minY, width: b.maxX - b.minX, height: b.maxY - b.minY });
+const boxRect = (b: Box): Rect => ({
+  x: b.minX,
+  y: b.minY,
+  width: b.maxX - b.minX,
+  height: b.maxY - b.minY,
+});
 
 const rectsPath = (t: ReplayTarget, rects: readonly Box[]): void => {
   t.beginPath();
@@ -697,7 +964,9 @@ const resetState = (t: ReplayTarget): void => {
   t.globalAlpha = 1;
   t.globalCompositeOperation = "source-over";
   // Chromium composites differently once `filter` has been assigned, even "none", so it is only set when it isn't.
-  if (t.filter !== "none") t.filter = "none";
+  if (t.filter !== "none") {
+    t.filter = "none";
+  }
   t.shadowColor = "rgba(0, 0, 0, 0)";
   t.shadowBlur = 0;
   t.shadowOffsetX = 0;

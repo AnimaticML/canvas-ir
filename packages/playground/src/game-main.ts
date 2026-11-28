@@ -2,9 +2,13 @@
 import { input, startGame } from "./game";
 
 const canvas = document.getElementById("game") as HTMLCanvasElement;
+
 const time = document.getElementById("time")!;
+
 const fish = document.getElementById("fish")!;
+
 const stamina = document.getElementById("stamina")!;
+
 const message = document.getElementById("message")!;
 
 const game = startGame({
@@ -29,28 +33,38 @@ const keys: Record<string, keyof typeof input> = {
   ArrowUp: "flap",
   KeyW: "flap",
 };
+
 window.addEventListener("keydown", (e: KeyboardEvent) => {
   const key = keys[e.code];
   if (key) {
     input[key] = true;
     e.preventDefault();
   }
-  if (e.code === "KeyR") game.restart();
+  if (e.code === "KeyR") {
+    game.restart();
+  }
 });
+
 window.addEventListener("keyup", (e: KeyboardEvent) => {
   const key = keys[e.code];
-  if (key) input[key] = false;
+  if (key) {
+    input[key] = false;
+  }
 });
+
 window.addEventListener("blur", () => {
   input.left = input.right = input.flap = false;
 });
+
 document.querySelectorAll<HTMLButtonElement>(".pad button").forEach((button) => {
   const key = button.dataset["key"] as keyof typeof input;
   const set = (on: boolean) => (e: PointerEvent) => {
     e.preventDefault();
     input[key] = on;
     button.classList.toggle("on", on);
-    if (on) button.setPointerCapture(e.pointerId);
+    if (on) {
+      button.setPointerCapture(e.pointerId);
+    }
   };
   button.addEventListener("pointerdown", set(true));
   button.addEventListener("pointerup", set(false));

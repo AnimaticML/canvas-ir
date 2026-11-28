@@ -20,7 +20,14 @@ interface GradientLike {
 }
 
 interface PatternLike {
-  setTransform(transform?: { a: number; b: number; c: number; d: number; e: number; f: number }): void;
+  setTransform(transform?: {
+    a: number;
+    b: number;
+    c: number;
+    d: number;
+    e: number;
+    f: number;
+  }): void;
 }
 
 /**
@@ -52,7 +59,14 @@ export interface ReplayTarget {
   lineTo(x: number, y: number): void;
   quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void;
   bezierCurveTo(cp1x: number, cp1y: number, cp2x: number, cp2y: number, x: number, y: number): void;
-  arc(x: number, y: number, radius: number, startAngle: number, endAngle: number, counterclockwise?: boolean): void;
+  arc(
+    x: number,
+    y: number,
+    radius: number,
+    startAngle: number,
+    endAngle: number,
+    counterclockwise?: boolean,
+  ): void;
   ellipse(
     x: number,
     y: number,
@@ -69,11 +83,28 @@ export interface ReplayTarget {
   clip(fillRule?: FillRule): void;
   clearRect(x: number, y: number, w: number, h: number): void;
   createLinearGradient(x0: number, y0: number, x1: number, y1: number): GradientLike;
-  createRadialGradient(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): GradientLike;
+  createRadialGradient(
+    x0: number,
+    y0: number,
+    r0: number,
+    x1: number,
+    y1: number,
+    r1: number,
+  ): GradientLike;
   createConicGradient(startAngle: number, x: number, y: number): GradientLike;
   // The image types differ between a browser context and RecordingContext, so they stay loose here.
   createPattern(image: never, repetition: string | null): PatternLike | null;
-  drawImage(image: never, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number): void;
+  drawImage(
+    image: never,
+    sx: number,
+    sy: number,
+    sw: number,
+    sh: number,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+  ): void;
   imageSmoothingEnabled: boolean;
   imageSmoothingQuality: string;
   fillText(text: string, x: number, y: number, maxWidth?: number): void;
@@ -102,7 +133,9 @@ const applyCompositing = (target: ReplayTarget, compositing: Compositing): void 
   target.globalAlpha = compositing.globalAlpha;
   target.globalCompositeOperation = compositing.globalCompositeOperation;
   // Chromium composites differently once `filter` has been assigned, even "none".
-  if (target.filter !== compositing.filter) target.filter = compositing.filter;
+  if (target.filter !== compositing.filter) {
+    target.filter = compositing.filter;
+  }
   target.shadowColor = compositing.shadowColor;
   target.shadowBlur = compositing.shadowBlur;
   target.shadowOffsetX = compositing.shadowOffsetX;
@@ -118,7 +151,14 @@ const replaySegment = (target: ReplayTarget, segment: Segment): void => {
       target.quadraticCurveTo(segment.cp.x, segment.cp.y, segment.to.x, segment.to.y);
       return;
     case "cubic":
-      target.bezierCurveTo(segment.cp1.x, segment.cp1.y, segment.cp2.x, segment.cp2.y, segment.to.x, segment.to.y);
+      target.bezierCurveTo(
+        segment.cp1.x,
+        segment.cp1.y,
+        segment.cp2.x,
+        segment.cp2.y,
+        segment.to.x,
+        segment.to.y,
+      );
       return;
     case "arc":
       target.arc(
@@ -155,11 +195,18 @@ const replaySegment = (target: ReplayTarget, segment: Segment): void => {
  * the path was built, even back to an equal matrix, so a redundant
  * `setTransform` would break pixel equality with direct drawing.
  */
-const replayPath = (target: ReplayTarget, path: PathGeometry, paintMatrix: Matrix2D, view: Matrix2D): void => {
+const replayPath = (
+  target: ReplayTarget,
+  path: PathGeometry,
+  paintMatrix: Matrix2D,
+  view: Matrix2D,
+): void => {
   const world = path.matrices.map((m) => multiply(view, m));
   let active: Matrix2D | null = null;
   const use = (m: Matrix2D): void => {
-    if (active !== null && sameMatrix(active, m)) return;
+    if (active !== null && sameMatrix(active, m)) {
+      return;
+    }
     setMatrix(target, m);
     active = m;
   };
@@ -176,19 +223,27 @@ const replayPath = (target: ReplayTarget, path: PathGeometry, paintMatrix: Matri
       use(world[segment.m]!);
       replaySegment(target, segment);
     }
-    if (subpath.closed) target.closePath();
+    if (subpath.closed) {
+      target.closePath();
+    }
   }
   use(paintMatrix);
 };
 
 /** The target's paint for a recorded paint, or null when its image can't be resolved. */
 const toPaint = (target: ReplayTarget, paint: Paint, options: ReplayOptions): unknown => {
-  if (typeof paint === "string") return paint;
+  if (typeof paint === "string") {
+    return paint;
+  }
   if (paint.kind === "pattern") {
     const image = options.images?.(paint.image.src);
-    if (image === undefined || image === null) return null;
+    if (image === undefined || image === null) {
+      return null;
+    }
     const pattern = target.createPattern(image as never, paint.repetition);
-    if (pattern === null) return null;
+    if (pattern === null) {
+      return null;
+    }
     pattern.setTransform({ ...paint.transform });
     return pattern;
   }
@@ -198,7 +253,9 @@ const toPaint = (target: ReplayTarget, paint: Paint, options: ReplayOptions): un
       : paint.kind === "radial"
         ? target.createRadialGradient(paint.x0, paint.y0, paint.r0, paint.x1, paint.y1, paint.r1)
         : target.createConicGradient(paint.startAngle, paint.x, paint.y);
-  for (const stop of paint.stops) gradient.addColorStop(stop.offset, stop.color);
+  for (const stop of paint.stops) {
+    gradient.addColorStop(stop.offset, stop.color);
+  }
   return gradient;
 };
 
@@ -215,11 +272,17 @@ const applyStroke = (target: ReplayTarget, stroke: StrokeStyle): void => {
 const applyText = (target: ReplayTarget, style: TextStyle): void => {
   const t = target as unknown as Record<string, unknown>;
   for (const [key, value] of Object.entries(style)) {
-    if (key in t && t[key] !== value) t[key] = value;
+    if (key in t && t[key] !== value) {
+      t[key] = value;
+    }
   }
 };
 
-const applyClip = (target: ReplayTarget, clip: readonly ClipPath[] | undefined, view: Matrix2D): void => {
+const applyClip = (
+  target: ReplayTarget,
+  clip: readonly ClipPath[] | undefined,
+  view: Matrix2D,
+): void => {
   for (const region of clip ?? []) {
     replayPath(target, region.path, multiply(view, region.transform), view);
     target.clip(region.fillRule);
@@ -231,11 +294,19 @@ export const replayOp = (target: ReplayTarget, op: Op, options: ReplayOptions = 
   const transform = multiply(view, op.transform);
   // Resolve image-backed paints first, so an op that can't be drawn changes nothing.
   let paint: unknown = null;
-  if (op.kind === "fill" || op.kind === "text") paint = toPaint(target, op.paint, options);
-  if (op.kind === "stroke") paint = toPaint(target, op.stroke.paint, options);
-  if (op.kind !== "clear" && op.kind !== "embed" && op.kind !== "image" && paint === null) return;
+  if (op.kind === "fill" || op.kind === "text") {
+    paint = toPaint(target, op.paint, options);
+  }
+  if (op.kind === "stroke") {
+    paint = toPaint(target, op.stroke.paint, options);
+  }
+  if (op.kind !== "clear" && op.kind !== "embed" && op.kind !== "image" && paint === null) {
+    return;
+  }
   const image = op.kind === "image" ? options.images?.(op.image.src) : undefined;
-  if (op.kind === "image" && (image === undefined || image === null)) return;
+  if (op.kind === "image" && (image === undefined || image === null)) {
+    return;
+  }
 
   target.save();
   applyClip(target, op.clip, view);
@@ -247,8 +318,17 @@ export const replayOp = (target: ReplayTarget, op: Op, options: ReplayOptions = 
     case "embed":
       setMatrix(target, transform);
       // A recorder records the embed itself; a canvas gets the hole the element shows through.
-      if (hasEmbeds(target)) target.embed(op.rect.x, op.rect.y, op.rect.width, op.rect.height, op.content as { [key: string]: JsonValue });
-      else target.clearRect(op.rect.x, op.rect.y, op.rect.width, op.rect.height);
+      if (hasEmbeds(target)) {
+        target.embed(
+          op.rect.x,
+          op.rect.y,
+          op.rect.width,
+          op.rect.height,
+          op.content as { [key: string]: JsonValue },
+        );
+      } else {
+        target.clearRect(op.rect.x, op.rect.y, op.rect.width, op.rect.height);
+      }
       break;
     case "fill":
       applyCompositing(target, op.compositing);
@@ -278,21 +358,30 @@ export const replayOp = (target: ReplayTarget, op: Op, options: ReplayOptions = 
       setMatrix(target, transform);
       if (op.mode === "fill") {
         target.fillStyle = paint;
-        if (op.maxWidth === undefined) target.fillText(op.text, op.x, op.y);
-        else target.fillText(op.text, op.x, op.y, op.maxWidth);
+        if (op.maxWidth === undefined) {
+          target.fillText(op.text, op.x, op.y);
+        } else {
+          target.fillText(op.text, op.x, op.y, op.maxWidth);
+        }
       } else {
         target.strokeStyle = paint;
         applyStroke(target, op.stroke!);
-        if (op.maxWidth === undefined) target.strokeText(op.text, op.x, op.y);
-        else target.strokeText(op.text, op.x, op.y, op.maxWidth);
+        if (op.maxWidth === undefined) {
+          target.strokeText(op.text, op.x, op.y);
+        } else {
+          target.strokeText(op.text, op.x, op.y, op.maxWidth);
+        }
       }
       break;
   }
   target.restore();
 };
 
-const hasEmbeds = (target: unknown): target is { embed(x: number, y: number, w: number, h: number, content: { [key: string]: JsonValue }): string } =>
-  typeof (target as { embed?: unknown }).embed === "function";
+const hasEmbeds = (
+  target: unknown,
+): target is {
+  embed(x: number, y: number, w: number, h: number, content: { [key: string]: JsonValue }): string;
+} => typeof (target as { embed?: unknown }).embed === "function";
 
 interface GroupTarget {
   beginGroup(options: { id?: string; meta?: { [key: string]: JsonValue } }): string;
@@ -300,17 +389,28 @@ interface GroupTarget {
 }
 
 const hasGroups = (target: unknown): target is GroupTarget =>
-  typeof (target as Partial<GroupTarget>).beginGroup === "function" && typeof (target as Partial<GroupTarget>).endGroup === "function";
+  typeof (target as Partial<GroupTarget>).beginGroup === "function" &&
+  typeof (target as Partial<GroupTarget>).endGroup === "function";
 
 /**
  * Replays every op in order. A target that records groups (a `RecordingContext`)
  * gets them too, each opened before its first op; groups with no ops are dropped.
  */
-export const replayDocument = (target: ReplayTarget, document: IRDocument, options: ReplayOptions = {}): void => {
+export const replayDocument = (
+  target: ReplayTarget,
+  document: IRDocument,
+  options: ReplayOptions = {},
+): void => {
   const groups = new Map((document.groups ?? []).map((g) => [g.id, g]));
   const chain = (id: string | undefined): Group[] => {
     const out: Group[] = [];
-    for (let g = id === undefined ? undefined : groups.get(id); g; g = g.parent === undefined ? undefined : groups.get(g.parent)) out.unshift(g);
+    for (
+      let g = id === undefined ? undefined : groups.get(id);
+      g;
+      g = g.parent === undefined ? undefined : groups.get(g.parent)
+    ) {
+      out.unshift(g);
+    }
     return out;
   };
   const open: string[] = [];
@@ -320,7 +420,9 @@ export const replayDocument = (target: ReplayTarget, document: IRDocument, optio
     if (grouped) {
       const want = chain(op.group);
       let keep = 0;
-      while (keep < open.length && keep < want.length && open[keep] === want[keep]!.id) keep++;
+      while (keep < open.length && keep < want.length && open[keep] === want[keep]!.id) {
+        keep++;
+      }
       while (open.length > keep) {
         target.endGroup();
         open.pop();
@@ -334,5 +436,9 @@ export const replayDocument = (target: ReplayTarget, document: IRDocument, optio
     }
     replayOp(target, op, options);
   }
-  if (grouped) for (let i = 0; i < open.length; i++) target.endGroup();
+  if (grouped) {
+    for (let i = 0; i < open.length; i++) {
+      target.endGroup();
+    }
+  }
 };

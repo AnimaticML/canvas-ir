@@ -21,7 +21,11 @@ export interface FocusWorld<T> {
    * camera sees, and how many CSS pixels of the host one unit of it covers
    * where it is closest; null when none of its front is in view.
    */
-  inView(plane: T, width: number, height: number): { x0: number; y0: number; x1: number; y1: number; density: number } | null;
+  inView(
+    plane: T,
+    width: number,
+    height: number,
+  ): { x0: number; y0: number; x1: number; y1: number; density: number } | null;
   readonly viewSize: { width: number; height: number };
   /** Any string that changes when the camera or the plane moves. */
   pose(plane: T): string;
@@ -56,8 +60,11 @@ export interface FocusOptions {
  */
 export class Focus<T> {
   private region: FocusRegion | null = null;
+
   private level = 0;
+
   private pose = "";
+
   private moved = -Infinity;
 
   constructor(
@@ -76,8 +83,12 @@ export class Focus<T> {
   update(): FocusRegion | null {
     const { width, height } = this.content();
     const seen = this.world.inView(this.mesh, width, height);
-    if (!seen) return null;
-    const ratio = this.options.pixelRatio?.() ?? (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
+    if (!seen) {
+      return null;
+    }
+    const ratio =
+      this.options.pixelRatio?.() ??
+      (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
     const min = this.options.minScale ?? 0.5;
     const max = this.options.maxScale ?? 16;
     const want = Math.log2(Math.min(max, Math.max(min, seen.density * ratio)));
@@ -89,10 +100,24 @@ export class Focus<T> {
       this.moved = now;
     }
     const resting = now - this.moved >= (this.options.settle ?? 150);
-    let level = this.level > 0 && Math.abs(want - Math.log2(this.level)) < 0.75 ? this.level : 2 ** Math.round(want);
-    if (level > this.level && this.level > 0 && !resting) level = this.level;
+    let level =
+      this.level > 0 && Math.abs(want - Math.log2(this.level)) < 0.75
+        ? this.level
+        : 2 ** Math.round(want);
+    if (level > this.level && this.level > 0 && !resting) {
+      level = this.level;
+    }
     const r = this.region;
-    if (r && level === this.level && seen.x0 >= r.x - 1e-6 && seen.y0 >= r.y - 1e-6 && seen.x1 <= r.x + r.width + 1e-6 && seen.y1 <= r.y + r.height + 1e-6) return null;
+    if (
+      r &&
+      level === this.level &&
+      seen.x0 >= r.x - 1e-6 &&
+      seen.y0 >= r.y - 1e-6 &&
+      seen.x1 <= r.x + r.width + 1e-6 &&
+      seen.y1 <= r.y + r.height + 1e-6
+    ) {
+      return null;
+    }
     // The part in view, a sixth again on each side, snapped outward to a 64th of the content.
     const padX = (seen.x1 - seen.x0) / 6;
     const padY = (seen.y1 - seen.y0) / 6;
@@ -103,16 +128,33 @@ export class Focus<T> {
     const y1 = Math.min(height, Math.ceil((seen.y1 + padY) / g) * g);
     const side = this.options.maxSide ?? 4096;
     const host = this.world.viewSize;
-    const budget = this.options.maxPixels ?? Math.min(8_388_608, Math.max(1 << 20, 2 * host.width * host.height * ratio * ratio));
-    const scale = Math.min(level, side / (x1 - x0), side / (y1 - y0), Math.sqrt(budget / ((x1 - x0) * (y1 - y0))));
+    const budget =
+      this.options.maxPixels ??
+      Math.min(8_388_608, Math.max(1 << 20, 2 * host.width * host.height * ratio * ratio));
+    const scale = Math.min(
+      level,
+      side / (x1 - x0),
+      side / (y1 - y0),
+      Math.sqrt(budget / ((x1 - x0) * (y1 - y0))),
+    );
     // The texture's size goes in steps of 256 pixels and the region grows to fill it, so most moves keep the size, and the GPU its storage.
     const STEP = 256;
     const w = Math.min(width, Math.min(side, Math.ceil(((x1 - x0) * scale) / STEP) * STEP) / scale);
-    const h = Math.min(height, Math.min(side, Math.ceil(((y1 - y0) * scale) / STEP) * STEP) / scale);
+    const h = Math.min(
+      height,
+      Math.min(side, Math.ceil(((y1 - y0) * scale) / STEP) * STEP) / scale,
+    );
     const x = Math.max(0, Math.min(width - w, (x0 + x1) / 2 - w / 2));
     const y = Math.max(0, Math.min(height - h, (y0 + y1) / 2 - h / 2));
     this.level = level;
-    this.region = { x, y, width: w, height: h, scale, ui: Math.min(scale * 8, Math.max(scale / 8, scale / seen.density)) };
+    this.region = {
+      x,
+      y,
+      width: w,
+      height: h,
+      scale,
+      ui: Math.min(scale * 8, Math.max(scale / 8, scale / seen.density)),
+    };
     return this.region;
   }
 }

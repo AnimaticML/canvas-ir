@@ -7,9 +7,15 @@ import { FONT } from "./controls";
 export const TITLE_LEFT = 46;
 
 /** The close button in a title bar `title` tall, in the window's own units. */
-export const closeBox = (title: number): Rect => ({ x: 12, y: (title - 24) / 2, width: 24, height: 24 });
+export const closeBox = (title: number): Rect => ({
+  x: 12,
+  y: (title - 24) / 2,
+  width: 24,
+  height: 24,
+});
 
-export const inBox = (p: { readonly x: number; readonly y: number }, b: Rect): boolean => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
+export const inBox = (p: { readonly x: number; readonly y: number }, b: Rect): boolean =>
+  p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
 
 /** A round button with a cross, light on a light title bar or dark on a dark one. */
 export const drawClose = (c: RecordingContext, b: Rect, dark = false): void => {
@@ -42,7 +48,12 @@ export const WINDOW_BAR = 40;
  * a border around it. It draws nothing over the content, so it can be mounted
  * after it; the host moves the content and its frame together.
  */
-export const windowFrame = (options: { id: string; title: string; rect: Rect; onClose: () => void }): ComponentSpec<null> => {
+export const windowFrame = (options: {
+  id: string;
+  title: string;
+  rect: Rect;
+  onClose: () => void;
+}): ComponentSpec<null> => {
   const { rect } = options;
   const close = closeBox(WINDOW_BAR);
   return {
@@ -77,7 +88,9 @@ export const windowFrame = (options: { id: string; title: string; rect: Rect; on
     },
     on: {
       click: (e) => {
-        if (!e.path.some((id) => id === "close" || id.endsWith("/close"))) return;
+        if (!e.path.some((id) => id === "close" || id.endsWith("/close"))) {
+          return;
+        }
         e.stopPropagation();
         options.onClose();
       },

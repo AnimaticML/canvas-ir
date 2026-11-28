@@ -9,19 +9,28 @@
 import { gzipSync } from "node:zlib";
 
 const folder = process.argv[2];
-if (!folder) throw new Error("usage: bun scripts/build-map.ts <folder of Natural Earth .geojson files>");
 
-type Ring = number[]; // x0, y0, x1, y1, ... in Web Mercator, 0 to 1 across the world
+if (!folder) {
+  throw new Error("usage: bun scripts/build-map.ts <folder of Natural Earth .geojson files>");
+}
+
+type Ring = number[];
+
+// x0, y0, x1, y1, ... in Web Mercator, 0 to 1 across the world
 /** The map's layers, in drawing order; the renderer keeps the same list. */
 // No coastlines: the land's fill against the sea draws them.
 const LAYERS = ["countries", "urban", "lakes", "states", "borders", "rivers", "roads"] as const;
+
 type Layer = (typeof LAYERS)[number];
+
 const FILLS = new Set<Layer>(["countries", "urban", "lakes"]);
 
 /** Levels of detail: the zoom each is made for (256-pixel world at zoom 0), and its tiles' zoom. */
 const LODS = [2, 4, 6, 8].map((zoom) => ({ zoom, tiles: zoom }));
+
 /** The deepest zoom the map goes to, for the finest level's simplification. */
 const MAX_ZOOM = 9;
+
 /** The finest states and towns are left out, to keep the file small: they show only past MAX_ZOOM. */
 const SKIP: Partial<Record<Layer, number>> = { states: 8, urban: 7 };
 
@@ -30,8 +39,11 @@ const mercator = (lon: number, lat: number): [number, number] => {
   return [(lon + 180) / 360, (1 - Math.log(Math.tan(Math.PI / 4 + phi / 2)) / Math.PI) / 2];
 };
 
-const read = async (name: string): Promise<{ properties: Record<string, unknown>; geometry: { type: string; coordinates: unknown } | null }[]> =>
-  (await Bun.file(`${folder}/${name}.geojson`).json()).features;
+const read = async (
+  name: string,
+): Promise<
+  { properties: Record<string, unknown>; geometry: { type: string; coordinates: unknown } | null }[]
+> => (await Bun.file(`${folder}/${name}.geojson`).json()).features;
 
 /**
  * A polygon's rings, the outer one wound one way and the holes the other, so
@@ -42,19 +54,25 @@ const polygon = (rings: number[][][], line: (points: number[][]) => Ring): Ring[
   rings.map((points, i) => {
     const ring = line(points);
     let area = 0;
-    for (let j = 0, k = ring.length - 2; j < ring.length; k = j, j += 2) area += ring[k]! * ring[j + 1]! - ring[j]! * ring[k + 1]!;
-    return (area > 0) === (i === 0) ? ring : reverse(ring);
+    for (let j = 0, k = ring.length - 2; j < ring.length; k = j, j += 2) {
+      area += ring[k]! * ring[j + 1]! - ring[j]! * ring[k + 1]!;
+    }
+    return area > 0 === (i === 0) ? ring : reverse(ring);
   });
 
 const reverse = (ring: Ring): Ring => {
   const out: Ring = [];
-  for (let i = ring.length - 2; i >= 0; i -= 2) out.push(ring[i]!, ring[i + 1]!);
+  for (let i = ring.length - 2; i >= 0; i -= 2) {
+    out.push(ring[i]!, ring[i + 1]!);
+  }
   return out;
 };
 
 /** A feature's rings (polygons) or lines, projected. */
 const rings = (geometry: { type: string; coordinates: unknown } | null): Ring[] => {
-  if (!geometry) return [];
+  if (!geometry) {
+    return [];
+  }
   const line = (points: number[][]): Ring => points.flatMap(([lon, lat]) => mercator(lon!, lat!));
   const c = geometry.coordinates as never;
   switch (geometry.type) {
@@ -71,13 +89,20 @@ const rings = (geometry: { type: string; coordinates: unknown } | null): Ring[] 
   }
 };
 
-const num = (v: unknown, fallback: number): number => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
-const prop = (p: Record<string, unknown>, ...keys: string[]): unknown => keys.map((k) => p[k] ?? p[k.toUpperCase()] ?? p[k.toLowerCase()]).find((v) => v !== undefined && v !== null);
+const num = (v: unknown, fallback: number): number =>
+  typeof v === "number" && Number.isFinite(v) ? v : fallback;
+
+const prop = (p: Record<string, unknown>, ...keys: string[]): unknown =>
+  keys
+    .map((k) => p[k] ?? p[k.toUpperCase()] ?? p[k.toLowerCase()])
+    .find((v) => v !== undefined && v !== null);
 
 /** Douglas-Peucker: drops points within `tolerance` of the line through their neighbors. */
 const simplify = (ring: Ring, tolerance: number, closed: boolean): Ring => {
   const n = ring.length / 2;
-  if (n <= (closed ? 4 : 2)) return ring;
+  if (n <= (closed ? 4 : 2)) {
+    return ring;
+  }
   const keep = new Uint8Array(n);
   keep[0] = keep[n - 1] = 1;
   const stack: [number, number][] = [[0, n - 1]];
@@ -109,14 +134,21 @@ const simplify = (ring: Ring, tolerance: number, closed: boolean): Ring => {
     }
   }
   const out: Ring = [];
-  for (let i = 0; i < n; i++) if (keep[i]) out.push(ring[2 * i]!, ring[2 * i + 1]!);
+  for (let i = 0; i < n; i++) {
+    if (keep[i]) {
+      out.push(ring[2 * i]!, ring[2 * i + 1]!);
+    }
+  }
   return out;
 };
 
 /** Sutherland-Hodgman: a ring cut to a rectangle (a fill only, as it walks along the edges). */
 const clipRing = (ring: Ring, x0: number, y0: number, x1: number, y1: number): Ring => {
   let points = ring;
-  const edges: [(x: number, y: number) => boolean, (ax: number, ay: number, bx: number, by: number) => [number, number]][] = [
+  const edges: [
+    (x: number, y: number) => boolean,
+    (ax: number, ay: number, bx: number, by: number) => [number, number],
+  ][] = [
     [(x) => x >= x0, (ax, ay, bx, by) => [x0, ay + ((by - ay) * (x0 - ax)) / (bx - ax)]],
     [(x) => x <= x1, (ax, ay, bx, by) => [x1, ay + ((by - ay) * (x1 - ax)) / (bx - ax)]],
     [(_, y) => y >= y0, (ax, ay, bx, by) => [ax + ((bx - ax) * (y0 - ay)) / (by - ay), y0]],
@@ -133,12 +165,18 @@ const clipRing = (ring: Ring, x0: number, y0: number, x1: number, y1: number): R
       const a = inside(ax, ay);
       const b = inside(bx, by);
       if (b) {
-        if (!a) out.push(...cross(ax, ay, bx, by));
+        if (!a) {
+          out.push(...cross(ax, ay, bx, by));
+        }
         out.push(bx, by);
-      } else if (a) out.push(...cross(ax, ay, bx, by));
+      } else if (a) {
+        out.push(...cross(ax, ay, bx, by));
+      }
     }
     points = out;
-    if (points.length === 0) break;
+    if (points.length === 0) {
+      break;
+    }
   }
   return points;
 };
@@ -147,6 +185,7 @@ const clipRing = (ring: Ring, x0: number, y0: number, x1: number, y1: number): R
 type Piece = { layer: number; feature: number; rings: Ring[] };
 
 const bytes: number[] = [];
+
 /** A signed integer in as few bytes as it needs: zigzag, then seven bits a byte. */
 const varint = (v: number) => {
   let z = v < 0 ? -2 * v - 1 : 2 * v;
@@ -159,14 +198,27 @@ const varint = (v: number) => {
 
 /** Layers with coarser files for the coarser levels. */
 const sources: Partial<Record<Layer, readonly string[]>> = {
-  countries: ["ne_110m_admin_0_countries", "ne_50m_admin_0_countries", "ne_10m_admin_0_countries", "ne_10m_admin_0_countries"],
-  borders: ["ne_110m_admin_0_boundary_lines_land", "ne_50m_admin_0_boundary_lines_land", "ne_10m_admin_0_boundary_lines_land", "ne_10m_admin_0_boundary_lines_land"],
+  countries: [
+    "ne_110m_admin_0_countries",
+    "ne_50m_admin_0_countries",
+    "ne_10m_admin_0_countries",
+    "ne_10m_admin_0_countries",
+  ],
+  borders: [
+    "ne_110m_admin_0_boundary_lines_land",
+    "ne_50m_admin_0_boundary_lines_land",
+    "ne_10m_admin_0_boundary_lines_land",
+    "ne_10m_admin_0_boundary_lines_land",
+  ],
 };
 
 // Countries' facts, from the finest file; the coarser ones are matched to them by their code.
 const countryFeatures = await read("ne_10m_admin_0_countries");
+
 const countryKey = (p: Record<string, unknown>) => String(prop(p, "ADM0_A3") ?? prop(p, "NAME"));
+
 const countryIndex = new Map(countryFeatures.map((f, i) => [countryKey(f.properties), i]));
+
 const countries = countryFeatures.map((f) => {
   const p = f.properties;
   const [lx, ly] = mercator(num(prop(p, "LABEL_X"), 0), num(prop(p, "LABEL_Y"), 0));
@@ -183,6 +235,7 @@ const countries = countryFeatures.map((f) => {
 
 // Every other layer: its features' smallest zoom, and a kind for its style.
 const ROAD_KINDS = ["Major Highway", "Secondary Highway", "Road", "Ferry Route"];
+
 const layerFiles: Record<Exclude<Layer, "countries">, string> = {
   urban: "ne_10m_urban_areas",
   lakes: "ne_10m_lakes",
@@ -191,18 +244,27 @@ const layerFiles: Record<Exclude<Layer, "countries">, string> = {
   rivers: "ne_10m_rivers_lake_centerlines",
   roads: "ne_10m_roads",
 };
+
 const loaded = new Map<string, Awaited<ReturnType<typeof read>>>();
-const load = async (name: string) => loaded.get(name) ?? (loaded.set(name, await read(name)), loaded.get(name)!);
+
+const load = async (name: string) =>
+  loaded.get(name) ?? (loaded.set(name, await read(name)), loaded.get(name)!);
+
 const kinds: Record<string, number[]> = {};
 
-const index: { lods: { zoom: number; tiles: number; step: number; offsets: Record<string, [number, number]> }[] } = { lods: [] };
+const index: {
+  lods: { zoom: number; tiles: number; step: number; offsets: Record<string, [number, number]> }[];
+} = { lods: [] };
+
 let total = 0;
+
 for (const [k, lod] of LODS.entries()) {
   const upper = k === LODS.length - 1 ? MAX_ZOOM : lod.zoom + 1;
   const tolerance = 1 / (256 * 2 ** upper);
   const size = 1 / 2 ** lod.tiles;
   const tiles = new Map<string, Piece[]>();
-  const add = (key: string, piece: Piece) => (tiles.get(key) ?? (tiles.set(key, []), tiles.get(key)!)).push(piece);
+  const add = (key: string, piece: Piece) =>
+    (tiles.get(key) ?? (tiles.set(key, []), tiles.get(key)!)).push(piece);
   for (const [layerIndex, layer] of LAYERS.entries()) {
     const file = sources[layer]?.[k] ?? layerFiles[layer as Exclude<Layer, "countries">];
     const features = await load(file);
@@ -213,12 +275,27 @@ for (const [k, lod] of LODS.entries()) {
       const minZoom = num(prop(p, "min_zoom"), 0);
       const feature = layer === "countries" ? (countryIndex.get(countryKey(p)) ?? -1) : i;
       if (layer !== "countries" && k === LODS.length - 1) {
-        kindList.push(minZoom, layer === "roads" ? Math.max(0, ROAD_KINDS.indexOf(String(prop(p, "type")))) : layer === "rivers" ? num(prop(p, "scalerank"), 6) : 0);
+        kindList.push(
+          minZoom,
+          layer === "roads"
+            ? Math.max(0, ROAD_KINDS.indexOf(String(prop(p, "type"))))
+            : layer === "rivers"
+              ? num(prop(p, "scalerank"), 6)
+              : 0,
+        );
       }
-      if (feature < 0 || (layer !== "countries" && minZoom > upper) || minZoom >= (SKIP[layer] ?? Infinity)) continue;
+      if (
+        feature < 0 ||
+        (layer !== "countries" && minZoom > upper) ||
+        minZoom >= (SKIP[layer] ?? Infinity)
+      ) {
+        continue;
+      }
       for (const raw of rings(f.geometry)) {
         const ring = simplify(raw, tolerance, fill);
-        if (ring.length < (fill ? 8 : 4)) continue;
+        if (ring.length < (fill ? 8 : 4)) {
+          continue;
+        }
         let x0 = Infinity;
         let y0 = Infinity;
         let x1 = -Infinity;
@@ -230,7 +307,9 @@ for (const [k, lod] of LODS.entries()) {
           y1 = Math.max(y1, ring[j + 1]!);
         }
         // Too small to see at this level's deepest zoom.
-        if (fill && (x1 - x0) * (y1 - y0) < tolerance * tolerance * 16) continue;
+        if (fill && (x1 - x0) * (y1 - y0) < tolerance * tolerance * 16) {
+          continue;
+        }
         const last = 2 ** lod.tiles - 1;
         const tx0 = Math.max(0, Math.floor(x0 / size));
         const tx1 = Math.min(last, Math.floor(x1 / size));
@@ -241,8 +320,19 @@ for (const [k, lod] of LODS.entries()) {
             for (let ty = ty0; ty <= ty1; ty++) {
               // A little past the tile's edges, so neighbors overlap rather than leave a hairline.
               const m = size * 0.002;
-              const cut = tx0 === tx1 && ty0 === ty1 ? ring : clipRing(ring, tx * size - m, ty * size - m, (tx + 1) * size + m, (ty + 1) * size + m);
-              if (cut.length >= 6) add(`${tx}/${ty}`, { layer: layerIndex, feature, rings: [cut] });
+              const cut =
+                tx0 === tx1 && ty0 === ty1
+                  ? ring
+                  : clipRing(
+                      ring,
+                      tx * size - m,
+                      ty * size - m,
+                      (tx + 1) * size + m,
+                      (ty + 1) * size + m,
+                    );
+              if (cut.length >= 6) {
+                add(`${tx}/${ty}`, { layer: layerIndex, feature, rings: [cut] });
+              }
             }
           }
         } else {
@@ -252,7 +342,12 @@ for (const [k, lod] of LODS.entries()) {
             const ax = ring[j - 2]!;
             const ay = ring[j - 1]!;
             const steps = Math.ceil(Math.hypot(ring[j]! - ax, ring[j + 1]! - ay) / (size * 0.4));
-            for (let s = 1; s <= steps; s++) points.push(ax + ((ring[j]! - ax) * s) / steps, ay + ((ring[j + 1]! - ay) * s) / steps);
+            for (let s = 1; s <= steps; s++) {
+              points.push(
+                ax + ((ring[j]! - ax) * s) / steps,
+                ay + ((ring[j + 1]! - ay) * s) / steps,
+              );
+            }
           }
           const runs = new Map<string, Ring>();
           const open = new Map<string, number>();
@@ -261,12 +356,22 @@ for (const [k, lod] of LODS.entries()) {
             const ay = points[j - 1]!;
             const bx = points[j]!;
             const by = points[j + 1]!;
-            for (let tx = Math.max(0, Math.floor(Math.min(ax, bx) / size)); tx <= Math.min(last, Math.floor(Math.max(ax, bx) / size)); tx++) {
-              for (let ty = Math.max(0, Math.floor(Math.min(ay, by) / size)); ty <= Math.min(last, Math.floor(Math.max(ay, by) / size)); ty++) {
+            for (
+              let tx = Math.max(0, Math.floor(Math.min(ax, bx) / size));
+              tx <= Math.min(last, Math.floor(Math.max(ax, bx) / size));
+              tx++
+            ) {
+              for (
+                let ty = Math.max(0, Math.floor(Math.min(ay, by) / size));
+                ty <= Math.min(last, Math.floor(Math.max(ay, by) / size));
+                ty++
+              ) {
                 const key = `${tx}/${ty}`;
                 let run = runs.get(key);
                 if (!run || open.get(key) !== j - 2) {
-                  if (run && run.length >= 4) add(key, { layer: layerIndex, feature, rings: [run] });
+                  if (run && run.length >= 4) {
+                    add(key, { layer: layerIndex, feature, rings: [run] });
+                  }
                   run = [ax, ay];
                   runs.set(key, run);
                 }
@@ -275,11 +380,17 @@ for (const [k, lod] of LODS.entries()) {
               }
             }
           }
-          for (const [key, run] of runs) if (run.length >= 4) add(key, { layer: layerIndex, feature, rings: [run] });
+          for (const [key, run] of runs) {
+            if (run.length >= 4) {
+              add(key, { layer: layerIndex, feature, rings: [run] });
+            }
+          }
         }
       }
     }
-    if (k === LODS.length - 1 && layer !== "countries") kinds[layer] = kindList;
+    if (k === LODS.length - 1 && layer !== "countries") {
+      kinds[layer] = kindList;
+    }
   }
   // Each tile: its pieces, with points on a grid of half the tolerance from the tile's corner, each as its step from the one before.
   const step = tolerance / 2;
@@ -313,9 +424,17 @@ for (const [k, lod] of LODS.entries()) {
   }
   index.lods.push({ zoom: lod.zoom, tiles: lod.tiles, step, offsets });
   const perLayer = LAYERS.map(() => 0);
-  for (const pieces of tiles.values()) for (const piece of pieces) for (const r of piece.rings) perLayer[piece.layer]! += r.length / 2;
+  for (const pieces of tiles.values()) {
+    for (const piece of pieces) {
+      for (const r of piece.rings) {
+        perLayer[piece.layer]! += r.length / 2;
+      }
+    }
+  }
   console.log(LAYERS.map((l, i) => `${l} ${perLayer[i]}`).join(", "));
-  console.log(`level ${k} (zoom ${lod.zoom}): ${tiles.size} tiles, ${(bytes.length / 1e6).toFixed(1)} MB so far`);
+  console.log(
+    `level ${k} (zoom ${lod.zoom}): ${tiles.size} tiles, ${(bytes.length / 1e6).toFixed(1)} MB so far`,
+  );
 }
 
 // Places: name, country, population, smallest zoom, where, whether a capital, and its Wikidata id.
@@ -358,7 +477,9 @@ const inner = (polygons: number[][][][]): [number, number] => {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const [xi, yi] = ring[i]!;
       const [xj, yj] = ring[j]!;
-      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) odd = !odd;
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+        odd = !odd;
+      }
     }
     return odd;
   };
@@ -369,7 +490,10 @@ const inner = (polygons: number[][][][]): [number, number] => {
       const [bx, by] = ring[i]!;
       const dx = bx - ax;
       const dy = by - ay;
-      const t = dx === 0 && dy === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+      const t =
+        dx === 0 && dy === 0
+          ? 0
+          : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
       d = Math.min(d, Math.hypot(x - ax - t * dx, y - ay - t * dy));
     }
     return d;
@@ -381,49 +505,125 @@ const inner = (polygons: number[][][][]): [number, number] => {
     for (let j = 0; j <= N; j++) {
       const x = x0 + ((x1 - x0) * i) / N;
       const y = y0 + ((y1 - y0) * j) / N;
-      if (!inside(x, y)) continue;
+      if (!inside(x, y)) {
+        continue;
+      }
       const d = edge(x, y);
-      if (d > far) [best, far] = [[x, y], d];
+      if (d > far) {
+        [best, far] = [[x, y], d];
+      }
     }
   }
   return best;
 };
-const polygonsOf = (g: { type: string; coordinates: unknown }): number[][][][] => (g.type === "Polygon" ? [g.coordinates as number[][][]] : (g.coordinates as number[][][][]));
+
+const polygonsOf = (g: { type: string; coordinates: unknown }): number[][][][] =>
+  g.type === "Polygon" ? [g.coordinates as number[][][]] : (g.coordinates as number[][][][]);
 
 // Named features to label and read about: seas, regions, peaks, capes and lakes, with the zooms their names show at and their Wikidata ids.
 // Each is [name, kind, smallest zoom, biggest zoom, x, y, Wikidata id].
 const named: [string, string, number, number, number, number, string][] = [];
-const add = (p: Record<string, unknown>, kind: string, min: number, max: number, at: [number, number]): void => {
+
+const add = (
+  p: Record<string, unknown>,
+  kind: string,
+  min: number,
+  max: number,
+  at: [number, number],
+): void => {
   const wikidata = String(prop(p, "wikidataid") ?? "");
   const name = String(prop(p, "name_en", "name") ?? "");
-  if (!wikidata || !name) return;
+  if (!wikidata || !name) {
+    return;
+  }
   named.push([name, kind, min, max, +at[0].toFixed(7), +at[1].toFixed(7), wikidata]);
 };
+
 for (const f of await read("ne_10m_geography_marine_polys")) {
-  if (f.geometry) add(f.properties, String(prop(f.properties, "featurecla")), num(prop(f.properties, "min_label"), 4), num(prop(f.properties, "max_label"), 10), inner(polygonsOf(f.geometry)));
-}
-for (const f of await read("ne_10m_geography_regions_polys")) {
-  if (f.geometry) add(f.properties, String(prop(f.properties, "featurecla")), num(prop(f.properties, "min_label"), 5), num(prop(f.properties, "max_label"), 11), inner(polygonsOf(f.geometry)));
-}
-for (const f of await read("ne_10m_lakes")) {
-  if (f.geometry) add(f.properties, "lake", num(prop(f.properties, "min_label"), 6), 13, inner(polygonsOf(f.geometry)));
-}
-for (const file of ["ne_10m_geography_regions_points", "ne_10m_geography_regions_elevation_points"]) {
-  for (const f of await read(file)) {
-    const [lon, lat] = (f.geometry?.coordinates as number[]) ?? [];
-    if (lon === undefined || lat === undefined) continue;
-    add(f.properties, String(prop(f.properties, "featurecla")), num(prop(f.properties, "min_zoom"), 7), 16, mercator(lon, lat));
+  if (f.geometry) {
+    add(
+      f.properties,
+      String(prop(f.properties, "featurecla")),
+      num(prop(f.properties, "min_label"), 4),
+      num(prop(f.properties, "max_label"), 10),
+      inner(polygonsOf(f.geometry)),
+    );
   }
 }
+
+for (const f of await read("ne_10m_geography_regions_polys")) {
+  if (f.geometry) {
+    add(
+      f.properties,
+      String(prop(f.properties, "featurecla")),
+      num(prop(f.properties, "min_label"), 5),
+      num(prop(f.properties, "max_label"), 11),
+      inner(polygonsOf(f.geometry)),
+    );
+  }
+}
+
+for (const f of await read("ne_10m_lakes")) {
+  if (f.geometry) {
+    add(
+      f.properties,
+      "lake",
+      num(prop(f.properties, "min_label"), 6),
+      13,
+      inner(polygonsOf(f.geometry)),
+    );
+  }
+}
+
+for (const file of [
+  "ne_10m_geography_regions_points",
+  "ne_10m_geography_regions_elevation_points",
+]) {
+  for (const f of await read(file)) {
+    const [lon, lat] = (f.geometry?.coordinates as number[]) ?? [];
+    if (lon === undefined || lat === undefined) {
+      continue;
+    }
+    add(
+      f.properties,
+      String(prop(f.properties, "featurecla")),
+      num(prop(f.properties, "min_zoom"), 7),
+      16,
+      mercator(lon, lat),
+    );
+  }
+}
+
 console.log(`${named.length} named features with Wikidata ids`);
 
-const json = new TextEncoder().encode(JSON.stringify({ layers: LAYERS, roadKinds: ROAD_KINDS, countries, kinds, places, named, ...index }));
+const json = new TextEncoder().encode(
+  JSON.stringify({
+    layers: LAYERS,
+    roadKinds: ROAD_KINDS,
+    countries,
+    kinds,
+    places,
+    named,
+    ...index,
+  }),
+);
+
 const head = new Uint8Array(4);
+
 new DataView(head.buffer).setUint32(0, json.length, true);
+
 const file = new Uint8Array(4 + json.length + bytes.length);
+
 file.set(head, 0);
+
 file.set(json, 4);
+
 file.set(bytes, 4 + json.length);
+
 const packed = gzipSync(file, { level: 9 });
+
 await Bun.write(new URL("../src/map/world.bin", import.meta.url), packed);
-console.log(`${total.toLocaleString("en-US")} points; index ${(json.length / 1e6).toFixed(2)} MB, tiles ${(bytes.length / 1e6).toFixed(1)} MB, gzipped ${(packed.length / 1e6).toFixed(1)} MB`);
+
+console.log(
+  `${total.toLocaleString("en-US")} points; index ${(json.length / 1e6).toFixed(2)} MB, tiles ${(bytes.length / 1e6).toFixed(1)} MB, gzipped ${(packed.length / 1e6).toFixed(1)} MB`,
+);

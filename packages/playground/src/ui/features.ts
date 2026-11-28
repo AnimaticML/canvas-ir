@@ -84,7 +84,9 @@ const glyph = (c: RecordingContext, g: Glyph): void => {
   const line = (...p: number[]): void => {
     c.beginPath();
     c.moveTo(p[0]!, p[1]!);
-    for (let i = 2; i < p.length; i += 2) c.lineTo(p[i]!, p[i + 1]!);
+    for (let i = 2; i < p.length; i += 2) {
+      c.lineTo(p[i]!, p[i + 1]!);
+    }
     c.stroke();
   };
   const starPath = (x: number, y: number, outer: number, inner: number): void => {
@@ -142,9 +144,12 @@ const glyph = (c: RecordingContext, g: Glyph): void => {
         [4, 5],
         [3, 5],
         [0, 1],
-      ] as const)
+      ] as const) {
         line(nodes[a][0], nodes[a][1], nodes[b][0], nodes[b][1]);
-      nodes.forEach(([x, y], i) => dot(x, y, i === 2 ? 12 : 8, ["#4f46e5", "#db2777", "#0891b2"][i % 3]!));
+      }
+      nodes.forEach(([x, y], i) =>
+        dot(x, y, i === 2 ? 12 : 8, ["#4f46e5", "#db2777", "#0891b2"][i % 3]!),
+      );
       break;
     }
     case "paint":
@@ -177,8 +182,9 @@ const glyph = (c: RecordingContext, g: Glyph): void => {
         [48, 26, "#f59e0b"],
         [72, 32, "#16a34a"],
         [28, 66, "#2563eb"],
-      ] as const)
+      ] as const) {
         dot(x, y, 9, color);
+      }
       break;
     }
     case "morph": {
@@ -187,7 +193,12 @@ const glyph = (c: RecordingContext, g: Glyph): void => {
         const a = (i * Math.PI) / 4;
         c.lineWidth = 4;
         c.strokeStyle = "#f59e0b";
-        line(32 + Math.cos(a) * 28, 50 + Math.sin(a) * 28, 32 + Math.cos(a) * 36, 50 + Math.sin(a) * 36);
+        line(
+          32 + Math.cos(a) * 28,
+          50 + Math.sin(a) * 28,
+          32 + Math.cos(a) * 36,
+          50 + Math.sin(a) * 36,
+        );
       }
       c.beginPath();
       c.arc(74, 50, 22, 0, Math.PI * 2);
@@ -237,7 +248,9 @@ const glyph = (c: RecordingContext, g: Glyph): void => {
         if (gap) {
           line(4, y, 26, y);
           line(78, y, 96, y);
-        } else line(4, y, 96, y);
+        } else {
+          line(4, y, 96, y);
+        }
       }
       break;
     }
@@ -253,8 +266,9 @@ const glyph = (c: RecordingContext, g: Glyph): void => {
         [40, 66],
         [56, 70],
         [72, 50],
-      ] as const)
+      ] as const) {
         line(50 - w / 2, y, 50 + w / 2, y);
+      }
       break;
     }
     case "controls": {
@@ -297,8 +311,9 @@ const glyph = (c: RecordingContext, g: Glyph): void => {
         [30, 56],
         [48, 66],
         [68, 30],
-      ] as const)
+      ] as const) {
         dot(x, y, 5, "#ea580c");
+      }
       break;
     }
     case "chartjs": {
@@ -352,8 +367,12 @@ const glyph = (c: RecordingContext, g: Glyph): void => {
     case "points": {
       // A dense band of readings.
       c.beginPath();
-      for (let x = 0; x <= 100; x += 2) c.lineTo(x, 50 - 26 * Math.sin(x / 16) - 8 * Math.sin(x / 3.1) - 10);
-      for (let x = 100; x >= 0; x -= 2) c.lineTo(x, 50 - 26 * Math.sin(x / 16) - 8 * Math.sin(x / 3.1) + 14);
+      for (let x = 0; x <= 100; x += 2) {
+        c.lineTo(x, 50 - 26 * Math.sin(x / 16) - 8 * Math.sin(x / 3.1) - 10);
+      }
+      for (let x = 100; x >= 0; x -= 2) {
+        c.lineTo(x, 50 - 26 * Math.sin(x / 16) - 8 * Math.sin(x / 3.1) + 14);
+      }
       c.closePath();
       c.fillStyle = "#2563eb";
       c.fill();
@@ -376,7 +395,12 @@ const glyph = (c: RecordingContext, g: Glyph): void => {
           const t = i / 25;
           const a = arm * Math.PI + t * 4.2;
           const rr = 4 + t * 36;
-          dot(50 + Math.cos(a) * rr, 50 + Math.sin(a) * rr * 0.62, 2.6 - t * 1.6, i % 5 === 0 ? "#fde68a" : "#c7d2fe");
+          dot(
+            50 + Math.cos(a) * rr,
+            50 + Math.sin(a) * rr * 0.62,
+            2.6 - t * 1.6,
+            i % 5 === 0 ? "#fde68a" : "#c7d2fe",
+          );
         }
       }
       dot(50, 50, 6, "#fff7d6");
@@ -419,7 +443,14 @@ const glyph = (c: RecordingContext, g: Glyph): void => {
     }
     case "languages": {
       // Three speech bubbles, each in another script.
-      const bubble = (x: number, y: number, w: number, fill: string, text: string, font: string): void => {
+      const bubble = (
+        x: number,
+        y: number,
+        w: number,
+        fill: string,
+        text: string,
+        font: string,
+      ): void => {
         c.fillStyle = fill;
         c.beginPath();
         c.roundRect(x, y, w, 30, 8);
@@ -481,7 +512,9 @@ const glyph = (c: RecordingContext, g: Glyph): void => {
       c.fillRect(4, 8, 92, 18);
       c.lineWidth = 2;
       c.strokeStyle = "#94a3b8";
-      for (let y = 40; y < 92; y += 14) line(4, y, 96, y);
+      for (let y = 40; y < 92; y += 14) {
+        line(4, y, 96, y);
+      }
       line(36, 8, 36, 92);
       line(66, 8, 66, 92);
       c.lineWidth = 3;
@@ -491,7 +524,11 @@ const glyph = (c: RecordingContext, g: Glyph): void => {
     }
     case "many": {
       const fills = ["#16a34a", "#2563eb", "#f59e0b", "#dc2626"];
-      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) dot(8 + i * 12, 8 + j * 12, 3 + ((i * 7 + j * 3) % 3), fills[(i + j) % 4]!);
+      for (let i = 0; i < 8; i++) {
+        for (let j = 0; j < 8; j++) {
+          dot(8 + i * 12, 8 + j * 12, 3 + ((i * 7 + j * 3) % 3), fills[(i + j) % 4]!);
+        }
+      }
       break;
     }
   }

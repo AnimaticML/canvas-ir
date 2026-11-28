@@ -14,7 +14,12 @@ export const EMPTY_BOX: Box = { minX: Infinity, minY: Infinity, maxX: -Infinity,
 
 export const isEmptyBox = (b: Box): boolean => b.minX > b.maxX || b.minY > b.maxY;
 
-export const boxToRect = (b: Box): Rect => ({ x: b.minX, y: b.minY, width: b.maxX - b.minX, height: b.maxY - b.minY });
+export const boxToRect = (b: Box): Rect => ({
+  x: b.minX,
+  y: b.minY,
+  width: b.maxX - b.minX,
+  height: b.maxY - b.minY,
+});
 
 export const rectToBox = (r: Rect): Box => ({
   minX: Math.min(r.x, r.x + r.width),
@@ -42,15 +47,27 @@ export const boxesOverlap = (a: Box, b: Box): boolean =>
 
 /** The box around a box's corners under a matrix: exact for translations and scales, conservative under rotation. */
 export const transformBox = (b: Box, m: Matrix2D): Box => {
-  if (isEmptyBox(b)) return b;
+  if (isEmptyBox(b)) {
+    return b;
+  }
   if (m.b === 0 && m.c === 0) {
     const x0 = m.a * b.minX + m.e;
     const x1 = m.a * b.maxX + m.e;
     const y0 = m.d * b.minY + m.f;
     const y1 = m.d * b.maxY + m.f;
-    return { minX: Math.min(x0, x1), minY: Math.min(y0, y1), maxX: Math.max(x0, x1), maxY: Math.max(y0, y1) };
+    return {
+      minX: Math.min(x0, x1),
+      minY: Math.min(y0, y1),
+      maxX: Math.max(x0, x1),
+      maxY: Math.max(y0, y1),
+    };
   }
-  return boxOfPoints([applyToPoint(m, b.minX, b.minY), applyToPoint(m, b.maxX, b.minY), applyToPoint(m, b.minX, b.maxY), applyToPoint(m, b.maxX, b.maxY)]);
+  return boxOfPoints([
+    applyToPoint(m, b.minX, b.minY),
+    applyToPoint(m, b.maxX, b.minY),
+    applyToPoint(m, b.minX, b.maxY),
+    applyToPoint(m, b.maxX, b.maxY),
+  ]);
 };
 
 export const boxOfPoints = (points: readonly Point[]): Box => {
@@ -59,10 +76,18 @@ export const boxOfPoints = (points: readonly Point[]): Box => {
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const p of points) {
-    if (p.x < minX) minX = p.x;
-    if (p.y < minY) minY = p.y;
-    if (p.x > maxX) maxX = p.x;
-    if (p.y > maxY) maxY = p.y;
+    if (p.x < minX) {
+      minX = p.x;
+    }
+    if (p.y < minY) {
+      minY = p.y;
+    }
+    if (p.x > maxX) {
+      maxX = p.x;
+    }
+    if (p.y > maxY) {
+      maxY = p.y;
+    }
   }
   return { minX, minY, maxX, maxY };
 };
@@ -70,9 +95,13 @@ export const boxOfPoints = (points: readonly Point[]): Box => {
 /** Roots in (0, 1) of a t^2 + b t + c. */
 const unitRoots = (a: number, b: number, c: number): number[] => {
   const inside = (t: number): boolean => t > 0 && t < 1;
-  if (Math.abs(a) < 1e-12) return Math.abs(b) < 1e-12 ? [] : [-c / b].filter(inside);
+  if (Math.abs(a) < 1e-12) {
+    return Math.abs(b) < 1e-12 ? [] : [-c / b].filter(inside);
+  }
   const disc = b * b - 4 * a * c;
-  if (disc < 0) return [];
+  if (disc < 0) {
+    return [];
+  }
   const sq = Math.sqrt(disc);
   return [(-b + sq) / (2 * a), (-b - sq) / (2 * a)].filter(inside);
 };
@@ -99,9 +128,13 @@ export const pathBounds = (path: PathGeometry, space: Matrix2D): Box => {
           const p2 = applyToPoint(m, segment.to.x, segment.to.y);
           for (const axis of ["x", "y"] as const) {
             const denom = from[axis] - 2 * p1[axis] + p2[axis];
-            if (Math.abs(denom) < 1e-12) continue;
+            if (Math.abs(denom) < 1e-12) {
+              continue;
+            }
             const t = (from[axis] - p1[axis]) / denom;
-            if (t <= 0 || t >= 1) continue;
+            if (t <= 0 || t >= 1) {
+              continue;
+            }
             const s = 1 - t;
             points.push({
               x: s * s * from.x + 2 * s * t * p1.x + t * t * p2.x,
@@ -152,7 +185,9 @@ export const pathBounds = (path: PathGeometry, space: Matrix2D): Box => {
             for (const candidate of [base, base + Math.PI]) {
               const offset = sweep >= 0 ? candidate - start : start - candidate;
               const k = ((offset % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-              if (k <= Math.abs(sweep)) points.push(at(start + Math.sign(sweep || 1) * k));
+              if (k <= Math.abs(sweep)) {
+                points.push(at(start + Math.sign(sweep || 1) * k));
+              }
             }
           }
           from = at(start + sweep);

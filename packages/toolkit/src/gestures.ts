@@ -36,7 +36,8 @@ export interface PinchEvent {
 }
 
 /** An angle brought within half a turn either way (from -π up to π), so a twist across the ±π seam is the short way round. */
-export const wrapAngle = (a: number): number => a - Math.floor((a + Math.PI) / (2 * Math.PI)) * 2 * Math.PI;
+export const wrapAngle = (a: number): number =>
+  a - Math.floor((a + Math.PI) / (2 * Math.PI)) * 2 * Math.PI;
 
 export interface GestureHandlers {
   /** A first pointer went down: a press began. */
@@ -62,12 +63,17 @@ export interface GestureOptions {
 
 export class Gestures {
   private readonly pointers = new Map<number, Point>();
+
   private readonly slop: number;
+
   /** The single press under way, if any. */
   private press: { id: number; start: Point; last: Point; dragging: boolean } | null = null;
+
   /** More than one finger has been down since the screen was last clear: nothing taps or drags until it is. */
   private multi = false;
-  private spread: { ids: [number, number]; distance: number; center: Point; angle: number } | null = null;
+
+  private spread: { ids: [number, number]; distance: number; center: Point; angle: number } | null =
+    null;
 
   constructor(
     private readonly on: GestureHandlers,
@@ -116,12 +122,16 @@ export class Gestures {
 
   move(id: number, point: Point): void {
     if (!this.pointers.has(id)) {
-      if (this.pointers.size === 0) this.on.hover?.(point);
+      if (this.pointers.size === 0) {
+        this.on.hover?.(point);
+      }
       return;
     }
     this.pointers.set(id, point);
     if (this.spread) {
-      if (!this.spread.ids.includes(id)) return;
+      if (!this.spread.ids.includes(id)) {
+        return;
+      }
       const s = this.measure(...this.spread.ids);
       const was = this.spread;
       this.spread = { ids: was.ids, ...s };
@@ -134,9 +144,13 @@ export class Gestures {
       return;
     }
     const p = this.press;
-    if (!p || p.id !== id) return;
+    if (!p || p.id !== id) {
+      return;
+    }
     if (!p.dragging) {
-      if (Math.hypot(point.x - p.start.x, point.y - p.start.y) <= this.slop) return;
+      if (Math.hypot(point.x - p.start.x, point.y - p.start.y) <= this.slop) {
+        return;
+      }
       p.dragging = true;
       this.on.dragStart?.(this.dragEvent(p, p.start));
     }
@@ -145,17 +159,24 @@ export class Gestures {
   }
 
   up(id: number, point?: Point): void {
-    if (!this.pointers.has(id)) return;
+    if (!this.pointers.has(id)) {
+      return;
+    }
     const at = point ?? this.pointers.get(id)!;
     this.pointers.delete(id);
     this.endSpread(id);
     const p = this.press;
     if (p && p.id === id) {
       this.press = null;
-      if (p.dragging) this.on.dragEnd?.(this.dragEvent(p, at));
-      else this.on.tap?.(at, id);
+      if (p.dragging) {
+        this.on.dragEnd?.(this.dragEvent(p, at));
+      } else {
+        this.on.tap?.(at, id);
+      }
     }
-    if (this.pointers.size === 0) this.multi = false;
+    if (this.pointers.size === 0) {
+      this.multi = false;
+    }
   }
 
   /** A pointer the browser cancelled; with no id, every pointer (the window lost them all). */
@@ -169,8 +190,11 @@ export class Gestures {
         this.on.cancel?.();
       }
     }
-    if (this.pointers.size > 0) this.multi = true;
-    else this.multi = false;
+    if (this.pointers.size > 0) {
+      this.multi = true;
+    } else {
+      this.multi = false;
+    }
   }
 
   private endSpread(id: number): void {
@@ -183,7 +207,11 @@ export class Gestures {
   private measure(a: number, b: number): { distance: number; center: Point; angle: number } {
     const p = this.pointers.get(a)!;
     const q = this.pointers.get(b)!;
-    return { distance: Math.hypot(p.x - q.x, p.y - q.y), center: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, angle: Math.atan2(q.y - p.y, q.x - p.x) };
+    return {
+      distance: Math.hypot(p.x - q.x, p.y - q.y),
+      center: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 },
+      angle: Math.atan2(q.y - p.y, q.x - p.x),
+    };
   }
 
   private dragEvent(p: { id: number; start: Point; last: Point }, point: Point): DragEvent {

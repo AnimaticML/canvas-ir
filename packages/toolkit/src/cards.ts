@@ -6,22 +6,32 @@
 // whose content is taller than it, clipping the widgets to what shows.
 import {
   AccessibilityLayer,
-  type ComponentHandle,
-  type ComponentSpec,
   Components,
   EventRouter,
   IDENTITY,
-  type Matrix2D,
-  type RecordingContextOptions,
-  type RouterEvent,
   Renderer,
   Scene,
   applyToPoint,
 } from "canvas-ir";
-import { FONT, type Palette, type Surface, type TextInput, type Theme, systemTheme, textSink } from "./controls";
+import type {
+  ComponentHandle,
+  ComponentSpec,
+  Matrix2D,
+  RecordingContextOptions,
+  RouterEvent,
+} from "canvas-ir";
+import { FONT, systemTheme, textSink } from "./controls";
+import type { Palette, Surface, TextInput, Theme } from "./controls";
 import type { PointerLayer } from "./dom";
 
-type Modifiers = { readonly button?: number; readonly altKey?: boolean; readonly shiftKey?: boolean; readonly ctrlKey?: boolean; readonly metaKey?: boolean };
+type Modifiers = {
+  readonly button?: number;
+  readonly altKey?: boolean;
+  readonly shiftKey?: boolean;
+  readonly ctrlKey?: boolean;
+  readonly metaKey?: boolean;
+};
+
 const input = (p: { x: number; y: number }, e?: Modifiers) => ({
   x: p.x,
   y: p.y,
@@ -33,6 +43,7 @@ const input = (p: { x: number; y: number }, e?: Modifiers) => ({
 });
 
 const TITLE = 38;
+
 const translate = (x: number, y: number): Matrix2D => ({ a: 1, b: 0, c: 0, d: 1, e: x, f: y });
 
 export interface LayerOptions {
@@ -50,16 +61,27 @@ export interface LayerOptions {
 /** The scene, router and renderer the cards share, drawn over the board. */
 export class CardLayer implements PointerLayer {
   readonly scene = new Scene({ version: 1, ops: [] });
+
   readonly router: EventRouter;
+
   readonly components: Components;
+
   colors: Palette;
+
   readonly text: TextInput;
+
   private readonly unsubscribe: () => void;
+
   private readonly renderer: Renderer;
+
   private readonly a11y: AccessibilityLayer;
+
   private readonly cards: Card[] = [];
+
   private view: Matrix2D = IDENTITY;
+
   private frame = 0;
+
   private claimed = false;
 
   constructor(
@@ -89,7 +111,9 @@ export class CardLayer implements PointerLayer {
       },
       onActivate: (id) => {
         const b = this.scene.bounds(id);
-        if (!b) return;
+        if (!b) {
+          return;
+        }
         const p = applyToPoint(this.view, b.x + b.width / 2, b.y + b.height / 2);
         this.router.pointerDown({ x: p.x, y: p.y, button: 0 });
         this.router.pointerUp({ x: p.x, y: p.y, button: 0 });
@@ -97,7 +121,9 @@ export class CardLayer implements PointerLayer {
     });
     this.unsubscribe = theme.subscribe(() => {
       this.colors = theme.colors();
-      for (const card of this.cards) card.rebuild();
+      for (const card of this.cards) {
+        card.rebuild();
+      }
     });
   }
 
@@ -111,7 +137,9 @@ export class CardLayer implements PointerLayer {
   /** Takes a card off the board, with its controls. */
   removeCard(card: Card): void {
     const i = this.cards.indexOf(card);
-    if (i < 0) return;
+    if (i < 0) {
+      return;
+    }
     this.cards.splice(i, 1);
     card.dispose();
     this.render();
@@ -126,15 +154,19 @@ export class CardLayer implements PointerLayer {
   down(p: { x: number; y: number }, e?: Modifiers): void {
     this.router.pointerDown(input(p, e));
   }
+
   move(p: { x: number; y: number }, e?: Modifiers): void {
     this.router.pointerMove(input(p, e));
   }
+
   up(p: { x: number; y: number }, e?: Modifiers): void {
     this.router.pointerUp(input(p, e));
   }
+
   cancel(): void {
     this.router.pointerCancel();
   }
+
   leave(p: { x: number; y: number }): void {
     this.router.pointerLeave(input(p));
     this.options.onCursor(null);
@@ -154,7 +186,9 @@ export class CardLayer implements PointerLayer {
     this.a11y.setView(view);
     this.renderer.setView(device, this.canvas.width, this.canvas.height);
     // Drawn now, in the board's frame: the canvas was just resized and cleared, and a frame without the cards would flicker.
-    if (this.frame) cancelAnimationFrame(this.frame);
+    if (this.frame) {
+      cancelAnimationFrame(this.frame);
+    }
     this.frame = 0;
     this.renderer.render();
   }
@@ -164,12 +198,20 @@ export class CardLayer implements PointerLayer {
     let box: { x: number; y: number; width: number; height: number } | null = null;
     for (const op of this.scene.document.ops) {
       const b = this.scene.bounds(op.id);
-      if (!b) continue;
-      if (!box) box = b;
-      else {
+      if (!b) {
+        continue;
+      }
+      if (!box) {
+        box = b;
+      } else {
         const x = Math.min(box.x, b.x);
         const y = Math.min(box.y, b.y);
-        box = { x, y, width: Math.max(box.x + box.width, b.x + b.width) - x, height: Math.max(box.y + box.height, b.y + b.height) - y };
+        box = {
+          x,
+          y,
+          width: Math.max(box.x + box.width, b.x + b.width) - x,
+          height: Math.max(box.y + box.height, b.y + b.height) - y,
+        };
       }
     }
     return box;
@@ -184,7 +226,9 @@ export class CardLayer implements PointerLayer {
 
   /** Takes the cards off the page: their mirror, their drawing and what they listen to. The text input is the host's. */
   dispose(): void {
-    if (this.frame) cancelAnimationFrame(this.frame);
+    if (this.frame) {
+      cancelAnimationFrame(this.frame);
+    }
     this.frame = 0;
     this.unsubscribe();
     this.a11y.dispose();
@@ -194,7 +238,9 @@ export class CardLayer implements PointerLayer {
 
   /** Draws what changed, once per frame. */
   render(): void {
-    if (this.frame) return;
+    if (this.frame) {
+      return;
+    }
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       this.renderer.render();
@@ -229,13 +275,21 @@ interface FrameState {
 /** A titled card of widgets on the board: drag its frame to move it, scroll it with the wheel. */
 export class Card implements Surface {
   readonly group: string;
+
   private x: number;
+
   private y: number;
+
   private scroll = 0;
+
   private content = 0;
+
   private view = 0;
+
   private readonly children = new Set<string>();
+
   private readonly frame: ComponentHandle<FrameState>;
+
   private readonly offWheel: () => void;
 
   constructor(
@@ -250,7 +304,9 @@ export class Card implements Surface {
     this.offWheel = layer.router.on(this.group, "wheel", (e) => {
       const input = e.input as { deltaY?: number; ctrlKey?: boolean; metaKey?: boolean };
       // A pinch (or Ctrl and the wheel) zooms the board even over a card.
-      if (input.ctrlKey || input.metaKey || this.content <= this.view) return;
+      if (input.ctrlKey || input.metaKey || this.content <= this.view) {
+        return;
+      }
       e.stopPropagation();
       this.scrollTo(this.scroll + (input.deltaY ?? 0));
     });
@@ -266,7 +322,9 @@ export class Card implements Surface {
   moveTo(x: number, y: number): void {
     const dx = x - this.x;
     const dy = y - this.y;
-    if (dx === 0 && dy === 0) return;
+    if (dx === 0 && dy === 0) {
+      return;
+    }
     this.x = x;
     this.y = y;
     this.layer.components.move(this.group, translate(dx, dy));
@@ -292,7 +350,9 @@ export class Card implements Surface {
       transform: this.contentTransform(),
       // Clipped to the part of the content that shows, which hit tests follow too.
       draw: (c, state, ui) => {
-        if (this.options.height === undefined) return draw(c, state, ui);
+        if (this.options.height === undefined) {
+          return draw(c, state, ui);
+        }
         c.save();
         c.beginPath();
         c.rect(0, this.scroll, this.options.width, this.view);
@@ -308,33 +368,47 @@ export class Card implements Surface {
   }
 
   rebuild(): void {
-    for (const id of this.children) this.layer.components.unmount(id);
+    for (const id of this.children) {
+      this.layer.components.unmount(id);
+    }
     this.children.clear();
     this.view = this.options.height ?? Number.POSITIVE_INFINITY;
     this.content = this.options.build(this, this.options.width);
-    if (this.options.height === undefined) this.view = this.content;
+    if (this.options.height === undefined) {
+      this.view = this.content;
+    }
     this.scrollTo(this.scroll, true);
   }
 
   /** Unmounts the card's controls and frame; `CardLayer.removeCard` calls this. */
   dispose(): void {
-    for (const id of this.children) this.layer.components.unmount(id);
+    for (const id of this.children) {
+      this.layer.components.unmount(id);
+    }
     this.children.clear();
     this.layer.components.unmount(`${this.group}:frame`);
     this.offWheel();
-    if (this.layer.scene.getGroup(this.group)) this.layer.scene.remove(this.group);
+    if (this.layer.scene.getGroup(this.group)) {
+      this.layer.scene.remove(this.group);
+    }
   }
 
   /** Scrolls so content y is at the top of the card, within bounds. */
   scrollTo(y: number, redraw = false): void {
     const next = Math.round(Math.max(0, Math.min(y, this.content - this.view)));
     const dy = next - this.scroll;
-    if (dy === 0 && !redraw) return;
+    if (dy === 0 && !redraw) {
+      return;
+    }
     this.scroll = next;
     for (const id of this.children) {
-      if (dy !== 0) this.layer.components.move(id, translate(0, -dy));
+      if (dy !== 0) {
+        this.layer.components.move(id, translate(0, -dy));
+      }
       // Drawn again for the new clip.
-      if (dy !== 0 && this.options.height !== undefined) this.layer.components.get(id)?.redraw();
+      if (dy !== 0 && this.options.height !== undefined) {
+        this.layer.components.get(id)?.redraw();
+      }
     }
     this.frame.setState({ scroll: this.scroll, content: this.content, view: this.view });
   }
@@ -383,7 +457,11 @@ export class Card implements Surface {
         c.fillText(title, 14, TITLE / 2 + 1);
         // A grip: the frame is what moves the card.
         c.fillStyle = k.muted;
-        for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) c.fillRect(width - 22 + j * 5, TITLE / 2 - 5 + i * 5, 2, 2);
+        for (let i = 0; i < 3; i++) {
+          for (let j = 0; j < 2; j++) {
+            c.fillRect(width - 22 + j * 5, TITLE / 2 - 5 + i * 5, 2, 2);
+          }
+        }
         c.fillStyle = k.border;
         c.fillRect(0, TITLE - 1, width, 1);
         if (s.content > s.view) {

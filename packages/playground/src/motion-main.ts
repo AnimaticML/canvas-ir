@@ -18,8 +18,33 @@ import { Scene } from "@babylonjs/core/scene";
 import { Surface } from "@canvas-ir/babylon";
 import { Components, EventRouter } from "canvas-ir";
 import {
-  BONES, BONE_NAMES, type Body, type BoneName, Correction, type Frame, type JointName, SETUPS, type SetupId, type SolveOptions, Solver, type Take, type TakeLabel,
-  boneDifference, coverage, duration, frameIndexAt, imageAt, jitter, labelsAt, lag, loadTake, saveTake, solveTake, v,
+  BONES,
+  BONE_NAMES,
+  Correction,
+  SETUPS,
+  Solver,
+  boneDifference,
+  coverage,
+  duration,
+  frameIndexAt,
+  imageAt,
+  jitter,
+  labelsAt,
+  lag,
+  loadTake,
+  saveTake,
+  solveTake,
+  v,
+} from "@canvas-ir/motion";
+import type {
+  Body,
+  BoneName,
+  Frame,
+  JointName,
+  SetupId,
+  SolveOptions,
+  Take,
+  TakeLabel,
 } from "@canvas-ir/motion";
 import { Capture } from "./motion/capture";
 import { Character, ROBOT } from "./motion/character";
@@ -30,44 +55,82 @@ import { Playback } from "@canvas-ir/toolkit";
 import correctionUrl from "./motion/correction.json" with { type: "file" };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
 const sourceSelect = $<HTMLSelectElement>("source");
+
 const setupSelect = $<HTMLSelectElement>("setup");
+
 // Filled now: the live solver is made from the chosen setup before the rest of the page is.
-for (const s of Object.values(SETUPS)) setupSelect.add(new Option(s.label, s.id));
+for (const s of Object.values(SETUPS)) {
+  setupSelect.add(new Option(s.label, s.id));
+}
+
 const compareSelect = $<HTMLSelectElement>("compare");
+
 const recordButton = $<HTMLButtonElement>("record");
+
 const info = $<HTMLElement>("info");
+
 const video = $<HTMLVideoElement>("video");
+
 const cameraBox = $<HTMLElement>("camera");
+
 const still = $<HTMLImageElement>("still");
+
 const labelInput = $<HTMLInputElement>("label");
 
 // The 3D view.
 const canvas = $<HTMLCanvasElement>("scene");
+
 const engine = new Engine(canvas, true, { stencil: true }, true);
+
 const scene = new Scene(engine);
+
 scene.useRightHandedSystem = true;
+
 scene.clearColor = new Color4(0.93, 0.95, 0.97, 1);
+
 new HemisphericLight("sky", new Vector3(0, 1, 0.3), scene).intensity = 0.8;
+
 const sun = new DirectionalLight("sun", new Vector3(-0.4, -1, -0.6), scene);
+
 sun.intensity = 0.5;
+
 const orbit = new ArcRotateCamera("orbit", Math.PI / 2 + 0.5, 1.2, 4, new Vector3(0, 0, -2), scene);
+
 orbit.lowerRadiusLimit = 0.5;
+
 orbit.upperRadiusLimit = 15;
+
 orbit.wheelDeltaPercentage = 0.02;
+
 orbit.minZ = 0.02;
+
 orbit.attachControl(canvas, true);
+
 const seeing = new UniversalCamera("seeing", new Vector3(0, 0, 0), scene);
+
 seeing.setTarget(new Vector3(0, 0, -1));
+
 seeing.fovMode = Camera.FOVMODE_HORIZONTAL_FIXED;
+
 seeing.minZ = 0.02;
+
 scene.activeCamera = orbit;
 
 // The floor, a grid drawn with CanvasIR on a ground plane, and the camera as a small frustum at the origin.
 const floor = CreateGround("floor", { width: 8, height: 8 }, scene);
+
 floor.isPickable = false;
-const floorSurface = new Surface({ version: 1, ops: [] }, { mesh: floor, width: 1024, height: 1024, background: "#f8fafc", unlit: false });
-new Components(floorSurface.scene, new EventRouter(floorSurface.scene), { onChange: () => floorSurface.invalidate() }).mount({
+
+const floorSurface = new Surface(
+  { version: 1, ops: [] },
+  { mesh: floor, width: 1024, height: 1024, background: "#f8fafc", unlit: false },
+);
+
+new Components(floorSurface.scene, new EventRouter(floorSurface.scene), {
+  onChange: () => floorSurface.invalidate(),
+}).mount({
   id: "grid",
   state: {},
   draw: (ctx) => {
@@ -85,33 +148,51 @@ new Components(floorSurface.scene, new EventRouter(floorSurface.scene), { onChan
     }
   },
 });
+
 floorSurface.draw();
+
 let frustum = CreateLines("camera", { points: [] }, scene);
+
 const drawFrustum = (fov: number, aspect: number): void => {
   frustum.dispose();
   const d = 0.25;
   const w = d * Math.tan((fov * Math.PI) / 360);
   const h = w * aspect;
   const o = new Vector3(0, 0, 0);
-  const c = [new Vector3(-w, h, -d), new Vector3(w, h, -d), new Vector3(w, -h, -d), new Vector3(-w, -h, -d)];
-  frustum = CreateLines("camera", { points: [o, c[0]!, c[1]!, o, c[2]!, c[3]!, o, c[0]!, c[3]!, c[2]!, c[1]!] }, scene);
+  const c = [
+    new Vector3(-w, h, -d),
+    new Vector3(w, h, -d),
+    new Vector3(w, -h, -d),
+    new Vector3(-w, -h, -d),
+  ];
+  frustum = CreateLines(
+    "camera",
+    { points: [o, c[0]!, c[1]!, o, c[2]!, c[3]!, o, c[0]!, c[3]!, c[2]!, c[1]!] },
+    scene,
+  );
   frustum.color = new Color3(0.1, 0.1, 0.2);
   frustum.isPickable = false;
 };
 
 const mannequin = new Mannequin(scene, "a");
+
 // The robot, driven by the same body; it loads in a moment.
 let character: Character | null = null;
+
 Character.load(scene, ROBOT).then(
   (c) => (character = c),
   (e) => console.error("the character didn't load", e),
 );
+
 let showing = "robot" as "robot" | "rods" | "both";
+
 const ghost = new Mannequin(scene, "b", { ghost: "#7c3aed" });
+
 ghost.setEnabled(false);
 
 // State.
 type ViewName = "orbit" | "behind" | "side" | "camera";
+
 const state = {
   take: null as Take | null,
   bodies: [] as Body[],
@@ -132,26 +213,36 @@ const state = {
 
 /** The learned correction, fetched the first time it's turned on. */
 let correction: Correction | undefined;
+
 $("correct").addEventListener("input", async () => {
   correction ??= new Correction(await (await fetch(correctionUrl as unknown as string)).json());
   resolve();
 });
 
 const options = (): SolveOptions => {
-  const height = Number(($<HTMLInputElement>("height")).value);
+  const height = Number($<HTMLInputElement>("height").value);
   return {
     setup: setupSelect.value as SetupId,
     ...(height > 0 ? { height } : {}),
-    filter: $<HTMLInputElement>("smooth").checked ? { minCutoff: Number($<HTMLInputElement>("minCutoff").value), beta: Number($<HTMLInputElement>("beta").value), dCutoff: 1 } : false,
+    filter: $<HTMLInputElement>("smooth").checked
+      ? {
+          minCutoff: Number($<HTMLInputElement>("minCutoff").value),
+          beta: Number($<HTMLInputElement>("beta").value),
+          dCutoff: 1,
+        }
+      : false,
     hold: Number($<HTMLInputElement>("hold").value),
     ...(correction && $<HTMLInputElement>("correct").checked ? { correction } : {}),
   };
 };
+
 let liveSolver = new Solver(options());
 
 /** Solves the take (and the compared one) again with the settings as they are. */
 const resolve = (): void => {
-  for (const id of ["minCutoff", "beta", "hold"]) $<HTMLOutputElement>(`${id}Out`).textContent = $<HTMLInputElement>(id).value;
+  for (const id of ["minCutoff", "beta", "hold"]) {
+    $<HTMLOutputElement>(`${id}Out`).textContent = $<HTMLInputElement>(id).value;
+  }
   liveSolver = new Solver(options());
   if (state.take) {
     state.bodies = solveTake(state.take, options());
@@ -161,8 +252,9 @@ const resolve = (): void => {
   if (compare === "raw" && state.take) {
     state.takeB = state.take;
     state.bodiesB = solveTake(state.take, { ...options(), filter: false });
-  } else if (compare === "file" && state.takeB) state.bodiesB = solveTake(state.takeB, { ...options(), setup: state.takeB.setup });
-  else {
+  } else if (compare === "file" && state.takeB) {
+    state.bodiesB = solveTake(state.takeB, { ...options(), setup: state.takeB.setup });
+  } else {
     state.takeB = null;
     state.bodiesB = [];
   }
@@ -172,30 +264,47 @@ const resolve = (): void => {
 
 // The 2D views.
 const overlay = new Overlay($<HTMLCanvasElement>("overlay"), (joint) => select(joint));
+
 // The take's clock (the toolkit's `Playback`): the timeline scrubs and plays it, and a video, when there is one, keeps
 // to it: paused and moved when the clock is scrubbed, played from the clock's time when it plays.
 const clock = new Playback();
+
 /** A play asked of the video and not yet begun: the clock moves on meanwhile, and isn't asked again. */
 let starting = false;
+
 video.addEventListener("playing", () => (starting = false));
+
 clock.onChange((t, playing) => {
-  if (state.live || !state.videoUrl) return;
+  if (state.live || !state.videoUrl) {
+    return;
+  }
   if (playing && video.paused) {
-    if (starting) return;
+    if (starting) {
+      return;
+    }
     starting = true;
     video.currentTime = t / 1000;
     void video.play().catch(() => (starting = false));
   } else if (!playing) {
     starting = false;
-    if (!video.paused) video.pause();
-    if (Math.abs(video.currentTime * 1000 - t) > 1) video.currentTime = t / 1000;
+    if (!video.paused) {
+      video.pause();
+    }
+    if (Math.abs(video.currentTime * 1000 - t) > 1) {
+      video.currentTime = t / 1000;
+    }
   }
 });
+
 const timeline = new Timeline($<HTMLCanvasElement>("timeline"), clock);
+
 const togglePlay = (): void => {
-  if (state.live || !state.take) return;
+  if (state.live || !state.take) {
+    return;
+  }
   clock.toggle();
 };
+
 const select = (joint: JointName | null): void => {
   state.selected = joint;
   overlay.show({ selected: joint });
@@ -205,20 +314,33 @@ const select = (joint: JointName | null): void => {
 const openTake = (take: Take, videoBlob: Blob | null = null): void => {
   stopLive();
   state.take = take;
-  if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
+  if (state.videoUrl) {
+    URL.revokeObjectURL(state.videoUrl);
+  }
   state.videoBlob = videoBlob;
   state.videoUrl = videoBlob ? URL.createObjectURL(videoBlob) : null;
   video.srcObject = null;
   if (state.videoUrl) {
     video.src = state.videoUrl;
     video.loop = false;
-  } else video.removeAttribute("src");
+  } else {
+    video.removeAttribute("src");
+  }
   still.hidden = !!state.videoUrl || !take.images?.length;
   cameraBox.classList.toggle("mirrored", !!take.camera.mirrored);
   setupSelect.value = take.setup;
-  clock.load(duration(take), take.frames.map((f) => f.t));
+  clock.load(
+    duration(take),
+    take.frames.map((f) => f.t),
+  );
   clock.play();
-  overlay.show({ image: { width: take.camera.width, height: take.camera.height }, video: !!state.videoUrl, still: !still.hidden, visible: 0.5, mirrored: !!take.camera.mirrored });
+  overlay.show({
+    image: { width: take.camera.width, height: take.camera.height },
+    video: !!state.videoUrl,
+    still: !still.hidden,
+    visible: 0.5,
+    mirrored: !!take.camera.mirrored,
+  });
   drawFrustum(take.camera.fov ?? SETUPS[take.setup].fov, take.camera.height / take.camera.width);
   resolve();
   aimViews();
@@ -234,18 +356,24 @@ const capture = new Capture(video, ({ frame, ms }) => {
     timeline.setRecording(state.recording.length, frame.t);
   }
 });
+
 const stopLive = (): void => {
-  if (!state.live) return;
+  if (!state.live) {
+    return;
+  }
   state.live = false;
   capture.close();
   recordButton.disabled = true;
 };
+
 const startLive = async (facing: "user" | "environment"): Promise<void> => {
   state.live = true;
   state.take = null;
   clock.pause();
   clock.load(0);
-  if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
+  if (state.videoUrl) {
+    URL.revokeObjectURL(state.videoUrl);
+  }
   state.videoUrl = null;
   video.removeAttribute("src");
   setupSelect.value = facing === "user" ? "desk" : "rear-person";
@@ -262,14 +390,23 @@ const startLive = async (facing: "user" | "environment"): Promise<void> => {
   const cam = capture.camera();
   cameraBox.classList.toggle("mirrored", !!cam.mirrored);
   still.hidden = true;
-  overlay.show({ image: { width: cam.width, height: cam.height }, video: true, still: false, labels: [], marks: [], mirrored: !!cam.mirrored });
+  overlay.show({
+    image: { width: cam.width, height: cam.height },
+    video: true,
+    still: false,
+    labels: [],
+    marks: [],
+    mirrored: !!cam.mirrored,
+  });
   drawFrustum(SETUPS[setupSelect.value as SetupId].fov, cam.height / cam.width);
   recordButton.disabled = false;
   aimViews();
 };
 
 recordButton.addEventListener("click", async () => {
-  if (!state.live) return;
+  if (!state.live) {
+    return;
+  }
   if (!state.recording) {
     state.recording = [];
     state.recLabels = [];
@@ -313,18 +450,31 @@ const download = (blob: Blob, name: string): void => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
+
 $<HTMLButtonElement>("save").addEventListener("click", () => {
-  if (!state.take) return;
-  download(new Blob([saveTake(state.take)], { type: "application/json" }), `${state.take.name.replace(/[^\w.-]+/g, "-")}.json`);
-  if (state.videoBlob && state.take.video) download(state.videoBlob, state.take.video);
+  if (!state.take) {
+    return;
+  }
+  download(
+    new Blob([saveTake(state.take)], { type: "application/json" }),
+    `${state.take.name.replace(/[^\w.-]+/g, "-")}.json`,
+  );
+  if (state.videoBlob && state.take.video) {
+    download(state.videoBlob, state.take.video);
+  }
 });
+
 const files = $<HTMLInputElement>("files");
+
 $<HTMLButtonElement>("open").addEventListener("click", () => files.click());
+
 files.addEventListener("change", async () => {
   const list = Array.from(files.files ?? []);
   const json = list.find((f) => f.name.endsWith(".json"));
   const vid = list.find((f) => f.type.startsWith("video/"));
-  if (!json) return;
+  if (!json) {
+    return;
+  }
   try {
     const take = loadTake(await json.text());
     sourceSelect.value = "replay";
@@ -334,11 +484,17 @@ files.addEventListener("change", async () => {
   }
   files.value = "";
 });
+
 const filesB = $<HTMLInputElement>("filesB");
+
 compareSelect.addEventListener("change", () => {
-  if (compareSelect.value === "file") filesB.click();
-  else resolve();
+  if (compareSelect.value === "file") {
+    filesB.click();
+  } else {
+    resolve();
+  }
 });
+
 filesB.addEventListener("change", async () => {
   const f = filesB.files?.[0];
   if (f) {
@@ -347,53 +503,78 @@ filesB.addEventListener("change", async () => {
     } catch {
       compareSelect.value = "";
     }
-  } else compareSelect.value = "";
+  } else {
+    compareSelect.value = "";
+  }
   filesB.value = "";
   resolve();
 });
 
 // The sources: the scripted takes, the cameras, and the take being replayed.
 sourceSelect.add(new Option("Choose…", ""));
+
 if (navigator.mediaDevices && "getUserMedia" in navigator.mediaDevices) {
   sourceSelect.add(new Option("Camera, front", "camera:user"));
   sourceSelect.add(new Option("Camera, rear", "camera:environment"));
 }
+
 sourceSelect.add(new Option("The take being replayed", "replay"));
+
 sourceSelect.addEventListener("change", () => {
   const value = sourceSelect.value;
-  if (value.startsWith("camera:")) void startLive(value.slice(7) as "user" | "environment");
+  if (value.startsWith("camera:")) {
+    void startLive(value.slice(7) as "user" | "environment");
+  }
 });
-for (const id of ["setup", "smooth", "minCutoff", "beta", "hold", "height"]) $(id).addEventListener("input", () => resolve());
+
+for (const id of ["setup", "smooth", "minCutoff", "beta", "hold", "height"]) {
+  $(id).addEventListener("input", () => resolve());
+}
 
 // The views of the 3D scene.
 const viewButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".views button"));
+
 const aimViews = (): void => {
   const at = currentRoot();
   orbit.target = new Vector3(at.x, at.y + 0.2, at.z);
   const view = state.view;
   if (view === "camera") {
     const take = state.take;
-    seeing.fov = (((take?.camera.fov ?? SETUPS[setupSelect.value as SetupId].fov) * Math.PI) / 180);
+    seeing.fov = ((take?.camera.fov ?? SETUPS[setupSelect.value as SetupId].fov) * Math.PI) / 180;
     scene.activeCamera = seeing;
   } else {
     scene.activeCamera = orbit;
-    if (view === "behind") orbit.alpha = -Math.PI / 2;
-    if (view === "side") orbit.alpha = 0;
-    if (view === "orbit") orbit.alpha = Math.PI / 2 + 0.6;
+    if (view === "behind") {
+      orbit.alpha = -Math.PI / 2;
+    }
+    if (view === "side") {
+      orbit.alpha = 0;
+    }
+    if (view === "orbit") {
+      orbit.alpha = Math.PI / 2 + 0.6;
+    }
     orbit.beta = view === "orbit" ? 1.15 : 1.35;
     orbit.radius = 3.2;
   }
   // As the camera sees it, mirrored the same way the image is shown.
-  canvas.style.transform = view === "camera" && cameraBox.classList.contains("mirrored") ? "scaleX(-1)" : "";
-  for (const b of viewButtons) b.setAttribute("aria-pressed", String(b.dataset.view === view));
+  canvas.style.transform =
+    view === "camera" && cameraBox.classList.contains("mirrored") ? "scaleX(-1)" : "";
+  for (const b of viewButtons) {
+    b.setAttribute("aria-pressed", String(b.dataset.view === view));
+  }
 };
-for (const b of viewButtons)
+
+for (const b of viewButtons) {
   b.addEventListener("click", () => {
     state.view = b.dataset.view as ViewName;
     aimViews();
   });
+}
+
 scene.onPointerObservable.add((p) => {
-  if (p.type !== PointerEventTypes.POINTERTAP) return;
+  if (p.type !== PointerEventTypes.POINTERTAP) {
+    return;
+  }
   const joint = mannequin.jointOf(p.pickInfo?.pickedMesh);
   select(joint);
 });
@@ -403,26 +584,52 @@ const currentRoot = (): { x: number; y: number; z: number } => {
   const body = currentBody();
   return body?.root ?? v(0, -0.3, -SETUPS[setupSelect.value as SetupId].distance);
 };
+
 const currentBody = (): Body | null => {
-  if (state.live) return state.liveBody;
-  if (!state.take || !state.bodies.length) return null;
+  if (state.live) {
+    return state.liveBody;
+  }
+  if (!state.take || !state.bodies.length) {
+    return null;
+  }
   return state.bodies[frameIndexAt(state.take, clock.t)] ?? null;
 };
-const currentFrame = (): Frame | null => (state.live ? state.liveFrame : state.take ? (state.take.frames[frameIndexAt(state.take, clock.t)] ?? null) : null);
+
+const currentFrame = (): Frame | null =>
+  state.live
+    ? state.liveFrame
+    : state.take
+      ? (state.take.frames[frameIndexAt(state.take, clock.t)] ?? null)
+      : null;
 
 /** Where the floor is under a body: under its feet when they were seen, else where its stance says. */
 let floorY = -1;
+
 const floorUnder = (body: Body, root: { y: number }): number => {
-  const feet = (["leftToe", "rightToe", "leftAnkle", "rightAnkle"] as const).filter((j) => body.joints[j].source === "seen");
-  if (feet.length) return root.y + Math.min(...feet.map((j) => body.joints[j].p.y)) - 0.03;
+  const feet = (["leftToe", "rightToe", "leftAnkle", "rightAnkle"] as const).filter(
+    (j) => body.joints[j].source === "seen",
+  );
+  if (feet.length) {
+    return root.y + Math.min(...feet.map((j) => body.joints[j].p.y)) - 0.03;
+  }
   const p = body.proportions;
-  return SETUPS[setupSelect.value as SetupId].stance === "seated" ? root.y - 0.5 : root.y - p.thigh - p.shin - 0.08;
+  return SETUPS[setupSelect.value as SetupId].stance === "seated"
+    ? root.y - 0.5
+    : root.y - p.thigh - p.shin - 0.08;
 };
 
 // Stats over the whole take, computed once per solve.
-let stats: { coverage: ReturnType<typeof coverage>; jitter: ReturnType<typeof jitter>; diff?: ReturnType<typeof boneDifference>; lag?: number } | null = null;
+let stats: {
+  coverage: ReturnType<typeof coverage>;
+  jitter: ReturnType<typeof jitter>;
+  diff?: ReturnType<typeof boneDifference>;
+  lag?: number;
+} | null = null;
+
 const takeStats = () => {
-  if (stats || !state.bodies.length) return stats;
+  if (stats || !state.bodies.length) {
+    return stats;
+  }
   stats = { coverage: coverage(state.bodies), jitter: jitter(state.bodies) };
   if (state.bodiesB.length) {
     stats.diff = boneDifference(state.bodies, state.bodiesB);
@@ -432,26 +639,59 @@ const takeStats = () => {
 };
 
 const fmt = (n: number, d = 2) => (Number.isFinite(n) ? n.toFixed(d) : "–");
+
 let lastInfo = 0;
+
 const showInfo = (body: Body | null): void => {
   const now = performance.now();
-  if (now - lastInfo < 120) return;
+  if (now - lastInfo < 120) {
+    return;
+  }
   lastInfo = now;
   const take = state.take;
   const parts: string[] = [];
-  if (state.live) parts.push(`<h2>Live</h2><p>Trackers take ${fmt(state.inferMs, 0)} ms a frame${state.recording ? `, recording ${state.recording.length} frames` : ""}.</p>`);
-  else if (take) parts.push(`<h2>${take.name}</h2><p>${SETUPS[take.setup].label}, ${take.frames.length} frames over ${fmt(duration(take) / 1000, 1)} s${take.notes ? `. ${take.notes}` : ""}</p>`);
+  if (state.live) {
+    parts.push(
+      `<h2>Live</h2><p>Trackers take ${fmt(state.inferMs, 0)} ms a frame${state.recording ? `, recording ${state.recording.length} frames` : ""}.</p>`,
+    );
+  } else if (take) {
+    parts.push(
+      `<h2>${take.name}</h2><p>${SETUPS[take.setup].label}, ${take.frames.length} frames over ${fmt(duration(take) / 1000, 1)} s${take.notes ? `. ${take.notes}` : ""}</p>`,
+    );
+  }
   if (body) {
     const p = body.proportions;
     const height = p.torso + p.neck + p.thigh + p.shin + 0.2;
-    parts.push(`<h2>Body</h2><p>About ${fmt(height)} m tall from what was seen${body.root ? `, ${fmt(-body.root.z)} m from the camera` : ""}.</p>`);
-    const rows = (["head", "chest", "leftElbow", "leftWrist", "rightElbow", "rightWrist", "leftKnee", "rightKnee", "leftAnkle", "rightAnkle"] as JointName[])
-      .map((j) => `<tr><td>${j}</td><td class="${body.joints[j].source}">${body.joints[j].source}</td></tr>`)
+    parts.push(
+      `<h2>Body</h2><p>About ${fmt(height)} m tall from what was seen${body.root ? `, ${fmt(-body.root.z)} m from the camera` : ""}.</p>`,
+    );
+    const rows = (
+      [
+        "head",
+        "chest",
+        "leftElbow",
+        "leftWrist",
+        "rightElbow",
+        "rightWrist",
+        "leftKnee",
+        "rightKnee",
+        "leftAnkle",
+        "rightAnkle",
+      ] as JointName[]
+    )
+      .map(
+        (j) =>
+          `<tr><td>${j}</td><td class="${body.joints[j].source}">${body.joints[j].source}</td></tr>`,
+      )
       .join("");
     parts.push(`<table>${rows}</table>`);
     for (const s of ["left", "right"] as const) {
       const h = body.hands[s];
-      if (h) parts.push(`<p>${s} hand: pinch ${fmt(h.pinch)}${h.pinch < 0.35 ? " <b>pinched</b>" : ""}, index curl ${fmt(h.curl.index)}, fist ${fmt((h.curl.middle + h.curl.ring + h.curl.pinky) / 3)}</p>`);
+      if (h) {
+        parts.push(
+          `<p>${s} hand: pinch ${fmt(h.pinch)}${h.pinch < 0.35 ? " <b>pinched</b>" : ""}, index curl ${fmt(h.curl.index)}, fist ${fmt((h.curl.middle + h.curl.ring + h.curl.pinky) / 3)}</p>`,
+        );
+      }
     }
     if (state.selected) {
       const j = body.joints[state.selected];
@@ -459,16 +699,26 @@ const showInfo = (body: Body | null): void => {
       const r = bone ? body.rotations[bone] : null;
       parts.push(
         `<h2>${state.selected}</h2><p>${j.source}, confidence ${fmt(j.confidence)}<br>at ${fmt(j.p.x)}, ${fmt(j.p.y)}, ${fmt(j.p.z)} m from the hips` +
-          (r ? `<br>${bone} turned ${fmt((2 * Math.acos(Math.min(1, Math.abs(r.w))) * 180) / Math.PI, 0)}° from rest` : "") + "</p>",
+          (r
+            ? `<br>${bone} turned ${fmt((2 * Math.acos(Math.min(1, Math.abs(r.w))) * 180) / Math.PI, 0)}° from rest`
+            : "") +
+          "</p>",
       );
     }
   }
   const st = !state.live ? takeStats() : null;
   if (st) {
-    const seenParts = (["head", "chest", "leftWrist", "rightWrist", "leftAnkle"] as JointName[]).map((j) => `${j} ${fmt(st.coverage[j] * 100, 0)}%`).join(", ");
-    parts.push(`<h2>Over the take</h2><p>Seen: ${seenParts}.<br>Shake at the wrists: ${fmt(st.jitter.leftWrist, 1)} and ${fmt(st.jitter.rightWrist, 1)} m/s².</p>`);
+    const seenParts = (["head", "chest", "leftWrist", "rightWrist", "leftAnkle"] as JointName[])
+      .map((j) => `${j} ${fmt(st.coverage[j] * 100, 0)}%`)
+      .join(", ");
+    parts.push(
+      `<h2>Over the take</h2><p>Seen: ${seenParts}.<br>Shake at the wrists: ${fmt(st.jitter.leftWrist, 1)} and ${fmt(st.jitter.rightWrist, 1)} m/s².</p>`,
+    );
     if (st.diff) {
-      const worst = (Object.entries(st.diff) as [BoneName, { mean: number }][]).filter(([, d]) => Number.isFinite(d.mean)).sort((a, b) => b[1].mean - a[1].mean).slice(0, 6);
+      const worst = (Object.entries(st.diff) as [BoneName, { mean: number }][])
+        .filter(([, d]) => Number.isFinite(d.mean))
+        .sort((a, b) => b[1].mean - a[1].mean)
+        .slice(0, 6);
       parts.push(
         `<h2>Against ${compareSelect.value === "raw" ? "unsmoothed" : (state.takeB?.name ?? "the other take")}</h2><p>Lags it by ${st.lag} frames at the right wrist.</p><table>${worst
           .map(([b, d]) => `<tr><td>${b}</td><td>${fmt(d.mean, 1)}°</td></tr>`)
@@ -478,44 +728,71 @@ const showInfo = (body: Body | null): void => {
   }
   const labels = takeLabels();
   if (labels?.length) {
-    const m = (t: number) => `${Math.floor(t / 60000)}:${String(Math.floor(t / 1000) % 60).padStart(2, "0")}`;
-    parts.push(`<h2>Doing</h2><table>${labels.map((l, i) => `<tr><td>${m(l.t0)}</td><td style="text-align:left">${l.by === "watcher" ? "👁 " : ""}${l.text.replace(/</g, "&lt;")}</td><td><button class="light x" data-unlabel="${i}" title="Remove">×</button></td></tr>`).join("")}</table>`);
+    const m = (t: number) =>
+      `${Math.floor(t / 60000)}:${String(Math.floor(t / 1000) % 60).padStart(2, "0")}`;
+    parts.push(
+      `<h2>Doing</h2><table>${labels.map((l, i) => `<tr><td>${m(l.t0)}</td><td style="text-align:left">${l.by === "watcher" ? "👁 " : ""}${l.text.replace(/</g, "&lt;")}</td><td><button class="light x" data-unlabel="${i}" title="Remove">×</button></td></tr>`).join("")}</table>`,
+    );
   }
-  if (!body && !state.live) parts.push("<p>Open the camera and press Record, or open a saved take. While recording, type what you are doing and press Enter: those labels go into the take, beside small pictures from the camera.</p>");
+  if (!body && !state.live) {
+    parts.push(
+      "<p>Open the camera and press Record, or open a saved take. While recording, type what you are doing and press Enter: those labels go into the take, beside small pictures from the camera.</p>",
+    );
+  }
   info.innerHTML = parts.join("");
 };
 
 // Labels: what the person says they are doing, typed while recording or while replaying a take.
-const takeLabels = (): TakeLabel[] | null => (state.recording ? state.recLabels : state.take && !state.live ? ((state.take as unknown as { labels?: TakeLabel[] }).labels ??= []) : null);
+const takeLabels = (): TakeLabel[] | null =>
+  state.recording
+    ? state.recLabels
+    : state.take && !state.live
+      ? ((state.take as unknown as { labels?: TakeLabel[] }).labels ??= [])
+      : null;
+
 const labelTime = (): number => (state.recording ? (state.recording.at(-1)?.t ?? 0) : clock.t);
+
 labelInput.addEventListener("keydown", (e) => {
-  if (e.key !== "Enter") return;
+  if (e.key !== "Enter") {
+    return;
+  }
   const text = labelInput.value.trim();
   const labels = takeLabels();
-  if (!text || !labels) return;
+  if (!text || !labels) {
+    return;
+  }
   labels.push({ t0: Math.round(labelTime()), text, by: "person" });
   labels.sort((a, b) => a.t0 - b.t0);
   labelInput.value = "";
   timeline.setLabels(labels);
   lastInfo = 0;
 });
+
 info.addEventListener("click", (e) => {
   const i = (e.target as HTMLElement).closest<HTMLElement>("[data-unlabel]")?.dataset.unlabel;
   const labels = takeLabels();
-  if (i === undefined || !labels) return;
+  if (i === undefined || !labels) {
+    return;
+  }
   labels.splice(Number(i), 1);
   timeline.setLabels(labels);
   lastInfo = 0;
 });
+
 const figureButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".figures button"));
-for (const b of figureButtons)
+
+for (const b of figureButtons) {
   b.addEventListener("click", () => {
     showing = b.dataset.figure as typeof showing;
-    for (const o of figureButtons) o.setAttribute("aria-pressed", String(o === b));
+    for (const o of figureButtons) {
+      o.setAttribute("aria-pressed", String(o === b));
+    }
   });
+}
 
 // Each frame: the clock, the mannequins, the overlay, the timeline.
 let last = performance.now();
+
 engine.runRenderLoop(() => {
   const now = performance.now();
   const dt = now - last;
@@ -523,8 +800,11 @@ engine.runRenderLoop(() => {
   // A playing video sets the time; without one, or once it has ended, the clock moves on, and loops (playing the video
   // again from the start).
   if (!state.live && state.take && clock.playing) {
-    if (state.videoUrl && !video.paused) clock.follow(video.currentTime * 1000);
-    else clock.tick(dt);
+    if (state.videoUrl && !video.paused) {
+      clock.follow(video.currentTime * 1000);
+    } else {
+      clock.tick(dt);
+    }
   }
   const body = currentBody();
   const root = currentRoot();
@@ -542,16 +822,27 @@ engine.runRenderLoop(() => {
   const take = state.live ? null : state.take;
   if (take && !still.hidden) {
     const img = imageAt(take, clock.t);
-    if (img && still.getAttribute("src") !== img.src) still.src = img.src;
+    if (img && still.getAttribute("src") !== img.src) {
+      still.src = img.src;
+    }
   }
-  const marks = take?.marks?.filter((m) => m.t0 <= clock.t && clock.t <= (m.t1 ?? m.t0 + 1000)) ?? [];
-  overlay.show({ frame: currentFrame(), labels: state.recording ? state.recLabels.slice(-1) : take ? labelsAt(take, clock.t) : [], marks });
+  const marks =
+    take?.marks?.filter((m) => m.t0 <= clock.t && clock.t <= (m.t1 ?? m.t0 + 1000)) ?? [];
+  overlay.show({
+    frame: currentFrame(),
+    labels: state.recording ? state.recLabels.slice(-1) : take ? labelsAt(take, clock.t) : [],
+    marks,
+  });
   showInfo(body);
   scene.render();
 });
+
 window.addEventListener("resize", () => engine.resize());
+
 window.addEventListener("keydown", (e) => {
-  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
+    return;
+  }
   if (e.code === "Space") {
     e.preventDefault();
     togglePlay();
@@ -562,6 +853,16 @@ window.addEventListener("keydown", (e) => {
 });
 
 sourceSelect.value = "";
+
 drawFrustum(SETUPS.desk.fov, 9 / 16);
 
-(window as unknown as { canvasIrMotion: unknown }).canvasIrMotion = { state, clock, scene, openTake, resolve, select, mannequin, character: () => character };
+(window as unknown as { canvasIrMotion: unknown }).canvasIrMotion = {
+  state,
+  clock,
+  scene,
+  openTake,
+  resolve,
+  select,
+  mannequin,
+  character: () => character,
+};

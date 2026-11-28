@@ -2,8 +2,24 @@
 // them, and a card of controls over the board, panned and zoomed by mouse, wheel, trackpad or two fingers, with the
 // accessibility mirror reading and pressing the same buttons. Its document is a plain object with its own undo: the
 // toolkit decides what the pointers did and draws its parts, and this page decides what that means and keeps it.
-import { AccessibilityLayer, RecordingContext, Renderer, Scene, type Point, type Rect } from "canvas-ir";
-import { Actions, CardLayer, Gestures, Viewport, WheelGesture, bindGestures, button, drawArrow, mountCanvas, pressable, ranged, route, slider, wheelZoom } from "@canvas-ir/toolkit";
+import { AccessibilityLayer, RecordingContext, Renderer, Scene } from "canvas-ir";
+import type { Point, Rect } from "canvas-ir";
+import {
+  Actions,
+  CardLayer,
+  Gestures,
+  Viewport,
+  WheelGesture,
+  bindGestures,
+  button,
+  drawArrow,
+  mountCanvas,
+  pressable,
+  ranged,
+  route,
+  slider,
+  wheelZoom,
+} from "@canvas-ir/toolkit";
 
 interface Card {
   readonly id: string;
@@ -12,6 +28,7 @@ interface Card {
   readonly y: number;
   readonly count: number;
 }
+
 interface Doc {
   readonly cards: readonly Card[];
   readonly links: readonly { readonly from: string; readonly to: string }[];
@@ -22,7 +39,9 @@ interface Doc {
 }
 
 const W = 180;
+
 const H = 110;
+
 const BAR = 28;
 
 // The application's document and its history: the toolkit never sees either.
@@ -39,15 +58,21 @@ let doc: Doc = {
   bend: 0.15,
   controls: { x: 40, y: 260 },
 };
+
 const history: Doc[] = [];
+
 /** What the last commit changed, so a slider's run of changes is one step to undo. */
 let lastKind: string | null = null;
+
 const commit = (next: Doc, kind: string | null = null): void => {
-  if (kind === null || kind !== lastKind) history.push(doc);
+  if (kind === null || kind !== lastKind) {
+    history.push(doc);
+  }
   lastKind = kind;
   doc = next;
   draw(doc);
 };
+
 const undo = (): void => {
   const was = history.pop();
   lastKind = null;
@@ -56,7 +81,11 @@ const undo = (): void => {
     draw(doc);
   }
 };
-const moved = (d: Doc, id: string, dx: number, dy: number): Doc => ({ ...d, cards: d.cards.map((c) => (c.id === id ? { ...c, x: c.x + dx, y: c.y + dy } : c)) });
+
+const moved = (d: Doc, id: string, dx: number, dy: number): Doc => ({
+  ...d,
+  cards: d.cards.map((c) => (c.id === id ? { ...c, x: c.x + dx, y: c.y + dy } : c)),
+});
 
 // Drawing: everything under one "board" group, recorded again when the document changes. The view never re-records.
 const record = (d: Doc) => {
@@ -66,10 +95,22 @@ const record = (d: Doc) => {
   for (const link of d.links) {
     const a = byId.get(link.from);
     const b = byId.get(link.to);
-    if (!a || !b) continue;
-    ctx.beginGroup({ id: `link:${link.from}-${link.to}`, meta: { role: "img", label: `${a.title} leads to ${b.title}` } });
+    if (!a || !b) {
+      continue;
+    }
+    ctx.beginGroup({
+      id: `link:${link.from}-${link.to}`,
+      meta: { role: "img", label: `${a.title} leads to ${b.title}` },
+    });
     // Each end holds on to its card, so the arrow follows a card as it is dragged, edge to edge.
-    const connector = { kind: "arrow", from: { key: a.id, x: a.x, y: a.y }, to: { key: b.id, x: b.x, y: b.y }, bend: d.bend, color: "#7a8aa0", seed: 7 } as const;
+    const connector = {
+      kind: "arrow",
+      from: { key: a.id, x: a.x, y: a.y },
+      to: { key: b.id, x: b.x, y: b.y },
+      bend: d.bend,
+      color: "#7a8aa0",
+      seed: 7,
+    } as const;
     const ends = route(connector, (key) => {
       const c = byId.get(key);
       return c ? ({ x: c.x, y: c.y, width: W, height: H } satisfies Rect) : null;
@@ -113,25 +154,37 @@ const record = (d: Doc) => {
 };
 
 const stage = document.getElementById("stage")!;
+
 const canvas = document.getElementById("board") as HTMLCanvasElement;
+
 const cardCanvas = document.getElementById("cards") as HTMLCanvasElement;
+
 // Recorded through replaceGroup from the start, so the ids are the same ("board/card:…") before and after a change.
 const scene = new Scene({ version: 1, ops: [] });
+
 scene.replaceGroup("board", record(doc));
+
 const renderer = new Renderer(scene, canvas.getContext("2d")!, { background: "#f4f2ec" });
+
 const viewport = new Viewport({ zoom: 1, x: 40, y: 40 }, { minZoom: 0.25, maxZoom: 4 });
 
 // What the buttons do, by group id, for a tap and for Enter on the mirror alike.
 const actions = new Actions();
+
 const bindActions = (d: Doc): void => {
   actions.clear();
   for (const c of d.cards) {
     actions.set(`board/card:${c.id}/add`, {
       label: `Press ${c.title}`,
-      run: () => commit({ ...doc, cards: doc.cards.map((x) => (x.id === c.id ? { ...x, count: x.count + 1 } : x)) }),
+      run: () =>
+        commit({
+          ...doc,
+          cards: doc.cards.map((x) => (x.id === c.id ? { ...x, count: x.count + 1 } : x)),
+        }),
     });
   }
 };
+
 const a11y = new AccessibilityLayer(scene, stage, { onActivate: (id) => actions.run(id) });
 
 // A card of controls over the board, on a layer of its own: it pans and zooms with the board but isn't in its drawing.
@@ -141,7 +194,9 @@ const layer = new CardLayer(cardCanvas, stage, {
   onCursor: (cursor) => (canvas.style.cursor = cursor ?? ""),
   onFocus: () => {},
 });
+
 let added = 0;
+
 const controls = layer.card({
   id: "controls",
   title: "Controls",
@@ -159,7 +214,14 @@ const controls = layer.card({
         onClick: () => {
           const id = `new${++added}`;
           const last = doc.cards[doc.cards.length - 1]!;
-          commit({ ...doc, cards: [...doc.cards, { id, title: `Card ${added}`, x: last.x + 40, y: last.y + 140, count: 0 }], links: [...doc.links, { from: last.id, to: id }] });
+          commit({
+            ...doc,
+            cards: [
+              ...doc.cards,
+              { id, title: `Card ${added}`, x: last.x + 40, y: last.y + 140, count: 0 },
+            ],
+            links: [...doc.links, { from: last.id, to: id }],
+          });
         },
       }),
     );
@@ -248,7 +310,9 @@ function draw(d: Doc): void {
   controls.moveTo(d.controls.x, d.controls.y);
   for (const id of ["bend", "bend-knob"]) {
     const h = controls.get<{ value: number }>(id);
-    if (h && h.state.value !== d.bend) h.setState({ value: d.bend });
+    if (h && h.state.value !== d.bend) {
+      h.setState({ value: d.bend });
+    }
   }
   host.schedule();
 }
@@ -265,10 +329,13 @@ const host = mountCanvas(canvas, {
     layer.setView(viewport.matrix, viewport.device(pixelRatio));
   },
 });
+
 viewport.onChange(() => host.schedule());
 
 // The groups under a screen point, innermost first.
-const groupsAt = (screen: Point): readonly string[] => scene.hitTest(viewport.toWorld(screen), { tolerance: 3 / viewport.zoom })[0]?.groups ?? [];
+const groupsAt = (screen: Point): readonly string[] =>
+  scene.hitTest(viewport.toWorld(screen), { tolerance: 3 / viewport.zoom })[0]?.groups ?? [];
+
 const cardOf = (groups: readonly string[]): string | null => {
   const title = groups.find((g) => g.endsWith("/title"));
   return title ? title.slice("board/card:".length, -"/title".length) : null;
@@ -276,27 +343,44 @@ const cardOf = (groups: readonly string[]): string | null => {
 
 // A drag on a title bar moves its card, shown as it goes and committed once when it ends; anywhere else pans.
 let dragging: { id: string; start: Doc } | null = null;
+
 let pressed: string | null = null;
+
 const gestures = new Gestures({
   press: (p) => {
     pressed = cardOf(groupsAt(p));
   },
   dragStart: () => {
-    if (pressed) dragging = { id: pressed, start: doc };
+    if (pressed) {
+      dragging = { id: pressed, start: doc };
+    }
   },
   drag: (e) => {
     if (dragging) {
-      scene.replaceGroup("board", record(moved(dragging.start, dragging.id, e.total.x / viewport.zoom, e.total.y / viewport.zoom)));
+      scene.replaceGroup(
+        "board",
+        record(
+          moved(dragging.start, dragging.id, e.total.x / viewport.zoom, e.total.y / viewport.zoom),
+        ),
+      );
       host.schedule();
-    } else viewport.panBy(e.delta.x, e.delta.y);
+    } else {
+      viewport.panBy(e.delta.x, e.delta.y);
+    }
   },
   dragEnd: (e) => {
-    if (dragging) commit(moved(dragging.start, dragging.id, e.total.x / viewport.zoom, e.total.y / viewport.zoom));
+    if (dragging) {
+      commit(
+        moved(dragging.start, dragging.id, e.total.x / viewport.zoom, e.total.y / viewport.zoom),
+      );
+    }
     dragging = null;
   },
   cancel: () => {
     // A second finger or a lost pointer: the card goes back where it was, and nothing is committed.
-    if (dragging) draw(doc);
+    if (dragging) {
+      draw(doc);
+    }
     dragging = null;
   },
   tap: (p) => {
@@ -311,22 +395,58 @@ const gestures = new Gestures({
     canvas.style.cursor = cardOf(g) ? "move" : g.some((x) => actions.has(x)) ? "pointer" : "grab";
   },
 });
+
 const wheelGesture = new WheelGesture();
+
 bindGestures(canvas, gestures, {
   // Presses and hovers over the controls card go to it; the rest are the board's.
   above: layer,
   wheel: (input) => {
-    if (layer.hits(input.point) && layer.wheel({ x: input.point.x, y: input.point.y, deltaX: input.deltaX, deltaY: input.deltaY, ctrlKey: input.ctrlKey, metaKey: input.metaKey })) return;
-    if (wheelGesture.push(input) === "zoom") viewport.zoomAt(wheelZoom(input.deltaY), input.point);
-    else viewport.panBy(-input.deltaX, -input.deltaY);
+    if (
+      layer.hits(input.point) &&
+      layer.wheel({
+        x: input.point.x,
+        y: input.point.y,
+        deltaX: input.deltaX,
+        deltaY: input.deltaY,
+        ctrlKey: input.ctrlKey,
+        metaKey: input.metaKey,
+      })
+    ) {
+      return;
+    }
+    if (wheelGesture.push(input) === "zoom") {
+      viewport.zoomAt(wheelZoom(input.deltaY), input.point);
+    } else {
+      viewport.panBy(-input.deltaX, -input.deltaY);
+    }
   },
 });
+
 window.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "z") undo();
-  if (e.key === "Escape") gestures.cancel();
+  if ((e.ctrlKey || e.metaKey) && e.key === "z") {
+    undo();
+  }
+  if (e.key === "Escape") {
+    gestures.cancel();
+  }
 });
+
 document.getElementById("undo")!.addEventListener("click", undo);
+
 bindActions(doc);
 
 // For the check script and for poking at it from the console.
-Object.assign(window, { example: { get doc() { return doc; }, history, viewport, actions, layer, scene, controls } });
+Object.assign(window, {
+  example: {
+    get doc() {
+      return doc;
+    },
+    history,
+    viewport,
+    actions,
+    layer,
+    scene,
+    controls,
+  },
+});

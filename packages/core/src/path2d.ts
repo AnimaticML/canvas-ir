@@ -1,5 +1,6 @@
 import { multiply } from "./math";
-import { type PathBuilder, indexSizeError } from "./path";
+import { indexSizeError } from "./path";
+import type { PathBuilder } from "./path";
 import type { Matrix2D, Point } from "./types";
 
 type Command = (builder: PathBuilder, ctm: Matrix2D) => void;
@@ -10,16 +11,24 @@ export interface DOMPointInitLike {
 }
 
 /** Validates `roundRect` radii as the spec does: null to ignore the call, or four corner radii. */
-export const normalizeRadii = (radii: number | DOMPointInitLike | readonly (number | DOMPointInitLike)[]): Point[] | null => {
+export const normalizeRadii = (
+  radii: number | DOMPointInitLike | readonly (number | DOMPointInitLike)[],
+): Point[] | null => {
   const list = Array.isArray(radii) ? radii : [radii];
   if (list.length < 1 || list.length > 4) {
-    throw new RangeError(`${list.length} radii provided. Between one and four radii are necessary.`);
+    throw new RangeError(
+      `${list.length} radii provided. Between one and four radii are necessary.`,
+    );
   }
   const points: Point[] = [];
   for (const r of list as (number | DOMPointInitLike)[]) {
     const p = typeof r === "number" ? { x: r, y: r } : { x: r.x ?? 0, y: r.y ?? 0 };
-    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
-    if (p.x < 0 || p.y < 0) throw new RangeError("Radius value is negative.");
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+      return null;
+    }
+    if (p.x < 0 || p.y < 0) {
+      throw new RangeError("Radius value is negative.");
+    }
     points.push(p);
   }
   const [a, b = a, c = a] = points as [Point, Point?, Point?];
@@ -45,17 +54,24 @@ export class RecordingPath2D {
   private readonly commands: Command[] = [];
 
   constructor(path?: RecordingPath2D | string) {
-    if (path instanceof RecordingPath2D) this.commands.push(...path.commands);
-    else if (typeof path === "string") parseSvgPath(path, this);
+    if (path instanceof RecordingPath2D) {
+      this.commands.push(...path.commands);
+    } else if (typeof path === "string") {
+      parseSvgPath(path, this);
+    }
   }
 
   /** @internal Replays the calls into `builder` under `ctm`. */
   applyTo(builder: PathBuilder, ctm: Matrix2D): void {
-    for (const command of this.commands) command(builder, ctm);
+    for (const command of this.commands) {
+      command(builder, ctm);
+    }
   }
 
   addPath(path: RecordingPath2D, transform?: Partial<Matrix2D>): void {
-    if (!(path instanceof RecordingPath2D)) throw new TypeError("addPath() needs a Path2D from CanvasIR.");
+    if (!(path instanceof RecordingPath2D)) {
+      throw new TypeError("addPath() needs a Path2D from CanvasIR.");
+    }
     const m: Matrix2D = {
       a: transform?.a ?? 1,
       b: transform?.b ?? 0,
@@ -64,38 +80,62 @@ export class RecordingPath2D {
       e: transform?.e ?? 0,
       f: transform?.f ?? 0,
     };
-    if (![m.a, m.b, m.c, m.d, m.e, m.f].every(Number.isFinite)) return;
+    if (![m.a, m.b, m.c, m.d, m.e, m.f].every(Number.isFinite)) {
+      return;
+    }
     const commands = [...path.commands];
     this.commands.push((builder, ctm) => {
       const inner = multiply(ctm, m);
-      for (const command of commands) command(builder, inner);
+      for (const command of commands) {
+        command(builder, inner);
+      }
     });
   }
 
   moveTo(x: number, y: number): void {
     this.commands.push((b, m) => b.moveTo(m, x, y));
   }
+
   lineTo(x: number, y: number): void {
     this.commands.push((b, m) => b.lineTo(m, x, y));
   }
+
   quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void {
     this.commands.push((b, m) => b.quadraticCurveTo(m, cpx, cpy, x, y));
   }
-  bezierCurveTo(cp1x: number, cp1y: number, cp2x: number, cp2y: number, x: number, y: number): void {
+
+  bezierCurveTo(
+    cp1x: number,
+    cp1y: number,
+    cp2x: number,
+    cp2y: number,
+    x: number,
+    y: number,
+  ): void {
     this.commands.push((b, m) => b.bezierCurveTo(m, cp1x, cp1y, cp2x, cp2y, x, y));
   }
-  arc(x: number, y: number, radius: number, startAngle: number, endAngle: number, counterclockwise = false): void {
+
+  arc(
+    x: number,
+    y: number,
+    radius: number,
+    startAngle: number,
+    endAngle: number,
+    counterclockwise = false,
+  ): void {
     if ([x, y, radius, startAngle, endAngle].every(Number.isFinite) && radius < 0) {
       throw indexSizeError(`The radius provided (${radius}) is negative.`);
     }
     this.commands.push((b, m) => b.arc(m, x, y, radius, startAngle, endAngle, counterclockwise));
   }
+
   arcTo(x1: number, y1: number, x2: number, y2: number, radius: number): void {
     if ([x1, y1, x2, y2, radius].every(Number.isFinite) && radius < 0) {
       throw indexSizeError(`The radius provided (${radius}) is negative.`);
     }
     this.commands.push((b, m) => b.arcTo(m, x1, y1, x2, y2, radius));
   }
+
   ellipse(
     x: number,
     y: number,
@@ -106,14 +146,21 @@ export class RecordingPath2D {
     endAngle: number,
     counterclockwise = false,
   ): void {
-    if ([x, y, radiusX, radiusY, rotation, startAngle, endAngle].every(Number.isFinite) && (radiusX < 0 || radiusY < 0)) {
+    if (
+      [x, y, radiusX, radiusY, rotation, startAngle, endAngle].every(Number.isFinite) &&
+      (radiusX < 0 || radiusY < 0)
+    ) {
       throw indexSizeError("The radius provided is negative.");
     }
-    this.commands.push((b, m) => b.ellipse(m, x, y, radiusX, radiusY, rotation, startAngle, endAngle, counterclockwise));
+    this.commands.push((b, m) =>
+      b.ellipse(m, x, y, radiusX, radiusY, rotation, startAngle, endAngle, counterclockwise),
+    );
   }
+
   rect(x: number, y: number, w: number, h: number): void {
     this.commands.push((b, m) => b.rect(m, x, y, w, h));
   }
+
   roundRect(
     x: number,
     y: number,
@@ -121,10 +168,15 @@ export class RecordingPath2D {
     h: number,
     radii: number | DOMPointInitLike | readonly (number | DOMPointInitLike)[] = 0,
   ): void {
-    if (![x, y, w, h].every(Number.isFinite)) return;
+    if (![x, y, w, h].every(Number.isFinite)) {
+      return;
+    }
     const corners = normalizeRadii(radii);
-    if (corners) this.commands.push((b, m) => b.roundRect(m, x, y, w, h, corners));
+    if (corners) {
+      this.commands.push((b, m) => b.roundRect(m, x, y, w, h, corners));
+    }
   }
+
   closePath(): void {
     this.commands.push((b) => b.closePath());
   }
@@ -140,19 +192,25 @@ const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/;
 export const parseSvgPath = (d: string, path: RecordingPath2D): void => {
   let i = 0;
   const skip = (): void => {
-    while (i < d.length && /[\s,]/.test(d[i]!)) i++;
+    while (i < d.length && /[\s,]/.test(d[i]!)) {
+      i++;
+    }
   };
   const number = (): number | null => {
     skip();
     const m = NUMBER.exec(d.slice(i));
-    if (!m) return null;
+    if (!m) {
+      return null;
+    }
     i += m[0].length;
     return Number(m[0]);
   };
   const flag = (): boolean | null => {
     skip();
     const c = d[i];
-    if (c !== "0" && c !== "1") return null;
+    if (c !== "0" && c !== "1") {
+      return null;
+    }
     i++;
     return c === "1";
   };
@@ -172,7 +230,9 @@ export const parseSvgPath = (d: string, path: RecordingPath2D): void => {
 
   while (true) {
     skip();
-    if (i >= d.length) return;
+    if (i >= d.length) {
+      return;
+    }
     const c = d[i]!;
     if (/[MmLlHhVvCcSsQqTtAaZz]/.test(c)) {
       command = c;
@@ -191,7 +251,9 @@ export const parseSvgPath = (d: string, path: RecordingPath2D): void => {
       const values: number[] = [];
       for (let k = 0; k < count; k++) {
         const v = number();
-        if (v === null) return null;
+        if (v === null) {
+          return null;
+        }
         values.push(v);
       }
       return values;
@@ -206,7 +268,9 @@ export const parseSvgPath = (d: string, path: RecordingPath2D): void => {
         break;
       case "M": {
         const v = read(2);
-        if (!v) return;
+        if (!v) {
+          return;
+        }
         cx = ox + v[0]!;
         cy = oy + v[1]!;
         startX = cx;
@@ -216,7 +280,9 @@ export const parseSvgPath = (d: string, path: RecordingPath2D): void => {
       }
       case "L": {
         const v = read(2);
-        if (!v) return;
+        if (!v) {
+          return;
+        }
         cx = ox + v[0]!;
         cy = oy + v[1]!;
         path.lineTo(cx, cy);
@@ -224,21 +290,27 @@ export const parseSvgPath = (d: string, path: RecordingPath2D): void => {
       }
       case "H": {
         const v = read(1);
-        if (!v) return;
+        if (!v) {
+          return;
+        }
         cx = ox + v[0]!;
         path.lineTo(cx, cy);
         break;
       }
       case "V": {
         const v = read(1);
-        if (!v) return;
+        if (!v) {
+          return;
+        }
         cy = oy + v[0]!;
         path.lineTo(cx, cy);
         break;
       }
       case "C": {
         const v = read(6);
-        if (!v) return;
+        if (!v) {
+          return;
+        }
         cubic = { x: ox + v[2]!, y: oy + v[3]! };
         path.bezierCurveTo(ox + v[0]!, oy + v[1]!, cubic.x, cubic.y, ox + v[4]!, oy + v[5]!);
         cx = ox + v[4]!;
@@ -247,8 +319,12 @@ export const parseSvgPath = (d: string, path: RecordingPath2D): void => {
       }
       case "S": {
         const v = read(4);
-        if (!v) return;
-        const c1 = lastCubic ? { x: 2 * cx - lastCubic.x, y: 2 * cy - lastCubic.y } : { x: cx, y: cy };
+        if (!v) {
+          return;
+        }
+        const c1 = lastCubic
+          ? { x: 2 * cx - lastCubic.x, y: 2 * cy - lastCubic.y }
+          : { x: cx, y: cy };
         cubic = { x: ox + v[0]!, y: oy + v[1]! };
         path.bezierCurveTo(c1.x, c1.y, cubic.x, cubic.y, ox + v[2]!, oy + v[3]!);
         cx = ox + v[2]!;
@@ -257,7 +333,9 @@ export const parseSvgPath = (d: string, path: RecordingPath2D): void => {
       }
       case "Q": {
         const v = read(4);
-        if (!v) return;
+        if (!v) {
+          return;
+        }
         quad = { x: ox + v[0]!, y: oy + v[1]! };
         path.quadraticCurveTo(quad.x, quad.y, ox + v[2]!, oy + v[3]!);
         cx = ox + v[2]!;
@@ -266,7 +344,9 @@ export const parseSvgPath = (d: string, path: RecordingPath2D): void => {
       }
       case "T": {
         const v = read(2);
-        if (!v) return;
+        if (!v) {
+          return;
+        }
         quad = lastQuad ? { x: 2 * cx - lastQuad.x, y: 2 * cy - lastQuad.y } : { x: cx, y: cy };
         path.quadraticCurveTo(quad.x, quad.y, ox + v[0]!, oy + v[1]!);
         cx = ox + v[0]!;
@@ -275,11 +355,15 @@ export const parseSvgPath = (d: string, path: RecordingPath2D): void => {
       }
       case "A": {
         const radii = read(3);
-        if (!radii) return;
+        if (!radii) {
+          return;
+        }
         const large = flag();
         const sweep = flag();
         const end = read(2);
-        if (large === null || sweep === null || !end) return;
+        if (large === null || sweep === null || !end) {
+          return;
+        }
         const x = ox + end[0]!;
         const y = oy + end[1]!;
         svgArc(path, cx, cy, radii[0]!, radii[1]!, radii[2]!, large, sweep, x, y);
@@ -306,7 +390,9 @@ const svgArc = (
   x2: number,
   y2: number,
 ): void => {
-  if (x1 === x2 && y1 === y2) return;
+  if (x1 === x2 && y1 === y2) {
+    return;
+  }
   let rx = Math.abs(rxIn);
   let ry = Math.abs(ryIn);
   if (rx === 0 || ry === 0) {
@@ -332,10 +418,15 @@ const svgArc = (
   const cyp = (-k * ry * x1p) / rx;
   const centerX = cos * cxp - sin * cyp + (x1 + x2) / 2;
   const centerY = sin * cxp + cos * cyp + (y1 + y2) / 2;
-  const angle = (ux: number, uy: number, vx: number, vy: number): number => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+  const angle = (ux: number, uy: number, vx: number, vy: number): number =>
+    Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
   const theta1 = angle(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
   let delta = angle((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
-  if (!sweep && delta > 0) delta -= 2 * Math.PI;
-  if (sweep && delta < 0) delta += 2 * Math.PI;
+  if (!sweep && delta > 0) {
+    delta -= 2 * Math.PI;
+  }
+  if (sweep && delta < 0) {
+    delta += 2 * Math.PI;
+  }
   path.ellipse(centerX, centerY, rx, ry, phi, theta1, theta1 + delta, !sweep);
 };

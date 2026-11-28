@@ -9,12 +9,22 @@ export interface Captured {
   readonly ms: number;
 }
 
-const toLandmarks = (list: readonly { x: number; y: number; z: number; visibility?: number }[]): Landmark[] =>
-  list.map((l) => (l.visibility !== undefined && l.visibility !== 0 ? { x: l.x, y: l.y, z: l.z, visibility: l.visibility } : { x: l.x, y: l.y, z: l.z }));
+const toLandmarks = (
+  list: readonly { x: number; y: number; z: number; visibility?: number }[],
+): Landmark[] =>
+  list.map((l) =>
+    l.visibility !== undefined && l.visibility !== 0
+      ? { x: l.x, y: l.y, z: l.z, visibility: l.visibility }
+      : { x: l.x, y: l.y, z: l.z },
+  );
 
 /** MediaPipe's pose and hand landmarkers, loaded once, run on any image source frame by frame into the motion package's frames. */
 export class Trackers {
-  private constructor(private readonly pose: PoseLandmarker, private readonly hands: HandLandmarker) {}
+  private constructor(
+    private readonly pose: PoseLandmarker,
+    private readonly hands: HandLandmarker,
+  ) {}
+
   private clock = -Infinity;
 
   /** `pose` names the pose model: "full" (the default, served with the page) or "heavy" (slower, if it is served too). */
@@ -22,11 +32,22 @@ export class Trackers {
     const files = await FilesetResolver.forVisionTasks("./ar-vendor/mediapipe");
     const model = `./ar-vendor/pose_landmarker_${pose}.task`;
     const poseTask = (delegate: "GPU" | "CPU") =>
-      PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: model, delegate }, runningMode: "VIDEO", numPoses: 1 });
+      PoseLandmarker.createFromOptions(files, {
+        baseOptions: { modelAssetPath: model, delegate },
+        runningMode: "VIDEO",
+        numPoses: 1,
+      });
     const hands = (delegate: "GPU" | "CPU") =>
-      HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: "./ar-vendor/hand_landmarker.task", delegate }, runningMode: "VIDEO", numHands: 2 });
+      HandLandmarker.createFromOptions(files, {
+        baseOptions: { modelAssetPath: "./ar-vendor/hand_landmarker.task", delegate },
+        runningMode: "VIDEO",
+        numHands: 2,
+      });
     const d = gpu ? "GPU" : "CPU";
-    return new Trackers(await poseTask(d).catch(() => poseTask("CPU")), await hands(d).catch(() => hands("CPU")));
+    return new Trackers(
+      await poseTask(d).catch(() => poseTask("CPU")),
+      await hands(d).catch(() => hands("CPU")),
+    );
   }
 
   /** Frees the trackers' models. */
@@ -46,31 +67,54 @@ export class Trackers {
       const label = h.handedness[i]?.[0];
       // MediaPipe names hands as if the image were mirrored; this one is as captured, so its "Left" is the right hand.
       const side = label ? (label.categoryName === "Left" ? "right" : "left") : null;
-      return { side, score: label?.score ?? 0, image: toLandmarks(image), world: toLandmarks(h.worldLandmarks[i] ?? []) };
+      return {
+        side,
+        score: label?.score ?? 0,
+        image: toLandmarks(image),
+        world: toLandmarks(h.worldLandmarks[i] ?? []),
+      };
     });
-    const pose = p.landmarks[0] && p.worldLandmarks[0] ? { image: toLandmarks(p.landmarks[0]), world: toLandmarks(p.worldLandmarks[0]) } : undefined;
+    const pose =
+      p.landmarks[0] && p.worldLandmarks[0]
+        ? { image: toLandmarks(p.landmarks[0]), world: toLandmarks(p.worldLandmarks[0]) }
+        : undefined;
     return { t, ...(pose ? { pose } : {}), hands };
   }
 }
 
 export class Capture {
   readonly video: HTMLVideoElement;
+
   private stream: MediaStream | null = null;
+
   private trackers: Trackers | null = null;
+
   private running = false;
+
   private start = 0;
+
   private recorder: MediaRecorder | null = null;
+
   private chunks: Blob[] = [];
+
   /** Small pictures of the camera kept while recording, to go in the take itself. */
   private images: TakeImage[] | null = null;
+
   private lastImage = -Infinity;
+
   private readonly still = document.createElement("canvas");
+
   /** How often a picture is kept while recording, in milliseconds, and how wide it is in pixels. */
   imageEvery = 250;
+
   imageWidth = 320;
+
   facing: "user" | "environment" = "user";
 
-  constructor(video: HTMLVideoElement, private readonly onFrame: (c: Captured) => void) {
+  constructor(
+    video: HTMLVideoElement,
+    private readonly onFrame: (c: Captured) => void,
+  ) {
     this.video = video;
     video.playsInline = true;
     video.muted = true;
@@ -82,24 +126,37 @@ export class Capture {
 
   /** What is known of the camera: its image size, which way it faces and whether it is shown mirrored. */
   camera(): CameraInfo {
-    return { width: this.video.videoWidth || 640, height: this.video.videoHeight || 480, facing: this.facing, mirrored: this.facing === "user" };
+    return {
+      width: this.video.videoWidth || 640,
+      height: this.video.videoHeight || 480,
+      facing: this.facing,
+      mirrored: this.facing === "user",
+    };
   }
 
   /** Opens the camera facing the given way and loads the trackers. Throws if the camera is refused or missing. */
   async open(facing: "user" | "environment"): Promise<void> {
     this.close();
     this.facing = facing;
-    this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    this.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false,
+    });
     this.video.srcObject = this.stream;
     await this.video.play();
     this.trackers ??= await Trackers.load();
     this.running = true;
     this.start = performance.now();
     const loop = (): void => {
-      if (!this.running) return;
+      if (!this.running) {
+        return;
+      }
       this.detect();
-      if (this.video.requestVideoFrameCallback) this.video.requestVideoFrameCallback(loop);
-      else requestAnimationFrame(loop);
+      if (this.video.requestVideoFrameCallback) {
+        this.video.requestVideoFrameCallback(loop);
+      } else {
+        requestAnimationFrame(loop);
+      }
     };
     loop();
   }
@@ -110,8 +167,15 @@ export class Capture {
   }
 
   private lastVideoTime = -1;
+
   private detect(): void {
-    if (!this.trackers || this.video.readyState < 2 || this.video.currentTime === this.lastVideoTime) return;
+    if (
+      !this.trackers ||
+      this.video.readyState < 2 ||
+      this.video.currentTime === this.lastVideoTime
+    ) {
+      return;
+    }
     this.lastVideoTime = this.video.currentTime;
     const now = performance.now();
     const t = now - this.start;
@@ -131,11 +195,15 @@ export class Capture {
 
   /** Starts recording the camera's video, for a take. */
   record(): void {
-    if (!this.stream) return;
+    if (!this.stream) {
+      return;
+    }
     this.images = [];
     this.lastImage = -Infinity;
     this.chunks = [];
-    const type = ["video/webm;codecs=vp9", "video/webm", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t));
+    const type = ["video/webm;codecs=vp9", "video/webm", "video/mp4"].find((t) =>
+      MediaRecorder.isTypeSupported(t),
+    );
     this.recorder = new MediaRecorder(this.stream, type ? { mimeType: type } : {});
     this.recorder.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
     this.recorder.start(250);
@@ -153,16 +221,21 @@ export class Capture {
   stopRecording(): Promise<Blob | null> {
     const recorder = this.recorder;
     this.recorder = null;
-    if (!recorder) return Promise.resolve(null);
+    if (!recorder) {
+      return Promise.resolve(null);
+    }
     return new Promise((done) => {
-      recorder.onstop = () => done(new Blob(this.chunks, { type: recorder.mimeType || "video/webm" }));
+      recorder.onstop = () =>
+        done(new Blob(this.chunks, { type: recorder.mimeType || "video/webm" }));
       recorder.stop();
     });
   }
 
   close(): void {
     this.running = false;
-    for (const t of this.stream?.getTracks() ?? []) t.stop();
+    for (const t of this.stream?.getTracks() ?? []) {
+      t.stop();
+    }
     this.stream = null;
     this.video.srcObject = null;
   }

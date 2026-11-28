@@ -5,7 +5,8 @@
 // into something `drawImage` takes when the renderer or a replay draws it. Every app with images kept those two maps
 // by hand; this is them, with loading by URL done once however many drawings ask, and a listener to redraw when an
 // image arrives.
-import { type ImageRef, type Point, type RecordingContext, traceImageSource } from "canvas-ir";
+import { traceImageSource } from "canvas-ir";
+import type { ImageRef, Point, RecordingContext } from "canvas-ir";
 
 export interface ImageRegistryOptions {
   /** Traces each image's opaque pixels, so hit tests, snapping and text wrap follow them. Default true. */
@@ -15,9 +16,19 @@ export interface ImageRegistryOptions {
 }
 
 const sizeOf = (img: unknown): { width: number; height: number } => {
-  const s = img as { naturalWidth?: number; naturalHeight?: number; videoWidth?: number; videoHeight?: number; width?: unknown; height?: unknown };
+  const s = img as {
+    naturalWidth?: number;
+    naturalHeight?: number;
+    videoWidth?: number;
+    videoHeight?: number;
+    width?: unknown;
+    height?: unknown;
+  };
   const n = (v: unknown): number => (typeof v === "number" ? v : 0);
-  return { width: s.naturalWidth || s.videoWidth || n(s.width), height: s.naturalHeight || s.videoHeight || n(s.height) };
+  return {
+    width: s.naturalWidth || s.videoWidth || n(s.width),
+    height: s.naturalHeight || s.videoHeight || n(s.height),
+  };
 };
 
 const loadElement = (url: string): Promise<CanvasImageSource> => {
@@ -29,10 +40,15 @@ const loadElement = (url: string): Promise<CanvasImageSource> => {
 
 export class ImageRegistry {
   private readonly byKey = new Map<string, CanvasImageSource>();
+
   private readonly keys = new Map<unknown, string>();
+
   private readonly outlines = new Map<unknown, Point[][]>();
+
   private readonly loading = new Map<string, Promise<CanvasImageSource>>();
+
   private readonly listeners = new Set<(key: string) => void>();
+
   private next = 0;
 
   constructor(private readonly options: ImageRegistryOptions = {}) {}
@@ -40,16 +56,22 @@ export class ImageRegistry {
   /** Puts an image under a key, replacing what was there. */
   add(key: string, image: CanvasImageSource): void {
     const was = this.byKey.get(key);
-    if (was && was !== image) this.keys.delete(was);
+    if (was && was !== image) {
+      this.keys.delete(was);
+    }
     this.byKey.set(key, image);
     this.keys.set(image, key);
-    for (const l of this.listeners) l(key);
+    for (const l of this.listeners) {
+      l(key);
+    }
   }
 
   /** Loads a URL under a key, once: later calls for the key get the same promise, or the image already there. */
   load(key: string, url: string = key): Promise<CanvasImageSource> {
     const there = this.byKey.get(key);
-    if (there) return Promise.resolve(there);
+    if (there) {
+      return Promise.resolve(there);
+    }
     let p = this.loading.get(key);
     if (!p) {
       p = (this.options.load ?? loadElement)(url).then(
@@ -79,7 +101,9 @@ export class ImageRegistry {
 
   delete(key: string): void {
     const img = this.byKey.get(key);
-    if (!img) return;
+    if (!img) {
+      return;
+    }
     this.byKey.delete(key);
     this.keys.delete(img);
     this.outlines.delete(img);
@@ -97,7 +121,9 @@ export class ImageRegistry {
    */
   readonly describe = (img: unknown): ImageRef | null => {
     const { width, height } = sizeOf(img);
-    if (!(width > 0 && height > 0)) return null;
+    if (!(width > 0 && height > 0)) {
+      return null;
+    }
     let key = this.keys.get(img);
     if (key === undefined) {
       const src = (img as { src?: unknown }).src;
@@ -105,7 +131,9 @@ export class ImageRegistry {
       this.byKey.set(key, img as CanvasImageSource);
       this.keys.set(img, key);
     }
-    if (this.options.trace === false) return { src: key, width, height };
+    if (this.options.trace === false) {
+      return { src: key, width, height };
+    }
     let outline = this.outlines.get(img);
     if (!outline) {
       outline = traceImageSource(img as CanvasImageSource, width, height);
@@ -121,7 +149,15 @@ export class ImageRegistry {
    * Draws the image under a key into a box, starting to load `url` (default the key) if it isn't here yet; until then
    * nothing is drawn and it returns false, and `onChange` says when to draw again.
    */
-  draw(ctx: RecordingContext, key: string, x: number, y: number, width: number, height: number, url?: string): boolean {
+  draw(
+    ctx: RecordingContext,
+    key: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    url?: string,
+  ): boolean {
     const img = this.byKey.get(key);
     if (!img) {
       void this.load(key, url).catch(() => {});

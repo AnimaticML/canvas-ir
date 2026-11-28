@@ -18,6 +18,7 @@ interface Summary {
   posing: number;
   bones: Record<string, { mean: number; max: number; seen: number }>;
 }
+
 interface Budget {
   /** The least share of frames a body must be found in. */
   found: number;
@@ -27,12 +28,18 @@ interface Budget {
 }
 
 const FPS = 5;
+
 /** Slack over a measured result before it fails, in degrees, and in share of frames found. */
 const SLACK = { degrees: 2, found: 0.05 };
+
 const dist = new URL("../dist/", import.meta.url);
+
 const budgetsFile = new URL("./budgets.json", import.meta.url);
+
 const args = process.argv.slice(2);
+
 const update = args.includes("--update");
+
 const only = args.filter((a) => !a.startsWith("--"));
 
 const server = Bun.serve({
@@ -43,11 +50,19 @@ const server = Bun.serve({
     return (await file.exists()) ? new Response(file) : new Response("missing", { status: 404 });
   },
 });
+
 const executablePath = process.env.CHROMIUM_PATH;
+
 // No GPU on a test machine: WebGL through SwiftShader.
-const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({
+  ...(executablePath ? { executablePath } : {}),
+  args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+});
+
 const results: Summary[] = [];
+
 let failed = 0;
+
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   page.on("pageerror", (e) => {
@@ -55,40 +70,81 @@ try {
     failed++;
   });
   await page.goto(`http://localhost:${server.port}/motion-bench.html?cpu`);
-  await page.waitForFunction(() => !(document.getElementById("run") as HTMLButtonElement).disabled, null, { timeout: 120_000 });
-  const budgets: Record<string, Budget> = (await Bun.file(budgetsFile).exists()) ? await Bun.file(budgetsFile).json() : {};
+  await page.waitForFunction(
+    () => !(document.getElementById("run") as HTMLButtonElement).disabled,
+    null,
+    { timeout: 120_000 },
+  );
+  const budgets: Record<string, Budget> = (await Bun.file(budgetsFile).exists())
+    ? await Bun.file(budgetsFile).json()
+    : {};
   // The scripted movements; the made-up ones are training data (collect.ts), not held to budgets.
-  const scripts: string[] = (await page.evaluate(() => Array.from((document.getElementById("script") as HTMLSelectElement).options).map((o) => o.value))).filter((s) => !s.startsWith("Random"));
+  const scripts: string[] = (
+    await page.evaluate(() =>
+      Array.from((document.getElementById("script") as HTMLSelectElement).options).map(
+        (o) => o.value,
+      ),
+    )
+  ).filter((s) => !s.startsWith("Random"));
   const setups = ["desk", "phone-stand", "selfie"];
   for (const script of scripts) {
     for (const setup of setups) {
-      if (only.length && !(only.includes(script) && (only.length < 2 || only.includes(setup)))) continue;
+      if (only.length && !(only.includes(script) && (only.length < 2 || only.includes(setup)))) {
+        continue;
+      }
       const t0 = performance.now();
-      const s: Summary = await page.evaluate(async ([s, u, fps]) => (await (window as any).bench.run(s, u, fps)).summary, [script, setup, FPS] as const);
+      const s: Summary = await page.evaluate(
+        async ([s, u, fps]) => (await (window as any).bench.run(s, u, fps)).summary,
+        [script, setup, FPS] as const,
+      );
       results.push(s);
       const key = `${script} / ${setup}`;
       const found = s.found / s.frames;
       const b = budgets[key];
       const problems: string[] = [];
       // The bench's own check: the character must be posed as the movement says, or nothing it scores means anything.
-      if (s.posing > 6) problems.push(`the character was posed ${s.posing.toFixed(1)}° from the movement`);
+      if (s.posing > 6) {
+        problems.push(`the character was posed ${s.posing.toFixed(1)}° from the movement`);
+      }
       if (b && !update) {
-        if (found < b.found - SLACK.found) problems.push(`body found in ${(found * 100).toFixed(0)}% of frames, budget ${(b.found * 100).toFixed(0)}%`);
-        if (s.overall > b.overall + SLACK.degrees) problems.push(`error ${s.overall.toFixed(1)}° overall, budget ${b.overall.toFixed(1)}°`);
-        if (Number.isFinite(s.overallSeen) && s.overallSeen > b.seen + SLACK.degrees) problems.push(`error ${s.overallSeen.toFixed(1)}° where seen, budget ${b.seen.toFixed(1)}°`);
-      } else if (!b && !update) problems.push("no budget: run with --update");
-      const better = b && !update && s.overall < b.overall - 2 * SLACK.degrees ? `  (better than its budget of ${b.overall.toFixed(1)}°: tighten it with --update)` : "";
+        if (found < b.found - SLACK.found) {
+          problems.push(
+            `body found in ${(found * 100).toFixed(0)}% of frames, budget ${(b.found * 100).toFixed(0)}%`,
+          );
+        }
+        if (s.overall > b.overall + SLACK.degrees) {
+          problems.push(`error ${s.overall.toFixed(1)}° overall, budget ${b.overall.toFixed(1)}°`);
+        }
+        if (Number.isFinite(s.overallSeen) && s.overallSeen > b.seen + SLACK.degrees) {
+          problems.push(
+            `error ${s.overallSeen.toFixed(1)}° where seen, budget ${b.seen.toFixed(1)}°`,
+          );
+        }
+      } else if (!b && !update) {
+        problems.push("no budget: run with --update");
+      }
+      const better =
+        b && !update && s.overall < b.overall - 2 * SLACK.degrees
+          ? `  (better than its budget of ${b.overall.toFixed(1)}°: tighten it with --update)`
+          : "";
       const line = `${key.padEnd(30)} found ${(found * 100).toFixed(0).padStart(3)}%  seen ${s.overallSeen.toFixed(1).padStart(5)}°  overall ${s.overall.toFixed(1).padStart(5)}°  posing ${s.posing.toFixed(1)}°  ${((performance.now() - t0) / 1000).toFixed(0)} s`;
       if (problems.length) {
         failed++;
         console.log(`✗ ${line}\n    ${problems.join("\n    ")}`);
-      } else console.log(`✓ ${line}${better}`);
+      } else {
+        console.log(`✓ ${line}${better}`);
+      }
     }
   }
   if (update) {
     const next = { ...budgets };
-    for (const s of results)
-      next[`${s.script} / ${s.setup}`] = { found: +(s.found / s.frames).toFixed(2), overall: +s.overall.toFixed(1), seen: Number.isFinite(s.overallSeen) ? +s.overallSeen.toFixed(1) : 180 };
+    for (const s of results) {
+      next[`${s.script} / ${s.setup}`] = {
+        found: +(s.found / s.frames).toFixed(2),
+        overall: +s.overall.toFixed(1),
+        seen: Number.isFinite(s.overallSeen) ? +s.overallSeen.toFixed(1) : 180,
+      };
+    }
     await Bun.write(budgetsFile, `${JSON.stringify(next, null, 2)}\n`);
     console.log(`wrote ${results.length} budgets`);
   }
@@ -96,6 +152,7 @@ try {
   await browser.close();
   server.stop();
 }
+
 if (failed) {
   console.error(`${failed} bench run(s) failed`);
   process.exit(1);

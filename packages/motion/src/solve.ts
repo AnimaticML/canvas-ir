@@ -5,12 +5,41 @@
 // The result keeps its bones the same length from frame to frame, says how sure it is of each joint, and gives each
 // bone's rotation, which is what a character is driven from.
 import type { Correction } from "./correct";
-import { FILTER_DEFAULTS, type FilterOptions, PointsFilter } from "./filter";
-import { FINGERS, H, type Landmark, P } from "./landmarks";
-import { BONES, BONE_NAMES, BONE_PARENT, type BoneName, JOINTS, type JointName, type Joints, type Proportions, boneLength, proportionsFor, restPose } from "./skeleton";
-import { SETUPS, type Setup, type SetupId } from "./setups";
+import { FILTER_DEFAULTS, PointsFilter } from "./filter";
+import type { FilterOptions } from "./filter";
+import { FINGERS, H, P } from "./landmarks";
+import type { Landmark } from "./landmarks";
+import {
+  BONES,
+  BONE_NAMES,
+  BONE_PARENT,
+  JOINTS,
+  boneLength,
+  proportionsFor,
+  restPose,
+} from "./skeleton";
+import type { BoneName, JointName, Joints, Proportions } from "./skeleton";
+import { SETUPS } from "./setups";
+import type { Setup, SetupId } from "./setups";
 import type { CameraInfo, Frame, HandObservation, Take } from "./take";
-import { type Quat, type Vec3, add, conjugate, cross, distance, dot, frame, length, lerp, median, mid, normalize, qmul, scale, sub, v } from "./vec";
+import {
+  add,
+  conjugate,
+  cross,
+  distance,
+  dot,
+  frame,
+  length,
+  lerp,
+  median,
+  mid,
+  normalize,
+  qmul,
+  scale,
+  sub,
+  v,
+} from "./vec";
+import type { Quat, Vec3 } from "./vec";
 
 export interface SolveOptions {
   readonly setup: SetupId;
@@ -119,7 +148,10 @@ export const boneFrames = (j: Joints, hints: FrameHints = {}): Record<BoneName, 
     // With no hand seen, it bends as an elbow would: around the axis square to it and to the way the chest faces.
     const palm = hints.palmAcross?.[side];
     const byPalm = palm ? cross(normalize(fore), palm) : null;
-    const straight = byPalm && length(byPalm) > 0.3 ? normalize(byPalm) : normalize(cross(normalize(upper), forward), side === "left" ? v(0, -1, 0) : v(0, 1, 0));
+    const straight =
+      byPalm && length(byPalm) > 0.3
+        ? normalize(byPalm)
+        : normalize(cross(normalize(upper), forward), side === "left" ? v(0, -1, 0) : v(0, 1, 0));
     const h = hints.unbent?.has(`${side}Arm`) ? straight : hinge(upper, fore, straight);
     // The palm's line across the knuckles, or as the forearm would be with no twist.
     const across = hints.palmAcross?.[side] ?? normalize(cross(h, normalize(fore)), v(0, 0, 1));
@@ -132,7 +164,10 @@ export const boneFrames = (j: Joints, hints: FrameHints = {}): Record<BoneName, 
     const foot = sub(j[`${s}Toe`], j[`${s}Ankle`]);
     // A knee bends only one way: one that seems bent the other (a straight leg measured a little past straight) is straight.
     const bent = cross(normalize(thigh), normalize(shin));
-    const h = hints.unbent?.has(`${side}Leg`) || dot(bent, hipsLeft) < 0 ? hipsLeft : hinge(thigh, shin, hipsLeft);
+    const h =
+      hints.unbent?.has(`${side}Leg`) || dot(bent, hipsLeft) < 0
+        ? hipsLeft
+        : hinge(thigh, shin, hipsLeft);
     return { thigh: frame(thigh, h), shin: frame(shin, h), foot: frame(foot, h) };
   };
   const l = arm("left");
@@ -144,10 +179,18 @@ export const boneFrames = (j: Joints, hints: FrameHints = {}): Record<BoneName, 
     spine: frame(sub(j.chest, j.spine), normalize(add(hipsLeft, shouldersLeft), hipsLeft)),
     chest: frame(sub(j.neck, j.chest), shouldersLeft),
     neck: frame(sub(j.head, j.neck), hints.headLeft ?? shouldersLeft),
-    leftUpperArm: l.upper, leftForearm: l.fore, leftHand: l.hand,
-    rightUpperArm: r.upper, rightForearm: r.fore, rightHand: r.hand,
-    leftThigh: ll.thigh, leftShin: ll.shin, leftFoot: ll.foot,
-    rightThigh: rl.thigh, rightShin: rl.shin, rightFoot: rl.foot,
+    leftUpperArm: l.upper,
+    leftForearm: l.fore,
+    leftHand: l.hand,
+    rightUpperArm: r.upper,
+    rightForearm: r.fore,
+    rightHand: r.hand,
+    leftThigh: ll.thigh,
+    leftShin: ll.shin,
+    leftFoot: ll.foot,
+    rightThigh: rl.thigh,
+    rightShin: rl.shin,
+    rightFoot: rl.foot,
   };
 };
 
@@ -161,34 +204,61 @@ export const REST_FRAMES = boneFrames(REST);
 const likelyDirection = (bone: BoneName, setup: Setup): Vec3 | null => {
   const seated = setup.stance === "seated";
   switch (bone) {
-    case "leftUpperArm": return normalize(v(0.15, -1, 0.05));
-    case "rightUpperArm": return normalize(v(-0.15, -1, 0.05));
-    case "leftForearm": case "rightForearm": return normalize(v(0, -1, 0.25));
-    case "leftHand": case "rightHand": return normalize(v(0, -1, 0.15));
-    case "leftThigh": case "rightThigh": return seated ? normalize(v(0, -0.15, 1)) : v(0, -1, 0);
-    case "leftShin": case "rightShin": return v(0, -1, 0);
-    case "leftFoot": case "rightFoot": return normalize(v(0, -0.3, 1));
-    default: return null;
+    case "leftUpperArm":
+      return normalize(v(0.15, -1, 0.05));
+    case "rightUpperArm":
+      return normalize(v(-0.15, -1, 0.05));
+    case "leftForearm":
+    case "rightForearm":
+      return normalize(v(0, -1, 0.25));
+    case "leftHand":
+    case "rightHand":
+      return normalize(v(0, -1, 0.15));
+    case "leftThigh":
+    case "rightThigh":
+      return seated ? normalize(v(0, -0.15, 1)) : v(0, -1, 0);
+    case "leftShin":
+    case "rightShin":
+      return v(0, -1, 0);
+    case "leftFoot":
+    case "rightFoot":
+      return normalize(v(0, -0.3, 1));
+    default:
+      return null;
   }
 };
 
 /** Fits each frame's landmarks to the skeleton, frame after frame, keeping what it learns about the person. */
 export class Solver {
   readonly setup: Setup;
+
   private readonly visible: number;
+
   private readonly hold: number;
+
   private readonly calibrating: boolean;
+
   private readonly base: Proportions;
+
   private readonly measured = new Map<Measure, number[]>();
+
   private readonly poseFilter: PointsFilter | null;
+
   private readonly imageFilter: PointsFilter | null;
+
   private readonly lift: boolean;
+
   private readonly floor: boolean;
+
   private readonly correction: Correction | undefined;
+
   private readonly rootFilter: PointsFilter | null;
+
   private readonly handFilters: { left: PointsFilter | null; right: PointsFilter | null };
+
   /** Each bone's last direction and when it was last seen. */
   private readonly last = new Map<BoneName, { dir: Vec3; t: number; seen: boolean }>();
+
   private cached: Proportions;
 
   constructor(options: SolveOptions) {
@@ -202,7 +272,8 @@ export class Solver {
     this.poseFilter = f && new PointsFilter(f);
     this.imageFilter = f && new PointsFilter(f);
     this.lift = options.lift ?? true;
-    this.floor = (options.floor ?? true) && this.setup.ground === "floor" && this.setup.stance === "standing";
+    this.floor =
+      (options.floor ?? true) && this.setup.ground === "floor" && this.setup.stance === "standing";
     this.correction = options.correction;
     this.rootFilter = f && new PointsFilter(f);
     this.handFilters = { left: f && new PointsFilter(f), right: f && new PointsFilter(f) };
@@ -223,24 +294,34 @@ export class Solver {
   }
 
   private measure(key: Measure, value: number): void {
-    if (!this.calibrating || !(value > 0.01)) return;
+    if (!this.calibrating || !(value > 0.01)) {
+      return;
+    }
     let list = this.measured.get(key);
-    if (!list) this.measured.set(key, (list = []));
+    if (!list) {
+      this.measured.set(key, (list = []));
+    }
     list.push(value);
-    if (list.length > 600) list.shift();
+    if (list.length > 600) {
+      list.shift();
+    }
   }
 
   private updateProportions(): void {
     const known: Partial<Record<Measure, number>> = {};
     const ratios: number[] = [];
     for (const [key, list] of this.measured) {
-      if (list.length < 10) continue;
+      if (list.length < 10) {
+        continue;
+      }
       known[key] = median(list);
       ratios.push(known[key]! / this.base[key]);
     }
     const k = ratios.length ? median(ratios) : 1;
     const out = {} as Record<Measure, number>;
-    for (const key of Object.keys(this.base) as Measure[]) out[key] = known[key] ?? this.base[key] * k;
+    for (const key of Object.keys(this.base) as Measure[]) {
+      out[key] = known[key] ?? this.base[key] * k;
+    }
     this.cached = out;
   }
 
@@ -248,8 +329,15 @@ export class Solver {
   solve(f: Frame, camera: CameraInfo): Body {
     const t = f.t;
     const vis = this.visible;
-    const tracked = f.pose && this.correction ? this.correction.apply(f.pose.image, f.pose.world, camera, this.visible) : f.pose?.world;
-    const world = tracked ? (this.poseFilter ? this.poseFilter.next(tracked.map(toBody), t) : tracked.map(toBody)) : null;
+    const tracked =
+      f.pose && this.correction
+        ? this.correction.apply(f.pose.image, f.pose.world, camera, this.visible)
+        : f.pose?.world;
+    const world = tracked
+      ? this.poseFilter
+        ? this.poseFilter.next(tracked.map(toBody), t)
+        : tracked.map(toBody)
+      : null;
     const seenAt = (i: number): number => f.pose?.world[i]?.visibility ?? (f.pose ? 1 : 0);
     const W = (i: number): Vec3 => world![i]!;
     const both = (a: number, b: number): number => Math.min(seenAt(a), seenAt(b));
@@ -257,13 +345,29 @@ export class Solver {
     // Calibrate: lengths measured between landmarks seen clearly.
     if (world) {
       const sure = Math.max(vis, 0.8);
-      const m = (key: Measure, a: Vec3, b: Vec3, c: number) => c >= sure && this.measure(key, distance(a, b));
-      m("shoulderWidth", W(P.leftShoulder), W(P.rightShoulder), both(P.leftShoulder, P.rightShoulder));
+      const m = (key: Measure, a: Vec3, b: Vec3, c: number) =>
+        c >= sure && this.measure(key, distance(a, b));
+      m(
+        "shoulderWidth",
+        W(P.leftShoulder),
+        W(P.rightShoulder),
+        both(P.leftShoulder, P.rightShoulder),
+      );
       m("hipWidth", W(P.leftHip), W(P.rightHip), both(P.leftHip, P.rightHip));
       const hc = mid(W(P.leftHip), W(P.rightHip));
       const sc = mid(W(P.leftShoulder), W(P.rightShoulder));
-      m("torso", hc, sc, Math.min(both(P.leftHip, P.rightHip), both(P.leftShoulder, P.rightShoulder)));
-      m("neck", sc, mid(W(P.leftEar), W(P.rightEar)), Math.min(both(P.leftShoulder, P.rightShoulder), both(P.leftEar, P.rightEar)));
+      m(
+        "torso",
+        hc,
+        sc,
+        Math.min(both(P.leftHip, P.rightHip), both(P.leftShoulder, P.rightShoulder)),
+      );
+      m(
+        "neck",
+        sc,
+        mid(W(P.leftEar), W(P.rightEar)),
+        Math.min(both(P.leftShoulder, P.rightShoulder), both(P.leftEar, P.rightEar)),
+      );
       for (const s of ["left", "right"] as const) {
         const L = (n: string) => P[`${s}${n}` as keyof typeof P];
         m("upperArm", W(L("Shoulder")), W(L("Elbow")), both(L("Shoulder"), L("Elbow")));
@@ -275,13 +379,22 @@ export class Solver {
     }
     // Hands: matched to the body's wrists in the image, their size measured from their own metric points.
     const hands = this.matchHands(f);
-    for (const h of Object.values(hands)) if (h && h.score > 0.6) this.measure("hand", distance(toBody(h.world[H.wrist]!), toBody(h.world[H.middleMcp]!)));
+    for (const h of Object.values(hands)) {
+      if (h && h.score > 0.6) {
+        this.measure("hand", distance(toBody(h.world[H.wrist]!), toBody(h.world[H.middleMcp]!)));
+      }
+    }
     this.updateProportions();
     const p = this.cached;
 
     // Each bone's direction: seen, held a moment, or eased to where it likely is.
     const dirs = {} as Record<BoneName, { dir: Vec3; source: JointSource; confidence: number }>;
-    const observe = (bone: BoneName, from: () => Vec3, to: () => Vec3, confidence: number): void => {
+    const observe = (
+      bone: BoneName,
+      from: () => Vec3,
+      to: () => Vec3,
+      confidence: number,
+    ): void => {
       const prev = this.last.get(bone);
       if (world && confidence >= vis) {
         const dir = normalize(sub(to(), from()), prev?.dir ?? v(0, 1, 0));
@@ -289,7 +402,10 @@ export class Solver {
         dirs[bone] = { dir, source: "seen", confidence };
         return;
       }
-      const likely = likelyDirection(bone, this.setup) ?? prev?.dir ?? normalize(sub(REST[BONES[bone][1]], REST[BONES[bone][0]]));
+      const likely =
+        likelyDirection(bone, this.setup) ??
+        prev?.dir ??
+        normalize(sub(REST[BONES[bone][1]], REST[BONES[bone][0]]));
       if (!prev) {
         dirs[bone] = { dir: likely, source: "assumed", confidence: 0 };
         return;
@@ -307,30 +423,81 @@ export class Solver {
     };
     const hipsC = () => mid(W(P.leftHip), W(P.rightHip));
     const shouldersC = () => mid(W(P.leftShoulder), W(P.rightShoulder));
-    const torsoSeen = world ? Math.min(both(P.leftHip, P.rightHip), both(P.leftShoulder, P.rightShoulder)) : 0;
+    const torsoSeen = world
+      ? Math.min(both(P.leftHip, P.rightHip), both(P.leftShoulder, P.rightShoulder))
+      : 0;
     observe("hips", hipsC, shouldersC, torsoSeen);
     dirs.spine = dirs.hips;
     dirs.chest = dirs.hips;
-    observe("neck", shouldersC, () => mid(W(P.leftEar), W(P.rightEar)), world ? Math.min(both(P.leftShoulder, P.rightShoulder), both(P.leftEar, P.rightEar)) : 0);
+    observe(
+      "neck",
+      shouldersC,
+      () => mid(W(P.leftEar), W(P.rightEar)),
+      world ? Math.min(both(P.leftShoulder, P.rightShoulder), both(P.leftEar, P.rightEar)) : 0,
+    );
     for (const s of ["left", "right"] as const) {
       const L = (n: string) => P[`${s}${n}` as keyof typeof P];
-      observe(`${s}UpperArm`, () => W(L("Shoulder")), () => W(L("Elbow")), both(L("Shoulder"), L("Elbow")));
-      observe(`${s}Forearm`, () => W(L("Elbow")), () => W(L("Wrist")), both(L("Elbow"), L("Wrist")));
+      observe(
+        `${s}UpperArm`,
+        () => W(L("Shoulder")),
+        () => W(L("Elbow")),
+        both(L("Shoulder"), L("Elbow")),
+      );
+      observe(
+        `${s}Forearm`,
+        () => W(L("Elbow")),
+        () => W(L("Wrist")),
+        both(L("Elbow"), L("Wrist")),
+      );
       const hand = hands[s];
       if (hand) {
         // The hand's own points say where it points far better than the body's few hand landmarks.
         const hw = hand.world.map(toBody);
-        observe(`${s}Hand`, () => hw[H.wrist]!, () => hw[H.middleMcp]!, hand.score);
-      } else observe(`${s}Hand`, () => W(L("Wrist")), () => mid(W(L("Index")), W(L("Pinky"))), Math.min(seenAt(L("Wrist")), seenAt(L("Index")), seenAt(L("Pinky"))));
-      observe(`${s}Thigh`, () => W(L("Hip")), () => W(L("Knee")), both(L("Hip"), L("Knee")));
-      observe(`${s}Shin`, () => W(L("Knee")), () => W(L("Ankle")), both(L("Knee"), L("Ankle")));
-      observe(`${s}Foot`, () => W(L("Ankle")), () => W(L("FootIndex")), both(L("Ankle"), L("FootIndex")));
+        observe(
+          `${s}Hand`,
+          () => hw[H.wrist]!,
+          () => hw[H.middleMcp]!,
+          hand.score,
+        );
+      } else {
+        observe(
+          `${s}Hand`,
+          () => W(L("Wrist")),
+          () => mid(W(L("Index")), W(L("Pinky"))),
+          Math.min(seenAt(L("Wrist")), seenAt(L("Index")), seenAt(L("Pinky"))),
+        );
+      }
+      observe(
+        `${s}Thigh`,
+        () => W(L("Hip")),
+        () => W(L("Knee")),
+        both(L("Hip"), L("Knee")),
+      );
+      observe(
+        `${s}Shin`,
+        () => W(L("Knee")),
+        () => W(L("Ankle")),
+        both(L("Knee"), L("Ankle")),
+      );
+      observe(
+        `${s}Foot`,
+        () => W(L("Ankle")),
+        () => W(L("FootIndex")),
+        both(L("Ankle"), L("FootIndex")),
+      );
     }
 
     // The lines across the hips and the shoulders, which place the hip and shoulder joints.
-    const across = (a: number, b: number, key: "hipsAcross" | "shouldersAcross", fallback: Vec3): Vec3 => {
+    const across = (
+      a: number,
+      b: number,
+      key: "hipsAcross" | "shouldersAcross",
+      fallback: Vec3,
+    ): Vec3 => {
       const prev = this.acrossLast[key];
-      if (world && both(a, b) >= vis) return (this.acrossLast[key] = normalize(sub(W(a), W(b)), fallback));
+      if (world && both(a, b) >= vis) {
+        return (this.acrossLast[key] = normalize(sub(W(a), W(b)), fallback));
+      }
       return prev ?? fallback;
     };
     const hipsLeft = across(P.leftHip, P.rightHip, "hipsAcross", v(1, 0, 0));
@@ -338,7 +505,8 @@ export class Solver {
 
     // Forward kinematics at this person's proportions.
     const j = {} as Record<JointName, Vec3>;
-    const go = (from: Vec3, bone: BoneName): Vec3 => add(from, scale(dirs[bone].dir, boneLength(p, bone)));
+    const go = (from: Vec3, bone: BoneName): Vec3 =>
+      add(from, scale(dirs[bone].dir, boneLength(p, bone)));
     const forward = (): void => {
       j.hips = v(0, 0, 0);
       j.spine = go(j.hips, "hips");
@@ -379,9 +547,13 @@ export class Solver {
       const ray = (q: Vec3): Vec3 => v((q.x - 0.5) / fx, (-(q.y - 0.5) * aspect) / fx, -1);
       const lift = (bone: BoneName, near: Vec3, a: Vec3, b: Vec3, length: number): void => {
         const d = dirs[bone];
-        if (d.source !== "seen") return;
+        if (d.source !== "seen") {
+          return;
+        }
         const depth = -(root!.z + near.z);
-        if (!(depth > 0.05)) return;
+        if (!(depth > 0.05)) {
+          return;
+        }
         const n = scale(ray(a), depth);
         const r = normalize(ray(b));
         const along = dot(r, n);
@@ -409,13 +581,25 @@ export class Solver {
         this.last.set(bone, { dir: best, t, seen: true });
       };
       const midOf = (a: number, b: number) => mid(img[a]!, img[b]!);
-      lift("hips", j.hips, midOf(P.leftHip, P.rightHip), midOf(P.leftShoulder, P.rightShoulder), p.torso);
+      lift(
+        "hips",
+        j.hips,
+        midOf(P.leftHip, P.rightHip),
+        midOf(P.leftShoulder, P.rightShoulder),
+        p.torso,
+      );
       dirs.spine = dirs.hips;
       dirs.chest = dirs.hips;
       forward();
       for (const s of ["left", "right"] as const) {
         const L = (n: string) => img[P[`${s}${n}` as keyof typeof P]]!;
-        lift(`${s}UpperArm`, j[`${s}Shoulder`], L("Shoulder"), L("Elbow"), boneLength(p, `${s}UpperArm`));
+        lift(
+          `${s}UpperArm`,
+          j[`${s}Shoulder`],
+          L("Shoulder"),
+          L("Elbow"),
+          boneLength(p, `${s}UpperArm`),
+        );
         lift(`${s}Thigh`, j[`${s}Hip`], L("Hip"), L("Knee"), boneLength(p, `${s}Thigh`));
       }
       forward();
@@ -434,18 +618,25 @@ export class Solver {
       let moved = false;
       for (const s of ["left", "right"] as const) {
         const d = dirs[`${s}Foot`];
-        if (d.source !== "seen" || j[`${s}Ankle`].y > low + FOOT_LIFTED) continue;
+        if (d.source !== "seen" || j[`${s}Ankle`].y > low + FOOT_LIFTED) {
+          continue;
+        }
         const heel = W(P[`${s}Heel`]);
         const tip = W(P[`${s}FootIndex`]);
         const sole = sub(tip, heel);
-        const heading = normalize(v(sole.x, 0, sole.z), normalize(v(d.dir.x, 0, d.dir.z), v(0, 0, 1)));
+        const heading = normalize(
+          v(sole.x, 0, sole.z),
+          normalize(v(d.dir.x, 0, d.dir.z), v(0, 0, 1)),
+        );
         const k = Math.hypot(pitch.x, pitch.z);
         const dir = v(heading.x * k, pitch.y, heading.z * k);
         dirs[`${s}Foot`] = { ...d, dir };
         this.last.set(`${s}Foot`, { dir, t, seen: true });
         moved = true;
       }
-      if (moved) forward();
+      if (moved) {
+        forward();
+      }
     }
 
     // The hands' 21 points, hung from the wrists at this person's hand size.
@@ -453,7 +644,9 @@ export class Solver {
     const palmAcross: { left?: Vec3; right?: Vec3 } = {};
     for (const s of ["left", "right"] as const) {
       const obs = hands[s];
-      if (!obs) continue;
+      if (!obs) {
+        continue;
+      }
       const filter = this.handFilters[s];
       const hw = filter ? filter.next(obs.world.map(toBody), t) : obs.world.map(toBody);
       const k = p.hand / (distance(hw[H.wrist]!, hw[H.middleMcp]!) || p.hand);
@@ -461,14 +654,26 @@ export class Solver {
       palmAcross[s] = normalize(sub(points[H.indexMcp]!, points[H.pinkyMcp]!), v(0, 0, 1));
       // The hand's tip follows its own points, so the hand bone and the hand agree.
       j[`${s}HandTip`] = points[H.middleMcp]!;
-      handStates[s] = { side: s, points, pinch: distance(points[H.thumbTip]!, points[H.indexTip]!) / p.hand, curl: curls(points) };
+      handStates[s] = {
+        side: s,
+        points,
+        pinch: distance(points[H.thumbTip]!, points[H.indexTip]!) / p.hand,
+        curl: curls(points),
+      };
     }
 
-    const headLeft = world && both(P.leftEar, P.rightEar) >= vis ? normalize(sub(W(P.leftEar), W(P.rightEar)), shouldersLeft) : shouldersLeft;
+    const headLeft =
+      world && both(P.leftEar, P.rightEar) >= vis
+        ? normalize(sub(W(P.leftEar), W(P.rightEar)), shouldersLeft)
+        : shouldersLeft;
     const unbent = new Set<"leftArm" | "rightArm" | "leftLeg" | "rightLeg">();
     for (const s of ["left", "right"] as const) {
-      if (dirs[`${s}UpperArm`].source === "seen" && dirs[`${s}Forearm`].source !== "seen") unbent.add(`${s}Arm`);
-      if (dirs[`${s}Thigh`].source === "seen" && dirs[`${s}Shin`].source !== "seen") unbent.add(`${s}Leg`);
+      if (dirs[`${s}UpperArm`].source === "seen" && dirs[`${s}Forearm`].source !== "seen") {
+        unbent.add(`${s}Arm`);
+      }
+      if (dirs[`${s}Thigh`].source === "seen" && dirs[`${s}Shin`].source !== "seen") {
+        unbent.add(`${s}Leg`);
+      }
     }
     const bones = boneFrames(j, { headLeft, palmAcross, unbent });
     const rotations = {} as Record<BoneName, Quat>;
@@ -482,14 +687,26 @@ export class Solver {
     // Each joint's confidence: its bone's, and the hips' and the torso's from the torso.
     const joints = {} as Record<JointName, JointState>;
     const jointBone: Partial<Record<JointName, BoneName>> = {};
-    for (const b of BONE_NAMES) jointBone[BONES[b][1]] = b;
+    for (const b of BONE_NAMES) {
+      jointBone[BONES[b][1]] = b;
+    }
     for (const name of JOINTS) {
       const b = jointBone[name] ?? (name.endsWith("Shoulder") ? "chest" : "hips");
       const d = dirs[b];
       joints[name] = { p: j[name], confidence: d.confidence, source: d.source };
     }
 
-    return { t, joints, bones, rotations, local, root, hands: handStates, proportions: p, seen: !!world };
+    return {
+      t,
+      joints,
+      bones,
+      rotations,
+      local,
+      root,
+      hands: handStates,
+      proportions: p,
+      seen: !!world,
+    };
   }
 
   private acrossLast: { hipsAcross?: Vec3; shouldersAcross?: Vec3 } = {};
@@ -504,11 +721,17 @@ export class Solver {
         const w = h.image[H.wrist]!;
         const dl = Math.hypot(w.x - img[P.leftWrist]!.x, w.y - img[P.leftWrist]!.y);
         const dr = Math.hypot(w.x - img[P.rightWrist]!.x, w.y - img[P.rightWrist]!.y);
-        if (Math.min(dl, dr) < 0.15) side = dl < dr ? "left" : "right";
+        if (Math.min(dl, dr) < 0.15) {
+          side = dl < dr ? "left" : "right";
+        }
       }
-      if (!side) continue;
+      if (!side) {
+        continue;
+      }
       const taken = out[side];
-      if (!taken || taken.score < h.score) out[side] = h;
+      if (!taken || taken.score < h.score) {
+        out[side] = h;
+      }
     }
     return out;
   }
@@ -517,7 +740,10 @@ export class Solver {
 /** How bent each finger is, from the angles at its joints: 0 straight, 1 fully curled. */
 const curls = (points: readonly Vec3[]): HandState["curl"] => {
   const out = {} as Record<keyof typeof FINGERS, number>;
-  for (const [name, chain] of Object.entries(FINGERS) as [keyof typeof FINGERS, readonly number[]][]) {
+  for (const [name, chain] of Object.entries(FINGERS) as [
+    keyof typeof FINGERS,
+    readonly number[],
+  ][]) {
     const pts = [points[H.wrist]!, ...chain.map((i) => points[i]!)];
     let bend = 0;
     for (let i = 1; i < pts.length - 1; i++) {
@@ -536,7 +762,14 @@ const curls = (points: readonly Vec3[]): HandState["curl"] => {
  * the hips) over where the image saw them, through a pinhole camera of the given field of view. A least-squares solve
  * of the projection equations, linear in the translation.
  */
-export const placeRoot = (image: readonly Landmark[], body: readonly Vec3[], camera: CameraInfo, setup: Setup, visible = 0.5, raw?: readonly Landmark[]): Vec3 | null => {
+export const placeRoot = (
+  image: readonly Landmark[],
+  body: readonly Vec3[],
+  camera: CameraInfo,
+  setup: Setup,
+  visible = 0.5,
+  raw?: readonly Landmark[],
+): Vec3 | null => {
   const fov = ((camera.fov ?? setup.fov) * Math.PI) / 180;
   const fx = 0.5 / Math.tan(fov / 2);
   const aspect = camera.height / camera.width;
@@ -548,29 +781,58 @@ export const placeRoot = (image: readonly Landmark[], body: readonly Vec3[], cam
     const a = [a0, a1, a2];
     for (let i = 0; i < 3; i++) {
       r[i]! += a[i]! * b;
-      for (let k = 0; k < 3; k++) m[i * 3 + k]! += a[i]! * a[k]!;
+      for (let k = 0; k < 3; k++) {
+        m[i * 3 + k]! += a[i]! * a[k]!;
+      }
     }
     rows++;
   };
   for (let i = 0; i < Math.min(image.length, body.length); i++) {
-    if ((raw?.[i]?.visibility ?? image[i]!.visibility ?? 1) < visible) continue;
+    if ((raw?.[i]?.visibility ?? image[i]!.visibility ?? 1) < visible) {
+      continue;
+    }
     const J = body[i]!;
     const u = image[i]!.x - 0.5;
     const a = (image[i]!.y - 0.5) * aspect;
     row(fx, 0, u, -u * J.z - fx * J.x);
     row(0, fx, -a, a * J.z - fx * J.y);
   }
-  if (rows < 6) return null;
+  if (rows < 6) {
+    return null;
+  }
   const T = solve3(m, r);
   return T && T.z < -0.05 ? T : null;
 };
 
 const solve3 = (m: number[], b: number[]): Vec3 | null => {
-  const [a, b1, c, d, e, f, g, h, i] = m as [number, number, number, number, number, number, number, number, number];
+  const [a, b1, c, d, e, f, g, h, i] = m as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
   const det = a * (e * i - f * h) - b1 * (d * i - f * g) + c * (d * h - e * g);
-  if (Math.abs(det) < 1e-12) return null;
-  const inv = [e * i - f * h, c * h - b1 * i, b1 * f - c * e, f * g - d * i, a * i - c * g, c * d - a * f, d * h - e * g, b1 * g - a * h, a * e - b1 * d];
-  const x = (k: number) => (inv[k * 3]! * b[0]! + inv[k * 3 + 1]! * b[1]! + inv[k * 3 + 2]! * b[2]!) / det;
+  if (Math.abs(det) < 1e-12) {
+    return null;
+  }
+  const inv = [
+    e * i - f * h,
+    c * h - b1 * i,
+    b1 * f - c * e,
+    f * g - d * i,
+    a * i - c * g,
+    c * d - a * f,
+    d * h - e * g,
+    b1 * g - a * h,
+    a * e - b1 * d,
+  ];
+  const x = (k: number) =>
+    (inv[k * 3]! * b[0]! + inv[k * 3 + 1]! * b[1]! + inv[k * 3 + 2]! * b[2]!) / det;
   return v(x(0), x(1), x(2));
 };
 
@@ -579,4 +841,3 @@ export const solveTake = (take: Take, options: Partial<SolveOptions> = {}): Body
   const solver = new Solver({ setup: take.setup, ...options });
   return take.frames.map((f) => solver.solve(f, take.camera));
 };
-

@@ -6,10 +6,13 @@ import type { Entry, ReaderSpec, SectionSource } from "./reader";
 import { origin } from "./collage";
 
 export const BOOK_ID = "war-and-peace";
+
 export const BOOK_AT = origin("book");
 
 const roman = (s: string): string => s.replace(/^CHAPTER /, "Chapter ");
-const titleCase = (s: string): string => s.toLowerCase().replace(/(^|[\s:])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
+
+const titleCase = (s: string): string =>
+  s.toLowerCase().replace(/(^|[\s:])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
 
 export const warAndPeace: ReaderSpec = {
   id: BOOK_ID,
@@ -25,7 +28,9 @@ export const warAndPeace: ReaderSpec = {
     const entries: Entry[] = [];
     let title: string | null = null;
     for (const line of source.split("\n")) {
-      if (line === "") continue;
+      if (line === "") {
+        continue;
+      }
       if (line.startsWith("# ")) {
         title = titleCase(line.slice(2));
         entries.push({ section: sections.length, text: title, group: true });
@@ -33,7 +38,10 @@ export const warAndPeace: ReaderSpec = {
         const chapter = roman(line.slice(3));
         entries.push({ section: sections.length, text: chapter, group: false });
         sections.push({
-          heads: [...(title ? [{ text: title, level: 1, align: "center" } as const] : []), { text: chapter, level: 3, align: "center", italic: true }],
+          heads: [
+            ...(title ? [{ text: title, level: 1, align: "center" } as const] : []),
+            { text: chapter, level: 3, align: "center", italic: true },
+          ],
           first: paragraphs.length,
           count: 0,
           chars: 0,

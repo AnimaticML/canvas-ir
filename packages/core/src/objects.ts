@@ -32,7 +32,10 @@ export interface ObjectHandle<S, O extends Named = Named> {
   redraw(): void;
 }
 
-export type ObjectHandler<S, O extends Named = Named> = (event: RouterEvent, object: ObjectHandle<S, O>) => void;
+export type ObjectHandler<S, O extends Named = Named> = (
+  event: RouterEvent,
+  object: ObjectHandle<S, O>,
+) => void;
 
 export interface ObjectSpec<S, O extends Named = Named> {
   /** The object, named with its id so the world's rays find it. */
@@ -53,10 +56,23 @@ interface Mounted {
 }
 
 const IDLE: ObjectUi = { hovered: false, pressed: false, focused: false, hoveredParts: [] };
-const ROUTED: readonly RouterEventType[] = ["down", "up", "click", "dragstart", "drag", "dragend", "wheel", "keydown", "keyup", "focus"];
+
+const ROUTED: readonly RouterEventType[] = [
+  "down",
+  "up",
+  "click",
+  "dragstart",
+  "drag",
+  "dragend",
+  "wheel",
+  "keydown",
+  "keyup",
+  "focus",
+];
 
 export class Objects {
   private readonly mounted = new Map<string, Mounted>();
+
   private current: string | null = null;
 
   constructor(
@@ -73,9 +89,18 @@ export class Objects {
 
   mount<S, O extends Named>(spec: ObjectSpec<S, O>): ObjectHandle<S, O> {
     const id = spec.object.name;
-    if (!id) throw new Error("an interactive object needs a name: the router finds it by its name");
-    if (this.mounted.has(id)) throw new Error(`object ${id} is already mounted`);
-    const m: Mounted = { spec: spec as unknown as ObjectSpec<unknown>, state: spec.state, ui: IDLE, handle: null as unknown as ObjectHandle<unknown> };
+    if (!id) {
+      throw new Error("an interactive object needs a name: the router finds it by its name");
+    }
+    if (this.mounted.has(id)) {
+      throw new Error(`object ${id} is already mounted`);
+    }
+    const m: Mounted = {
+      spec: spec as unknown as ObjectSpec<unknown>,
+      state: spec.state,
+      ui: IDLE,
+      handle: null as unknown as ObjectHandle<unknown>,
+    };
     const self = this;
     (m as { handle: ObjectHandle<unknown> }).handle = {
       id,
@@ -105,7 +130,9 @@ export class Objects {
   }
 
   unmount(id: string): void {
-    if (this.mounted.delete(id)) this.updateCursor();
+    if (this.mounted.delete(id)) {
+      this.updateCursor();
+    }
   }
 
   get(id: string): ObjectHandle<unknown> | undefined {
@@ -113,9 +140,13 @@ export class Objects {
   }
 
   private draw(list: readonly Mounted[]): void {
-    for (const m of list) m.spec.draw?.(m.spec.object, m.state, m.ui);
+    for (const m of list) {
+      m.spec.draw?.(m.spec.object, m.state, m.ui);
+    }
     this.updateCursor();
-    if (list.length > 0) this.options.onChange?.(list.map((m) => m.spec.object.name));
+    if (list.length > 0) {
+      this.options.onChange?.(list.map((m) => m.spec.object.name));
+    }
   }
 
   private on(path: readonly string[]): Mounted[] {
@@ -135,24 +166,35 @@ export class Objects {
         next.focused === m.ui.focused &&
         next.hoveredParts.length === m.ui.hoveredParts.length &&
         next.hoveredParts.every((p, i) => p === m.ui.hoveredParts[i]);
-      if (same) continue;
+      if (same) {
+        continue;
+      }
       m.ui = next;
       changed.push(m);
     }
-    if (changed.length > 0) this.draw(changed);
-    else this.updateCursor(true);
+    if (changed.length > 0) {
+      this.draw(changed);
+    } else {
+      this.updateCursor(true);
+    }
   }
 
   private updateCursor(notify = false): void {
     let cursor: string | null = null;
     for (const m of this.on(this.router.hoveredPath)) {
       const c = m.spec.cursor;
-      cursor = typeof c === "function" ? c(m.state, m.ui) : c ?? null;
-      if (cursor !== null) break;
+      cursor = typeof c === "function" ? c(m.state, m.ui) : (c ?? null);
+      if (cursor !== null) {
+        break;
+      }
     }
-    if (cursor === this.current) return;
+    if (cursor === this.current) {
+      return;
+    }
     this.current = cursor;
-    if (notify) this.options.onChange?.([]);
+    if (notify) {
+      this.options.onChange?.([]);
+    }
   }
 
   private listen(): void {
@@ -171,8 +213,12 @@ export class Objects {
         type,
         (e) => {
           const hit = this.on(e.path);
-          if (type === "down") this.setUi((m) => ({ pressed: hit.includes(m), focused: hit.includes(m) }));
-          if (type === "up") this.setUi(() => ({ pressed: false }));
+          if (type === "down") {
+            this.setUi((m) => ({ pressed: hit.includes(m), focused: hit.includes(m) }));
+          }
+          if (type === "up") {
+            this.setUi(() => ({ pressed: false }));
+          }
           let stopped = false;
           const event: RouterEvent = {
             ...e,
@@ -183,8 +229,12 @@ export class Objects {
           };
           for (const m of hit) {
             const handler = m.spec.on?.[type];
-            if (handler) handler({ ...event, currentTarget: m.spec.object.name }, m.handle);
-            if (stopped) break;
+            if (handler) {
+              handler({ ...event, currentTarget: m.spec.object.name }, m.handle);
+            }
+            if (stopped) {
+              break;
+            }
           }
         },
         { capture: true },

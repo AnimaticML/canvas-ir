@@ -33,14 +33,18 @@ export const decodeTile = (bytes: Uint8Array): TileFeature[] => {
     return v;
   };
   const skip = (wire: number): void => {
-    if (wire === 0) varint();
-    else if (wire === 1) at += 8;
-    else if (wire === 2) {
+    if (wire === 0) {
+      varint();
+    } else if (wire === 1) {
+      at += 8;
+    } else if (wire === 2) {
       const n = varint();
       at += n;
+    } else if (wire === 5) {
+      at += 4;
+    } else {
+      throw new Error(`a vector tile can't hold wire type ${wire}`);
     }
-    else if (wire === 5) at += 4;
-    else throw new Error(`a vector tile can't hold wire type ${wire}`);
   };
   const text = new TextDecoder();
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -59,12 +63,16 @@ export const decodeTile = (bytes: Uint8Array): TileFeature[] => {
       } else if (field === 3) {
         v = view.getFloat64(at, true);
         at += 8;
-      } else if (field === 4 || field === 5) v = varint();
-      else if (field === 6) {
+      } else if (field === 4 || field === 5) {
+        v = varint();
+      } else if (field === 6) {
         const z = varint();
         v = z % 2 === 1 ? -(z + 1) / 2 : z / 2;
-      } else if (field === 7) v = varint() !== 0;
-      else skip(key & 7);
+      } else if (field === 7) {
+        v = varint() !== 0;
+      } else {
+        skip(key & 7);
+      }
     }
     return v;
   };
@@ -97,9 +105,14 @@ export const decodeTile = (bytes: Uint8Array): TileFeature[] => {
           if (ff === 2 || ff === 4) {
             const stop = varint() + at;
             const into = ff === 2 ? f.tags : f.geometry;
-            while (at < stop) into.push(varint());
-          } else if (ff === 3) f.type = varint();
-          else skip(fk & 7);
+            while (at < stop) {
+              into.push(varint());
+            }
+          } else if (ff === 3) {
+            f.type = varint();
+          } else {
+            skip(fk & 7);
+          }
         }
         raw.push(f);
       } else if (field === 3) {
@@ -109,24 +122,31 @@ export const decodeTile = (bytes: Uint8Array): TileFeature[] => {
       } else if (field === 4) {
         const end = varint() + at;
         values.push(value(end));
-      } else if (field === 5) extent = varint();
-      else skip(k & 7);
+      } else if (field === 5) {
+        extent = varint();
+      } else {
+        skip(k & 7);
+      }
     }
     at = layerEnd;
     for (const f of raw) {
       const props: Record<string, string | number | boolean> = {};
-      for (let i = 0; i + 1 < f.tags.length; i += 2) props[keys[f.tags[i]!]!] = values[f.tags[i + 1]!]!;
+      for (let i = 0; i + 1 < f.tags.length; i += 2) {
+        props[keys[f.tags[i]!]!] = values[f.tags[i + 1]!]!;
+      }
       // Commands: move to, line to, each with a count of zigzag x, y steps; close path.
       const parts: Float32Array[] = [];
       let part: number[] = [];
       let x = 0;
       let y = 0;
       const g = f.geometry;
-      for (let i = 0; i < g.length; ) {
+      for (let i = 0; i < g.length;) {
         const command = g[i]! & 7;
         const count = g[i++]! >> 3;
         if (command === 7) {
-          if (part.length > 0) part.push(part[0]!, part[1]!);
+          if (part.length > 0) {
+            part.push(part[0]!, part[1]!);
+          }
           continue;
         }
         for (let c = 0; c < count; c++) {
@@ -141,7 +161,9 @@ export const decodeTile = (bytes: Uint8Array): TileFeature[] => {
           part.push(x / extent, y / extent);
         }
       }
-      if (part.length > 0) parts.push(Float32Array.from(part));
+      if (part.length > 0) {
+        parts.push(Float32Array.from(part));
+      }
       out.push({ layer: name, type: f.type, props, parts });
     }
   }
@@ -150,10 +172,13 @@ export const decodeTile = (bytes: Uint8Array): TileFeature[] => {
 
 /** Where the tiles are: OpenFreeMap names its current build in its TileJSON. */
 let template: Promise<{ url: string; maxzoom: number }> | null = null;
+
 const tiles = (): Promise<{ url: string; maxzoom: number }> =>
   (template ??= fetch(TILEJSON)
     .then((r) => {
-      if (!r.ok) throw new Error(`OpenFreeMap answered ${r.status}`);
+      if (!r.ok) {
+        throw new Error(`OpenFreeMap answered ${r.status}`);
+      }
       return r.json() as Promise<{ tiles: string[]; maxzoom?: number }>;
     })
     .then((j) => ({ url: j.tiles[0]!, maxzoom: j.maxzoom ?? 14 }))
@@ -171,10 +196,16 @@ export const tile = async (z: number, x: number, y: number): Promise<TileFeature
   const at = url.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y));
   // A build's tiles never change, and the URL names the build: a kept tile is as good as a new one.
   const hit = await kept(at);
-  if (hit) return decodeTile(new Uint8Array(await hit.arrayBuffer()));
+  if (hit) {
+    return decodeTile(new Uint8Array(await hit.arrayBuffer()));
+  }
   const response = await fetch(at);
-  if (response.status === 204 || response.status === 404) return [];
-  if (!response.ok) throw new Error(`OpenFreeMap answered ${response.status}`);
+  if (response.status === 204 || response.status === 404) {
+    return [];
+  }
+  if (!response.ok) {
+    throw new Error(`OpenFreeMap answered ${response.status}`);
+  }
   const bytes = await response.arrayBuffer();
   keep(at, bytes, "application/x-protobuf");
   return decodeTile(new Uint8Array(bytes));
@@ -189,19 +220,52 @@ export interface TilePlace {
   readonly y: number;
 }
 
-const PLACE_KINDS = ["city", "town", "village", "suburb", "hamlet", "neighbourhood", "quarter", "isolated_dwelling"];
+const PLACE_KINDS = [
+  "city",
+  "town",
+  "village",
+  "suburb",
+  "hamlet",
+  "neighbourhood",
+  "quarter",
+  "isolated_dwelling",
+];
+
 /** The zoom each kind of place is named from. */
-export const PLACE_ZOOM: Readonly<Record<string, number>> = { city: 0, town: 10, village: 12, suburb: 12, hamlet: 14, neighbourhood: 14.5, quarter: 13.5, isolated_dwelling: 15 };
+export const PLACE_ZOOM: Readonly<Record<string, number>> = {
+  city: 0,
+  town: 10,
+  village: 12,
+  suburb: 12,
+  hamlet: 14,
+  neighbourhood: 14.5,
+  quarter: 13.5,
+  isolated_dwelling: 15,
+};
 
 /** A feature's place, in tile coordinates, if it is one: OpenMapTiles' place layer or Mapbox Streets' place_label. */
 export const placeOf = (f: TileFeature): TilePlace | null => {
-  if ((f.layer !== "place" && f.layer !== "place_label") || f.type !== 1 || !f.parts[0]) return null;
+  if ((f.layer !== "place" && f.layer !== "place_label") || f.type !== 1 || !f.parts[0]) {
+    return null;
+  }
   const kind = String(f.props.class ?? f.props.type ?? "");
-  if (!PLACE_KINDS.includes(kind)) return null;
-  const name = String(f.props["name:en"] ?? f.props.name_en ?? f.props["name:latin"] ?? f.props.name ?? "");
-  if (!name) return null;
+  if (!PLACE_KINDS.includes(kind)) {
+    return null;
+  }
+  const name = String(
+    f.props["name:en"] ?? f.props.name_en ?? f.props["name:latin"] ?? f.props.name ?? "",
+  );
+  if (!name) {
+    return null;
+  }
   const rank = Number(f.props.rank ?? f.props.localrank ?? f.props.scalerank ?? 10);
-  return { name, kind, rank: PLACE_KINDS.indexOf(kind) * 100 + rank, x: f.parts[0][0]!, y: f.parts[0][1]! };
+  return {
+    name,
+    kind,
+    rank: PLACE_KINDS.indexOf(kind) * 100 + rank,
+    x: f.parts[0][0]!,
+    y: f.parts[0][1]!,
+  };
 };
 
 /**
@@ -221,7 +285,9 @@ export interface Paint {
 }
 
 export const LAND = "#f2efe9";
+
 const WATER = "#a9d3ea";
+
 const FILLS: Readonly<Record<string, Paint>> = {
   wood: { order: 1, fill: "#d6e6c3" },
   forest: { order: 1, fill: "#d6e6c3" },
@@ -243,6 +309,7 @@ const FILLS: Readonly<Record<string, Paint>> = {
   university: { order: 2, fill: "#f3ecd2" },
   college: { order: 2, fill: "#f3ecd2" },
 };
+
 const ROADS: Readonly<Record<string, Paint>> = {
   motorway: { order: 30, stroke: "#e9a35f", width: 3 },
   trunk: { order: 29, stroke: "#f2c36b", width: 2.6 },
@@ -275,7 +342,14 @@ export const paint = (f: TileFeature): Paint | null => {
     case "park":
       return f.type === 3 ? (FILLS[f.layer === "park" ? "park" : cls] ?? null) : null;
     case "waterway":
-      return f.type === 2 ? { order: 6, stroke: "#8cc4e6", width: cls === "river" ? 1.6 : 0.8, ...(cls === "river" ? {} : { from: 12.5 }) } : null;
+      return f.type === 2
+        ? {
+            order: 6,
+            stroke: "#8cc4e6",
+            width: cls === "river" ? 1.6 : 0.8,
+            ...(cls === "river" ? {} : { from: 12.5 }),
+          }
+        : null;
     case "building":
       return f.type === 3 ? { order: 10, fill: "#ddd6cd", from: 13.5 } : null;
     case "transportation":
@@ -283,11 +357,22 @@ export const paint = (f: TileFeature): Paint | null => {
       // Ramps draw as the road they join.
       return f.type === 2 ? (ROADS[cls.replace(/_link$/, "")] ?? null) : null;
     case "aeroway":
-      return f.type === 3 ? { order: 3, fill: "#e5e2ec" } : f.type === 2 ? { order: 21, stroke: "#d4d0de", width: 3, from: 12 } : null;
+      return f.type === 3
+        ? { order: 3, fill: "#e5e2ec" }
+        : f.type === 2
+          ? { order: 21, stroke: "#d4d0de", width: 3, from: 12 }
+          : null;
     case "boundary":
     case "admin": {
       const level = Number(f.props.admin_level ?? 9);
-      return f.type === 2 && level <= 4 && !f.props.maritime ? { order: 40, stroke: level <= 2 ? "#7c8799" : "#a3a9b8", width: level <= 2 ? 1.2 : 0.8, dash: level <= 2 ? [] : [4, 3] } : null;
+      return f.type === 2 && level <= 4 && !f.props.maritime
+        ? {
+            order: 40,
+            stroke: level <= 2 ? "#7c8799" : "#a3a9b8",
+            width: level <= 2 ? 1.2 : 0.8,
+            dash: level <= 2 ? [] : [4, 3],
+          }
+        : null;
     }
     default:
       return null;

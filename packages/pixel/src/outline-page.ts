@@ -3,7 +3,15 @@
 // smoothing, a hit test on the recorded op must report a hit exactly where
 // Chromium paints the image with alpha of at least the threshold, at every
 // device pixel whose center is clear of the outline and the crop's edge.
-import { RecordingContext, Scene, applyToPoint, invert, maxScale, traceImageOutline, type Matrix2D } from "canvas-ir";
+import {
+  RecordingContext,
+  Scene,
+  applyToPoint,
+  invert,
+  maxScale,
+  traceImageOutline,
+} from "canvas-ir";
+import type { Matrix2D } from "canvas-ir";
 
 export interface OutlineResult {
   readonly name: string;
@@ -15,7 +23,9 @@ export interface OutlineResult {
 }
 
 const SIZE = { width: 160, height: 120 };
+
 const THRESHOLD = 128;
+
 const TOLERANCE = 0.75;
 
 const images: Record<string, (ctx: OffscreenCanvasRenderingContext2D) => void> = {
@@ -44,7 +54,9 @@ const images: Record<string, (ctx: OffscreenCanvasRenderingContext2D) => void> =
     ctx.quadraticCurveTo(80, 120, 150, 60);
     ctx.stroke();
     ctx.fillStyle = "#7c3aed";
-    for (let i = 0; i < 25; i++) ctx.fillRect((i * 37) % 150 + 3, (i * 53) % 110 + 4, 1 + (i % 3), 1 + (i % 2));
+    for (let i = 0; i < 25; i++) {
+      ctx.fillRect(((i * 37) % 150) + 3, ((i * 53) % 110) + 4, 1 + (i % 3), 1 + (i % 2));
+    }
   },
   "alpha gradient": (ctx) => {
     const g = ctx.createRadialGradient(80, 60, 5, 80, 60, 70);
@@ -64,10 +76,23 @@ interface Placement {
 }
 
 const placements: readonly Placement[] = [
-  { name: "as is", transform: { a: 1, b: 0, c: 0, d: 1, e: 20, f: 20 }, source: [0, 0, 160, 120], dest: [0, 0, 160, 120], smoothing: false },
+  {
+    name: "as is",
+    transform: { a: 1, b: 0, c: 0, d: 1, e: 20, f: 20 },
+    source: [0, 0, 160, 120],
+    dest: [0, 0, 160, 120],
+    smoothing: false,
+  },
   {
     name: "scaled and rotated",
-    transform: { a: Math.cos(0.4), b: Math.sin(0.4), c: -Math.sin(0.4), d: Math.cos(0.4), e: 230, f: 30 },
+    transform: {
+      a: Math.cos(0.4),
+      b: Math.sin(0.4),
+      c: -Math.sin(0.4),
+      d: Math.cos(0.4),
+      e: 230,
+      f: 30,
+    },
     source: [0, 0, 160, 120],
     dest: [0, 0, 368, 276],
     smoothing: false,
@@ -82,6 +107,7 @@ const placements: readonly Placement[] = [
 ];
 
 const W = 640;
+
 const H = 400;
 
 const run = (): OutlineResult[] => {
@@ -90,11 +116,18 @@ const run = (): OutlineResult[] => {
     const image = new OffscreenCanvas(SIZE.width, SIZE.height);
     const ictx = image.getContext("2d")!;
     paint(ictx);
-    const outline = traceImageOutline(ictx.getImageData(0, 0, SIZE.width, SIZE.height), { threshold: THRESHOLD, tolerance: TOLERANCE });
+    const outline = traceImageOutline(ictx.getImageData(0, 0, SIZE.width, SIZE.height), {
+      threshold: THRESHOLD,
+      tolerance: TOLERANCE,
+    });
     for (const p of placements) {
       const name = `${imageName}, ${p.name}`;
       try {
-        const recorder = new RecordingContext({ width: W, height: H, describeImage: () => ({ src: imageName, ...SIZE, outline }) });
+        const recorder = new RecordingContext({
+          width: W,
+          height: H,
+          describeImage: () => ({ src: imageName, ...SIZE, outline }),
+        });
         const t = p.transform;
         recorder.setTransform(t.a, t.b, t.c, t.d, t.e, t.f);
         recorder.imageSmoothingEnabled = p.smoothing;
@@ -109,7 +142,14 @@ const run = (): OutlineResult[] => {
         // Where each device pixel falls in the image, to keep clear of the crop's edges, where smoothing bleeds.
         const [sx, sy, sw, sh] = p.source;
         const [dx, dy, dw, dh] = p.dest;
-        const scale = maxScale({ a: (t.a * dw) / sw, b: (t.b * dw) / sw, c: (t.c * dh) / sh, d: (t.d * dh) / sh, e: 0, f: 0 });
+        const scale = maxScale({
+          a: (t.a * dw) / sw,
+          b: (t.b * dw) / sw,
+          c: (t.c * dh) / sh,
+          d: (t.d * dh) / sh,
+          e: 0,
+          f: 0,
+        });
         // Simplification moves the outline up to the tolerance, and painting blurs it by about a pixel either side.
         const margin = (TOLERANCE + 1) * scale;
         const fromDevice = invert(t)!;
@@ -121,15 +161,32 @@ const run = (): OutlineResult[] => {
             const local = applyToPoint(fromDevice, point.x, point.y);
             const px = sx + ((local.x - dx) * sw) / dw;
             const py = sy + ((local.y - dy) * sh) / dh;
-            const cropGap = Math.min(Math.abs(px - sx), Math.abs(px - sx - sw), Math.abs(py - sy), Math.abs(py - sy - sh));
-            if (cropGap <= 2) continue;
-            if (scene.closestPoint(point, { maxDistance: margin })) continue;
+            const cropGap = Math.min(
+              Math.abs(px - sx),
+              Math.abs(px - sx - sw),
+              Math.abs(py - sy),
+              Math.abs(py - sy - sh),
+            );
+            if (cropGap <= 2) {
+              continue;
+            }
+            if (scene.closestPoint(point, { maxDistance: margin })) {
+              continue;
+            }
             checked++;
             const opaque = painted[(y * W + x) * 4 + 3]! >= THRESHOLD;
-            if (opaque !== scene.hitTest(point).length > 0) disagree++;
+            if (opaque !== scene.hitTest(point).length > 0) {
+              disagree++;
+            }
           }
         }
-        out.push({ name, rings: outline.length, points: outline.reduce((n, r) => n + r.length, 0), checked, disagree });
+        out.push({
+          name,
+          rings: outline.length,
+          points: outline.reduce((n, r) => n + r.length, 0),
+          checked,
+          disagree,
+        });
       } catch (error) {
         out.push({ name, rings: 0, points: 0, checked: 0, disagree: 0, error: String(error) });
       }

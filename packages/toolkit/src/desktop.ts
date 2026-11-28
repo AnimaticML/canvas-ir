@@ -7,8 +7,18 @@
 //
 // `Windows` puts a frame (`windowFrame`: a title bar and a close button) around what a window holds on the board, and
 // moves the frame and all it holds as one.
-import type { ComponentHandle, ComponentSpec, ComponentUi, Components, Point, RecordingContext, Rect, Scene } from "canvas-ir";
-import { FONT, type Palette } from "./controls";
+import type {
+  ComponentHandle,
+  ComponentSpec,
+  ComponentUi,
+  Components,
+  Point,
+  RecordingContext,
+  Rect,
+  Scene,
+} from "canvas-ir";
+import { FONT } from "./controls";
+import type { Palette } from "./controls";
 import { windowFrame } from "./window";
 
 export interface DesktopIcon {
@@ -55,8 +65,11 @@ export interface DesktopOptions {
 
 export class Desktop {
   private readonly icons = new Map<string, DesktopIcon>();
+
   private readonly at = new Map<string, Point>();
+
   private readonly size: number;
+
   private readonly prefix: string;
 
   constructor(private readonly options: DesktopOptions) {
@@ -71,7 +84,9 @@ export class Desktop {
 
   /** Which icon a group is, if any: for a hit test's groups. */
   iconOf(group: string): string | null {
-    return group.startsWith(this.prefix) && this.icons.has(group.slice(this.prefix.length)) ? group.slice(this.prefix.length) : null;
+    return group.startsWith(this.prefix) && this.icons.has(group.slice(this.prefix.length))
+      ? group.slice(this.prefix.length)
+      : null;
   }
 
   /** Where an icon's tile is now. */
@@ -82,7 +97,9 @@ export class Desktop {
   /** The icon's box on the board, its name included, or null when it isn't there. */
   boxOf(id: string): Rect | null {
     const g = this.groupOf(id);
-    return this.options.layer.scene.getGroup(g) ? (this.options.layer.scene.bounds(g) ?? null) : null;
+    return this.options.layer.scene.getGroup(g)
+      ? (this.options.layer.scene.bounds(g) ?? null)
+      : null;
   }
 
   add(icon: DesktopIcon): void {
@@ -93,7 +110,9 @@ export class Desktop {
   }
 
   remove(id: string): void {
-    if (!this.icons.delete(id)) return;
+    if (!this.icons.delete(id)) {
+      return;
+    }
     this.at.delete(id);
     this.options.layer.components.unmount(this.groupOf(id));
   }
@@ -101,18 +120,27 @@ export class Desktop {
   /** Opens an icon's window, or closes it when it is open; an action icon just acts. */
   toggle(id: string): void {
     const icon = this.icons.get(id);
-    if (!icon) return;
+    if (!icon) {
+      return;
+    }
     const opened = !(icon.open?.() ?? false);
-    if (opened) icon.show();
-    else icon.hide?.();
-    if (icon.open) this.options.onToggle?.(id, opened);
+    if (opened) {
+      icon.show();
+    } else {
+      icon.hide?.();
+    }
+    if (icon.open) {
+      this.options.onToggle?.(id, opened);
+    }
     this.refresh();
     this.options.redraw();
   }
 
   /** Draws the icons again, so each shows whether its window is open. */
   refresh(): void {
-    for (const id of this.icons.keys()) this.options.layer.components.get(this.groupOf(id))?.redraw();
+    for (const id of this.icons.keys()) {
+      this.options.layer.components.get(this.groupOf(id))?.redraw();
+    }
   }
 
   /** Puts every icon back where the host first placed it. */
@@ -140,7 +168,14 @@ export class Desktop {
     return {
       id: this.groupOf(id),
       state: null,
-      transform: { a: c0, b: s0, c: -s0, d: c0, e: cx - c0 * cx + s0 * cy, f: cy - s0 * cx - c0 * cy },
+      transform: {
+        a: c0,
+        b: s0,
+        c: -s0,
+        d: c0,
+        e: cx - c0 * cx + s0 * cy,
+        f: cy - s0 * cx - c0 * cy,
+      },
       meta: { role: "button", label: icon.open ? `Open or close ${icon.name}` : icon.name },
       cursor: "pointer",
       draw: (c, _, ui) => {
@@ -174,8 +209,11 @@ export class Desktop {
         const lines: string[] = [];
         for (const word of icon.name.split(" ")) {
           const line = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
-          if (lines.length && c.measureText(line).width <= labelWidth) lines[lines.length - 1] = line;
-          else lines.push(word);
+          if (lines.length && c.measureText(line).width <= labelWidth) {
+            lines[lines.length - 1] = line;
+          } else {
+            lines.push(word);
+          }
         }
         lines.forEach((line, i) => c.fillText(line, size / 2, size + 12 + i * lineHeight));
         // An open window shows as a dot under the name, as a dock does.
@@ -194,7 +232,9 @@ export class Desktop {
         },
         keydown: (e) => {
           const key = (e.input as { key: string }).key;
-          if (key === "Enter" || key === " ") this.toggle(id);
+          if (key === "Enter" || key === " ") {
+            this.toggle(id);
+          }
         },
         // Dragged, an icon moves, as on a desktop; it doesn't open its window.
         dragstart: (e) => {
@@ -203,14 +243,25 @@ export class Desktop {
         },
         drag: (e, self: ComponentHandle<null>) => {
           e.stopPropagation();
-          if (!e.total || !dragged) return;
-          this.options.layer.components.move(self.id, { a: 1, b: 0, c: 0, d: 1, e: e.total.x - dragged.x, f: e.total.y - dragged.y });
+          if (!e.total || !dragged) {
+            return;
+          }
+          this.options.layer.components.move(self.id, {
+            a: 1,
+            b: 0,
+            c: 0,
+            d: 1,
+            e: e.total.x - dragged.x,
+            f: e.total.y - dragged.y,
+          });
           dragged = { x: e.total.x, y: e.total.y };
           this.options.redraw();
         },
         dragend: (e) => {
           e.stopPropagation();
-          if (!dragged) return;
+          if (!dragged) {
+            return;
+          }
           const was = this.at.get(id)!;
           const to = { x: was.x + dragged.x, y: was.y + dragged.y };
           dragged = null;
@@ -258,21 +309,36 @@ export class Windows {
     let box: Rect | null = null;
     for (const h of there) {
       const b = scene.bounds(h);
-      if (!b) continue;
-      if (!box) box = b;
-      else {
+      if (!b) {
+        continue;
+      }
+      if (!box) {
+        box = b;
+      } else {
         const x = Math.min(box.x, b.x);
         const y = Math.min(box.y, b.y);
-        box = { x, y, width: Math.max(box.x + box.width, b.x + b.width) - x, height: Math.max(box.y + box.height, b.y + b.height) - y };
+        box = {
+          x,
+          y,
+          width: Math.max(box.x + box.width, b.x + b.width) - x,
+          height: Math.max(box.y + box.height, b.y + b.height) - y,
+        };
       }
     }
-    if (!box) return;
+    if (!box) {
+      return;
+    }
     const pad = this.options.pad ?? 16;
     components.mount(
       windowFrame({
         id: frame,
         title,
-        rect: { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad },
+        rect: {
+          x: box.x - pad,
+          y: box.y - pad,
+          width: box.width + 2 * pad,
+          height: box.height + 2 * pad,
+        },
         onClose: () => {
           close();
           this.unframe(id);
@@ -293,7 +359,13 @@ export class Windows {
   /** The ids, with every window any of them belongs to: its frame and all it holds. */
   with(ids: readonly string[]): string[] {
     const out = new Set(ids);
-    for (const [frame, { held }] of this.frames) if (ids.includes(frame) || held.some((h) => ids.includes(h))) for (const x of [frame, ...held]) out.add(x);
+    for (const [frame, { held }] of this.frames) {
+      if (ids.includes(frame) || held.some((h) => ids.includes(h))) {
+        for (const x of [frame, ...held]) {
+          out.add(x);
+        }
+      }
+    }
     return [...out].filter((x) => this.exists(x));
   }
 
@@ -310,7 +382,9 @@ export class Windows {
     const out: { id: string; title: string; held: readonly string[]; box: Rect }[] = [];
     for (const [frame, { title, held }] of this.frames) {
       const box = this.exists(frame) ? this.options.board.scene.bounds(frame, "geometry") : null;
-      if (box) out.push({ id: frame, title, held, box });
+      if (box) {
+        out.push({ id: frame, title, held, box });
+      }
     }
     return out;
   }

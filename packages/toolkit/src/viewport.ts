@@ -29,6 +29,7 @@ export type ViewListener = (view: View) => void;
 
 export class Viewport {
   private current: View;
+
   private readonly listeners = new Set<ViewListener>();
 
   constructor(
@@ -55,7 +56,14 @@ export class Viewport {
   /** The same at a device pixel ratio: world to canvas pixels. */
   device(pixelRatio: number): Matrix2D {
     const { zoom, x, y } = this.current;
-    return { a: zoom * pixelRatio, b: 0, c: 0, d: zoom * pixelRatio, e: x * pixelRatio, f: y * pixelRatio };
+    return {
+      a: zoom * pixelRatio,
+      b: 0,
+      c: 0,
+      d: zoom * pixelRatio,
+      e: x * pixelRatio,
+      f: y * pixelRatio,
+    };
   }
 
   toWorld(screen: Point): Point {
@@ -71,9 +79,13 @@ export class Viewport {
   /** Replaces the view, within the limits. */
   set(view: View): void {
     const next = this.limit(view);
-    if (next.zoom === this.current.zoom && next.x === this.current.x && next.y === this.current.y) return;
+    if (next.zoom === this.current.zoom && next.x === this.current.x && next.y === this.current.y) {
+      return;
+    }
     this.current = next;
-    for (const l of this.listeners) l(next);
+    for (const l of this.listeners) {
+      l(next);
+    }
   }
 
   /** From a matrix of a uniform scale and a translation, as hosts that keep a matrix have. */
@@ -96,13 +108,30 @@ export class Viewport {
     const old = this.current;
     const z = this.limitZoom(zoom);
     const k = z / old.zoom;
-    this.set({ zoom: z, x: anchor.x - (anchor.x - old.x) * k, y: anchor.y - (anchor.y - old.y) * k });
+    this.set({
+      zoom: z,
+      x: anchor.x - (anchor.x - old.x) * k,
+      y: anchor.y - (anchor.y - old.y) * k,
+    });
   }
 
   /** Shows a world rectangle in a screen of a size, centered, with a margin in screen pixels. */
-  fit(world: { x: number; y: number; width: number; height: number }, screen: { width: number; height: number }, margin = 0): void {
-    const zoom = this.limitZoom(Math.min((screen.width - 2 * margin) / world.width, (screen.height - 2 * margin) / world.height));
-    this.set({ zoom, x: screen.width / 2 - (world.x + world.width / 2) * zoom, y: screen.height / 2 - (world.y + world.height / 2) * zoom });
+  fit(
+    world: { x: number; y: number; width: number; height: number },
+    screen: { width: number; height: number },
+    margin = 0,
+  ): void {
+    const zoom = this.limitZoom(
+      Math.min(
+        (screen.width - 2 * margin) / world.width,
+        (screen.height - 2 * margin) / world.height,
+      ),
+    );
+    this.set({
+      zoom,
+      x: screen.width / 2 - (world.x + world.width / 2) * zoom,
+      y: screen.height / 2 - (world.y + world.height / 2) * zoom,
+    });
   }
 
   /** Changes the limits; the view is kept within the new ones. */
@@ -136,7 +165,10 @@ export const wheelZoom = (deltaY: number, rate = 0.0015): number => Math.exp(-de
  * A wheel event's movement in pixels. Firefox reports a mouse wheel's notches in lines, three a notch; pages are a
  * screenful. The rest of the board reads pixels, about a hundred a notch.
  */
-export const wheelPixels = (e: { deltaX: number; deltaY: number; deltaMode: number }, pageHeight: number): { x: number; y: number } => {
+export const wheelPixels = (
+  e: { deltaX: number; deltaY: number; deltaMode: number },
+  pageHeight: number,
+): { x: number; y: number } => {
   const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? pageHeight : 1;
   return { x: e.deltaX * unit, y: e.deltaY * unit };
 };

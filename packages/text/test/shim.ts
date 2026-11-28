@@ -1,4 +1,5 @@
-import { type MeasurementTable, measurementKey } from "./fixtures";
+import { measurementKey } from "./fixtures";
+import type { MeasurementTable } from "./fixtures";
 import captured from "./captured.json";
 
 /** Fonts in this family measure every character as half an em, for tests that need any string measured. */
@@ -30,13 +31,23 @@ export const installMeasurementShim = (): void => {
   const table = captured.measurements as MeasurementTable;
   class ShimContext {
     font = "10px sans-serif";
+
     letterSpacing = "0px";
+
     wordSpacing = "0px";
+
     fontKerning = "auto";
+
     measureText(text: string): Record<string, number> {
-      if (this.font.includes(HALF_EM_FAMILY)) return halfEm(this.font, text);
+      if (this.font.includes(HALF_EM_FAMILY)) {
+        return halfEm(this.font, text);
+      }
       const m = table[measurementKey(this, text)];
-      if (!m) throw new Error(`no captured measurement for ${JSON.stringify(text)} in ${this.font}; run capture-text`);
+      if (!m) {
+        throw new Error(
+          `no captured measurement for ${JSON.stringify(text)} in ${this.font}; run capture-text`,
+        );
+      }
       return m;
     }
   }

@@ -1,28 +1,45 @@
 // The 2D parts of the motion page, drawn with CanvasIR: the landmarks over the camera's image, and the timeline with a
 // lane per body part showing, frame by frame, whether it was seen, held or only assumed.
-import { Components, EventRouter, Renderer, Scene, type RecordingContext } from "canvas-ir";
-import { type Playback, playButton, scrubber } from "@canvas-ir/toolkit";
-import { type Body, type Frame, HAND_LINES, type JointName, P, POSE_LINES, type TakeLabel, type TakeMark } from "@canvas-ir/motion";
+import { Components, EventRouter, Renderer, Scene } from "canvas-ir";
+import type { RecordingContext } from "canvas-ir";
+import { playButton, scrubber } from "@canvas-ir/toolkit";
+import type { Playback } from "@canvas-ir/toolkit";
+import { HAND_LINES, P, POSE_LINES } from "@canvas-ir/motion";
+import type { Body, Frame, JointName, TakeLabel, TakeMark } from "@canvas-ir/motion";
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 /** A canvas kept at its element's size and the screen's pixel density, with a scene, a renderer and a router of its own. */
 class Canvas2D {
   readonly scene = new Scene({ version: 1, ops: [] });
+
   readonly router: EventRouter;
+
   readonly ui: Components;
+
   private readonly renderer: Renderer;
+
   width = 0;
+
   height = 0;
+
   private queued = false;
 
-  constructor(readonly canvas: HTMLCanvasElement, private readonly onResize: () => void) {
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    private readonly onResize: () => void,
+  ) {
     this.renderer = new Renderer(this.scene, canvas.getContext("2d")!, { lod: false });
     this.router = new EventRouter(this.scene, { dragThreshold: 2 });
     this.ui = new Components(this.scene, this.router, { onChange: () => this.render() });
     const at = (e: PointerEvent) => {
       const r = canvas.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top, button: e.button, pointerId: e.pointerId };
+      return {
+        x: e.clientX - r.left,
+        y: e.clientY - r.top,
+        button: e.button,
+        pointerId: e.pointerId,
+      };
     };
     canvas.addEventListener("pointerdown", (e) => {
       canvas.setPointerCapture(e.pointerId);
@@ -45,13 +62,19 @@ class Canvas2D {
     this.height = r.height;
     this.canvas.width = Math.max(1, Math.round(r.width * dpr));
     this.canvas.height = Math.max(1, Math.round(r.height * dpr));
-    this.renderer.setView({ a: dpr, b: 0, c: 0, d: dpr, e: 0, f: 0 }, this.canvas.width, this.canvas.height);
+    this.renderer.setView(
+      { a: dpr, b: 0, c: 0, d: dpr, e: 0, f: 0 },
+      this.canvas.width,
+      this.canvas.height,
+    );
     this.onResize();
     this.render();
   }
 
   render(): void {
-    if (this.queued) return;
+    if (this.queued) {
+      return;
+    }
     this.queued = true;
     requestAnimationFrame(() => {
       this.queued = false;
@@ -62,11 +85,25 @@ class Canvas2D {
 
 /** Which skeleton joint each body landmark stands for, to pick a joint by its landmark. */
 const LANDMARK_JOINT: Partial<Record<number, JointName>> = {
-  [P.nose]: "head", [P.leftEar]: "head", [P.rightEar]: "head",
-  [P.leftShoulder]: "leftShoulder", [P.rightShoulder]: "rightShoulder", [P.leftElbow]: "leftElbow", [P.rightElbow]: "rightElbow",
-  [P.leftWrist]: "leftWrist", [P.rightWrist]: "rightWrist", [P.leftIndex]: "leftHandTip", [P.rightIndex]: "rightHandTip",
-  [P.leftHip]: "leftHip", [P.rightHip]: "rightHip", [P.leftKnee]: "leftKnee", [P.rightKnee]: "rightKnee",
-  [P.leftAnkle]: "leftAnkle", [P.rightAnkle]: "rightAnkle", [P.leftFootIndex]: "leftToe", [P.rightFootIndex]: "rightToe",
+  [P.nose]: "head",
+  [P.leftEar]: "head",
+  [P.rightEar]: "head",
+  [P.leftShoulder]: "leftShoulder",
+  [P.rightShoulder]: "rightShoulder",
+  [P.leftElbow]: "leftElbow",
+  [P.rightElbow]: "rightElbow",
+  [P.leftWrist]: "leftWrist",
+  [P.rightWrist]: "rightWrist",
+  [P.leftIndex]: "leftHandTip",
+  [P.rightIndex]: "rightHandTip",
+  [P.leftHip]: "leftHip",
+  [P.rightHip]: "rightHip",
+  [P.leftKnee]: "leftKnee",
+  [P.rightKnee]: "rightKnee",
+  [P.leftAnkle]: "leftAnkle",
+  [P.rightAnkle]: "rightAnkle",
+  [P.leftFootIndex]: "leftToe",
+  [P.rightFootIndex]: "rightToe",
 };
 
 interface OverlayState {
@@ -90,27 +127,50 @@ interface OverlayState {
 /** The landmarks drawn over the image: the body's stick figure, faint where the tracker was unsure, and the hands. */
 export class Overlay {
   private readonly c: Canvas2D;
+
   private readonly handle;
 
-  constructor(canvas: HTMLCanvasElement, private readonly onPick: (joint: JointName) => void) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly onPick: (joint: JointName) => void,
+  ) {
     this.c = new Canvas2D(canvas, () => this.handle?.redraw());
     this.handle = this.c.ui.mount<OverlayState>({
       id: "overlay",
-      state: { frame: null, image: { width: 640, height: 480 }, video: false, selected: null, visible: 0.5, labels: [], marks: [], still: false, mirrored: false },
+      state: {
+        frame: null,
+        image: { width: 640, height: 480 },
+        video: false,
+        selected: null,
+        visible: 0.5,
+        labels: [],
+        marks: [],
+        still: false,
+        mirrored: false,
+      },
       cursor: (_s, ui) => (ui.hoveredParts.some((g) => /lm-\d+$/.test(g.id)) ? "pointer" : null),
       draw: (ctx, s) => this.draw(ctx, s),
       on: {
         down: (e) => {
           const lm = e.path.map((id) => /lm-(\d+)$/.exec(id)).find(Boolean);
           const joint = lm ? LANDMARK_JOINT[Number(lm[1])] : undefined;
-          if (joint) this.onPick(joint);
+          if (joint) {
+            this.onPick(joint);
+          }
         },
       },
     });
   }
 
   /** Text that reads right on a canvas shown mirrored: drawn flipped about where it starts. */
-  private text(ctx: RecordingContext, s: OverlayState, text: string, x: number, y: number, box?: string): void {
+  private text(
+    ctx: RecordingContext,
+    s: OverlayState,
+    text: string,
+    x: number,
+    y: number,
+    box?: string,
+  ): void {
     const w = ctx.measureText(text).width;
     ctx.save();
     if (s.mirrored) {
@@ -128,15 +188,25 @@ export class Overlay {
     ctx.restore();
   }
 
-  private drawMarks(ctx: RecordingContext, s: OverlayState, marks: readonly TakeMark[], X: (l: { x: number }) => number, Y: (l: { y: number }) => number): void {
+  private drawMarks(
+    ctx: RecordingContext,
+    s: OverlayState,
+    marks: readonly TakeMark[],
+    X: (l: { x: number }) => number,
+    Y: (l: { y: number }) => number,
+  ): void {
     for (const m of marks) {
       const pts = m.points.map(([x, y]) => ({ x: X({ x }), y: Y({ y }) }));
-      if (!pts.length) continue;
+      if (!pts.length) {
+        continue;
+      }
       ctx.strokeStyle = m.color ?? "#facc15";
       ctx.fillStyle = m.color ?? "#facc15";
       ctx.lineWidth = 3;
       ctx.setLineDash(m.kind === "line" ? [8, 6] : []);
-      if (m.kind === "box" && pts.length >= 2) ctx.strokeRect(pts[0]!.x, pts[0]!.y, pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y);
+      if (m.kind === "box" && pts.length >= 2) {
+        ctx.strokeRect(pts[0]!.x, pts[0]!.y, pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y);
+      }
       if ((m.kind === "line" || m.kind === "arrow") && pts.length >= 2) {
         ctx.beginPath();
         pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
@@ -194,13 +264,16 @@ export class Overlay {
       this.text(ctx, s, l.text, s.mirrored ? b.x + b.w - 14 : b.x + 14, y, "rgba(15, 23, 42, 0.7)");
     });
     const f = s.frame;
-    if (!f) return;
+    if (!f) {
+      return;
+    }
     ctx.lineCap = "round";
     const img = f.pose?.image;
     if (img) {
       for (const [a, c] of POSE_LINES) {
         const vis = Math.min(img[a]!.visibility ?? 1, img[c]!.visibility ?? 1);
-        ctx.strokeStyle = vis >= s.visible ? "rgba(52, 211, 153, 0.95)" : "rgba(248, 113, 113, 0.35)";
+        ctx.strokeStyle =
+          vis >= s.visible ? "rgba(52, 211, 153, 0.95)" : "rgba(248, 113, 113, 0.35)";
         ctx.lineWidth = vis >= s.visible ? 3 : 1.5;
         ctx.beginPath();
         ctx.moveTo(X(img[a]!), Y(img[a]!));
@@ -208,12 +281,19 @@ export class Overlay {
         ctx.stroke();
       }
       img.forEach((l, i) => {
-        if (i > 0 && i < 11 && i !== P.leftEar && i !== P.rightEar) return;
+        if (i > 0 && i < 11 && i !== P.leftEar && i !== P.rightEar) {
+          return;
+        }
         const joint = LANDMARK_JOINT[i];
         const vis = l.visibility ?? 1;
         ctx.save();
         ctx.beginGroup({ id: `lm-${i}` });
-        ctx.fillStyle = joint && joint === s.selected ? "#facc15" : vis >= s.visible ? "#ecfdf5" : "rgba(248, 113, 113, 0.5)";
+        ctx.fillStyle =
+          joint && joint === s.selected
+            ? "#facc15"
+            : vis >= s.visible
+              ? "#ecfdf5"
+              : "rgba(248, 113, 113, 0.5)";
         ctx.beginPath();
         ctx.arc(X(l), Y(l), joint && joint === s.selected ? 8 : 5, 0, Math.PI * 2);
         ctx.fill();
@@ -244,7 +324,13 @@ const LANES: readonly { label: string; joint?: JointName; hand?: "left" | "right
   { label: "Right hand", hand: "right" },
   { label: "Legs", joint: "leftAnkle" },
 ];
-const SOURCE_COLORS = { seen: "#10b981", held: "#f59e0b", assumed: "#cbd5e1", none: "#f1f5f9" } as const;
+
+const SOURCE_COLORS = {
+  seen: "#10b981",
+  held: "#f59e0b",
+  assumed: "#cbd5e1",
+  none: "#f1f5f9",
+} as const;
 
 interface TimelineState {
   labels: readonly TakeLabel[];
@@ -260,11 +346,17 @@ interface TimelineState {
  */
 export class Timeline {
   private readonly c: Canvas2D;
+
   private readonly lanes;
+
   private readonly head;
+
   private readonly play;
+
   private static readonly LEFT = 96;
+
   private static readonly TOP = 48;
+
   private static readonly LANE = 15;
 
   constructor(
@@ -287,12 +379,21 @@ export class Timeline {
         id: "scrub",
         playback,
         label: "Take time",
-        timeAt: (e) => Math.max(0, Math.min(1, (e.point.x - Timeline.LEFT) / (this.c.width - Timeline.LEFT - 12))) * playback.duration,
+        timeAt: (e) =>
+          Math.max(
+            0,
+            Math.min(1, (e.point.x - Timeline.LEFT) / (this.c.width - Timeline.LEFT - 12)),
+          ) * playback.duration,
         draw: (ctx) => {
           // A transparent target, kept for hit tests.
           ctx.beginGroup({ id: "area", meta: { hitArea: true } });
           ctx.fillStyle = "rgba(0,0,0,0)";
-          ctx.fillRect(Timeline.LEFT, Timeline.TOP - Timeline.LANE - 6, Math.max(0, this.c.width - Timeline.LEFT - 12), (LANES.length + 1) * Timeline.LANE + 6);
+          ctx.fillRect(
+            Timeline.LEFT,
+            Timeline.TOP - Timeline.LANE - 6,
+            Math.max(0, this.c.width - Timeline.LEFT - 12),
+            (LANES.length + 1) * Timeline.LANE + 6,
+          );
           ctx.endGroup();
         },
       }),
@@ -304,31 +405,35 @@ export class Timeline {
     });
     this.play = this.c.ui.mount(
       playButton({
-      id: "play",
-      playback,
-      draw: (ctx, s, ui) => {
-        ctx.fillStyle = ui.hovered ? "#1e293b" : "#0f172a";
-        ctx.beginPath();
-        ctx.arc(20, 15, 12, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#fff";
-        if (s.playing) {
-          ctx.fillRect(15, 9, 4, 12);
-          ctx.fillRect(21, 9, 4, 12);
-        } else {
+        id: "play",
+        playback,
+        draw: (ctx, s, ui) => {
+          ctx.fillStyle = ui.hovered ? "#1e293b" : "#0f172a";
           ctx.beginPath();
-          ctx.moveTo(16, 8);
-          ctx.lineTo(26, 15);
-          ctx.lineTo(16, 22);
-          ctx.closePath();
+          ctx.arc(20, 15, 12, 0, Math.PI * 2);
           ctx.fill();
-        }
-      },
+          ctx.fillStyle = "#fff";
+          if (s.playing) {
+            ctx.fillRect(15, 9, 4, 12);
+            ctx.fillRect(21, 9, 4, 12);
+          } else {
+            ctx.beginPath();
+            ctx.moveTo(16, 8);
+            ctx.lineTo(26, 15);
+            ctx.lineTo(16, 22);
+            ctx.closePath();
+            ctx.fill();
+          }
+        },
       }),
     );
     playback.onChange((t, playing) => {
-      if (this.head.state.t !== t) this.head.setState({ t });
-      if (this.play.state.playing !== playing) this.play.setState({ playing });
+      if (this.head.state.t !== t) {
+        this.head.setState({ t });
+      }
+      if (this.play.state.playing !== playing) {
+        this.play.setState({ playing });
+      }
     });
   }
 
@@ -365,12 +470,15 @@ export class Timeline {
       const sorted = [...s.labels].sort((a, b) => a.t0 - b.t0);
       const end = s.duration || Math.max(0, ...sorted.map((l) => l.t1 ?? l.t0));
       sorted.forEach((l, i) => {
-        if (!end) return;
+        if (!end) {
+          return;
+        }
         const next = sorted.slice(i + 1).find((n) => (n.by ?? "person") === (l.by ?? "person"));
         const t1 = l.t1 ?? next?.t0 ?? end;
         const x0 = left + (l.t0 / end) * w;
         const x1 = left + (t1 / end) * w;
-        ctx.fillStyle = l.by === "watcher" ? (i % 2 ? "#ddd6fe" : "#c4b5fd") : i % 2 ? "#bfdbfe" : "#93c5fd";
+        ctx.fillStyle =
+          l.by === "watcher" ? (i % 2 ? "#ddd6fe" : "#c4b5fd") : i % 2 ? "#bfdbfe" : "#93c5fd";
         ctx.fillRect(x0, y + 1, Math.max(2, x1 - x0 - 1), Timeline.LANE - 2);
         ctx.save();
         ctx.beginPath();
@@ -390,13 +498,18 @@ export class Timeline {
       ctx.fillStyle = SOURCE_COLORS.none;
       ctx.fillRect(left, y + 2, w, Timeline.LANE - 4);
       const n = s.bodies.length;
-      if (!n || !s.duration) return;
-      const sourceAt = (b: Body): keyof typeof SOURCE_COLORS => (lane.hand ? (b.hands[lane.hand] ? "seen" : "none") : b.joints[lane.joint!].source);
+      if (!n || !s.duration) {
+        return;
+      }
+      const sourceAt = (b: Body): keyof typeof SOURCE_COLORS =>
+        lane.hand ? (b.hands[lane.hand] ? "seen" : "none") : b.joints[lane.joint!].source;
       // Runs of one source are drawn as one bar.
       let start = 0;
       for (let i = 1; i <= n; i++) {
         const src = sourceAt(s.bodies[start]!);
-        if (i < n && sourceAt(s.bodies[i]!) === src) continue;
+        if (i < n && sourceAt(s.bodies[i]!) === src) {
+          continue;
+        }
         const x0 = left + (s.bodies[start]!.t / s.duration) * w;
         const x1 = left + ((i < n ? s.bodies[i]!.t : s.duration) / s.duration) * w;
         ctx.fillStyle = SOURCE_COLORS[src];
@@ -406,7 +519,11 @@ export class Timeline {
     });
     const legendY = Timeline.TOP + LANES.length * Timeline.LANE + 12;
     let x = left;
-    for (const [name, color] of [["seen", SOURCE_COLORS.seen], ["held", SOURCE_COLORS.held], ["assumed", SOURCE_COLORS.assumed]] as const) {
+    for (const [name, color] of [
+      ["seen", SOURCE_COLORS.seen],
+      ["held", SOURCE_COLORS.held],
+      ["assumed", SOURCE_COLORS.assumed],
+    ] as const) {
       ctx.fillStyle = color;
       ctx.fillRect(x, legendY - 5, 10, 10);
       ctx.fillStyle = "#475569";
@@ -422,9 +539,13 @@ export class Timeline {
     ctx.font = `600 12px ${FONT}`;
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#0f172a";
-    if (s.recording !== null) return;
+    if (s.recording !== null) {
+      return;
+    }
     ctx.fillText(`${(t / 1000).toFixed(2)} s / ${(s.duration / 1000).toFixed(2)} s`, 44, 15);
-    if (!s.duration) return;
+    if (!s.duration) {
+      return;
+    }
     const x = left + (Math.min(t, s.duration) / s.duration) * w;
     ctx.strokeStyle = "#0f172a";
     ctx.lineWidth = 2;

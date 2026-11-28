@@ -3,8 +3,12 @@ import type { Op, Paint } from "../types";
 
 /** Whether a paint lays down no color at all: a fully transparent color, or a gradient whose every stop is one. */
 export const paintIsTransparent = (paint: Paint): boolean => {
-  if (typeof paint === "string") return parseColor(paint)?.a === 0;
-  if (paint.kind === "pattern") return false;
+  if (typeof paint === "string") {
+    return parseColor(paint)?.a === 0;
+  }
+  if (paint.kind === "pattern") {
+    return false;
+  }
   return paint.stops.length === 0 || paint.stops.every((s) => parseColor(s.color)?.a === 0);
 };
 
@@ -14,9 +18,15 @@ export const paintIsTransparent = (paint: Paint): boolean => {
  * it clears what is under a transparent paint, so it counts as visible.
  */
 export const opIsInvisible = (op: Op): boolean => {
-  if (op.kind === "clear" || op.kind === "embed") return false;
-  if (op.compositing.globalAlpha === 0) return true;
-  if (op.compositing.globalCompositeOperation === "copy") return false;
+  if (op.kind === "clear" || op.kind === "embed") {
+    return false;
+  }
+  if (op.compositing.globalAlpha === 0) {
+    return true;
+  }
+  if (op.compositing.globalCompositeOperation === "copy") {
+    return false;
+  }
   switch (op.kind) {
     case "fill":
     case "text":

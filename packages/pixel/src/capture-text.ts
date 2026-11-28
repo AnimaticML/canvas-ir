@@ -2,13 +2,22 @@
 // so the Bun tests can lay out the fixtures without a browser. Run again when fixtures change.
 import { chromium } from "playwright-core";
 
-const build = await Bun.build({ entrypoints: [new URL("./page.ts", import.meta.url).pathname], target: "browser" });
+const build = await Bun.build({
+  entrypoints: [new URL("./page.ts", import.meta.url).pathname],
+  target: "browser",
+});
+
 if (!build.success) {
-  for (const log of build.logs) console.error(log);
+  for (const log of build.logs) {
+    console.error(log);
+  }
   process.exit(1);
 }
+
 const executablePath = process.env.CHROMIUM_PATH;
+
 const browser = await chromium.launch(executablePath ? { executablePath } : {});
+
 try {
   const page = await browser.newPage();
   await page.addScriptTag({ content: await build.outputs[0]!.text() });

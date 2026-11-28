@@ -1,4 +1,5 @@
-import { RecordingContext, type RecordingContextOptions } from "./context";
+import { RecordingContext } from "./context";
+import type { RecordingContextOptions } from "./context";
 import type { Scene } from "./geometry/scene";
 import type { EventRouter, RouterEvent, RouterEventType } from "./interaction";
 import { IDENTITY, multiply } from "./math";
@@ -35,7 +36,8 @@ export interface ComponentSpec<S> {
   /** A group to put the component in. */
   readonly parent?: string;
   /** Extra meta for the component's group, or a function of its state, such as an accessible `role`, `label` and `value`. */
-  readonly meta?: { readonly [key: string]: JsonValue } | ((state: S) => { readonly [key: string]: JsonValue });
+  readonly meta?:
+    { readonly [key: string]: JsonValue } | ((state: S) => { readonly [key: string]: JsonValue });
   /** Where to draw it. Default identity. */
   readonly transform?: Matrix2D;
   /** The CSS cursor while it's hovered, or a function of its state; null for no preference. */
@@ -70,7 +72,19 @@ interface Mounted {
 }
 
 const IDLE: ComponentUi = { hovered: false, pressed: false, focused: false, hoveredParts: [] };
-const ROUTED: readonly RouterEventType[] = ["down", "up", "click", "dragstart", "drag", "dragend", "wheel", "keydown", "keyup", "focus"];
+
+const ROUTED: readonly RouterEventType[] = [
+  "down",
+  "up",
+  "click",
+  "dragstart",
+  "drag",
+  "dragend",
+  "wheel",
+  "keydown",
+  "keyup",
+  "focus",
+];
 
 /**
  * Interactive objects drawn from state. Each component owns a group: it is
@@ -82,7 +96,9 @@ const ROUTED: readonly RouterEventType[] = ["down", "up", "click", "dragstart", 
  */
 export class Components {
   private readonly mounted = new Map<string, Mounted>();
+
   private unlisten: (() => void)[] = [];
+
   private current: string | null = null;
 
   constructor(
@@ -108,7 +124,9 @@ export class Components {
 
   /** Adds a component and draws it: in place if its group exists, else after its parent's ops, or last. */
   mount<S>(spec: ComponentSpec<S>): ComponentHandle<S> {
-    if (this.mounted.has(spec.id)) throw new Error(`component ${spec.id} is already mounted`);
+    if (this.mounted.has(spec.id)) {
+      throw new Error(`component ${spec.id} is already mounted`);
+    }
     const m: Mounted = {
       spec: spec as ComponentSpec<unknown>,
       state: spec.state,
@@ -148,8 +166,12 @@ export class Components {
 
   /** Removes a component and its group. */
   unmount(id: string): void {
-    if (!this.mounted.delete(id)) return;
-    if (this.scene.getGroup(id)) this.scene.remove(id);
+    if (!this.mounted.delete(id)) {
+      return;
+    }
+    if (this.scene.getGroup(id)) {
+      this.scene.remove(id);
+    }
     this.updateCursor();
     this.options.onChange?.([id]);
   }
@@ -162,7 +184,9 @@ export class Components {
   move(id: string, matrix: Matrix2D): void {
     this.scene.transform(id, matrix);
     for (const m of this.mounted.values()) {
-      if (m.spec.id === id || this.scene.groupChain(m.spec.id).includes(id)) m.transform = multiply(matrix, m.transform);
+      if (m.spec.id === id || this.scene.groupChain(m.spec.id).includes(id)) {
+        m.transform = multiply(matrix, m.transform);
+      }
     }
   }
 
@@ -172,10 +196,14 @@ export class Components {
    * aren't drawn again.
    */
   bind(scene: Scene, router: EventRouter): void {
-    for (const off of this.unlisten) off();
+    for (const off of this.unlisten) {
+      off();
+    }
     this.scene = scene;
     this.router = router;
-    for (const m of this.mounted.values()) m.ui = IDLE;
+    for (const m of this.mounted.values()) {
+      m.ui = IDLE;
+    }
     this.current = null;
     this.listen();
   }
@@ -190,10 +218,16 @@ export class Components {
       recorder.setTransform(t.a, t.b, t.c, t.d, t.e, t.f);
       spec.draw(recorder, m.state, m.ui);
       recorder.endGroup();
-      this.scene.replaceGroup(spec.id, recorder.getDocument(), spec.parent !== undefined ? { parent: spec.parent } : {});
+      this.scene.replaceGroup(
+        spec.id,
+        recorder.getDocument(),
+        spec.parent !== undefined ? { parent: spec.parent } : {},
+      );
     }
     this.updateCursor();
-    if (list.length > 0) this.options.onChange?.(list.map((m) => m.spec.id));
+    if (list.length > 0) {
+      this.options.onChange?.(list.map((m) => m.spec.id));
+    }
   }
 
   /** Components on a path, innermost first. */
@@ -215,24 +249,35 @@ export class Components {
         next.focused === m.ui.focused &&
         next.hoveredParts.length === m.ui.hoveredParts.length &&
         next.hoveredParts.every((g, i) => g.id === m.ui.hoveredParts[i]!.id);
-      if (same) continue;
+      if (same) {
+        continue;
+      }
       m.ui = next;
       changed.push(m);
     }
-    if (changed.length > 0) this.redraw(changed);
-    else this.updateCursor(true);
+    if (changed.length > 0) {
+      this.redraw(changed);
+    } else {
+      this.updateCursor(true);
+    }
   }
 
   private updateCursor(notify = false): void {
     let cursor: string | null = null;
     for (const m of this.on(this.router.hoveredPath)) {
       const c = m.spec.cursor;
-      cursor = typeof c === "function" ? c(m.state, m.ui) : c ?? null;
-      if (cursor !== null) break;
+      cursor = typeof c === "function" ? c(m.state, m.ui) : (c ?? null);
+      if (cursor !== null) {
+        break;
+      }
     }
-    if (cursor === this.current) return;
+    if (cursor === this.current) {
+      return;
+    }
     this.current = cursor;
-    if (notify) this.options.onChange?.([]);
+    if (notify) {
+      this.options.onChange?.([]);
+    }
   }
 
   private listen(): void {
@@ -242,7 +287,8 @@ export class Components {
         const at = path.indexOf(m.spec.id);
         return {
           hovered: at >= 0,
-          hoveredParts: at < 0 ? [] : path.slice(1, at).flatMap((id) => this.scene.getGroup(id) ?? []),
+          hoveredParts:
+            at < 0 ? [] : path.slice(1, at).flatMap((id) => this.scene.getGroup(id) ?? []),
         };
       });
     };
@@ -253,9 +299,15 @@ export class Components {
         type,
         (e) => {
           const hit = this.on(e.path);
-          if (type === "down") this.setUi((m) => ({ pressed: hit.includes(m), focused: hit.includes(m) }));
-          if (type === "up") this.setUi(() => ({ pressed: false }));
-          if (type === "focus") this.setUi((m) => ({ focused: hit.includes(m) }));
+          if (type === "down") {
+            this.setUi((m) => ({ pressed: hit.includes(m), focused: hit.includes(m) }));
+          }
+          if (type === "up") {
+            this.setUi(() => ({ pressed: false }));
+          }
+          if (type === "focus") {
+            this.setUi((m) => ({ focused: hit.includes(m) }));
+          }
           // Innermost first, like bubbling; a handler that stops propagation keeps the event from outer components too.
           let stopped = false;
           const event: RouterEvent = {
@@ -267,8 +319,12 @@ export class Components {
           };
           for (const m of hit) {
             const handler = m.spec.on?.[type];
-            if (handler) handler({ ...event, currentTarget: m.spec.id }, m.handle);
-            if (stopped) break;
+            if (handler) {
+              handler({ ...event, currentTarget: m.spec.id }, m.handle);
+            }
+            if (stopped) {
+              break;
+            }
           }
         },
         { capture: true },

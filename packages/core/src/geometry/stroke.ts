@@ -25,18 +25,25 @@ interface Run {
 }
 
 const sub = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
+
 const add = (a: Point, b: Point): Point => ({ x: a.x + b.x, y: a.y + b.y });
+
 const scale = (a: Point, k: number): Point => ({ x: a.x * k, y: a.y * k });
+
 const cross = (a: Point, b: Point): number => a.x * b.y - a.y * b.x;
+
 const dot = (a: Point, b: Point): number => a.x * b.x + a.y * b.y;
+
 const unit = (a: Point): Point | null => {
   const len = Math.hypot(a.x, a.y);
   return len > 1e-12 ? { x: a.x / len, y: a.y / len } : null;
 };
+
 /** Left-hand normal. */
 const perp = (a: Point): Point => ({ x: -a.y, y: a.x });
 
-const samePoint = (a: Point, b: Point): boolean => Math.abs(a.x - b.x) < 1e-12 && Math.abs(a.y - b.y) < 1e-12;
+const samePoint = (a: Point, b: Point): boolean =>
+  Math.abs(a.x - b.x) < 1e-12 && Math.abs(a.y - b.y) < 1e-12;
 
 /** Merges consecutive duplicate points so every segment has a direction. */
 const dedupe = (run: Run): Run => {
@@ -45,12 +52,21 @@ const dedupe = (run: Run): Run => {
     const last = vertices[vertices.length - 1];
     if (last && samePoint(last.p, v.p)) {
       // The merged vertex arrives like the first and leaves like the second; a real vertex wins over a smooth one.
-      vertices[vertices.length - 1] = { p: last.p, smooth: last.smooth && v.smooth, tin: last.tin, tout: v.tout };
+      vertices[vertices.length - 1] = {
+        p: last.p,
+        smooth: last.smooth && v.smooth,
+        tin: last.tin,
+        tout: v.tout,
+      };
       continue;
     }
     vertices.push(v);
   }
-  if (run.closed && vertices.length > 1 && samePoint(vertices[0]!.p, vertices[vertices.length - 1]!.p)) {
+  if (
+    run.closed &&
+    vertices.length > 1 &&
+    samePoint(vertices[0]!.p, vertices[vertices.length - 1]!.p)
+  ) {
     const last = vertices.pop()!;
     vertices[0] = { ...vertices[0]!, tin: last.tin };
   }
@@ -60,8 +76,12 @@ const dedupe = (run: Run): Run => {
 /** Splits a run into its dashes, measured in stroke space as the spec does. */
 const applyDash = (run: Run, dash: readonly number[], offset: number): Run[] => {
   const total = dash.reduce((s, d) => s + d, 0);
-  if (total <= 0) return [run];
-  const vertices = run.closed ? [...run.vertices, { ...run.vertices[0]!, smooth: false }] : run.vertices;
+  if (total <= 0) {
+    return [run];
+  }
+  const vertices = run.closed
+    ? [...run.vertices, { ...run.vertices[0]!, smooth: false }]
+    : run.vertices;
 
   let phase = ((offset % total) + total) % total;
   let index = 0;
@@ -97,7 +117,9 @@ const applyDash = (run: Run, dash: readonly number[], offset: number): Run[] => 
       remaining = dash[index]!;
     }
     remaining -= length;
-    if (on) current!.push(b);
+    if (on) {
+      current!.push(b);
+    }
   }
   if (current) {
     // On a closed subpath, a dash running through the start point is one dash, joined there.
@@ -132,26 +154,42 @@ const joinPiece = (
   tolerance: number,
 ): ConvexPolygon | null => {
   const turn = cross(dIn, dOut);
-  if (Math.abs(turn) < 1e-12 && dot(dIn, dOut) > 0) return null;
+  if (Math.abs(turn) < 1e-12 && dot(dIn, dOut) > 0) {
+    return null;
+  }
   // The outer side of the turn is the right side for a left turn, and vice versa.
   const side = turn > 0 ? -1 : 1;
   const o0 = scale(perp(dIn), side * hw);
   const o1 = scale(perp(dOut), side * hw);
-  if (join === "round") return circle(p, hw, tolerance);
+  if (join === "round") {
+    return circle(p, hw, tolerance);
+  }
   if (join === "miter") {
     const cosHalf = Math.sqrt(Math.max(0, (1 + dot(dIn, dOut)) / 2));
     // Miter length over line width is 1 / sin(interior / 2), which is 1 / cos(turn / 2).
     if (cosHalf > 1e-12 && 1 / cosHalf <= miterLimit) {
       const bisector = unit(add(o0, o1));
-      if (bisector) return [p, add(p, o0), add(p, scale(bisector, hw / cosHalf)), add(p, o1)];
+      if (bisector) {
+        return [p, add(p, o0), add(p, scale(bisector, hw / cosHalf)), add(p, o1)];
+      }
     }
   }
   return [p, add(p, o0), add(p, o1)];
 };
 
-const capPiece = (p: Point, d: Point, hw: number, cap: LineCap, tolerance: number): ConvexPolygon | null => {
-  if (cap === "butt") return null;
-  if (cap === "round") return circle(p, hw, tolerance);
+const capPiece = (
+  p: Point,
+  d: Point,
+  hw: number,
+  cap: LineCap,
+  tolerance: number,
+): ConvexPolygon | null => {
+  if (cap === "butt") {
+    return null;
+  }
+  if (cap === "round") {
+    return circle(p, hw, tolerance);
+  }
   const n = scale(perp(d), hw);
   const back = scale(d, hw);
   return [add(p, n), sub(add(p, n), back), sub(sub(p, n), back), sub(p, n)];
@@ -170,7 +208,9 @@ export const strokePieces = (
   const hw = style.lineWidth / 2;
   const pieces: ConvexPolygon[] = [];
   const emit = (polygon: ConvexPolygon | null): void => {
-    if (polygon) pieces.push(polygon.map((p) => applyToPoint(toWorld, p.x, p.y)));
+    if (polygon) {
+      pieces.push(polygon.map((p) => applyToPoint(toWorld, p.x, p.y)));
+    }
   };
 
   for (const line of lines) {
@@ -186,7 +226,9 @@ export const strokePieces = (
     if (base.vertices.length === 1) {
       // A zero-length subpath still gets round or square caps.
       const p = base.vertices[0]!.p;
-      if (style.lineCap === "round") emit(circle(p, hw, tolerance));
+      if (style.lineCap === "round") {
+        emit(circle(p, hw, tolerance));
+      }
       if (style.lineCap === "square") {
         emit([
           { x: p.x - hw, y: p.y - hw },
@@ -197,9 +239,14 @@ export const strokePieces = (
       }
       continue;
     }
-    const runs = style.lineDash.length > 0 ? applyDash(base, style.lineDash, style.lineDashOffset).map(dedupe) : [base];
+    const runs =
+      style.lineDash.length > 0
+        ? applyDash(base, style.lineDash, style.lineDashOffset).map(dedupe)
+        : [base];
     for (const { vertices, closed } of runs) {
-      if (vertices.length < 2) continue;
+      if (vertices.length < 2) {
+        continue;
+      }
       const count = closed ? vertices.length : vertices.length - 1;
       const dirs: Point[] = [];
       for (let i = 0; i < count; i++) {
@@ -214,22 +261,44 @@ export const strokePieces = (
       const joinAt = (i: number, chordIn: Point, chordOut: Point): void => {
         const v = vertices[i]!;
         const join = v.smooth ? "bevel" : style.lineJoin;
-        emit(joinPiece(v.p, v.tin ?? chordIn, v.tout ?? chordOut, hw, join, style.miterLimit, tolerance));
+        emit(
+          joinPiece(
+            v.p,
+            v.tin ?? chordIn,
+            v.tout ?? chordOut,
+            hw,
+            join,
+            style.miterLimit,
+            tolerance,
+          ),
+        );
         fillTangentWedges(v, chordIn, chordOut);
       };
       // Where an exact curve tangent differs from the chord, the chord's quad leaves a sliver on the outside.
-      const fillTangentWedges = (v: Vertex, chordIn: Point | null, chordOut: Point | null): void => {
-        if (v.tin && chordIn) emit(joinPiece(v.p, chordIn, v.tin, hw, "bevel", style.miterLimit, tolerance));
-        if (v.tout && chordOut) emit(joinPiece(v.p, v.tout, chordOut, hw, "bevel", style.miterLimit, tolerance));
+      const fillTangentWedges = (
+        v: Vertex,
+        chordIn: Point | null,
+        chordOut: Point | null,
+      ): void => {
+        if (v.tin && chordIn) {
+          emit(joinPiece(v.p, chordIn, v.tin, hw, "bevel", style.miterLimit, tolerance));
+        }
+        if (v.tout && chordOut) {
+          emit(joinPiece(v.p, v.tout, chordOut, hw, "bevel", style.miterLimit, tolerance));
+        }
       };
-      for (let i = 1; i < count; i++) joinAt(i, dirs[i - 1]!, dirs[i]!);
+      for (let i = 1; i < count; i++) {
+        joinAt(i, dirs[i - 1]!, dirs[i]!);
+      }
       if (closed) {
         joinAt(0, dirs[count - 1]!, dirs[0]!);
       } else {
         const first = vertices[0]!;
         const last = vertices[vertices.length - 1]!;
         emit(capPiece(first.p, first.tout ?? dirs[0]!, hw, style.lineCap, tolerance));
-        emit(capPiece(last.p, scale(last.tin ?? dirs[count - 1]!, -1), hw, style.lineCap, tolerance));
+        emit(
+          capPiece(last.p, scale(last.tin ?? dirs[count - 1]!, -1), hw, style.lineCap, tolerance),
+        );
         fillTangentWedges(first, null, dirs[0]!);
         fillTangentWedges(last, dirs[count - 1]!, null);
       }

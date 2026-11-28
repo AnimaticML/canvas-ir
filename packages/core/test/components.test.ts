@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { type ComponentUi, Components } from "../src/components";
+import { Components } from "../src/components";
+import type { ComponentUi } from "../src/components";
 import { RecordingContext } from "../src/context";
 import { Scene } from "../src/geometry/scene";
 import { EventRouter } from "../src/interaction";
@@ -34,7 +35,10 @@ const button = (clicks: string[]) => ({
     ctx.endGroup();
   },
   on: {
-    click: (e: { stopPropagation(): void }, c: { setState(n: { count: number }): void; state: { count: number } }) => {
+    click: (
+      e: { stopPropagation(): void },
+      c: { setState(n: { count: number }): void; state: { count: number } },
+    ) => {
       clicks.push("button");
       c.setState({ count: c.state.count + 1 });
       e.stopPropagation();
@@ -89,7 +93,9 @@ describe("components", () => {
       state: { value: 0 },
       draw: (ctx, state) => {
         // A different op count per value: ids change on every redraw.
-        for (let i = 0; i <= Math.min(5, Math.floor(state.value / 10)); i++) ctx.fillRect(100, 100, 50, 50);
+        for (let i = 0; i <= Math.min(5, Math.floor(state.value / 10)); i++) {
+          ctx.fillRect(100, 100, 50, 50);
+        }
       },
       on: {
         dragstart: (e) => e.stopPropagation(),
@@ -100,7 +106,9 @@ describe("components", () => {
       },
     });
     router.pointerDown({ x: 120, y: 120 });
-    for (const x of [130, 140, 160, 180]) router.pointerMove({ x, y: 120 });
+    for (const x of [130, 140, 160, 180]) {
+      router.pointerMove({ x, y: 120 });
+    }
     router.pointerUp({ x: 180, y: 120 });
     expect(knob.state.value).toBe(60);
     expect(boardDrags).toEqual([]);
@@ -112,10 +120,17 @@ describe("components", () => {
       id: "slider",
       state: { value: 5 },
       draw: (ctx, state, ui) => {
-        if (ui.focused) ctx.strokeRect(0, 0, 100, 20);
+        if (ui.focused) {
+          ctx.strokeRect(0, 0, 100, 20);
+        }
         ctx.fillRect(state.value, 0, 10, 20);
       },
-      on: { keydown: (e, c) => c.setState((s) => ({ value: s.value + ((e.input as { key: string }).key === "ArrowRight" ? 1 : -1) })) },
+      on: {
+        keydown: (e, c) =>
+          c.setState((s) => ({
+            value: s.value + ((e.input as { key: string }).key === "ArrowRight" ? 1 : -1),
+          })),
+      },
     });
     router.pointerDown({ x: 8, y: 10 });
     router.pointerUp({ x: 8, y: 10 });
@@ -127,7 +142,11 @@ describe("components", () => {
 
   test("a moved component stays where it was moved when it redraws", () => {
     const { scene, components } = board();
-    const c = components.mount({ id: "box", state: { w: 10 }, draw: (ctx, s) => ctx.fillRect(0, 0, s.w, 10) });
+    const c = components.mount({
+      id: "box",
+      state: { w: 10 },
+      draw: (ctx, s) => ctx.fillRect(0, 0, s.w, 10),
+    });
     components.move("box", { a: 1, b: 0, c: 0, d: 1, e: 200, f: 50 });
     expect(scene.bounds("box")).toEqual({ x: 200, y: 50, width: 10, height: 10 });
     c.setState({ w: 30 });
@@ -158,7 +177,9 @@ describe("components", () => {
     const snap = scene.snap({ x: 1, y: 319 }, { radius: 3 })!;
     expect(snap.ids.some((id) => scene.groupChain(id).includes("grip"))).toBe(false);
     expect(snap.point.x).toBe(0);
-    expect(scene.snap({ x: 1, y: 319 }, { radius: 3, filter: (op) => op.kind === "text" })).toBeNull();
+    expect(
+      scene.snap({ x: 1, y: 319 }, { radius: 3, filter: (op) => op.kind === "text" }),
+    ).toBeNull();
   });
 
   test("bind moves components to a rebuilt scene", () => {

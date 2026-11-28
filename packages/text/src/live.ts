@@ -1,7 +1,10 @@
-import { type JsonValue, RecordingContext, type Scene, maxScale, outlineBand, pathRings } from "canvas-ir";
+import { RecordingContext, maxScale, outlineBand, pathRings } from "canvas-ir";
+import type { JsonValue, Scene } from "canvas-ir";
 import type { Region } from "./bands";
-import { type DrawTextOptions, drawTextLayout } from "./draw";
-import { type LayoutOptions, type TextLayout, layoutText } from "./layout";
+import { drawTextLayout } from "./draw";
+import type { DrawTextOptions } from "./draw";
+import { layoutText } from "./layout";
+import type { LayoutOptions, TextLayout } from "./layout";
 import type { RichText } from "./model";
 
 export interface LiveTextOptions extends Omit<LayoutOptions, "obstacles"> {
@@ -24,6 +27,7 @@ export interface LiveTextOptions extends Omit<LayoutOptions, "obstacles"> {
  */
 export class LiveText {
   private options: LiveTextOptions;
+
   private laidOut: TextLayout | null = null;
 
   constructor(
@@ -59,16 +63,22 @@ export class LiveText {
   /** Whether a change to `id` (an op or group) can change this block's layout: it is, or is inside, or holds, an obstacle. */
   dependsOn(id: string): boolean {
     const obstacles = this.options.obstacles ?? [];
-    if (obstacles.includes(id)) return true;
+    if (obstacles.includes(id)) {
+      return true;
+    }
     const chain = this.scene.groupChain(id);
-    if (obstacles.some((o) => chain.includes(o))) return true;
+    if (obstacles.some((o) => chain.includes(o))) {
+      return true;
+    }
     return obstacles.some((o) => this.scene.groupChain(o).includes(id));
   }
 
   /** The obstacles' outlines as they are in the scene now. */
   private obstacleRegions(): Region[] {
     const regions: Region[] = [];
-    const ops = (this.options.obstacles ?? []).flatMap((id) => (this.scene.getGroup(id) ? this.scene.groupOps(id) : this.scene.get(id) ? [id] : []));
+    const ops = (this.options.obstacles ?? []).flatMap((id) =>
+      this.scene.getGroup(id) ? this.scene.groupOps(id) : this.scene.get(id) ? [id] : [],
+    );
     for (const id of ops) {
       const op = this.scene.get(id)!;
       if (op.kind === "stroke") {
@@ -79,7 +89,9 @@ export class LiveText {
       }
       // Fills by their outline, images by their silhouette when they have one, text by its box.
       const region = this.scene.region(id);
-      if (region) regions.push(region);
+      if (region) {
+        regions.push(region);
+      }
     }
     return regions;
   }
@@ -108,7 +120,9 @@ export class LiveText {
   translate(dx: number, dy: number): void {
     const c = this.options.container;
     const container =
-      "rings" in c ? { ...c, rings: c.rings.map((r) => r.map((p) => ({ x: p.x + dx, y: p.y + dy }))) } : { ...c, x: c.x + dx, y: c.y + dy };
+      "rings" in c
+        ? { ...c, rings: c.rings.map((r) => r.map((p) => ({ x: p.x + dx, y: p.y + dy }))) }
+        : { ...c, x: c.x + dx, y: c.y + dy };
     this.options = { ...this.options, container };
   }
 }

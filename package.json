@@ -2,7 +2,9 @@
   "name": "canvas-ir-workspace",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "test": "bun test",
     "test:pixel": "bun run --cwd packages/pixel test",

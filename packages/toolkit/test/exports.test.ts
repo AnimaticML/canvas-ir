@@ -17,7 +17,11 @@ describe("subpath exports", () => {
 
   test("an app that imports only the playback gets none of the board", async () => {
     const entry = new URL("./fixtures/playback-only.ts", import.meta.url).pathname;
-    const out = await Bun.build({ entrypoints: [entry], target: "browser", external: ["canvas-ir"] });
+    const out = await Bun.build({
+      entrypoints: [entry],
+      target: "browser",
+      external: ["canvas-ir"],
+    });
     expect(out.success).toBe(true);
     const code = await out.outputs[0]!.text();
     expect(code).toContain("class Playback");

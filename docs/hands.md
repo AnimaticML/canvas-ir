@@ -39,7 +39,6 @@ For the AR page, moving onto this means: `hands.configure({ metersPerUnit: scale
 
 `packages/playground/test/hands.test.ts` runs the gestures against a stand-in board (presses, hovers, the gap between pressing and letting go, holding and letting go, a lost hand) and the flat-hand calibration against a synthetic camera. `test/viewer.test.ts` checks that the window's corners stay at the screen's corners from any eye, that what's behind the window moves against the eye, the eye's distance from the iris, and the filter.
 
-
 ## Board host and diagnostics
 
 `HandHost.hold(pointer, id, at?, orientation?)` receives a room-space palm quaternion

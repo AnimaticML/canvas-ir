@@ -3,7 +3,14 @@
 // mounted on a surface (a card on the board). The only DOM is one hidden
 // textarea that takes keyboard and IME input for whichever text field has
 // focus; what is typed is drawn on canvas.
-import { type ComponentHandle, type ComponentSpec, type ComponentUi, type JsonValue, type RecordingContext, type RouterEvent } from "canvas-ir";
+import type {
+  ComponentHandle,
+  ComponentSpec,
+  ComponentUi,
+  JsonValue,
+  RecordingContext,
+  RouterEvent,
+} from "canvas-ir";
 import { checkable, pressable, ranged } from "./behaviours";
 
 /** The page's colors, read from its CSS custom properties so the chrome follows light and dark. */
@@ -19,7 +26,8 @@ export interface Palette {
 
 export const palette = (): Palette => {
   const style = getComputedStyle(document.documentElement);
-  const v = (name: string, fallback: string): string => style.getPropertyValue(name).trim() || fallback;
+  const v = (name: string, fallback: string): string =>
+    style.getPropertyValue(name).trim() || fallback;
   return {
     bg: v("--bg", "#f6f6f4"),
     panel: v("--panel", "#ffffff"),
@@ -45,14 +53,24 @@ export interface Theme {
 export const systemTheme = (): Theme => ({
   colors: palette,
   subscribe: (listener) => {
-    if (typeof matchMedia === "undefined") return () => {};
+    if (typeof matchMedia === "undefined") {
+      return () => {};
+    }
     const query = matchMedia("(prefers-color-scheme: dark)");
     query.addEventListener("change", listener);
     return () => query.removeEventListener("change", listener);
   },
 });
 
-const LIGHT: Palette = { bg: "#f6f6f4", panel: "#ffffff", text: "#1d1d1b", muted: "#6b6b66", border: "#dcdcd6", accent: "#2563eb", hover: "#f59e0b" };
+const LIGHT: Palette = {
+  bg: "#f6f6f4",
+  panel: "#ffffff",
+  text: "#1d1d1b",
+  muted: "#6b6b66",
+  border: "#dcdcd6",
+  accent: "#2563eb",
+  hover: "#f59e0b",
+};
 
 export const fixedTheme = (colors: Partial<Palette> = {}): Theme => {
   const p = { ...LIGHT, ...colors };
@@ -60,6 +78,7 @@ export const fixedTheme = (colors: Partial<Palette> = {}): Theme => {
 };
 
 export const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
+
 export const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 
 /** Breaks text into lines that fit `width` at the context's current font; existing line breaks are kept. */
@@ -72,7 +91,9 @@ export const wrap = (c: RecordingContext, text: string, width: number): string[]
       if (line !== "" && c.measureText(next).width > width) {
         out.push(line);
         line = word;
-      } else line = next;
+      } else {
+        line = next;
+      }
     }
     out.push(line);
   }
@@ -81,13 +102,18 @@ export const wrap = (c: RecordingContext, text: string, width: number): string[]
 
 /** Cuts a line to fit `width`, ending it with an ellipsis. */
 export const fit = (c: RecordingContext, text: string, width: number): string => {
-  if (c.measureText(text).width <= width) return text;
+  if (c.measureText(text).width <= width) {
+    return text;
+  }
   let lo = 0;
   let hi = text.length;
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
-    if (c.measureText(`${text.slice(0, mid)}…`).width <= width) lo = mid;
-    else hi = mid - 1;
+    if (c.measureText(`${text.slice(0, mid)}…`).width <= width) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
   }
   return `${text.slice(0, lo)}…`;
 };
@@ -119,7 +145,12 @@ export interface FittedText {
  * The largest size at which text fits a box, wrapped to its width: a sticky note, a shape's label or a title that
  * grows and shrinks with its box. Leaves the context's font as it found it.
  */
-export const fitText = (c: RecordingContext, text: string, box: { readonly width: number; readonly height: number }, o: FitTextOptions = {}): FittedText => {
+export const fitText = (
+  c: RecordingContext,
+  text: string,
+  box: { readonly width: number; readonly height: number },
+  o: FitTextOptions = {},
+): FittedText => {
   const family = o.font ?? FONT;
   const lh = o.lineHeight ?? 1.25;
   const was = c.font;
@@ -127,21 +158,30 @@ export const fitText = (c: RecordingContext, text: string, box: { readonly width
     c.font = `${o.weight ? `${o.weight} ` : ""}${size}px ${family}`;
     const lines = o.wrap === false ? text.split("\n") : wrap(c, text, box.width);
     const wide = Math.max(0, ...lines.map((l) => c.measureText(l).width));
-    return { size, font: c.font, lines, lineHeight: size * lh, fits: wide <= box.width && lines.length * size * lh <= box.height };
+    return {
+      size,
+      font: c.font,
+      lines,
+      lineHeight: size * lh,
+      fits: wide <= box.width && lines.length * size * lh <= box.height,
+    };
   };
   let lo = Math.max(1, Math.floor(o.min ?? 8));
   let hi = Math.max(lo, Math.floor(o.max ?? 72));
   let best = at(lo);
   // Fitting only gets harder as the size grows, so the largest size that fits is found by halving.
-  if (best.fits)
+  if (best.fits) {
     while (lo < hi) {
       const mid = Math.ceil((lo + hi) / 2);
       const t = at(mid);
       if (t.fits) {
         best = t;
         lo = mid;
-      } else hi = mid - 1;
+      } else {
+        hi = mid - 1;
+      }
     }
+  }
   c.font = was;
   return best;
 };
@@ -160,7 +200,9 @@ export const fillFitted = (
   c.textAlign = center ? "center" : "left";
   c.textBaseline = "middle";
   const top = center ? box.y + (box.height - t.lines.length * t.lineHeight) / 2 : box.y;
-  t.lines.forEach((line, i) => c.fillText(line, center ? box.x + box.width / 2 : box.x, top + (i + 0.5) * t.lineHeight));
+  t.lines.forEach((line, i) =>
+    c.fillText(line, center ? box.x + box.width / 2 : box.x, top + (i + 0.5) * t.lineHeight),
+  );
   c.restore();
   return t;
 };
@@ -192,6 +234,7 @@ export interface TextInput {
  */
 export class TextSink implements TextInput {
   readonly element: HTMLTextAreaElement;
+
   private owner: TextOwner | null = null;
 
   constructor(parent: HTMLElement = document.body) {
@@ -200,13 +243,24 @@ export class TextSink implements TextInput {
     t.tabIndex = -1;
     t.autocapitalize = "off";
     t.spellcheck = false;
-    Object.assign(t.style, { position: "fixed", left: "0", top: "0", width: "1px", height: "1px", opacity: "0", pointerEvents: "none", resize: "none" });
+    Object.assign(t.style, {
+      position: "fixed",
+      left: "0",
+      top: "0",
+      width: "1px",
+      height: "1px",
+      opacity: "0",
+      pointerEvents: "none",
+      resize: "none",
+    });
     parent.append(t);
     t.addEventListener("input", () => this.owner?.onInput(t.value, t.selectionEnd));
     t.addEventListener("select", () => this.owner?.onInput(t.value, t.selectionEnd));
     t.addEventListener("keydown", (e) => {
       e.stopPropagation();
-      if (this.owner?.onKey(e)) e.preventDefault();
+      if (this.owner?.onKey(e)) {
+        e.preventDefault();
+      }
       // Arrows move the caret after this event.
       requestAnimationFrame(() => this.owner?.onInput(t.value, t.selectionEnd));
     });
@@ -238,7 +292,9 @@ export class TextSink implements TextInput {
   }
 
   release(): void {
-    if (this.owner) this.element.blur();
+    if (this.owner) {
+      this.element.blur();
+    }
   }
 
   /** Takes the textarea off the page. */
@@ -249,6 +305,7 @@ export class TextSink implements TextInput {
 }
 
 let sink: TextSink | null = null;
+
 export const textSink = (): TextSink => (sink ??= new TextSink());
 
 /**
@@ -285,12 +342,19 @@ const hitArea = (c: RecordingContext, b: Box, fill: string): void => {
 };
 
 /** Static drawing: a heading, a hint, a rule. It takes no events. */
-export const label = (id: string, draw: (c: RecordingContext) => void): ComponentSpec<null> => ({ id, state: null, draw: (c) => draw(c) });
+export const label = (id: string, draw: (c: RecordingContext) => void): ComponentSpec<null> => ({
+  id,
+  state: null,
+  draw: (c) => draw(c),
+});
 
 export type ButtonLook = "plain" | "primary" | "accent";
 
 /** Measures a button's width for its label. */
-export const buttonWidth = (c: { font: string; measureText(text: string): { width: number } }, text: string): number => {
+export const buttonWidth = (
+  c: { font: string; measureText(text: string): { width: number } },
+  text: string,
+): number => {
   c.font = `13px ${FONT}`;
   return Math.ceil(c.measureText(text).width) + 22;
 };
@@ -417,7 +481,8 @@ export const slider = (o: {
   const labelWidth = o.text ? 64 : 0;
   const valueWidth = o.format ? 44 : 0;
   const track = { x0: o.box.x + labelWidth + 8, x1: o.box.x + o.box.w - valueWidth - 8 };
-  const at = (x: number): number => o.min + ((x - track.x0) / (track.x1 - track.x0)) * (o.max - o.min);
+  const at = (x: number): number =>
+    o.min + ((x - track.x0) / (track.x1 - track.x0)) * (o.max - o.min);
   return ranged({
     id: o.id,
     value: o.value,
@@ -436,7 +501,9 @@ export const slider = (o: {
         c.font = `13px ${FONT}`;
         c.textBaseline = "middle";
         c.fillStyle = k.text;
-        if (o.text) c.fillText(o.text, o.box.x, m + 0.5);
+        if (o.text) {
+          c.fillText(o.text, o.box.x, m + 0.5);
+        }
         const t = (s.value - o.min) / (o.max - o.min);
         const kx = track.x0 + t * (track.x1 - track.x0);
         c.lineCap = "round";
@@ -469,7 +536,15 @@ export const slider = (o: {
 };
 
 /** A row of color swatches to pick from. */
-export const swatches = (o: { id: string; panel: Surface; box: Box; text: string; colors: readonly string[]; value: string; onChange: (color: string) => void }): ComponentSpec<{ value: string }> => {
+export const swatches = (o: {
+  id: string;
+  panel: Surface;
+  box: Box;
+  text: string;
+  colors: readonly string[];
+  value: string;
+  onChange: (color: string) => void;
+}): ComponentSpec<{ value: string }> => {
   const size = 18;
   const gap = 5;
   const x0 = o.box.x + 64;
@@ -509,7 +584,9 @@ export const swatches = (o: { id: string; panel: Surface; box: Box; text: string
           const p = cell(i);
           return x >= p.x - gap / 2 && x < p.x + size + gap / 2;
         });
-        if (i < 0) return;
+        if (i < 0) {
+          return;
+        }
         self.setState({ value: o.colors[i]! });
         o.onChange(o.colors[i]!);
       },
@@ -561,7 +638,9 @@ export const textBox = (o: {
       for (let i = 0; i < rows; i++) {
         const n = s.scroll + i;
         const line = lines[n];
-        if (line === undefined) break;
+        if (line === undefined) {
+          break;
+        }
         const ly = y + 6 + i * LINE;
         if (n === picked) {
           c.fillStyle = k.accent;
@@ -587,17 +666,31 @@ export const textBox = (o: {
     on: {
       wheel: (e, self) => {
         const lines = self.state.text.split("\n").length;
-        if (lines <= rows) return;
+        if (lines <= rows) {
+          return;
+        }
         e.stopPropagation();
         const dy = (e.input as { deltaY?: number }).deltaY ?? 0;
-        const scroll = Math.max(0, Math.min(lines - rows, self.state.scroll + Math.sign(dy) * Math.max(1, Math.round(Math.abs(dy) / LINE))));
-        if (scroll !== self.state.scroll) self.setState({ scroll });
+        const scroll = Math.max(
+          0,
+          Math.min(
+            lines - rows,
+            self.state.scroll + Math.sign(dy) * Math.max(1, Math.round(Math.abs(dy) / LINE)),
+          ),
+        );
+        if (scroll !== self.state.scroll) {
+          self.setState({ scroll });
+        }
       },
       click: (e, self) => {
-        if (!o.onRow) return;
+        if (!o.onRow) {
+          return;
+        }
         e.stopPropagation();
         const row = Math.floor((o.panel.local(e).y - o.box.y - 6) / LINE);
-        if (row >= 0 && row < rows) o.onRow(self.state.scroll + row);
+        if (row >= 0 && row < rows) {
+          o.onRow(self.state.scroll + row);
+        }
       },
     },
   };
@@ -652,32 +745,48 @@ export const textField = (o: {
   on: {
     click: (e, self) => {
       e.stopPropagation();
-      if (self.state.editing) return;
-      (o.panel.text ?? textSink()).take(self.state.value, o.panel.toPage(o.box.x + 8, o.box.y + o.box.h), {
-        onInput: (value, caret) => {
-          const changed = value !== self.state.value;
-          self.setState({ value, caret, editing: true });
-          if (changed) o.onChange(value);
+      if (self.state.editing) {
+        return;
+      }
+      (o.panel.text ?? textSink()).take(
+        self.state.value,
+        o.panel.toPage(o.box.x + 8, o.box.y + o.box.h),
+        {
+          onInput: (value, caret) => {
+            const changed = value !== self.state.value;
+            self.setState({ value, caret, editing: true });
+            if (changed) {
+              o.onChange(value);
+            }
+          },
+          onKey: (k) => {
+            if (k.key === "Enter") {
+              o.onEnter?.(self.state.value);
+              return true;
+            }
+            if (k.key === "Escape") {
+              (o.panel.text ?? textSink()).release();
+              return true;
+            }
+            return false;
+          },
+          onBlur: () => self.setState({ editing: false }),
         },
-        onKey: (k) => {
-          if (k.key === "Enter") {
-            o.onEnter?.(self.state.value);
-            return true;
-          }
-          if (k.key === "Escape") {
-            (o.panel.text ?? textSink()).release();
-            return true;
-          }
-          return false;
-        },
-        onBlur: () => self.setState({ editing: false }),
-      });
+      );
     },
   },
 });
 
 /** A section heading with an optional hint wrapped under it; returns the height it takes. */
-export const section = (panel: Surface, id: string, x: number, y: number, w: number, title: string, hint?: string): { spec: ComponentSpec<null>; height: number } => {
+export const section = (
+  panel: Surface,
+  id: string,
+  x: number,
+  y: number,
+  w: number,
+  title: string,
+  hint?: string,
+): { spec: ComponentSpec<null>; height: number } => {
   // Measure the hint on a throwaway canvas: the label draws with the same font.
   const m = new OffscreenCanvas(1, 1).getContext("2d")!;
   m.font = `12px ${FONT}`;
@@ -697,7 +806,11 @@ export const section = (panel: Surface, id: string, x: number, y: number, w: num
   };
 };
 
-const wrapMeasured = (c: OffscreenCanvasRenderingContext2D, text: string, width: number): string[] => {
+const wrapMeasured = (
+  c: OffscreenCanvasRenderingContext2D,
+  text: string,
+  width: number,
+): string[] => {
   const out: string[] = [];
   let line = "";
   for (const word of text.split(" ")) {
@@ -705,9 +818,13 @@ const wrapMeasured = (c: OffscreenCanvasRenderingContext2D, text: string, width:
     if (line !== "" && c.measureText(next).width > width) {
       out.push(line);
       line = word;
-    } else line = next;
+    } else {
+      line = next;
+    }
   }
-  if (line) out.push(line);
+  if (line) {
+    out.push(line);
+  }
   return out;
 };
 

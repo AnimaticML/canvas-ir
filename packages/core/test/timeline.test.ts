@@ -94,7 +94,13 @@ describe("timelines", () => {
       { loop: true },
     );
     const timeline = new Timeline([
-      { target: "bike", motion: [{ at: 0, transform: pose({}) }, { at: 4, transform: pose({ x: 400 }) }] },
+      {
+        target: "bike",
+        motion: [
+          { at: 0, transform: pose({}) },
+          { at: 4, transform: pose({ x: 400 }) },
+        ],
+      },
       { target: "wheel", parent: "bike", clip: wheel, speed: 2 },
     ]);
     expect(timeline.duration).toBe(4);
@@ -108,7 +114,9 @@ describe("timelines", () => {
 
   test("a held frame isn't drawn again", () => {
     const s = board();
-    const timeline = new Timeline([{ target: "bike", clip: new Clip([{ at: 0, drawing: square("bike", 5) }]) }]);
+    const timeline = new Timeline([
+      { target: "bike", clip: new Clip([{ at: 0, drawing: square("bike", 5) }]) },
+    ]);
     const changes: string[] = [];
     s.onChange((c) => changes.push(c.id));
     timeline.seek(s, 0);
@@ -120,9 +128,24 @@ describe("timelines", () => {
 
   test("a nested timeline plays inside its track", () => {
     const s = board();
-    const inner = new Timeline([{ target: "bike", motion: [{ at: 0, transform: pose({}) }, { at: 1, transform: pose({ y: 10 }) }] }]);
+    const inner = new Timeline([
+      {
+        target: "bike",
+        motion: [
+          { at: 0, transform: pose({}) },
+          { at: 1, transform: pose({ y: 10 }) },
+        ],
+      },
+    ]);
     s.addGroup({ id: "rider", parent: "stage" });
-    const outer = new Timeline([{ target: "stage", motion: [{ at: 0, transform: pose({ x: 50 }) }], timeline: inner, start: 1 }]);
+    const outer = new Timeline([
+      {
+        target: "stage",
+        motion: [{ at: 0, transform: pose({ x: 50 }) }],
+        timeline: inner,
+        start: 1,
+      },
+    ]);
     outer.seek(s, 1.5);
     expect(s.bounds("bike")).toEqual({ x: 50, y: 5, width: 10, height: 10 });
   });
@@ -132,7 +155,18 @@ describe("player", () => {
   test("ticks advance the playhead, run scripts as they pass, and stop at the end", () => {
     const s = new Scene(drawing("stage", () => {}));
     s.replaceGroup("box", square("box", 0), { parent: "stage" });
-    const timeline = new Timeline([{ target: "box", motion: [{ at: 0, transform: pose({}) }, { at: 1, transform: pose({ x: 100 }) }] }], { labels: { half: 0.5 } });
+    const timeline = new Timeline(
+      [
+        {
+          target: "box",
+          motion: [
+            { at: 0, transform: pose({}) },
+            { at: 1, transform: pose({ x: 100 }) },
+          ],
+        },
+      ],
+      { labels: { half: 0.5 } },
+    );
     const ran: number[] = [];
     timeline.at("half", (p) => ran.push(p.time));
     const player = new Player(timeline, s);
@@ -140,7 +174,9 @@ describe("player", () => {
     player.tick(1000);
     player.tick(1040);
     expect(player.time).toBeCloseTo(0.04, 9);
-    for (let now = 1080; now <= 2200; now += 40) player.tick(now);
+    for (let now = 1080; now <= 2200; now += 40) {
+      player.tick(now);
+    }
     expect(ran.length).toBe(1);
     expect(player.isPlaying).toBe(false);
     expect(left(s, "box")).toBeCloseTo(100, 6);
@@ -152,11 +188,15 @@ describe("player", () => {
     let passes = 0;
     timeline.at("end", (p) => {
       passes++;
-      if (passes === 3) p.gotoAndStop("start");
+      if (passes === 3) {
+        p.gotoAndStop("start");
+      }
     });
     const player = new Player(timeline, s);
     player.play();
-    for (let now = 0; now <= 5000; now += 50) player.tick(now);
+    for (let now = 0; now <= 5000; now += 50) {
+      player.tick(now);
+    }
     expect(passes).toBe(3);
     expect(player.isPlaying).toBe(false);
     expect(player.time).toBe(0);

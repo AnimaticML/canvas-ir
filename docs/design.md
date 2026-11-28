@@ -17,15 +17,15 @@ The payoff is that anything that can render to Canvas gets hit testing and geome
 
 Each principle below is a constraint we commit to. The reason is the failure it prevents.
 
-| Principle | Why |
-| --- | --- |
+| Principle                                                                                                                                                                                                                                                                                                                                                                                                                   | Why                                                                                                                                              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Exact Canvas geometry, not pixel fidelity.** Exact: path construction as the spec defines it (current point after `closePath`, implicit `moveTo` in `bezierCurveTo`, `arc` connecting lines), transforms, the `save`/`restore` state model, method signatures, ignoring non-finite arguments. Stored for replay but not modelled in geometry: shadows, filters, compositing. Out of scope: rasterization and pixel reads. | A partial or "Canvas-like" API breaks the first third-party renderer that draws into it. The value of the project is that unmodified code works. |
-| **Record what was called, not what it means.** Ops store the call's arguments plus the transform and state in effect. Derived data (world-space outlines, bounds) is computed and cached, never the stored truth. | Baking transforms into points loses information: arcs under rotation or scale come out wrong, and text and images can't be represented at all. |
-| **Every op is typed.** Ops are a discriminated union (`fill`, `stroke`, `clear`, `text`, `image`), versioned from the first release. | An IR that can only hold one kind of op has to be broken to add a second. |
-| **Pure core, injected environment.** The core never touches the DOM. Anything environment-dependent (text measurement, image sizes, fonts) is an injected service, called only while recording. | Tests, codecs and servers must run identically in Bun, Node and every browser. |
-| **Measured once, stored.** Whatever was measured while recording (text advance widths, image sizes) is written into the op. | After recording, no query, transform or export ever needs a measurer, so the IR is portable. |
-| **Exact where cheap, flattened where not.** Lines and arcs are queried analytically; Béziers flatten with an explicit tolerance. Results are cached per op and invalidated by version. | Repeated flattening of every op on every query does not scale to a board of thousands of objects. |
-| **Library and tooling are separate packages.** The playground and debugging tools depend on the library, never the reverse. | Tooling types and helpers leaking into the public API make the library harder to version. |
+| **Record what was called, not what it means.** Ops store the call's arguments plus the transform and state in effect. Derived data (world-space outlines, bounds) is computed and cached, never the stored truth.                                                                                                                                                                                                           | Baking transforms into points loses information: arcs under rotation or scale come out wrong, and text and images can't be represented at all.   |
+| **Every op is typed.** Ops are a discriminated union (`fill`, `stroke`, `clear`, `text`, `image`), versioned from the first release.                                                                                                                                                                                                                                                                                        | An IR that can only hold one kind of op has to be broken to add a second.                                                                        |
+| **Pure core, injected environment.** The core never touches the DOM. Anything environment-dependent (text measurement, image sizes, fonts) is an injected service, called only while recording.                                                                                                                                                                                                                             | Tests, codecs and servers must run identically in Bun, Node and every browser.                                                                   |
+| **Measured once, stored.** Whatever was measured while recording (text advance widths, image sizes) is written into the op.                                                                                                                                                                                                                                                                                                 | After recording, no query, transform or export ever needs a measurer, so the IR is portable.                                                     |
+| **Exact where cheap, flattened where not.** Lines and arcs are queried analytically; Béziers flatten with an explicit tolerance. Results are cached per op and invalidated by version.                                                                                                                                                                                                                                      | Repeated flattening of every op on every query does not scale to a board of thousands of objects.                                                |
+| **Library and tooling are separate packages.** The playground and debugging tools depend on the library, never the reverse.                                                                                                                                                                                                                                                                                                 | Tooling types and helpers leaking into the public API make the library harder to version.                                                        |
 
 ## Architecture
 
@@ -54,11 +54,11 @@ A document is an ordered list of typed ops. Each op keeps the Canvas state it wa
 type Op = FillOp | StrokeOp | ClearOp | TextOp | ImageOp;
 
 interface OpBase {
-  id: string;              // stable, assigned at record time
+  id: string; // stable, assigned at record time
   kind: Op["kind"];
-  transform: Matrix2D;     // CTM when the op was drawn
+  transform: Matrix2D; // CTM when the op was drawn
   compositing: Compositing; // globalAlpha, composite operation, shadows, filter
-  clip?: ClipRef;          // active clip region, if any
+  clip?: ClipRef; // active clip region, if any
   meta?: Record<string, JsonValue>; // caller tags: object id, layer, source element
 }
 
@@ -66,9 +66,14 @@ interface TextOp extends OpBase {
   kind: "text";
   paint: "fill" | "stroke";
   text: string;
-  x: number; y: number; maxWidth?: number;
-  font: string; textAlign: CanvasTextAlign; textBaseline: CanvasTextBaseline;
-  direction: CanvasDirection; letterSpacing: string;
+  x: number;
+  y: number;
+  maxWidth?: number;
+  font: string;
+  textAlign: CanvasTextAlign;
+  textBaseline: CanvasTextBaseline;
+  direction: CanvasDirection;
+  letterSpacing: string;
   metrics: { advance: number; ascent: number; descent: number }; // measured at record time
 }
 ```
@@ -83,18 +88,18 @@ interface TextOp extends OpBase {
 
 The context must pass as a `CanvasRenderingContext2D` for the renderers we care about, so coverage is measured by running them, not by a hand-picked subset.
 
-| Area | Calls | Notes |
-| --- | --- | --- |
-| Paths | `beginPath`, `moveTo`, `lineTo`, `bezierCurveTo`, `quadraticCurveTo`, `arc`, `arcTo`, `ellipse`, `rect`, `roundRect`, `closePath`, `Path2D` | Spec semantics for the current point and implicit `moveTo`. |
-| Painting | `fill`, `stroke`, `fillRect`, `strokeRect`, `clearRect`, `fill(path2d)`, `stroke(path2d)` | `clearRect` is recorded as an op, not dropped. |
-| Transform | `translate`, `scale`, `rotate`, `transform`, `setTransform` (both forms), `getTransform`, `resetTransform` | `getTransform` returns a real `DOMMatrix` where one exists. |
-| State | `save`, `restore`, `reset`, all style properties, `setLineDash`, `getLineDash`, `globalAlpha`, `globalCompositeOperation`, `filter`, shadows | Shadows and filters are stored for replay; geometry ignores them at first. |
-| Paints | `createLinearGradient`, `createRadialGradient`, `createConicGradient`, `createPattern` | Gradient objects record their stops. |
-| Clipping | `clip`, `clip(path2d)` | Clip regions participate in hit testing. |
-| Text | `fillText`, `strokeText`, `measureText`, `font`, `textAlign`, `textBaseline`, `direction`, `letterSpacing`, `wordSpacing` | `measureText` goes to the injected measurer. |
-| Images | `drawImage` (3, 5 and 9 argument forms) | Stores a source reference and size, not pixels. |
-| Hit APIs | `isPointInPath`, `isPointInStroke` | Answered by the geometry engine, so renderers that test points still work. |
-| Pixels | `getImageData`, `putImageData`, `createImageData` | Out of scope. Calls throw a clear "unsupported" error. |
+| Area      | Calls                                                                                                                                        | Notes                                                                      |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Paths     | `beginPath`, `moveTo`, `lineTo`, `bezierCurveTo`, `quadraticCurveTo`, `arc`, `arcTo`, `ellipse`, `rect`, `roundRect`, `closePath`, `Path2D`  | Spec semantics for the current point and implicit `moveTo`.                |
+| Painting  | `fill`, `stroke`, `fillRect`, `strokeRect`, `clearRect`, `fill(path2d)`, `stroke(path2d)`                                                    | `clearRect` is recorded as an op, not dropped.                             |
+| Transform | `translate`, `scale`, `rotate`, `transform`, `setTransform` (both forms), `getTransform`, `resetTransform`                                   | `getTransform` returns a real `DOMMatrix` where one exists.                |
+| State     | `save`, `restore`, `reset`, all style properties, `setLineDash`, `getLineDash`, `globalAlpha`, `globalCompositeOperation`, `filter`, shadows | Shadows and filters are stored for replay; geometry ignores them at first. |
+| Paints    | `createLinearGradient`, `createRadialGradient`, `createConicGradient`, `createPattern`                                                       | Gradient objects record their stops.                                       |
+| Clipping  | `clip`, `clip(path2d)`                                                                                                                       | Clip regions participate in hit testing.                                   |
+| Text      | `fillText`, `strokeText`, `measureText`, `font`, `textAlign`, `textBaseline`, `direction`, `letterSpacing`, `wordSpacing`                    | `measureText` goes to the injected measurer.                               |
+| Images    | `drawImage` (3, 5 and 9 argument forms)                                                                                                      | Stores a source reference and size, not pixels.                            |
+| Hit APIs  | `isPointInPath`, `isPointInStroke`                                                                                                           | Answered by the geometry engine, so renderers that test points still work. |
+| Pixels    | `getImageData`, `putImageData`, `createImageData`                                                                                            | Out of scope. Calls throw a clear "unsupported" error.                     |
 
 The acceptance test is a corpus: an SVG-to-canvas renderer drawing a set of SVG files, plus our own fixtures, replayed onto a real canvas in a browser job and compared pixel-for-pixel with direct rendering. The fast Bun tests are the everyday loop.
 
@@ -160,13 +165,13 @@ Only recording and layout touch the environment, and both go through injected se
 
 The order puts Canvas fidelity and correct geometry first, because everything else, text included, is built on them. Each gate is an automated test in CI; a phase is done when its gate passes, not when its feature list is written.
 
-| Phase | Scope | Gate to next phase |
-| --- | --- | --- |
-| 1. Core recording | Paths, transforms, state, typed IR, replay; versioned schemas, stable JSON | Pixel-equal replay |
-| 2. Geometry | Cached world shapes, stroke outlines, spatial index; bounds, hit test, rect query, closest point | Fast on 10k ops |
-| 3. Full Canvas | Paints, clip, `drawImage`, `fillText`, `isPointInPath`; SVG renderer corpus recorded and replayed | Corpus passes |
-| 4. Text layout | Block layout + Pretext, measurement fixtures; path containers, bidi runs, layout fingerprint | Matches DOM wraps |
-| 5. Interaction | Event router, groups, SVG export; playground as a separate package | SVG export renders like replay |
+| Phase             | Scope                                                                                             | Gate to next phase             |
+| ----------------- | ------------------------------------------------------------------------------------------------- | ------------------------------ |
+| 1. Core recording | Paths, transforms, state, typed IR, replay; versioned schemas, stable JSON                        | Pixel-equal replay             |
+| 2. Geometry       | Cached world shapes, stroke outlines, spatial index; bounds, hit test, rect query, closest point  | Fast on 10k ops                |
+| 3. Full Canvas    | Paints, clip, `drawImage`, `fillText`, `isPointInPath`; SVG renderer corpus recorded and replayed | Corpus passes                  |
+| 4. Text layout    | Block layout + Pretext, measurement fixtures; path containers, bidi runs, layout fingerprint      | Matches DOM wraps              |
+| 5. Interaction    | Event router, groups, SVG export; playground as a separate package                                | SVG export renders like replay |
 
 ## Open questions
 

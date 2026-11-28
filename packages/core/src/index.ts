@@ -1,12 +1,26 @@
 export { RecordingContext, UnsupportedCanvasCallError, describeImageElement } from "./context";
+
 export type { Matrix2DInit, RecordingContextOptions, StyleValue } from "./context";
+
 export { RecordingGradient, RecordingPattern } from "./paint";
+
 export { RecordingPath2D } from "./path2d";
+
 export { canvasColor } from "./color";
+
 export { replayDocument, replayOp } from "./replay";
+
 export type { ReplayOptions, ReplayTarget } from "./replay";
-export { deserializeDocument, irDocumentSchema, parseDocument, serializeDocument } from "./serialization";
+
+export {
+  deserializeDocument,
+  irDocumentSchema,
+  parseDocument,
+  serializeDocument,
+} from "./serialization";
+
 export { IDENTITY, applyToPoint, invert, multiply } from "./math";
+
 export type {
   ArcSegment,
   ClearOp,
@@ -52,12 +66,19 @@ export type {
   TextOp,
   TextStyle,
 } from "./types";
+
 export { SNAP_PRIORITY, Scene, transformOp } from "./geometry/scene";
+
 export { imageToWorld } from "./geometry/shape";
+
 export { maxScale, pathRings } from "./geometry/flatten";
+
 export { normalizeRings, offsetRings, outlineBand } from "./geometry/offset";
+
 export { opIsInvisible, paintIsTransparent } from "./geometry/visibility";
+
 export type { Anchor, AnchorKind } from "./geometry/features";
+
 export type {
   ClosestPointResult,
   Hit,
@@ -70,6 +91,7 @@ export type {
   SnapKind,
   SnapOptions,
 } from "./geometry/scene";
+
 export {
   type CubicPiece,
   type CurveTarget,
@@ -83,7 +105,16 @@ export {
   smoothPolyline,
   traceCurve,
 } from "./geometry/curves";
-export { type PixelData, type TraceOptions, simplifyRing, traceImageOutline, traceImageSource, traceMask } from "./geometry/trace";
+
+export {
+  type PixelData,
+  type TraceOptions,
+  simplifyRing,
+  traceImageOutline,
+  traceImageSource,
+  traceMask,
+} from "./geometry/trace";
+
 export {
   type ComponentHandle,
   type ComponentHandler,
@@ -92,11 +123,24 @@ export {
   Components,
   type ComponentsOptions,
 } from "./components";
+
 export { VirtualGroup } from "./virtual";
+
 export type { VirtualGroupSpec, VirtualView } from "./virtual";
+
 export { EventRouter } from "./interaction";
+
 export { Focus, type FocusOptions, type FocusRegion, type FocusWorld } from "./focus";
-export { Objects, type Named, type ObjectHandle, type ObjectHandler, type ObjectSpec, type ObjectUi } from "./objects";
+
+export {
+  Objects,
+  type Named,
+  type ObjectHandle,
+  type ObjectHandler,
+  type ObjectSpec,
+  type ObjectUi,
+} from "./objects";
+
 export type {
   EventRouterOptions,
   KeyInput,
@@ -107,14 +151,28 @@ export type {
   RouterHandler,
   WheelInput,
 } from "./interaction";
+
 export { ellipseAxes, svgPathData, toSVG } from "./svg";
+
 export type { SvgOptions } from "./svg";
+
 export { Renderer } from "./render";
+
 export type { LevelOfDetail, RenderStats, RendererOptions, Surface } from "./render";
+
 export { type Morph, type MorphOptions, keyByMeta, mixColors, morph } from "./morph";
+
 export { EmbedLayer, type EmbedLayerOptions } from "./embed";
-export { AccessibilityLayer, type AccessibilityLayerOptions, type AccessibleNode, accessibilityTree } from "./accessibility";
+
+export {
+  AccessibilityLayer,
+  type AccessibilityLayerOptions,
+  type AccessibleNode,
+  accessibilityTree,
+} from "./accessibility";
+
 export { blendTransforms } from "./morph";
+
 export {
   Clip,
   type ClipOptions,
@@ -130,8 +188,11 @@ export {
   motionAt,
   pose,
 } from "./timeline";
+
 export { parseColor, srgbToOklab } from "./color";
+
 export { type PixelBox, type TraceMaskOptions } from "./geometry/trace";
+
 export {
   type Border,
   type BorderOptions,

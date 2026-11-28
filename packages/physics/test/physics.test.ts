@@ -18,7 +18,9 @@ const world = (): { scene: Scene; physics: Physics } => {
 };
 
 const run = (physics: Physics, seconds: number): void => {
-  for (let t = 0; t < seconds; t += 1 / 60) physics.step(1 / 60);
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    physics.step(1 / 60);
+  }
 };
 
 describe("physics", () => {
@@ -91,7 +93,10 @@ describe("physics", () => {
   });
 
   test("hulls are convex and cut down to Box2D's corner limit", () => {
-    const circle = Array.from({ length: 40 }, (_, i) => ({ x: Math.cos((i / 40) * 2 * Math.PI), y: Math.sin((i / 40) * 2 * Math.PI) }));
+    const circle = Array.from({ length: 40 }, (_, i) => ({
+      x: Math.cos((i / 40) * 2 * Math.PI),
+      y: Math.sin((i / 40) * 2 * Math.PI),
+    }));
     const hull = convexHull([...circle, { x: 0, y: 0 }, { x: 0.5, y: 0.1 }]);
     expect(hull.length).toBe(40);
     expect(reduceHull(hull, 8).length).toBe(8);
@@ -125,7 +130,11 @@ describe("attach", () => {
     ctx.endGroup();
     const scene = new Scene(ctx.getDocument());
     const physics = new Physics(scene, { gravity: { x: 0, y: 0 } });
-    const body = physics.world.createBody({ type: "dynamic", position: physics.meters({ x: 200, y: 100 }), angle: Math.PI / 2 });
+    const body = physics.world.createBody({
+      type: "dynamic",
+      position: physics.meters({ x: 200, y: 100 }),
+      angle: Math.PI / 2,
+    });
     body.createFixture(new Box(0.4, 0.1), 1);
     physics.attach("chassis", body, { x: 0, y: 0 });
     physics.sync();

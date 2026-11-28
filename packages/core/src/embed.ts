@@ -34,9 +34,13 @@ interface Placed {
  */
 export class EmbedLayer {
   private readonly placed = new Map<string, Placed>();
+
   private view: Matrix2D = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+
   private unsubscribe: (() => void) | null = null;
+
   private passing: string | null = null;
+
   private pending = false;
 
   constructor(
@@ -59,7 +63,9 @@ export class EmbedLayer {
   /** The view from world space to the container's CSS pixels. */
   setView(view: Matrix2D): void {
     this.view = view;
-    for (const p of this.placed.values()) this.position(p);
+    for (const p of this.placed.values()) {
+      this.position(p);
+    }
   }
 
   /** The element of an embed op, once made. */
@@ -81,14 +87,18 @@ export class EmbedLayer {
   dispose(): void {
     this.unsubscribe?.();
     this.passThrough(null);
-    for (const [id] of this.placed) this.take(id);
+    for (const [id] of this.placed) {
+      this.take(id);
+    }
   }
 
   private watch(): void {
     this.unsubscribe?.();
     // Edits come in bursts (a drag moves every op of a group); place the elements once per frame.
     this.unsubscribe = this.scene.onChange(() => {
-      if (this.pending) return;
+      if (this.pending) {
+        return;
+      }
       this.pending = true;
       queueMicrotask(() => {
         this.pending = false;
@@ -101,7 +111,9 @@ export class EmbedLayer {
   sync(): void {
     const seen = new Set<string>();
     for (const op of this.scene.document.ops) {
-      if (op.kind !== "embed") continue;
+      if (op.kind !== "embed") {
+        continue;
+      }
       seen.add(op.id);
       const content = JSON.stringify(op.content);
       let p = this.placed.get(op.id);
@@ -112,13 +124,19 @@ export class EmbedLayer {
       if (!p) {
         const element = this.options.create(op);
         p = { op, element, content };
-        if (element) this.adopt(op.id, element);
+        if (element) {
+          this.adopt(op.id, element);
+        }
         this.placed.set(op.id, p);
       }
       p.op = op;
       this.position(p);
     }
-    for (const id of [...this.placed.keys()]) if (!seen.has(id)) this.take(id);
+    for (const id of [...this.placed.keys()]) {
+      if (!seen.has(id)) {
+        this.take(id);
+      }
+    }
   }
 
   private adopt(id: string, element: HTMLElement): void {
@@ -131,23 +149,35 @@ export class EmbedLayer {
     // Beneath the canvas: it comes first, and the canvas, positioned after it, paints on top.
     this.container.insertBefore(element, this.container.firstChild);
     element.addEventListener("pointerleave", () => {
-      if (this.passing === id) this.passThrough(null);
+      if (this.passing === id) {
+        this.passThrough(null);
+      }
     });
     // Over something drawn on top of the embed, the canvas takes the pointer back. (An iframe keeps its events to itself; leaving it is enough there.)
     element.addEventListener("pointermove", (e) => {
-      if (this.passing !== id) return;
+      if (this.passing !== id) {
+        return;
+      }
       const box = this.container.getBoundingClientRect();
       const back = invert(this.view);
-      if (!back) return;
+      if (!back) {
+        return;
+      }
       const world = applyToPoint(back, e.clientX - box.left, e.clientY - box.top);
-      if (this.scene.hitTest(world)[0]?.id !== id) this.passThrough(null);
+      if (this.scene.hitTest(world)[0]?.id !== id) {
+        this.passThrough(null);
+      }
     });
   }
 
   private take(id: string): void {
     const p = this.placed.get(id);
-    if (!p) return;
-    if (this.passing === id) this.passThrough(null);
+    if (!p) {
+      return;
+    }
+    if (this.passing === id) {
+      this.passThrough(null);
+    }
     if (p.element) {
       p.element.remove();
       this.options.destroy?.(p.element, p.op);
@@ -157,11 +187,18 @@ export class EmbedLayer {
 
   private position(p: Placed): void {
     const element = p.element;
-    if (!element) return;
+    if (!element) {
+      return;
+    }
     const { transform, clip } = p.op;
     // The element overlaps its hole by about a pixel all round, so the hole's anti-aliased edge shows no seam.
     const pad = 1 / maxScale(multiply(this.view, transform));
-    const rect = { x: p.op.rect.x - pad, y: p.op.rect.y - pad, width: p.op.rect.width + 2 * pad, height: p.op.rect.height + 2 * pad };
+    const rect = {
+      x: p.op.rect.x - pad,
+      y: p.op.rect.y - pad,
+      width: p.op.rect.width + 2 * pad,
+      height: p.op.rect.height + 2 * pad,
+    };
     const local = multiply(transform, { a: 1, b: 0, c: 0, d: 1, e: rect.x, f: rect.y });
     const m = multiply(this.view, local);
     element.style.width = `${rect.width}px`;
@@ -176,7 +213,13 @@ export class EmbedLayer {
     // Several clips intersect; CSS takes one path, so the last (innermost) is used.
     const last = clip[clip.length - 1]!;
     const d = pathRings(last.path, 0.25)
-      .map((ring) => `M${ring.map((q) => applyToPoint(back, q.x, q.y)).map((q) => `${q.x.toFixed(2)} ${q.y.toFixed(2)}`).join("L")}Z`)
+      .map(
+        (ring) =>
+          `M${ring
+            .map((q) => applyToPoint(back, q.x, q.y))
+            .map((q) => `${q.x.toFixed(2)} ${q.y.toFixed(2)}`)
+            .join("L")}Z`,
+      )
       .join("");
     element.style.clipPath = `path(${last.fillRule}, "${d}")`;
   }

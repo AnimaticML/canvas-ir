@@ -1,11 +1,20 @@
 import { IDENTITY, invert, multiply, sameMatrix } from "../math";
-import type { FillRule, Group, IRDocument, JsonValue, Matrix2D, Op, PathGeometry, Point, Rect } from "../types";
-import { type Box, boxToRect, expandBox, isEmptyBox, pathBounds, rectToBox, transformBox } from "./bounds";
+import type {
+  FillRule,
+  Group,
+  IRDocument,
+  JsonValue,
+  Matrix2D,
+  Op,
+  PathGeometry,
+  Point,
+  Rect,
+} from "../types";
+import { boxToRect, expandBox, isEmptyBox, pathBounds, rectToBox, transformBox } from "./bounds";
+import type { Box } from "./bounds";
 import { maxScale } from "./flatten";
 import { Grid } from "./grid";
 import {
-  type ClosestPoint,
-  type Shape,
   buildShape,
   buildUnclipped,
   shapeClosestPoint,
@@ -15,7 +24,9 @@ import {
   shapeEnclosedByPolygon,
   shapeTouchesPolygon,
 } from "./shape";
-import { type Anchor, type AnchorKind, type Edge, boxAnchors, edgeIntersections, opAnchors, outlineEdges } from "./features";
+import type { ClosestPoint, Shape } from "./shape";
+import { boxAnchors, edgeIntersections, opAnchors, outlineEdges } from "./features";
+import type { Anchor, AnchorKind, Edge } from "./features";
 import { segmentClosest } from "./predicates";
 import { opIsInvisible } from "./visibility";
 
@@ -70,7 +81,16 @@ export interface Snap {
 }
 
 /** The default snap priority: vertices first, the nearest point on any outline last. */
-export const SNAP_PRIORITY: readonly SnapKind[] = ["vertex", "intersection", "center", "midpoint", "extreme", "baseline", "bounds", "path"];
+export const SNAP_PRIORITY: readonly SnapKind[] = [
+  "vertex",
+  "intersection",
+  "center",
+  "midpoint",
+  "extreme",
+  "baseline",
+  "bounds",
+  "path",
+];
 
 /**
  * One op added, changed or removed: what it was and what it is, each with the
@@ -111,9 +131,15 @@ export const transformOp = (op: Op, matrix: Matrix2D): Op => {
     matrices: path.matrices.map((m) => multiply(matrix, m)),
   });
   const transform = multiply(matrix, op.transform);
-  const clip = op.clip?.map((c) => ({ ...c, transform: multiply(matrix, c.transform), path: moveGeometry(c.path) }));
+  const clip = op.clip?.map((c) => ({
+    ...c,
+    transform: multiply(matrix, c.transform),
+    path: moveGeometry(c.path),
+  }));
   const moved = { ...op, transform, ...(clip ? { clip } : {}) };
-  return moved.kind === "fill" || moved.kind === "stroke" ? { ...moved, path: moveGeometry(moved.path) } : moved;
+  return moved.kind === "fill" || moved.kind === "stroke"
+    ? { ...moved, path: moveGeometry(moved.path) }
+    : moved;
 };
 
 /** Geometry bounds grown by the farthest a stroke can reach past its path: joins, caps and width. */
@@ -123,15 +149,27 @@ const coarseBox = (op: Op): Box => {
     box = pathBounds(op.path, IDENTITY);
   } else if (op.kind === "stroke") {
     const { lineWidth, lineJoin, lineCap, miterLimit } = op.stroke;
-    const reach = Math.max(1, lineJoin === "miter" ? miterLimit : 1, lineCap === "square" ? Math.SQRT2 : 1);
-    box = expandBox(pathBounds(op.path, IDENTITY), (lineWidth / 2) * reach * maxScale(op.transform));
+    const reach = Math.max(
+      1,
+      lineJoin === "miter" ? miterLimit : 1,
+      lineCap === "square" ? Math.SQRT2 : 1,
+    );
+    box = expandBox(
+      pathBounds(op.path, IDENTITY),
+      (lineWidth / 2) * reach * maxScale(op.transform),
+    );
   } else {
     // Clears, images and text are boxes; their unclipped shape is as cheap as a bound.
     box = buildUnclipped(op, 1).paintBox;
   }
   for (const c of op.clip ?? []) {
     const b = pathBounds(c.path, IDENTITY);
-    box = { minX: Math.max(box.minX, b.minX), minY: Math.max(box.minY, b.minY), maxX: Math.min(box.maxX, b.maxX), maxY: Math.min(box.maxY, b.maxY) };
+    box = {
+      minX: Math.max(box.minX, b.minX),
+      minY: Math.max(box.minY, b.minY),
+      maxX: Math.min(box.maxX, b.maxX),
+      maxY: Math.min(box.maxY, b.maxY),
+    };
   }
   return box;
 };
@@ -152,31 +190,46 @@ const segmentDistance = (p: Point, a: Point, b: Point): number => segmentClosest
  */
 export class Scene {
   private readonly tolerance: number;
+
   private readonly grid: Grid<Entry>;
+
   private entries: Entry[] = [];
+
   private readonly byId = new Map<string, Entry>();
+
   private readonly groups = new Map<string, Group>();
+
   /** Each group's own ops, and its child groups, so a group's contents are found without scanning the board. */
   private readonly members = new Map<string, Set<Entry>>();
+
   private readonly children = new Map<string, Set<string>>();
+
   private readonly listeners = new Set<(change: SceneChange) => void>();
+
   /** Live transforms of groups and ops, set by `setTransform`. */
   private readonly live = new Map<string, Matrix2D>();
+
   /** Each group's ops in drawing order, kept until an op joins or leaves a group: what moving a group many times a second reads. */
   private readonly contents = new Map<string, Entry[]>();
 
   constructor(document: IRDocument, options: SceneOptions = {}) {
     this.tolerance = options.tolerance ?? 0.1;
     this.grid = new Grid(options.cellSize ?? 1 / 64);
-    for (const group of document.groups ?? []) this.groups.set(group.id, group);
-    for (const group of this.groups.values()) this.link(group);
+    for (const group of document.groups ?? []) {
+      this.groups.set(group.id, group);
+    }
+    for (const group of this.groups.values()) {
+      this.link(group);
+    }
     document.ops.forEach((op) => this.place(op, this.entries.length));
   }
 
   /** The current ops and groups, in drawing order. */
   get document(): IRDocument {
     const ops = this.entries.map((e) => e.op);
-    return this.groups.size > 0 ? { version: 1, ops, groups: [...this.groups.values()] } : { version: 1, ops };
+    return this.groups.size > 0
+      ? { version: 1, ops, groups: [...this.groups.values()] }
+      : { version: 1, ops };
   }
 
   getGroup(id: string): Group | undefined {
@@ -205,9 +258,13 @@ export class Scene {
     const stack = [groupId];
     while (stack.length > 0) {
       const id = stack.pop()!;
-      if (!this.groups.has(id)) continue;
+      if (!this.groups.has(id)) {
+        continue;
+      }
       out.push(id);
-      for (const child of this.children.get(id) ?? []) stack.push(child);
+      for (const child of this.children.get(id) ?? []) {
+        stack.push(child);
+      }
     }
     return out;
   }
@@ -215,9 +272,15 @@ export class Scene {
   private groupEntries(groupId: string): Entry[] {
     // Inserts and removals renumber ops but never reorder them, so a cached list stays sorted.
     const cached = this.contents.get(groupId);
-    if (cached) return cached;
+    if (cached) {
+      return cached;
+    }
     const found: Entry[] = [];
-    for (const id of this.subtree(groupId)) for (const e of this.members.get(id) ?? []) found.push(e);
+    for (const id of this.subtree(groupId)) {
+      for (const e of this.members.get(id) ?? []) {
+        found.push(e);
+      }
+    }
     found.sort((a, b) => a.z - b.z);
     this.contents.set(groupId, found);
     return found;
@@ -253,42 +316,66 @@ export class Scene {
     return this.byId.get(id)?.z ?? -1;
   }
 
-  private emit(id: string, before: Entry["op"] | null, beforeBox: Box | null, after: Entry | null): void {
-    if (this.listeners.size === 0) return;
-    const rect = (b: Box | null): Rect | null => (b === null || isEmptyBox(b) ? null : boxToRect(b));
+  private emit(
+    id: string,
+    before: Entry["op"] | null,
+    beforeBox: Box | null,
+    after: Entry | null,
+  ): void {
+    if (this.listeners.size === 0) {
+      return;
+    }
+    const rect = (b: Box | null): Rect | null =>
+      b === null || isEmptyBox(b) ? null : boxToRect(b);
     const change: SceneChange = {
       id,
       before: before ? { op: before, box: rect(beforeBox) } : null,
       after: after ? { op: after.op, box: rect(after.coarse) } : null,
     };
-    for (const listener of this.listeners) listener(change);
+    for (const listener of this.listeners) {
+      listener(change);
+    }
   }
 
   private link(group: Group): void {
-    if (group.parent === undefined) return;
+    if (group.parent === undefined) {
+      return;
+    }
     let set = this.children.get(group.parent);
-    if (!set) this.children.set(group.parent, (set = new Set()));
+    if (!set) {
+      this.children.set(group.parent, (set = new Set()));
+    }
     set.add(group.id);
   }
 
   private join(entry: Entry): void {
-    if (entry.op.group === undefined) return;
+    if (entry.op.group === undefined) {
+      return;
+    }
     this.contents.clear();
     let set = this.members.get(entry.op.group);
-    if (!set) this.members.set(entry.op.group, (set = new Set()));
+    if (!set) {
+      this.members.set(entry.op.group, (set = new Set()));
+    }
     set.add(entry);
   }
 
   private leave(entry: Entry): void {
-    if (entry.op.group === undefined) return;
+    if (entry.op.group === undefined) {
+      return;
+    }
     this.contents.clear();
     this.members.get(entry.op.group)?.delete(entry);
   }
 
   /** Adds a group, so ops inserted later can belong to it. */
   addGroup(group: Group): void {
-    if (this.groups.has(group.id) || this.byId.has(group.id)) throw new Error(`duplicate id ${group.id}`);
-    if (group.parent !== undefined && !this.groups.has(group.parent)) throw new Error(`no group ${group.parent}`);
+    if (this.groups.has(group.id) || this.byId.has(group.id)) {
+      throw new Error(`duplicate id ${group.id}`);
+    }
+    if (group.parent !== undefined && !this.groups.has(group.parent)) {
+      throw new Error(`no group ${group.parent}`);
+    }
     this.groups.set(group.id, group);
     this.link(group);
     this.contents.clear();
@@ -311,18 +398,33 @@ export class Scene {
   private boxOf(id: string, kind: "geometry" | "paint" | "index"): Box | null {
     const entry = this.byId.get(id);
     if (entry) {
-      if (kind === "index") return entry.coarse;
+      if (kind === "index") {
+        return entry.coarse;
+      }
       const shape = this.shape(entry);
       return kind === "geometry" ? shape.geometryBox : shape.paintBox;
     }
-    if (!this.groups.has(id)) return null;
+    if (!this.groups.has(id)) {
+      return null;
+    }
     // A group's bounds are the union of its ops'; clears paint nothing of their own.
     let box: Box | null = null;
     for (const entry of this.groupEntries(id)) {
-      if (entry.op.kind === "clear") continue;
+      if (entry.op.kind === "clear") {
+        continue;
+      }
       const b = this.boxOf(entry.op.id, kind)!;
-      if (isEmptyBox(b)) continue;
-      box = box ? { minX: Math.min(box.minX, b.minX), minY: Math.min(box.minY, b.minY), maxX: Math.max(box.maxX, b.maxX), maxY: Math.max(box.maxY, b.maxY) } : b;
+      if (isEmptyBox(b)) {
+        continue;
+      }
+      box = box
+        ? {
+            minX: Math.min(box.minX, b.minX),
+            minY: Math.min(box.minY, b.minY),
+            maxX: Math.max(box.maxX, b.maxX),
+            maxY: Math.max(box.maxY, b.maxY),
+          }
+        : b;
     }
     return box;
   }
@@ -337,17 +439,26 @@ export class Scene {
    */
   hitTest(point: Point, options: HitTestOptions = {}): Hit[] {
     const tolerance = options.tolerance ?? 0;
-    const probe = expandBox({ minX: point.x, minY: point.y, maxX: point.x, maxY: point.y }, tolerance);
+    const probe = expandBox(
+      { minX: point.x, minY: point.y, maxX: point.x, maxY: point.y },
+      tolerance,
+    );
     const candidates = [...this.grid.query(probe)].sort((a, b) => b.z - a.z);
     const hits: Hit[] = [];
     for (const entry of candidates) {
-      if (boxDistance(entry.coarse, point) > tolerance) continue;
+      if (boxDistance(entry.coarse, point) > tolerance) {
+        continue;
+      }
       const kind = entry.op.kind;
       // Checked before the shape is built: a long stroke's outline is costly.
-      if (kind !== "clear" && kind !== "embed" && this.flagged(entry.op.id, "hit", false)) continue;
+      if (kind !== "clear" && kind !== "embed" && this.flagged(entry.op.id, "hit", false)) {
+        continue;
+      }
       const shape = this.shape(entry);
       if (entry.op.kind === "clear") {
-        if (shapeContains(shape, point, 0)) break;
+        if (shapeContains(shape, point, 0)) {
+          break;
+        }
         continue;
       }
       // An embed's element covers what was drawn before it.
@@ -355,8 +466,16 @@ export class Scene {
         hits.push({ id: entry.op.id, op: entry.op, groups: this.groupChain(entry.op.id) });
         break;
       }
-      if (!options.includeInvisible && opIsInvisible(entry.op) && !this.flagged(entry.op.id, "hitArea", true)) continue;
-      if (shapeContains(shape, point, tolerance)) hits.push({ id: entry.op.id, op: entry.op, groups: this.groupChain(entry.op.id) });
+      if (
+        !options.includeInvisible &&
+        opIsInvisible(entry.op) &&
+        !this.flagged(entry.op.id, "hitArea", true)
+      ) {
+        continue;
+      }
+      if (shapeContains(shape, point, tolerance)) {
+        hits.push({ id: entry.op.id, op: entry.op, groups: this.groupChain(entry.op.id) });
+      }
     }
     return hits;
   }
@@ -366,10 +485,16 @@ export class Scene {
     const box = rectToBox(rect);
     return [...this.grid.query(box)]
       .filter((entry) => {
-        if (entry.op.kind === "clear") return false;
-        if (!options.includeInvisible && opIsInvisible(entry.op)) return false;
+        if (entry.op.kind === "clear") {
+          return false;
+        }
+        if (!options.includeInvisible && opIsInvisible(entry.op)) {
+          return false;
+        }
         const c = entry.coarse;
-        if (c.minX > box.maxX || c.maxX < box.minX || c.minY > box.maxY || c.maxY < box.minY) return false;
+        if (c.minX > box.maxX || c.maxX < box.minX || c.minY > box.maxY || c.maxY < box.minY) {
+          return false;
+        }
         const shape = this.shape(entry);
         return mode === "intersects" ? shapeIntersectsBox(shape, box) : shapeEnclosedBy(shape, box);
       })
@@ -378,38 +503,70 @@ export class Scene {
   }
 
   /** The closest point on any op's path (not its stroke outline), optionally within `maxDistance`. */
-  closestPoint(point: Point, options: { maxDistance?: number; ids?: readonly string[] } = {}): ClosestPointResult | null {
+  closestPoint(
+    point: Point,
+    options: { maxDistance?: number; ids?: readonly string[] } = {},
+  ): ClosestPointResult | null {
     const max = options.maxDistance ?? Infinity;
     let pool: Entry[];
-    if (options.ids) pool = options.ids.map((id) => this.byId.get(id)).filter((e): e is Entry => e !== undefined);
-    else if (Number.isFinite(max)) pool = [...this.grid.query(expandBox({ minX: point.x, minY: point.y, maxX: point.x, maxY: point.y }, max))];
-    else pool = this.entries;
+    if (options.ids) {
+      pool = options.ids.map((id) => this.byId.get(id)).filter((e): e is Entry => e !== undefined);
+    } else if (Number.isFinite(max)) {
+      pool = [
+        ...this.grid.query(
+          expandBox({ minX: point.x, minY: point.y, maxX: point.x, maxY: point.y }, max),
+        ),
+      ];
+    } else {
+      pool = this.entries;
+    }
     const ranked = pool
       .filter((e) => e.op.kind !== "clear")
       .map((e) => ({ e, d: boxDistance(e.coarse, point) }))
       .sort((a, b) => a.d - b.d);
     let best: ClosestPointResult | null = null;
     for (const { e, d } of ranked) {
-      if (d > max || (best && d > best.distance)) break;
+      if (d > max || (best && d > best.distance)) {
+        break;
+      }
       const found = shapeClosestPoint(this.shape(e), point);
-      if (found && found.distance <= max && (!best || found.distance < best.distance)) best = { ...found, id: e.op.id };
+      if (found && found.distance <= max && (!best || found.distance < best.distance)) {
+        best = { ...found, id: e.op.id };
+      }
     }
     return best;
   }
 
   /** Ids of ops whose painted area touches or lies inside a polygon (a lasso), in drawing order. */
-  queryPolygon(polygon: readonly Point[], mode: RectQueryMode = "intersects", options: QueryOptions = {}): string[] {
-    if (polygon.length < 3) return [];
+  queryPolygon(
+    polygon: readonly Point[],
+    mode: RectQueryMode = "intersects",
+    options: QueryOptions = {},
+  ): string[] {
+    if (polygon.length < 3) {
+      return [];
+    }
     const box = polygon.reduce(
-      (b, p) => ({ minX: Math.min(b.minX, p.x), minY: Math.min(b.minY, p.y), maxX: Math.max(b.maxX, p.x), maxY: Math.max(b.maxY, p.y) }),
+      (b, p) => ({
+        minX: Math.min(b.minX, p.x),
+        minY: Math.min(b.minY, p.y),
+        maxX: Math.max(b.maxX, p.x),
+        maxY: Math.max(b.maxY, p.y),
+      }),
       { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity },
     );
     return [...this.grid.query(box)]
       .filter((entry) => {
-        if (entry.op.kind === "clear") return false;
-        if (!options.includeInvisible && opIsInvisible(entry.op)) return false;
+        if (entry.op.kind === "clear") {
+          return false;
+        }
+        if (!options.includeInvisible && opIsInvisible(entry.op)) {
+          return false;
+        }
         const shape = this.shape(entry);
-        return mode === "intersects" ? shapeTouchesPolygon(shape, polygon) : shapeEnclosedByPolygon(shape, polygon);
+        return mode === "intersects"
+          ? shapeTouchesPolygon(shape, polygon)
+          : shapeEnclosedByPolygon(shape, polygon);
       })
       .sort((a, b) => a.z - b.z)
       .map((entry) => entry.op.id);
@@ -422,9 +579,15 @@ export class Scene {
    */
   anchors(id: string): Anchor[] {
     const entry = this.byId.get(id);
-    if (entry) return this.anchorsOf(entry);
-    if (!this.groups.has(id)) return [];
-    const ops = this.groupOps(id).map((opId) => this.byId.get(opId)!).filter((e) => e.op.kind !== "clear");
+    if (entry) {
+      return this.anchorsOf(entry);
+    }
+    if (!this.groups.has(id)) {
+      return [];
+    }
+    const ops = this.groupOps(id)
+      .map((opId) => this.byId.get(opId)!)
+      .filter((e) => e.op.kind !== "clear");
     const box = this.boxOf(id, "geometry");
     return [...ops.flatMap((e) => this.anchorsOf(e)), ...(box ? boxAnchors(box) : [])];
   }
@@ -436,7 +599,9 @@ export class Scene {
   intersections(a: string, b: string): Point[] {
     const ea = this.byId.get(a);
     const eb = this.byId.get(b);
-    if (!ea || !eb) return [];
+    if (!ea || !eb) {
+      return [];
+    }
     return edgeIntersections(this.edgesOf(ea), this.edgesOf(eb), this.tolerance / 100);
   }
 
@@ -451,8 +616,13 @@ export class Scene {
     const rank = (kind: SnapKind): number => kinds.indexOf(kind);
     const excluded = new Set<string>();
     for (const id of options.exclude ?? []) {
-      if (this.groups.has(id)) for (const opId of this.groupOps(id)) excluded.add(opId);
-      else excluded.add(id);
+      if (this.groups.has(id)) {
+        for (const opId of this.groupOps(id)) {
+          excluded.add(opId);
+        }
+      } else {
+        excluded.add(id);
+      }
     }
     const probe = expandBox({ minX: point.x, minY: point.y, maxX: point.x, maxY: point.y }, radius);
     const pool = [...this.grid.query(probe)]
@@ -469,12 +639,22 @@ export class Scene {
     let best: Snap | null = null;
     const offer = (candidate: Snap): void => {
       const r = rank(candidate.kind);
-      if (r < 0 || candidate.distance > radius) return;
-      if (!best || r < rank(best.kind) || (r === rank(best.kind) && candidate.distance < best.distance)) best = candidate;
+      if (r < 0 || candidate.distance > radius) {
+        return;
+      }
+      if (
+        !best ||
+        r < rank(best.kind) ||
+        (r === rank(best.kind) && candidate.distance < best.distance)
+      ) {
+        best = candidate;
+      }
     };
     const near = (p: Point) => Math.hypot(p.x - point.x, p.y - point.y);
     for (const e of pool) {
-      for (const a of this.anchorsOf(e)) offer({ point: a.point, kind: a.kind, ids: [e.op.id], distance: near(a.point) });
+      for (const a of this.anchorsOf(e)) {
+        offer({ point: a.point, kind: a.kind, ids: [e.op.id], distance: near(a.point) });
+      }
     }
     if (rank("intersection") >= 0) {
       // Only edges near the point can cross near it.
@@ -484,15 +664,29 @@ export class Scene {
       }));
       for (let i = 0; i < local.length; i++) {
         for (let j = i + 1; j < local.length; j++) {
-          for (const p of edgeIntersections(local[i]!.edges, local[j]!.edges, this.tolerance / 100)) {
-            offer({ point: p, kind: "intersection", ids: [local[i]!.id, local[j]!.id], distance: near(p) });
+          for (const p of edgeIntersections(
+            local[i]!.edges,
+            local[j]!.edges,
+            this.tolerance / 100,
+          )) {
+            offer({
+              point: p,
+              kind: "intersection",
+              ids: [local[i]!.id, local[j]!.id],
+              distance: near(p),
+            });
           }
         }
       }
     }
     if (rank("path") >= 0) {
-      const found = this.closestPoint(point, { maxDistance: radius, ids: pool.map((e) => e.op.id) });
-      if (found) offer({ point: found.point, kind: "path", ids: [found.id], distance: found.distance });
+      const found = this.closestPoint(point, {
+        maxDistance: radius,
+        ids: pool.map((e) => e.op.id),
+      });
+      if (found) {
+        offer({ point: found.point, kind: "path", ids: [found.id], distance: found.distance });
+      }
     }
     return best;
   }
@@ -505,10 +699,17 @@ export class Scene {
    */
   region(id: string): { rings: Point[][]; fillRule: FillRule } | null {
     const entry = this.byId.get(id);
-    if (!entry || entry.op.kind === "stroke" || entry.op.kind === "clear") return null;
+    if (!entry || entry.op.kind === "stroke" || entry.op.kind === "clear") {
+      return null;
+    }
     const shape = this.shape(entry);
-    if (shape.rings.length === 0) return null;
-    return { rings: shape.rings.map((r) => [...r]), fillRule: entry.op.kind === "fill" ? entry.op.fillRule : "nonzero" };
+    if (shape.rings.length === 0) {
+      return null;
+    }
+    return {
+      rings: shape.rings.map((r) => [...r]),
+      fillRule: entry.op.kind === "fill" ? entry.op.fillRule : "nonzero",
+    };
   }
 
   /** Whether a group the op is in has `meta[key] === value`. */
@@ -529,22 +730,30 @@ export class Scene {
   /** Replaces the op with the same id. The op is as drawn on the board: live transforms around it already apply. */
   replace(op: Op): void {
     const entry = this.byId.get(op.id);
-    if (!entry) throw new Error(`no op with id ${op.id}`);
+    if (!entry) {
+      throw new Error(`no op with id ${op.id}`);
+    }
     const coarse = coarseBox(op);
-    if (entry.rest) entry.rest = this.unlive(op, coarse);
+    if (entry.rest) {
+      entry.rest = this.unlive(op, coarse);
+    }
     this.update(entry, op, coarse);
   }
 
   /** An op as drawn, taken back out of the live transforms around it. */
   private unlive(op: Op, coarse: Box): Entry["rest"] {
     const back = invert(this.liveChain(op.id));
-    if (!back) return null;
+    if (!back) {
+      return null;
+    }
     return { op: transformOp(op, back), coarse: transformBox(coarse, back) };
   }
 
   /** The live transforms an op is under, outermost first, multiplied: what turns its rest into what is drawn. */
   private liveChain(opId: string, memo?: Map<string, Matrix2D>): Matrix2D {
-    if (this.live.size === 0) return IDENTITY;
+    if (this.live.size === 0) {
+      return IDENTITY;
+    }
     const own = this.live.get(opId) ?? IDENTITY;
     const group = this.byId.get(opId)?.op.group;
     const outer = group === undefined ? IDENTITY : this.groupLive(group, memo);
@@ -553,7 +762,9 @@ export class Scene {
 
   private groupLive(id: string, memo?: Map<string, Matrix2D>): Matrix2D {
     const known = memo?.get(id);
-    if (known) return known;
+    if (known) {
+      return known;
+    }
     const parent = this.groups.get(id)?.parent;
     const outer = parent === undefined ? IDENTITY : this.groupLive(parent, memo);
     const own = this.live.get(id);
@@ -580,11 +791,18 @@ export class Scene {
    */
   setTransform(id: string, matrix: Matrix2D): void {
     const isGroup = this.groups.has(id);
-    if (!isGroup && !this.byId.has(id)) throw new Error(`no op or group with id ${id}`);
+    if (!isGroup && !this.byId.has(id)) {
+      throw new Error(`no op or group with id ${id}`);
+    }
     const old = this.live.get(id) ?? IDENTITY;
-    if (sameMatrix(old, matrix)) return;
-    if (sameMatrix(matrix, IDENTITY)) this.live.delete(id);
-    else this.live.set(id, matrix);
+    if (sameMatrix(old, matrix)) {
+      return;
+    }
+    if (sameMatrix(matrix, IDENTITY)) {
+      this.live.delete(id);
+    } else {
+      this.live.set(id, matrix);
+    }
     const entries = isGroup ? this.groupEntries(id) : [this.byId.get(id)!];
     const memo = new Map<string, Matrix2D>();
     for (const entry of entries) {
@@ -592,24 +810,41 @@ export class Scene {
       const m = this.liveChain(entry.op.id, memo);
       const op = transformOp(entry.rest.op, m);
       const c = entry.rest.coarse;
-      this.update(entry, op, isTranslation(m) ? { minX: c.minX + m.e, minY: c.minY + m.f, maxX: c.maxX + m.e, maxY: c.maxY + m.f } : transformBox(c, m), true);
-      if (this.live.size === 0) entry.rest = null;
+      this.update(
+        entry,
+        op,
+        isTranslation(m)
+          ? { minX: c.minX + m.e, minY: c.minY + m.f, maxX: c.maxX + m.e, maxY: c.maxY + m.f }
+          : transformBox(c, m),
+        true,
+      );
+      if (this.live.size === 0) {
+        entry.rest = null;
+      }
     }
   }
 
   private update(entry: Entry, op: Op, coarse: Box, keepRest = false): void {
-    if (op.group !== undefined && !this.groups.has(op.group)) throw new Error(`no group ${op.group}`);
+    if (op.group !== undefined && !this.groups.has(op.group)) {
+      throw new Error(`no group ${op.group}`);
+    }
     const before = entry.op;
     const beforeBox = entry.coarse;
     const regroup = before.group !== op.group;
-    if (regroup) this.leave(entry);
+    if (regroup) {
+      this.leave(entry);
+    }
     entry.op = op;
     entry.shape = null;
     entry.anchors = null;
     entry.edges = null;
     entry.coarse = coarse;
-    if (regroup) this.join(entry);
-    if (!keepRest && entry.rest && regroup) entry.rest = this.unlive(op, coarse);
+    if (regroup) {
+      this.join(entry);
+    }
+    if (!keepRest && entry.rest && regroup) {
+      entry.rest = this.unlive(op, coarse);
+    }
     this.grid.insert(entry, entry.coarse);
     this.emit(op.id, before, beforeBox, entry);
   }
@@ -620,20 +855,35 @@ export class Scene {
     // A translation, as in a drag, moves the index box as is.
     const shift = matrix.a === 1 && matrix.b === 0 && matrix.c === 0 && matrix.d === 1;
     for (const entry of entries) {
-      if (!entry) throw new Error(`no op with id ${id}`);
+      if (!entry) {
+        throw new Error(`no op with id ${id}`);
+      }
       const op = transformOp(entry.op, matrix);
       const c = entry.coarse;
-      const coarse = shift ? { minX: c.minX + matrix.e, minY: c.minY + matrix.f, maxX: c.maxX + matrix.e, maxY: c.maxY + matrix.f } : coarseBox(op);
+      const coarse = shift
+        ? {
+            minX: c.minX + matrix.e,
+            minY: c.minY + matrix.f,
+            maxX: c.maxX + matrix.e,
+            maxY: c.maxY + matrix.f,
+          }
+        : coarseBox(op);
       // Under a live transform the move goes into the rest too, so the next `setTransform` keeps it.
-      if (entry.rest) entry.rest = this.unlive(op, coarse);
+      if (entry.rest) {
+        entry.rest = this.unlive(op, coarse);
+      }
       this.update(entry, op, coarse, true);
     }
   }
 
   /** Inserts an op at `index` in drawing order (default: on top). */
   insert(op: Op, index = this.entries.length): void {
-    if (this.byId.has(op.id)) throw new Error(`duplicate op id ${op.id}`);
-    if (op.group !== undefined && !this.groups.has(op.group)) throw new Error(`no group ${op.group}`);
+    if (this.byId.has(op.id)) {
+      throw new Error(`duplicate op id ${op.id}`);
+    }
+    if (op.group !== undefined && !this.groups.has(op.group)) {
+      throw new Error(`no group ${op.group}`);
+    }
     // In a group with a live transform the op is drawn in its moving space.
     const m = op.group === undefined || this.live.size === 0 ? IDENTITY : this.groupLive(op.group);
     if (m === IDENTITY) {
@@ -657,28 +907,59 @@ export class Scene {
     const groups = document.groups ?? [];
     const root = groups.find((g) => g.id === id);
     const inside = (g: Group): boolean => {
-      for (let p: string | undefined = g.parent; p !== undefined; p = groups.find((x) => x.id === p)?.parent) if (p === id) return true;
+      for (
+        let p: string | undefined = g.parent;
+        p !== undefined;
+        p = groups.find((x) => x.id === p)?.parent
+      ) {
+        if (p === id) {
+          return true;
+        }
+      }
       return false;
     };
-    for (const g of groups) if (g.id !== id && !inside(g)) throw new Error(`group ${g.id} is not inside ${id}`);
-    for (const op of document.ops) if (op.group === undefined || (op.group !== id && !inside(groups.find((g) => g.id === op.group)!))) {
-      throw new Error(`op ${op.id} is not inside ${id}`);
+    for (const g of groups) {
+      if (g.id !== id && !inside(g)) {
+        throw new Error(`group ${g.id} is not inside ${id}`);
+      }
+    }
+    for (const op of document.ops) {
+      if (
+        op.group === undefined ||
+        (op.group !== id && !inside(groups.find((g) => g.id === op.group)!))
+      ) {
+        throw new Error(`op ${op.id} is not inside ${id}`);
+      }
     }
     const rename = (x: string): string => (x === id || x.startsWith(`${id}/`) ? x : `${id}/${x}`);
     const old = this.groups.get(id);
     const firstOp = this.groups.has(id) ? (this.groupEntries(id)[0]?.z ?? -1) : -1;
     const moving = this.live.get(id);
-    if (old) this.remove(id);
+    if (old) {
+      this.remove(id);
+    }
     const parent = options.parent ?? old?.parent;
     // A new group goes after the rest of its parent's ops, or last.
     let after = -1;
-    if (parent !== undefined && firstOp < 0) after = this.groupEntries(parent).at(-1)?.z ?? -1;
+    if (parent !== undefined && firstOp < 0) {
+      after = this.groupEntries(parent).at(-1)?.z ?? -1;
+    }
     const index = firstOp >= 0 ? firstOp : after >= 0 ? after + 1 : this.entries.length;
     const meta = root?.meta ?? old?.meta;
-    this.addGroup({ id, ...(parent !== undefined ? { parent } : {}), ...(meta !== undefined ? { meta } : {}) });
+    this.addGroup({
+      id,
+      ...(parent !== undefined ? { parent } : {}),
+      ...(meta !== undefined ? { meta } : {}),
+    });
     // The group keeps its live transform: its new contents are drawn where it is now.
-    if (moving) this.live.set(id, moving);
-    for (const g of groups) if (g.id !== id) this.addGroup({ ...g, id: rename(g.id), parent: rename(g.parent!) });
+    if (moving) {
+      this.live.set(id, moving);
+    }
+    for (const g of groups) {
+      if (g.id !== id) {
+        this.addGroup({ ...g, id: rename(g.id), parent: rename(g.parent!) });
+      }
+    }
     return document.ops.map((op, i) => {
       const renamed = { ...op, id: rename(op.id), group: rename(op.group!) } as Op;
       this.insert(renamed, index + i);
@@ -691,11 +972,15 @@ export class Scene {
     if (this.groups.has(id)) {
       const doomed = this.groupEntries(id);
       // Remove from the top down, so each splice renumbers only what is above it.
-      for (let i = doomed.length - 1; i >= 0; i--) this.remove(doomed[i]!.op.id);
+      for (let i = doomed.length - 1; i >= 0; i--) {
+        this.remove(doomed[i]!.op.id);
+      }
       // Find every nested group before deleting any, since deleting a parent cuts its children's chains.
       const nested = this.subtree(id);
       const parent = this.groups.get(id)!.parent;
-      if (parent !== undefined) this.children.get(parent)?.delete(id);
+      if (parent !== undefined) {
+        this.children.get(parent)?.delete(id);
+      }
       this.contents.clear();
       for (const g of nested) {
         this.live.delete(g);
@@ -706,7 +991,9 @@ export class Scene {
       return;
     }
     const entry = this.byId.get(id);
-    if (!entry) return;
+    if (!entry) {
+      return;
+    }
     this.grid.remove(entry);
     this.live.delete(id);
     this.byId.delete(id);
@@ -716,11 +1003,20 @@ export class Scene {
     this.emit(id, entry.op, entry.coarse, null);
   }
 
-  private place(op: Op, index: number, rest: Entry["rest"] = null, coarse: Box = coarseBox(op)): void {
-    if (this.byId.has(op.id)) throw new Error(`duplicate op id ${op.id}`);
+  private place(
+    op: Op,
+    index: number,
+    rest: Entry["rest"] = null,
+    coarse: Box = coarseBox(op),
+  ): void {
+    if (this.byId.has(op.id)) {
+      throw new Error(`duplicate op id ${op.id}`);
+    }
     const entry: Entry = { op, z: index, coarse, shape: null, anchors: null, edges: null, rest };
     this.entries.splice(index, 0, entry);
-    if (index < this.entries.length - 1) this.renumber(index);
+    if (index < this.entries.length - 1) {
+      this.renumber(index);
+    }
     this.byId.set(op.id, entry);
     this.join(entry);
     this.grid.insert(entry, entry.coarse);
@@ -728,7 +1024,9 @@ export class Scene {
   }
 
   private renumber(from: number): void {
-    for (let i = from; i < this.entries.length; i++) this.entries[i]!.z = i;
+    for (let i = from; i < this.entries.length; i++) {
+      this.entries[i]!.z = i;
+    }
   }
 
   private shape(entry: Entry): Shape {

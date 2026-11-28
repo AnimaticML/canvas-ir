@@ -2,13 +2,8 @@
 import { Canvg } from "canvg";
 import {
   IDENTITY,
-  type IRDocument,
-  type Matrix2D,
-  type Op,
   RecordingContext,
-  type RecordingContextOptions,
   RecordingPath2D,
-  type ReplayOptions,
   Scene,
   deserializeDocument,
   multiply,
@@ -17,7 +12,9 @@ import {
   serializeDocument,
   toSVG,
 } from "canvas-ir";
-import { type FixtureEnv, HEIGHT, WIDTH, fixtures } from "./fixtures";
+import type { IRDocument, Matrix2D, Op, RecordingContextOptions, ReplayOptions } from "canvas-ir";
+import { HEIGHT, WIDTH, fixtures } from "./fixtures";
+import type { FixtureEnv } from "./fixtures";
 import "./outline-page";
 import "./render-page";
 import "./text-page";
@@ -37,20 +34,34 @@ const makeImage = (): OffscreenCanvas => {
 };
 
 const image = makeImage();
+
 const directEnv: FixtureEnv = { Path2D, image };
-const recorderEnv: FixtureEnv = { Path2D: RecordingPath2D as unknown as FixtureEnv["Path2D"], image };
+
+const recorderEnv: FixtureEnv = {
+  Path2D: RecordingPath2D as unknown as FixtureEnv["Path2D"],
+  image,
+};
 
 /** Images seen while recording, by the id the IR refers to them by, so replay can find the same object. */
 const imageIds = new Map<unknown, string>();
+
 const imagesById = new Map<string, unknown>();
+
 const recorderOptions: RecordingContextOptions = {
   width: WIDTH,
   height: HEIGHT,
   describeImage: (img) => {
-    const source = img as { width?: number; height?: number; naturalWidth?: number; naturalHeight?: number };
+    const source = img as {
+      width?: number;
+      height?: number;
+      naturalWidth?: number;
+      naturalHeight?: number;
+    };
     const width = source.naturalWidth ?? source.width ?? 0;
     const height = source.naturalHeight ?? source.height ?? 0;
-    if (!(width > 0 && height > 0)) return null;
+    if (!(width > 0 && height > 0)) {
+      return null;
+    }
     let src = imageIds.get(img);
     if (src === undefined) {
       src = `image-${imageIds.size}`;
@@ -60,6 +71,7 @@ const recorderOptions: RecordingContextOptions = {
     return { src, width, height };
   },
 };
+
 const replayOptions: ReplayOptions = { images: (src) => imagesById.get(src) };
 
 const record = (draw: (typeof fixtures)[number]["draw"]) => {
@@ -88,7 +100,9 @@ export interface FixtureResult {
 
 const context = (): CanvasRenderingContext2D => {
   const ctx = new OffscreenCanvas(WIDTH, HEIGHT).getContext("2d");
-  if (!ctx) throw new Error("no 2d context");
+  if (!ctx) {
+    throw new Error("no 2d context");
+  }
   return ctx as unknown as CanvasRenderingContext2D;
 };
 
@@ -103,9 +117,18 @@ const withComposedTransforms = (target: CanvasRenderingContext2D): CanvasRenderi
   let current: Matrix2D = IDENTITY;
   const stack: Matrix2D[] = [];
   const set = (m: Matrix2D): void => {
-    if (!Object.values(m).every(Number.isFinite)) return;
+    if (!Object.values(m).every(Number.isFinite)) {
+      return;
+    }
     // Chromium re-maps the current path on every transform change, even to the same matrix, so skip those as replay does.
-    if (m.a === current.a && m.b === current.b && m.c === current.c && m.d === current.d && m.e === current.e && m.f === current.f) {
+    if (
+      m.a === current.a &&
+      m.b === current.b &&
+      m.c === current.c &&
+      m.d === current.d &&
+      m.e === current.e &&
+      m.f === current.f
+    ) {
       return;
     }
     current = m;
@@ -119,7 +142,9 @@ const withComposedTransforms = (target: CanvasRenderingContext2D): CanvasRenderi
     },
     restore: () => {
       const m = stack.pop();
-      if (m) current = m;
+      if (m) {
+        current = m;
+      }
       target.restore();
     },
     translate: (x: number, y: number) => concat({ a: 1, b: 0, c: 0, d: 1, e: x, f: y }),
@@ -129,16 +154,22 @@ const withComposedTransforms = (target: CanvasRenderingContext2D): CanvasRenderi
       const sin = Math.sin(angle);
       concat({ a: cos, b: sin, c: -sin, d: cos, e: 0, f: 0 });
     },
-    transform: (a: number, b: number, c: number, d: number, e: number, f: number) => concat({ a, b, c, d, e, f }),
+    transform: (a: number, b: number, c: number, d: number, e: number, f: number) =>
+      concat({ a, b, c, d, e, f }),
     setTransform: (...args: number[]) => {
-      if (args.length === 6) set({ a: args[0]!, b: args[1]!, c: args[2]!, d: args[3]!, e: args[4]!, f: args[5]! });
-      else throw new Error("fixture uses an unwrapped setTransform form");
+      if (args.length === 6) {
+        set({ a: args[0]!, b: args[1]!, c: args[2]!, d: args[3]!, e: args[4]!, f: args[5]! });
+      } else {
+        throw new Error("fixture uses an unwrapped setTransform form");
+      }
     },
     resetTransform: () => set(IDENTITY),
   };
   const proxy: CanvasRenderingContext2D = new Proxy(target, {
     get: (t, key) => {
-      if (typeof key === "string" && key in overrides) return overrides[key];
+      if (typeof key === "string" && key in overrides) {
+        return overrides[key];
+      }
       const value = Reflect.get(t, key, t);
       return typeof value === "function" ? unwrapThis(value, proxy, t) : value;
     },
@@ -157,7 +188,9 @@ const wrappers = new WeakMap<object, Map<Function, Function>>();
  */
 const unwrapThis = (fn: Function, proxy: object, target: object): Function => {
   let cache = wrappers.get(proxy);
-  if (!cache) wrappers.set(proxy, (cache = new Map()));
+  if (!cache) {
+    wrappers.set(proxy, (cache = new Map()));
+  }
   let wrapper = cache.get(fn);
   if (!wrapper) {
     wrapper = function (this: unknown, ...args: unknown[]) {
@@ -168,7 +201,10 @@ const unwrapThis = (fn: Function, proxy: object, target: object): Function => {
   return wrapper;
 };
 
-const compare = (reference: CanvasRenderingContext2D, actual: CanvasRenderingContext2D): Comparison => {
+const compare = (
+  reference: CanvasRenderingContext2D,
+  actual: CanvasRenderingContext2D,
+): Comparison => {
   const a = reference.getImageData(0, 0, WIDTH, HEIGHT).data;
   const b = actual.getImageData(0, 0, WIDTH, HEIGHT).data;
   const flat = (x: number, y: number): boolean => {
@@ -177,9 +213,15 @@ const compare = (reference: CanvasRenderingContext2D, actual: CanvasRenderingCon
       for (let dx = -1; dx <= 1; dx++) {
         const nx = x + dx;
         const ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= WIDTH || ny >= HEIGHT) continue;
+        if (nx < 0 || ny < 0 || nx >= WIDTH || ny >= HEIGHT) {
+          continue;
+        }
         const j = (ny * WIDTH + nx) * 4;
-        for (let c = 0; c < 4; c++) if (a[i + c] !== a[j + c]) return false;
+        for (let c = 0; c < 4; c++) {
+          if (a[i + c] !== a[j + c]) {
+            return false;
+          }
+        }
       }
     }
     return true;
@@ -191,11 +233,17 @@ const compare = (reference: CanvasRenderingContext2D, actual: CanvasRenderingCon
     for (let x = 0; x < WIDTH; x++) {
       const i = (y * WIDTH + x) * 4;
       let delta = 0;
-      for (let c = 0; c < 4; c++) delta = Math.max(delta, Math.abs(a[i + c]! - b[i + c]!));
-      if (delta === 0) continue;
+      for (let c = 0; c < 4; c++) {
+        delta = Math.max(delta, Math.abs(a[i + c]! - b[i + c]!));
+      }
+      if (delta === 0) {
+        continue;
+      }
       differentPixels++;
       maxChannelDelta = Math.max(maxChannelDelta, delta);
-      if (flat(x, y)) interiorPixels++;
+      if (flat(x, y)) {
+        interiorPixels++;
+      }
     }
   }
   return { differentPixels, maxChannelDelta, interiorPixels };
@@ -213,7 +261,11 @@ const run = (): FixtureResult[] =>
       const composed = context();
       draw(withComposedTransforms(composed), directEnv);
 
-      const result = { name, exact: compare(composed, replayed), direct: compare(direct, replayed) };
+      const result = {
+        name,
+        exact: compare(composed, replayed),
+        direct: compare(direct, replayed),
+      };
       return engineDeviation ? { ...result, engineDeviation } : result;
     } catch (error) {
       return { name, error: String(error) };
@@ -239,7 +291,9 @@ const preparedContext = (op: Op): CanvasRenderingContext2D => {
   const ctx = context();
   const prepared = new Proxy(ctx, {
     get: (t, key) => {
-      if (key === "fill" || key === "stroke" || key === "restore") return () => {};
+      if (key === "fill" || key === "stroke" || key === "restore") {
+        return () => {};
+      }
       const value = Reflect.get(t, key, t);
       return typeof value === "function" ? value.bind(t) : value;
     },
@@ -254,7 +308,14 @@ const pathOracle = (op: Op & { kind: "fill" | "stroke" }): ((x: number, y: numbe
   const ctx = preparedContext(op);
   const clips = (op.clip ?? []).map((region) => {
     const { clip: _, ...rest } = op;
-    const asFill = { ...rest, kind: "fill", transform: region.transform, path: region.path, fillRule: region.fillRule, paint: "#000" };
+    const asFill = {
+      ...rest,
+      kind: "fill",
+      transform: region.transform,
+      path: region.path,
+      fillRule: region.fillRule,
+      paint: "#000",
+    };
     const clipCtx = preparedContext(asFill as unknown as Op);
     return (x: number, y: number) => clipCtx.isPointInPath(x, y, region.fillRule);
   });
@@ -271,19 +332,27 @@ const pathOracle = (op: Op & { kind: "fill" | "stroke" }): ((x: number, y: numbe
 const coverageOracle = (op: Op): ((x: number, y: number) => boolean | null) => {
   const ctx = context();
   // Paint text opaque so coverage shows in alpha.
-  replayOp(ctx, op.kind === "text" ? { ...op, compositing: { ...op.compositing, globalAlpha: 1 } } : op, replayOptions);
+  replayOp(
+    ctx,
+    op.kind === "text" ? { ...op, compositing: { ...op.compositing, globalAlpha: 1 } } : op,
+    replayOptions,
+  );
   const data = ctx.getImageData(0, 0, WIDTH, HEIGHT).data;
   return (x, y) => {
     const px = Math.floor(x);
     const py = Math.floor(y);
-    if (px < 0 || py < 0 || px >= WIDTH || py >= HEIGHT) return false;
+    if (px < 0 || py < 0 || px >= WIDTH || py >= HEIGHT) {
+      return false;
+    }
     const alpha = data[(py * WIDTH + px) * 4 + 3]!;
     return alpha === 255 ? true : alpha === 0 ? false : null;
   };
 };
 
 const STEP = 0.73;
+
 const EDGE = 0.35;
+
 const NEIGHBOURS = [
   [EDGE, 0],
   [-EDGE, 0],
@@ -292,38 +361,58 @@ const NEIGHBOURS = [
 ] as const;
 
 const runGeometry = (): GeometryResult[] =>
-  fixtures.map(({ name, draw, engineDeviation }) => checkGeometry(name, record(draw), engineDeviation));
+  fixtures.map(({ name, draw, engineDeviation }) =>
+    checkGeometry(name, record(draw), engineDeviation),
+  );
 
-const checkGeometry = (name: string, document: IRDocument, engineDeviation?: string): GeometryResult => {
+const checkGeometry = (
+  name: string,
+  document: IRDocument,
+  engineDeviation?: string,
+): GeometryResult => {
   let compared = 0;
   let mismatchCount = 0;
   const mismatches: string[] = [];
   for (const op of document.ops) {
-    if (op.kind === "clear") continue;
+    if (op.kind === "clear") {
+      continue;
+    }
     const scene = new Scene({ version: 1, ops: [op] }, { tolerance: 0.01 });
     const pixels = op.kind === "fill" || op.kind === "stroke" ? null : coverageOracle(op);
     // Pixel coverage is only known on whole pixels, so sample their centres and step a pixel to find edges.
     const oracle = pixels ?? pathOracle(op as Op & { kind: "fill" | "stroke" });
     const step = pixels ? 1 : STEP;
-    const neighbours = pixels ? NEIGHBOURS.map(([dx, dy]) => [dx / EDGE, dy / EDGE] as const) : NEIGHBOURS;
+    const neighbours = pixels
+      ? NEIGHBOURS.map(([dx, dy]) => [dx / EDGE, dy / EDGE] as const)
+      : NEIGHBOURS;
     for (let y = 0.5; y < HEIGHT; y += step) {
       for (let x = 0.5; x < WIDTH; x += step) {
         const expected = oracle(x, y);
         if (op.kind === "text") {
           // Text is hit-tested by its ink box, which holds the glyphs but also the gaps between them,
           // so check only that every pixel the text touches is within a pixel of the box.
-          if (expected === false) continue;
+          if (expected === false) {
+            continue;
+          }
         } else {
-          if (expected === null) continue;
-          if (neighbours.some(([dx, dy]) => oracle(x + dx, y + dy) !== expected)) continue;
+          if (expected === null) {
+            continue;
+          }
+          if (neighbours.some(([dx, dy]) => oracle(x + dx, y + dy) !== expected)) {
+            continue;
+          }
         }
         compared++;
         const tolerance = op.kind === "text" ? 1 : 0;
         const actual = scene.hitTest({ x, y }, { includeInvisible: true, tolerance }).length > 0;
-        if (actual === (expected ?? true)) continue;
+        if (actual === (expected ?? true)) {
+          continue;
+        }
         mismatchCount++;
         if (mismatches.length < 5) {
-          mismatches.push(`${op.id} at (${x.toFixed(2)}, ${y.toFixed(2)}): scene ${actual}, Chromium ${expected}`);
+          mismatches.push(
+            `${op.id} at (${x.toFixed(2)}, ${y.toFixed(2)}): scene ${actual}, Chromium ${expected}`,
+          );
         }
       }
     }
@@ -379,8 +468,14 @@ const runCorpus = async (
       const composed = context();
       await renderSvg(withComposedTransforms(composed), svg);
       const ops: Record<string, number> = {};
-      for (const op of recorded.ops) ops[op.kind] = (ops[op.kind] ?? 0) + 1;
-      const fixture = { name, exact: compare(composed, replayed), direct: compare(direct, replayed) };
+      for (const op of recorded.ops) {
+        ops[op.kind] = (ops[op.kind] ?? 0) + 1;
+      }
+      const fixture = {
+        name,
+        exact: compare(composed, replayed),
+        direct: compare(direct, replayed),
+      };
       results.push({
         fixture: engineDeviation ? { ...fixture, engineDeviation } : fixture,
         geometry: checkGeometry(name, recorded, engineDeviation),
@@ -403,11 +498,20 @@ export interface SvgResult {
 }
 
 const dataUrls = new Map<string, string>();
+
 const imageDataUrl = async (src: string): Promise<string> => {
   let url = dataUrls.get(src);
   if (url === undefined) {
-    const source = imagesById.get(src) as CanvasImageSource & { width: number; height: number; naturalWidth?: number; naturalHeight?: number };
-    const canvas = new OffscreenCanvas(source.naturalWidth ?? source.width, source.naturalHeight ?? source.height);
+    const source = imagesById.get(src) as CanvasImageSource & {
+      width: number;
+      height: number;
+      naturalWidth?: number;
+      naturalHeight?: number;
+    };
+    const canvas = new OffscreenCanvas(
+      source.naturalWidth ?? source.width,
+      source.naturalHeight ?? source.height,
+    );
     canvas.getContext("2d")!.drawImage(source, 0, 0);
     const blob = await canvas.convertToBlob();
     url = await new Promise<string>((resolve) => {
@@ -425,11 +529,26 @@ const renderExport = async (document: IRDocument): Promise<CanvasRenderingContex
   const urls = new Map<string, string>();
   for (const op of document.ops) {
     const ref = op.kind === "image" ? op.image : undefined;
-    const paints = op.kind === "fill" || op.kind === "text" ? [op.paint] : op.kind === "stroke" ? [op.stroke.paint] : [];
-    for (const p of paints) if (typeof p !== "string" && p.kind === "pattern") urls.set(p.image.src, await imageDataUrl(p.image.src));
-    if (ref) urls.set(ref.src, await imageDataUrl(ref.src));
+    const paints =
+      op.kind === "fill" || op.kind === "text"
+        ? [op.paint]
+        : op.kind === "stroke"
+          ? [op.stroke.paint]
+          : [];
+    for (const p of paints) {
+      if (typeof p !== "string" && p.kind === "pattern") {
+        urls.set(p.image.src, await imageDataUrl(p.image.src));
+      }
+    }
+    if (ref) {
+      urls.set(ref.src, await imageDataUrl(ref.src));
+    }
   }
-  const svg = toSVG(document, { width: WIDTH, height: HEIGHT, images: (src) => urls.get(src) ?? src });
+  const svg = toSVG(document, {
+    width: WIDTH,
+    height: HEIGHT,
+    images: (src) => urls.get(src) ?? src,
+  });
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await img.decode();
@@ -438,10 +557,14 @@ const renderExport = async (document: IRDocument): Promise<CanvasRenderingContex
   lastExport = svg;
   return ctx;
 };
+
 let lastExport = "";
 
 /** Pixels differing by more than 16 whose 5x5 neighbourhood in the reference is flat: wrong paint, not anti-aliasing. */
-const farPixels = (reference: CanvasRenderingContext2D, actual: CanvasRenderingContext2D): number => {
+const farPixels = (
+  reference: CanvasRenderingContext2D,
+  actual: CanvasRenderingContext2D,
+): number => {
   const a = reference.getImageData(0, 0, WIDTH, HEIGHT).data;
   const b = actual.getImageData(0, 0, WIDTH, HEIGHT).data;
   let count = 0;
@@ -449,28 +572,46 @@ const farPixels = (reference: CanvasRenderingContext2D, actual: CanvasRenderingC
     for (let x = 0; x < WIDTH; x++) {
       const i = (y * WIDTH + x) * 4;
       let delta = 0;
-      for (let c = 0; c < 4; c++) delta = Math.max(delta, Math.abs(a[i + c]! - b[i + c]!));
-      if (delta <= 16) continue;
+      for (let c = 0; c < 4; c++) {
+        delta = Math.max(delta, Math.abs(a[i + c]! - b[i + c]!));
+      }
+      if (delta <= 16) {
+        continue;
+      }
       let flat = true;
       for (let dy = -2; dy <= 2 && flat; dy++) {
         for (let dx = -2; dx <= 2 && flat; dx++) {
           const nx = x + dx;
           const ny = y + dy;
-          if (nx < 0 || ny < 0 || nx >= WIDTH || ny >= HEIGHT) continue;
+          if (nx < 0 || ny < 0 || nx >= WIDTH || ny >= HEIGHT) {
+            continue;
+          }
           const j = (ny * WIDTH + nx) * 4;
-          for (let c = 0; c < 4; c++) if (Math.abs(a[i + c]! - a[j + c]!) > 2) flat = false;
+          for (let c = 0; c < 4; c++) {
+            if (Math.abs(a[i + c]! - a[j + c]!) > 2) {
+              flat = false;
+            }
+          }
         }
       }
-      if (flat) count++;
+      if (flat) {
+        count++;
+      }
     }
   }
   return count;
 };
 
 /** Every fixture and corpus file exported to SVG, rendered by Chromium and compared with the canvas replay. */
-const runSvg = async (files: readonly { name: string; svg: string; svgDeviation?: string }[]): Promise<SvgResult[]> => {
+const runSvg = async (
+  files: readonly { name: string; svg: string; svgDeviation?: string }[],
+): Promise<SvgResult[]> => {
   const documents: { name: string; svgDeviation?: string; load: () => Promise<IRDocument> }[] = [
-    ...fixtures.map((f) => ({ name: f.name, ...(f.svgDeviation ? { svgDeviation: f.svgDeviation } : {}), load: async () => record(f.draw) })),
+    ...fixtures.map((f) => ({
+      name: f.name,
+      ...(f.svgDeviation ? { svgDeviation: f.svgDeviation } : {}),
+      load: async () => record(f.draw),
+    })),
     ...files.map((f) => ({
       name: f.name,
       ...(f.svgDeviation ? { svgDeviation: f.svgDeviation } : {}),
@@ -488,12 +629,24 @@ const runSvg = async (files: readonly { name: string; svg: string; svgDeviation?
       const replayed = context();
       replayDocument(replayed, document, replayOptions);
       const exported = await renderExport(document);
-      const result = { name, comparison: compare(replayed, exported), far: farPixels(replayed, exported) };
+      const result = {
+        name,
+        comparison: compare(replayed, exported),
+        far: farPixels(replayed, exported),
+      };
       if (name === (globalThis as { svgDebug?: string }).svgDebug) {
         (globalThis as { svgDebugOut?: unknown }).svgDebugOut = {
           svg: lastExport,
-          replay: await (await (replayed.canvas as unknown as OffscreenCanvas).convertToBlob()).arrayBuffer().then((b) => [...new Uint8Array(b)]),
-          exported: await (await (exported.canvas as unknown as OffscreenCanvas).convertToBlob()).arrayBuffer().then((b) => [...new Uint8Array(b)]),
+          replay: await (
+            await (replayed.canvas as unknown as OffscreenCanvas).convertToBlob()
+          )
+            .arrayBuffer()
+            .then((b) => [...new Uint8Array(b)]),
+          exported: await (
+            await (exported.canvas as unknown as OffscreenCanvas).convertToBlob()
+          )
+            .arrayBuffer()
+            .then((b) => [...new Uint8Array(b)]),
         };
       }
       results.push(svgDeviation ? { ...result, engineDeviation: svgDeviation } : result);
@@ -505,6 +658,9 @@ const runSvg = async (files: readonly { name: string; svg: string; svgDeviation?
 };
 
 (globalThis as { runSvg?: typeof runSvg }).runSvg = runSvg;
+
 (globalThis as { runFixtures?: () => FixtureResult[] }).runFixtures = run;
+
 (globalThis as { runGeometry?: () => GeometryResult[] }).runGeometry = runGeometry;
+
 (globalThis as { runCorpus?: typeof runCorpus }).runCorpus = runCorpus;

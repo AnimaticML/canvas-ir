@@ -20,14 +20,19 @@ const alpha = (cutoff: number, dt: number): number => {
 /** Filters one number over time. */
 export class OneEuro {
   private x: number | null = null;
+
   private dx = 0;
+
   private t = 0;
+
   constructor(private readonly options: FilterOptions = FILTER_DEFAULTS) {}
 
   /** The filtered value for `value` seen at `time` in milliseconds. */
   next(value: number, time: number): number {
     if (this.x === null || time <= this.t) {
-      if (this.x === null) this.x = value;
+      if (this.x === null) {
+        this.x = value;
+      }
       this.t = time;
       return this.x;
     }
@@ -49,10 +54,13 @@ export class OneEuro {
 /** Filters a list of 3D points, each axis on its own, keyed by index; lists may change length. */
 export class PointsFilter {
   private filters: OneEuro[] = [];
+
   constructor(private readonly options: FilterOptions = FILTER_DEFAULTS) {}
 
   next<P extends { x: number; y: number; z: number }>(points: readonly P[], time: number): P[] {
-    while (this.filters.length < points.length * 3) this.filters.push(new OneEuro(this.options));
+    while (this.filters.length < points.length * 3) {
+      this.filters.push(new OneEuro(this.options));
+    }
     return points.map((p, i) => ({
       ...p,
       x: this.filters[i * 3]!.next(p.x, time),
@@ -62,6 +70,8 @@ export class PointsFilter {
   }
 
   reset(): void {
-    for (const f of this.filters) f.reset();
+    for (const f of this.filters) {
+      f.reset();
+    }
   }
 }

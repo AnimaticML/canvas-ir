@@ -9,30 +9,61 @@
 // whole galaxy to a planet's face, about 10^13 times, so the camera keeps its
 // position as a whole light year plus a fraction and everything is drawn
 // relative to it: the board's own float coordinates would run out long before.
-import { type ComponentHandle, type ComponentSpec, type Components, type EventRouter, type WheelInput, type RecordingContext, type RecordingContextOptions, type Rect, type Scene, VirtualGroup } from "canvas-ir";
-import { WheelGesture, wheelZoom, TITLE_LEFT, closeBox, drawClose, inBox } from "@canvas-ir/toolkit";
+import { VirtualGroup } from "canvas-ir";
+import type {
+  ComponentHandle,
+  ComponentSpec,
+  Components,
+  EventRouter,
+  WheelInput,
+  RecordingContext,
+  RecordingContextOptions,
+  Rect,
+  Scene,
+} from "canvas-ir";
+import {
+  WheelGesture,
+  wheelZoom,
+  TITLE_LEFT,
+  closeBox,
+  drawClose,
+  inBox,
+} from "@canvas-ir/toolkit";
 import { origin } from "./collage";
 
 export const GALAXY_ID = "galaxy";
+
 export const GALAXY_AT = origin("galaxy");
+
 const W = 1400;
+
 const TITLE = 46;
+
 const H = 840;
+
 const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 /** The square the galaxy is made in, in light years: a power of two, so cell corners are whole numbers. */
 const SPAN = 2 ** 17;
+
 const HALF = SPAN / 2;
+
 /** The finest cells are a light year across. */
 const LEAF = 17;
+
 /** Stars each cell adds, on average, where the density is 1. */
 const MEAN = 1.5;
+
 /** The finest cells drawn are about this many screen pixels across. */
 const TARGET = 30;
+
 /** Units, in light years. */
 const AU = 1.5813e-5;
+
 const EARTH = 6.734e-10;
+
 const SUN = 4.65e-3 * AU;
+
 const KM = 1 / 9.4607e12;
 
 const mix = (a: number): number => {
@@ -40,14 +71,19 @@ const mix = (a: number): number => {
   a = Math.imul(a ^ (a >>> 15), 0x846ca68b);
   return (a ^ (a >>> 16)) >>> 0;
 };
-const hash = (a: number, b: number, c: number, d: number): number => mix(mix(mix(mix(a + 0x9e3779b9) ^ b) ^ c) ^ d);
+
+const hash = (a: number, b: number, c: number, d: number): number =>
+  mix(mix(mix(mix(a + 0x9e3779b9) ^ b) ^ c) ^ d);
+
 const unit = (h: number): number => h / 4294967296;
+
 const random = (seed: number): (() => number) => {
   let s = seed;
   return () => unit((s = mix(s + 0x6d2b79f5)));
 };
 
-const lattice = (i: number, j: number, seed: number): number => unit(mix(Math.imul(i, 0x8da6b343) ^ Math.imul(j, 0xd8163841) ^ seed));
+const lattice = (i: number, j: number, seed: number): number =>
+  unit(mix(Math.imul(i, 0x8da6b343) ^ Math.imul(j, 0xd8163841) ^ seed));
 
 /** Smooth noise in [0, 1] on a lattice of whole numbers. */
 const noise = (x: number, y: number, seed: number): number => {
@@ -71,20 +107,32 @@ const EDGE = 56_000;
 /** Stars per square light year, relatively: a bulge, a disk, two spiral arms with spurs between them, and clumps. */
 const density = (x: number, y: number): number => {
   const r2 = x * x + y * y;
-  if (r2 > EDGE * EDGE) return 0;
+  if (r2 > EDGE * EDGE) {
+    return 0;
+  }
   const r = Math.sqrt(r2);
   const bulge = 3.2 * Math.exp(-r2 / (2600 * 2600)) + 1.2 * Math.exp(-r / 1800);
-  const swirl = Math.atan2(y, x) + 0.6 * (noise(x / 9000, y / 9000, 3) - 0.5) - Math.log(Math.max(r, 500) / 4000) / 0.36;
-  const arms = Math.max(((1 + Math.cos(2 * swirl)) / 2) ** 5, 0.35 * ((1 + Math.cos(4 * swirl + 0.9)) / 2) ** 8);
+  const swirl =
+    Math.atan2(y, x) +
+    0.6 * (noise(x / 9000, y / 9000, 3) - 0.5) -
+    Math.log(Math.max(r, 500) / 4000) / 0.36;
+  const arms = Math.max(
+    ((1 + Math.cos(2 * swirl)) / 2) ** 5,
+    0.35 * ((1 + Math.cos(4 * swirl + 0.9)) / 2) ** 8,
+  );
   const clumps = 0.6 * noise(x / 2500, y / 2500, 1) + 0.4 * noise(x / 500, y / 500, 2);
-  const disk = Math.exp(-r / 13_000) * (1 - Math.min(1, Math.max(0, (r - 38_000) / (EDGE - 38_000))) ** 2);
+  const disk =
+    Math.exp(-r / 13_000) * (1 - Math.min(1, Math.max(0, (r - 38_000) / (EDGE - 38_000))) ** 2);
   return bulge + 2.6 * disk * (0.06 + 0.94 * arms) * (0.3 + 1.4 * clumps);
 };
 
 /** The galaxy's light, as a picture: drawn under the stars while the stars that make it are too small to draw one by one. */
 const GLOW = 768;
+
 const glowImage = (): HTMLCanvasElement | null => {
-  if (typeof document === "undefined") return null;
+  if (typeof document === "undefined") {
+    return null;
+  }
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = GLOW;
   const ctx = canvas.getContext("2d")!;
@@ -117,7 +165,33 @@ const CLASSES = [
   { name: "M", share: 1, color: "#ffcc6f", radius: 0.4, reach: 0.35, boost: -0.1 },
 ] as const;
 
-const SYLLABLES = ["ka", "ri", "ve", "lo", "an", "tor", "mi", "sa", "del", "ur", "ny", "xe", "qua", "bel", "ion", "ar", "ce", "po", "zan", "hel", "os", "tri", "em", "vin"];
+const SYLLABLES = [
+  "ka",
+  "ri",
+  "ve",
+  "lo",
+  "an",
+  "tor",
+  "mi",
+  "sa",
+  "del",
+  "ur",
+  "ny",
+  "xe",
+  "qua",
+  "bel",
+  "ion",
+  "ar",
+  "ce",
+  "po",
+  "zan",
+  "hel",
+  "os",
+  "tri",
+  "em",
+  "vin",
+];
+
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
 interface Star {
@@ -131,11 +205,13 @@ interface Star {
 }
 
 type Kind = "molten" | "rocky" | "ocean" | "ice" | "gas";
+
 interface Moon {
   readonly orbit: number;
   readonly radius: number;
   readonly angle: number;
 }
+
 interface Planet {
   readonly index: number;
   /** Orbit, in AU; radius, in Earth radii. */
@@ -151,7 +227,9 @@ const starName = (seed: number): string => {
   const next = random(seed ^ 0x51ed);
   const parts = 2 + (next() < 0.3 ? 1 : 0);
   let name = "";
-  for (let i = 0; i < parts; i++) name += SYLLABLES[Math.floor(next() * SYLLABLES.length)];
+  for (let i = 0; i < parts; i++) {
+    name += SYLLABLES[Math.floor(next() * SYLLABLES.length)];
+  }
   return `${name[0]!.toUpperCase()}${name.slice(1)}-${Math.floor(next() * 1000)}`;
 };
 
@@ -164,21 +242,61 @@ const planetsOf = (star: Star): Planet[] => {
     const warmth = orbit / star.cls.reach;
     const roll = next();
     const kind: Kind =
-      warmth < 0.6 ? (roll < 0.4 ? "molten" : "rocky") : warmth < 1.8 ? (roll < 0.5 ? "ocean" : "rocky") : warmth < 4 ? (roll < 0.5 ? "gas" : roll < 0.75 ? "ice" : "rocky") : roll < 0.7 ? "gas" : "ice";
-    const size = { molten: [0.4, 1.2], rocky: [0.4, 1.6], ocean: [0.8, 1.5], ice: [0.5, 3.8], gas: [3.5, 11.5] }[kind];
+      warmth < 0.6
+        ? roll < 0.4
+          ? "molten"
+          : "rocky"
+        : warmth < 1.8
+          ? roll < 0.5
+            ? "ocean"
+            : "rocky"
+          : warmth < 4
+            ? roll < 0.5
+              ? "gas"
+              : roll < 0.75
+                ? "ice"
+                : "rocky"
+            : roll < 0.7
+              ? "gas"
+              : "ice";
+    const size = {
+      molten: [0.4, 1.2],
+      rocky: [0.4, 1.6],
+      ocean: [0.8, 1.5],
+      ice: [0.5, 3.8],
+      gas: [3.5, 11.5],
+    }[kind];
     const radius = size[0]! + (size[1]! - size[0]!) * next();
     const moons: Moon[] = [];
     const moonCount = kind === "gas" ? Math.floor(next() * 5) : next() < 0.3 ? 1 : 0;
-    for (let m = 0; m < moonCount; m++) moons.push({ orbit: radius * (4 + m * 5 + next() * 4), radius: 0.12 + next() * 0.33, angle: next() * Math.PI * 2 });
-    planets.push({ index: i, orbit, radius, angle: next() * Math.PI * 2, kind, seed: mix(star.seed + i * 977), moons });
+    for (let m = 0; m < moonCount; m++) {
+      moons.push({
+        orbit: radius * (4 + m * 5 + next() * 4),
+        radius: 0.12 + next() * 0.33,
+        angle: next() * Math.PI * 2,
+      });
+    }
+    planets.push({
+      index: i,
+      orbit,
+      radius,
+      angle: next() * Math.PI * 2,
+      kind,
+      seed: mix(star.seed + i * 977),
+      moons,
+    });
   }
   return planets;
 };
 
 /** A length the eye can read: light years, AU or kilometers. */
 const distance = (ly: number): string => {
-  if (ly >= 0.1) return `${ly >= 100 ? Math.round(ly).toLocaleString("en-US") : ly.toPrecision(2)} ly`;
-  if (ly >= 0.01 * AU) return `${(ly / AU).toPrecision(2)} AU`;
+  if (ly >= 0.1) {
+    return `${ly >= 100 ? Math.round(ly).toLocaleString("en-US") : ly.toPrecision(2)} ly`;
+  }
+  if (ly >= 0.01 * AU) {
+    return `${(ly / AU).toPrecision(2)} AU`;
+  }
   return `${Math.round(ly / KM).toLocaleString("en-US")} km`;
 };
 
@@ -187,6 +305,7 @@ interface At {
   readonly whole: number;
   readonly part: number;
 }
+
 const at = (whole: number, part: number): At => {
   const carry = Math.floor(part);
   return { whole: whole + carry, part: part - carry };
@@ -216,25 +335,39 @@ export interface GalaxyHost {
 }
 
 const FIT = (0.92 * H) / (2 * EDGE);
+
 const MIN_SCALE = FIT / 2;
+
 /** A small rocky planet nearly fills the view. */
 const MAX_SCALE = (0.45 * H) / (0.4 * EARTH);
 
 export class StarsAndPlanets {
   private x = GALAXY_AT.x;
+
   private y = GALAXY_AT.y;
+
   private camera: Camera = { x: at(0, 0), y: at(0, 0), scale: FIT };
+
   private readonly sky: VirtualGroup;
+
   private readonly frame: ComponentHandle<FrameState>;
+
   private readonly total: number;
+
   private unlisten: (() => void)[] = [];
+
   private readonly gesture = new WheelGesture();
+
   /** What a click on a drawn star or planet flies to. */
   private targets = new Map<string, { x: At; y: At; scale: number }>();
+
   private drawn = 0;
+
   /** The stars last drawn and where, for a click near one. */
   private spots: (Star | number)[] = [];
+
   private readonly glow = glowImage();
+
   private flight = 0;
 
   constructor(
@@ -245,18 +378,29 @@ export class StarsAndPlanets {
     // How many stars there are: every level adds MEAN stars per cell where the density is 1.
     const n = 256;
     let sum = 0;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) sum += density(-HALF + ((i + 0.5) * SPAN) / n, -HALF + ((j + 0.5) * SPAN) / n);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        sum += density(-HALF + ((i + 0.5) * SPAN) / n, -HALF + ((j + 0.5) * SPAN) / n);
+      }
+    }
     this.total = ((MEAN * sum) / (n * n)) * ((4 ** (LEAF + 1) - 1) / 3);
     host.log(`stars and planets: ${(this.total / 1e9).toFixed(1)} billion stars, none stored`);
-    scene.addGroup({ id: GALAXY_ID, meta: { role: "figure", label: "Stars and planets", source: "stars and planets" } });
+    scene.addGroup({
+      id: GALAXY_ID,
+      meta: { role: "figure", label: "Stars and planets", source: "stars and planets" },
+    });
     this.frame = host.components().mount(this.frameSpec());
-    this.sky = new VirtualGroup(scene, {
-      id: `${GALAXY_ID}:sky`,
-      parent: GALAXY_ID,
-      meta: { role: "img", label: "A galaxy of stars" },
-      extent: { x: 0, y: 0, width: W, height: H },
-      draw: (ctx, window) => this.draw(ctx, window),
-    }, { recorder: host.recorder });
+    this.sky = new VirtualGroup(
+      scene,
+      {
+        id: `${GALAXY_ID}:sky`,
+        parent: GALAXY_ID,
+        meta: { role: "img", label: "A galaxy of stars" },
+        extent: { x: 0, y: 0, width: W, height: H },
+        draw: (ctx, window) => this.draw(ctx, window),
+      },
+      { recorder: host.recorder },
+    );
     this.show();
     this.listen();
   }
@@ -267,11 +411,15 @@ export class StarsAndPlanets {
 
   /** Takes the window off the board. */
   close(): void {
-    for (const off of this.unlisten) off();
+    for (const off of this.unlisten) {
+      off();
+    }
     this.unlisten = [];
     this.land();
     this.host.components().unmount(`${GALAXY_ID}:frame`);
-    if (this.alive) this.scene.remove(GALAXY_ID);
+    if (this.alive) {
+      this.scene.remove(GALAXY_ID);
+    }
     this.host.render();
     this.host.closed?.();
   }
@@ -295,17 +443,23 @@ export class StarsAndPlanets {
 
   /** The board zoomed: stars are sized in screen pixels, so the sky draws again. */
   zoomed(): void {
-    if (this.alive) this.show();
+    if (this.alive) {
+      this.show();
+    }
   }
 
   private listen(): void {
-    for (const off of this.unlisten) off();
+    for (const off of this.unlisten) {
+      off();
+    }
     const sky = `${GALAXY_ID}:sky`;
     let moved = false;
     this.unlisten = [
       this.router.on(GALAXY_ID, "wheel", (e) => {
         const input = e.input as WheelInput;
-        if (input.metaKey) return;
+        if (input.metaKey) {
+          return;
+        }
         const { ctrlKey = false, timeStamp = performance.now() } = input;
         const sideways = input.shiftKey && !ctrlKey;
         const deltaX = sideways ? input.deltaY || input.deltaX : input.deltaX;
@@ -319,7 +473,10 @@ export class StarsAndPlanets {
           c.x = at(c.x.whole, c.x.part + deltaX / scale);
           c.y = at(c.y.whole, c.y.part + deltaY / scale);
         } else {
-          const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, c.scale * wheelZoom(deltaY, 0.0025)));
+          const scale = Math.max(
+            MIN_SCALE,
+            Math.min(MAX_SCALE, c.scale * wheelZoom(deltaY, 0.0025)),
+          );
           const px = (e.point.x - this.x - W / 2) / c.scale;
           const py = (e.point.y - this.y - TITLE - H / 2) / c.scale;
           const k = 1 - c.scale / scale;
@@ -346,10 +503,18 @@ export class StarsAndPlanets {
       // A click on a star flies to its planets; on a planet, to its face.
       this.router.on(sky, "click", (e) => {
         e.stopPropagation();
-        if (moved) return;
+        if (moved) {
+          return;
+        }
         // The scene names groups drawn in the sky after it: `galaxy:sky/<id>`.
-        const target = e.path.map((id) => this.targets.get(id.slice(sky.length + 1))).find((t) => t !== undefined) ?? this.nearest(e.point.x - this.x, e.point.y - this.y - TITLE);
-        if (target) this.fly(target);
+        const target =
+          e.path
+            .map((id) => this.targets.get(id.slice(sky.length + 1)))
+            .find((t) => t !== undefined) ??
+          this.nearest(e.point.x - this.x, e.point.y - this.y - TITLE);
+        if (target) {
+          this.fly(target);
+        }
       }),
     ];
   }
@@ -372,12 +537,18 @@ export class StarsAndPlanets {
   private target(star: Star): { x: At; y: At; scale: number } {
     const planets = planetsOf(star);
     const reach = planets.length > 0 ? planets.at(-1)!.orbit : 2 * star.cls.reach;
-    return { x: at(Math.floor(star.x), star.x - Math.floor(star.x)), y: at(Math.floor(star.y), star.y - Math.floor(star.y)), scale: (0.42 * H) / (reach * AU) };
+    return {
+      x: at(Math.floor(star.x), star.x - Math.floor(star.x)),
+      y: at(Math.floor(star.y), star.y - Math.floor(star.y)),
+      scale: (0.42 * H) / (reach * AU),
+    };
   }
 
   /** Stops a flight where it is. */
   private land(): void {
-    if (this.flight) cancelAnimationFrame(this.flight);
+    if (this.flight) {
+      cancelAnimationFrame(this.flight);
+    }
     this.flight = 0;
   }
 
@@ -386,7 +557,10 @@ export class StarsAndPlanets {
     this.land();
     const from = { ...this.camera };
     // The way from the target back to the start, so the end lands exactly on the target.
-    const back = { x: from.x.whole - to.x.whole + (from.x.part - to.x.part), y: from.y.whole - to.y.whole + (from.y.part - to.y.part) };
+    const back = {
+      x: from.x.whole - to.x.whole + (from.x.part - to.x.part),
+      y: from.y.whole - to.y.whole + (from.y.part - to.y.part),
+    };
     const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, to.scale));
     const start = performance.now();
     const ms = 900 + 120 * Math.abs(Math.log10(scale / from.scale));
@@ -396,7 +570,11 @@ export class StarsAndPlanets {
       const s = from.scale * (scale / from.scale) ** e;
       // The share of the way still to go: on a zoom in, so the target nears the center evenly on screen.
       const rest = scale > from.scale ? (1 - e) * (from.scale / s) : 1 - e;
-      this.camera = { x: at(to.x.whole, to.x.part + back.x * rest), y: at(to.y.whole, to.y.part + back.y * rest), scale: s };
+      this.camera = {
+        x: at(to.x.whole, to.x.part + back.x * rest),
+        y: at(to.y.whole, to.y.part + back.y * rest),
+        scale: s,
+      };
       this.redraw();
       this.flight = t < 1 ? requestAnimationFrame(step) : 0;
     };
@@ -425,12 +603,16 @@ export class StarsAndPlanets {
       // Stars are sized in screen pixels: a few steps per doubling of the board's zoom.
       detail: Math.round(Math.log2(this.host.zoom()) * 3),
     });
-    if (redrew) this.note(performance.now() - t0);
+    if (redrew) {
+      this.note(performance.now() - t0);
+    }
     this.host.render();
   }
 
   private note(ms: number): void {
-    this.frame.setState({ note: `${distance(W / this.camera.scale)} across: ${this.drawn.toLocaleString("en-US")} stars drawn in ${ms.toFixed(1)} ms` });
+    this.frame.setState({
+      note: `${distance(W / this.camera.scale)} across: ${this.drawn.toLocaleString("en-US")} stars drawn in ${ms.toFixed(1)} ms`,
+    });
   }
 
   private draw(ctx: RecordingContext, window: Rect): void {
@@ -451,7 +633,16 @@ export class StarsAndPlanets {
     const cy = c.y.whole + c.y.part;
     // Levels: cells of the finest one drawn are about TARGET pixels across, more where the stars are thick, as in the core.
     // (Only up close: zoomed out, the core is a small part of the view.)
-    const thick = W / s > 3000 ? 0 : Math.max(density(cx, cy), density(cx - W / 3 / s, cy), density(cx + W / 3 / s, cy), density(cx, cy - H / 3 / s), density(cx, cy + H / 3 / s));
+    const thick =
+      W / s > 3000
+        ? 0
+        : Math.max(
+            density(cx, cy),
+            density(cx - W / 3 / s, cy),
+            density(cx + W / 3 / s, cy),
+            density(cx, cy - H / 3 / s),
+            density(cx, cy + H / 3 / s),
+          );
     const kf = Math.log2((SPAN * pxPerLy) / (TARGET * Math.sqrt(Math.max(1, thick / 1.2))));
     const top = Math.max(0, Math.min(LEAF, Math.ceil(kf)));
     const systems = pxPerLy * AU > 0.02;
@@ -472,7 +663,9 @@ export class StarsAndPlanets {
           // Cells wholly outside the galaxy's edge have nothing.
           const nx = Math.max(Math.abs(-HALF + (i + 0.5) * size) - size / 2, 0);
           const ny = Math.max(Math.abs(-HALF + (j + 0.5) * size) - size / 2, 0);
-          if (nx * nx + ny * ny < EDGE * EDGE) visit(i, j, size);
+          if (nx * nx + ny * ny < EDGE * EDGE) {
+            visit(i, j, size);
+          }
         }
       }
     };
@@ -487,7 +680,17 @@ export class StarsAndPlanets {
       const gy1 = Math.min(EDGE, cy + (window.y + window.height - H / 2) / s);
       if (gx1 > gx0 && gy1 > gy0) {
         ctx.globalAlpha = fade;
-        ctx.drawImage(this.glow, (gx0 + EDGE) * scale, (gy0 + EDGE) * scale, (gx1 - gx0) * scale, (gy1 - gy0) * scale, lx(gx0), ly(gy0), (gx1 - gx0) * s, (gy1 - gy0) * s);
+        ctx.drawImage(
+          this.glow,
+          (gx0 + EDGE) * scale,
+          (gy0 + EDGE) * scale,
+          (gx1 - gx0) * scale,
+          (gy1 - gy0) * scale,
+          lx(gx0),
+          ly(gy0),
+          (gx1 - gx0) * s,
+          (gy1 - gy0) * s,
+        );
         ctx.globalAlpha = 1;
       }
     }
@@ -508,12 +711,26 @@ export class StarsAndPlanets {
         for (let t = 0; t < tries; t++) {
           const x = ox + unit(hash(level, i, j, 100 + t)) * size;
           const y = oy + unit(hash(level, i, j, 200 + t)) * size;
-          if (x < x0 || x > x1 || y < y0 || y > y1) continue;
-          if (!small && unit(hash(level, i, j, 300 + t)) * most > density(x, y)) continue;
+          if (x < x0 || x > x1 || y < y0 || y > y1) {
+            continue;
+          }
+          if (!small && unit(hash(level, i, j, 300 + t)) * most > density(x, y)) {
+            continue;
+          }
           const roll = unit(hash(level, i, j, 400 + t));
           const cls = CLASSES.find((k) => roll < k.share)!;
-          const star: Star = { id: `s${level}-${i}-${j}-${t}`, x, y, level, cls, seed: hash(level, i, j, 500 + t) };
-          const r = Math.max(0.7 + 0.42 * Math.min(5, kf - level) + cls.boost, cls.radius * SUN * pxPerLy);
+          const star: Star = {
+            id: `s${level}-${i}-${j}-${t}`,
+            x,
+            y,
+            level,
+            cls,
+            seed: hash(level, i, j, 500 + t),
+          };
+          const r = Math.max(
+            0.7 + 0.42 * Math.min(5, kf - level) + cls.boost,
+            cls.radius * SUN * pxPerLy,
+          );
           this.drawn++;
           this.spots.push(star, lx(x), ly(y));
           if (r >= 2 || systems) {
@@ -522,13 +739,20 @@ export class StarsAndPlanets {
           }
           const key = `${cls.name}${Math.round(alpha * 4)}`;
           let batch = batches.get(key);
-          if (!batch) batches.set(key, (batch = { color: cls.color, alpha: Math.round(alpha * 4) / 4, stars: [] }));
+          if (!batch) {
+            batches.set(
+              key,
+              (batch = { color: cls.color, alpha: Math.round(alpha * 4) / 4, stars: [] }),
+            );
+          }
           batch.stars.push(lx(x), ly(y), r / z);
         }
       });
     }
     for (const { color, alpha, stars } of batches.values()) {
-      if (alpha === 0) continue;
+      if (alpha === 0) {
+        continue;
+      }
       ctx.globalAlpha = alpha;
       ctx.fillStyle = color;
       ctx.beginPath();
@@ -540,35 +764,60 @@ export class StarsAndPlanets {
     }
     ctx.globalAlpha = 1;
     // Bright and nearby stars one by one, each a group with its name for the board's tooltip and a click that flies to it.
-    for (const { star, r } of near) this.star(ctx, star, r, lx(star.x), ly(star.y), window, z, pxPerLy);
+    for (const { star, r } of near) {
+      this.star(ctx, star, r, lx(star.x), ly(star.y), window, z, pxPerLy);
+    }
   }
 
-  private star(ctx: RecordingContext, star: Star, r: number, sx: number, sy: number, window: Rect, z: number, pxPerLy: number): void {
+  private star(
+    ctx: RecordingContext,
+    star: Star,
+    r: number,
+    sx: number,
+    sy: number,
+    window: Rect,
+    z: number,
+    pxPerLy: number,
+  ): void {
     const planets = planetsOf(star);
     const reach = planets.length > 0 ? planets.at(-1)!.orbit : 2 * star.cls.reach;
     const name = starName(star.seed);
     const s = this.camera.scale;
     const orbitPx = reach * AU * pxPerLy;
     const fromCore = Math.round(Math.hypot(star.x, star.y)).toLocaleString("en-US");
-    const inView = (x: number, y: number, pad: number) => x + pad >= window.x && x - pad <= window.x + window.width && y + pad >= window.y && y - pad <= window.y + window.height;
+    const inView = (x: number, y: number, pad: number) =>
+      x + pad >= window.x &&
+      x - pad <= window.x + window.width &&
+      y + pad >= window.y &&
+      y - pad <= window.y + window.height;
     if (orbitPx >= 10) {
       // The planets' orbits, then the planets, nearer ones over farther.
       ctx.lineWidth = 1 / z;
       ctx.strokeStyle = "rgba(150, 170, 220, 0.28)";
-      for (const p of planets) this.ring(ctx, sx, sy, p.orbit * AU * s, window);
+      for (const p of planets) {
+        this.ring(ctx, sx, sy, p.orbit * AU * s, window);
+      }
       for (const p of planets) {
         const R = p.orbit * AU * s;
         const px = sx + Math.cos(p.angle) * R;
         const py = sy + Math.sin(p.angle) * R;
         const radius = p.radius * EARTH * s;
         const reachMoons = p.moons.length > 0 ? p.moons.at(-1)!.orbit * EARTH * s : 0;
-        if (!inView(px, py, Math.max(radius, reachMoons) + 40 / z)) continue;
+        if (!inView(px, py, Math.max(radius, reachMoons) + 40 / z)) {
+          continue;
+        }
         const pr = Math.max(3.5 / z, radius);
         const id = `${star.id}-p${p.index}`;
         const label = `${name} ${ROMAN[p.index]}`;
-        ctx.beginGroup({ id, meta: { datum: `${label}\n${p.kind === "gas" ? "gas giant" : `${p.kind} planet`}, ${p.radius.toFixed(1)} Earth radii\n${p.orbit.toPrecision(2)} AU from ${name}` } });
-        if (pr * z >= 20) this.planet(ctx, p, px, py, pr, Math.atan2(sy - py, sx - px), window);
-        else {
+        ctx.beginGroup({
+          id,
+          meta: {
+            datum: `${label}\n${p.kind === "gas" ? "gas giant" : `${p.kind} planet`}, ${p.radius.toFixed(1)} Earth radii\n${p.orbit.toPrecision(2)} AU from ${name}`,
+          },
+        });
+        if (pr * z >= 20) {
+          this.planet(ctx, p, px, py, pr, Math.atan2(sy - py, sx - px), window);
+        } else {
           ctx.beginPath();
           ctx.arc(px, py, pr, 0, Math.PI * 2);
           ctx.fillStyle = PLANET_COLORS[p.kind][3];
@@ -581,25 +830,46 @@ export class StarsAndPlanets {
           ctx.fillText(ROMAN[p.index]!, px + pr + 4 / z, py - 4 / z);
         }
         ctx.endGroup();
-        this.targets.set(id, { x: at(Math.floor(star.x), star.x - Math.floor(star.x) + Math.cos(p.angle) * p.orbit * AU), y: at(Math.floor(star.y), star.y - Math.floor(star.y) + Math.sin(p.angle) * p.orbit * AU), scale: (0.28 * H) / (p.radius * EARTH) });
+        this.targets.set(id, {
+          x: at(Math.floor(star.x), star.x - Math.floor(star.x) + Math.cos(p.angle) * p.orbit * AU),
+          y: at(Math.floor(star.y), star.y - Math.floor(star.y) + Math.sin(p.angle) * p.orbit * AU),
+          scale: (0.28 * H) / (p.radius * EARTH),
+        });
         // Moons, once their orbits are big enough to tell apart.
         for (const m of p.moons) {
           const mr = m.orbit * EARTH * s;
-          if (mr * z < 8) continue;
+          if (mr * z < 8) {
+            continue;
+          }
           ctx.lineWidth = 1 / z;
           ctx.strokeStyle = "rgba(150, 170, 220, 0.2)";
           this.ring(ctx, px, py, mr, window);
           ctx.beginPath();
-          ctx.arc(px + Math.cos(m.angle) * mr, py + Math.sin(m.angle) * mr, Math.max(1.4 / z, m.radius * EARTH * s), 0, Math.PI * 2);
+          ctx.arc(
+            px + Math.cos(m.angle) * mr,
+            py + Math.sin(m.angle) * mr,
+            Math.max(1.4 / z, m.radius * EARTH * s),
+            0,
+            Math.PI * 2,
+          );
           ctx.fillStyle = "#cbd5e1";
           ctx.fill();
         }
       }
     }
     // Seen with its planets, a star is a small sun.
-    if (orbitPx >= 10) r = Math.max(r, 4);
-    if (!inView(sx, sy, r / z + 4 / z)) return;
-    ctx.beginGroup({ id: star.id, meta: { datum: `${name}\n${star.cls.name}-type star, ${planets.length === 0 ? "no planets" : planets.length === 1 ? "1 planet" : `${planets.length} planets`}\n${fromCore} ly from the core` } });
+    if (orbitPx >= 10) {
+      r = Math.max(r, 4);
+    }
+    if (!inView(sx, sy, r / z + 4 / z)) {
+      return;
+    }
+    ctx.beginGroup({
+      id: star.id,
+      meta: {
+        datum: `${name}\n${star.cls.name}-type star, ${planets.length === 0 ? "no planets" : planets.length === 1 ? "1 planet" : `${planets.length} planets`}\n${fromCore} ly from the core`,
+      },
+    });
     if (r >= 2.5) {
       // A soft halo around the brightest.
       ctx.globalAlpha = 0.18;
@@ -621,7 +891,15 @@ export class StarsAndPlanets {
   }
 
   /** A planet's face, lit from its star. */
-  private planet(ctx: RecordingContext, p: Planet, cx: number, cy: number, r: number, light: number, window: Rect): void {
+  private planet(
+    ctx: RecordingContext,
+    p: Planet,
+    cx: number,
+    cy: number,
+    r: number,
+    light: number,
+    window: Rect,
+  ): void {
     const [base, land, haze] = PLANET_COLORS[p.kind];
     const next = random(p.seed);
     if (p.kind === "ocean" || p.kind === "gas") {
@@ -647,7 +925,15 @@ export class StarsAndPlanets {
       ctx.globalAlpha = 1;
       ctx.fillStyle = "#b45309";
       ctx.beginPath();
-      ctx.ellipse(cx + r * (next() - 0.5), cy + r * (next() - 0.5) * 0.8, r * 0.16, r * 0.08, 0, 0, Math.PI * 2);
+      ctx.ellipse(
+        cx + r * (next() - 0.5),
+        cy + r * (next() - 0.5) * 0.8,
+        r * 0.16,
+        r * 0.08,
+        0,
+        0,
+        Math.PI * 2,
+      );
       ctx.fill();
     } else {
       // Continents, or patches: blobs with wavy coasts.
@@ -661,7 +947,12 @@ export class StarsAndPlanets {
         ctx.beginPath();
         for (let k = 0; k <= 40; k++) {
           const a = (k / 40) * Math.PI * 2;
-          const rr = br * (1 + 0.28 * Math.sin(3 * a + w[0]!) + 0.16 * Math.sin(5 * a + w[1]!) + 0.08 * Math.sin(11 * a + w[2]!));
+          const rr =
+            br *
+            (1 +
+              0.28 * Math.sin(3 * a + w[0]!) +
+              0.16 * Math.sin(5 * a + w[1]!) +
+              0.08 * Math.sin(11 * a + w[2]!));
           ctx.lineTo(bx + Math.cos(a) * rr, by + Math.sin(a) * rr);
         }
         ctx.closePath();
@@ -706,7 +997,9 @@ export class StarsAndPlanets {
       ctx.rect(window.x - 10, window.y - 10, window.width + 20, window.height + 20);
       return;
     }
-    if (d - diag > r) return;
+    if (d - diag > r) {
+      return;
+    }
     const toward = Math.atan2(my - cy, mx - cx);
     const half = Math.min(Math.PI, (1.5 * diag) / r);
     // The center, or a point toward it far enough outside the view.
@@ -730,7 +1023,9 @@ export class StarsAndPlanets {
     const mx = window.x + window.width / 2;
     const my = window.y + window.height / 2;
     const diag = Math.hypot(window.width, window.height);
-    if (Math.abs(Math.hypot(mx - cx, my - cy) - r) > diag) return;
+    if (Math.abs(Math.hypot(mx - cx, my - cy) - r) > diag) {
+      return;
+    }
     const toward = Math.atan2(my - cy, mx - cx);
     const half = Math.min(Math.PI, (1.5 * diag) / r);
     for (let k = 0; k <= 48; k++) {
@@ -763,12 +1058,20 @@ export class StarsAndPlanets {
         c.textBaseline = "middle";
         c.font = `600 15px ${FONT}`;
         c.fillStyle = "#f1f5f9";
-        c.fillText(`Stars and planets: a galaxy of ${(this.total / 1e9).toFixed(1)} billion stars`, TITLE_LEFT, TITLE / 2);
+        c.fillText(
+          `Stars and planets: a galaxy of ${(this.total / 1e9).toFixed(1)} billion stars`,
+          TITLE_LEFT,
+          TITLE / 2,
+        );
         drawClose(c, closeBox(TITLE), true);
         c.font = `12px ${FONT}`;
         c.fillStyle = "#94a3b8";
         c.textAlign = "right";
-        c.fillText(`${s.note}. Wheel zooms, drag pans, click a star or planet to fly there.`, button.x - 14, TITLE / 2);
+        c.fillText(
+          `${s.note}. Wheel zooms, drag pans, click a star or planet to fly there.`,
+          button.x - 14,
+          TITLE / 2,
+        );
         c.beginPath();
         c.roundRect(button.x, button.y, button.width, button.height, 6);
         c.fillStyle = "#1e293b";
@@ -787,7 +1090,14 @@ export class StarsAndPlanets {
           }
           const px = e.point.x - this.x;
           const py = e.point.y - this.y;
-          if (px < button.x || px > button.x + button.width || py < button.y || py > button.y + button.height) return;
+          if (
+            px < button.x ||
+            px > button.x + button.width ||
+            py < button.y ||
+            py > button.y + button.height
+          ) {
+            return;
+          }
           e.stopPropagation();
           this.home();
         },

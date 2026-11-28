@@ -1,8 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import {
-  BONE_NAMES, BONE_PARENT, BONES, type BoneName, type JointName, type Quat, Retarget, type Rig, type RigMap, SCRIPTS, type Vec3,
-  conjugate, normalize, proportionsFor, qmul, restPose, rotate, solveTake, sub, synthesize,
+  BONE_NAMES,
+  BONE_PARENT,
+  BONES,
+  Retarget,
+  SCRIPTS,
+  conjugate,
+  normalize,
+  proportionsFor,
+  qmul,
+  restPose,
+  rotate,
+  solveTake,
+  sub,
+  synthesize,
 } from "../src";
+import type { BoneName, JointName, Quat, Rig, RigMap, Vec3 } from "../src";
 
 /** A rig shaped like the body at rest but twice as big, its nodes turned every which way: retargeting mustn't care. */
 const makeRig = (): { rig: Rig; map: RigMap } => {
@@ -13,14 +26,38 @@ const makeRig = (): { rig: Rig; map: RigMap } => {
     const h = (i * 0.9) % Math.PI;
     return { x: a.x * Math.sin(h), y: a.y * Math.sin(h), z: a.z * Math.sin(h), w: Math.cos(h) };
   };
-  const bones: Rig["bones"][number][] = BONE_NAMES.map((b, i) => ({ name: b, parent: BONE_PARENT[b], rest: { p: at(BONES[b][0]), q: odd(i + 1) } }));
+  const bones: Rig["bones"][number][] = BONE_NAMES.map((b, i) => ({
+    name: b,
+    parent: BONE_PARENT[b],
+    rest: { p: at(BONES[b][0]), q: odd(i + 1) },
+  }));
   // Tips: the ends no bone starts from, hanging from the bone that ends there.
-  for (const [tip, bone] of [["head", "neck"], ["leftHandTip", "leftHand"], ["rightHandTip", "rightHand"], ["leftToe", "leftFoot"], ["rightToe", "rightFoot"]] as const)
-    bones.push({ name: `tip:${tip}`, parent: bone, rest: { p: at(tip), q: odd(bones.length + 1) } });
+  for (const [tip, bone] of [
+    ["head", "neck"],
+    ["leftHandTip", "leftHand"],
+    ["rightHandTip", "rightHand"],
+    ["leftToe", "leftFoot"],
+    ["rightToe", "rightFoot"],
+  ] as const) {
+    bones.push({
+      name: `tip:${tip}`,
+      parent: bone,
+      rest: { p: at(tip), q: odd(bones.length + 1) },
+    });
+  }
   const joints: RigMap["joints"] = {};
-  for (const b of BONE_NAMES) joints[BONES[b][0]] ??= b;
-  for (const b of bones) if (b.name.startsWith("tip:")) joints[b.name.slice(4) as JointName] = b.name;
-  return { rig: { bones }, map: { bones: Object.fromEntries(BONE_NAMES.map((b) => [b, b])), joints } };
+  for (const b of BONE_NAMES) {
+    joints[BONES[b][0]] ??= b;
+  }
+  for (const b of bones) {
+    if (b.name.startsWith("tip:")) {
+      joints[b.name.slice(4) as JointName] = b.name;
+    }
+  }
+  return {
+    rig: { bones },
+    map: { bones: Object.fromEntries(BONE_NAMES.map((b) => [b, b])), joints },
+  };
 };
 
 /** Where each rig node ends up when posed with the given local rotations. */
@@ -30,12 +67,16 @@ const forward = (rig: Rig, local: Map<string, Quat>) => {
   for (const b of rig.bones) {
     const q = local.get(b.name)!;
     const parent = b.parent ? world.get(b.parent)! : null;
-    if (!parent) world.set(b.name, { p: b.rest.p, q });
-    else {
+    if (!parent) {
+      world.set(b.name, { p: b.rest.p, q });
+    } else {
       const pr = rest.get(b.parent!)!;
       const offset = rotate(conjugate(pr.q), sub(b.rest.p, pr.p));
       const r = rotate(parent.q, offset);
-      world.set(b.name, { p: { x: parent.p.x + r.x, y: parent.p.y + r.y, z: parent.p.z + r.z }, q: qmul(parent.q, q) });
+      world.set(b.name, {
+        p: { x: parent.p.x + r.x, y: parent.p.y + r.y, z: parent.p.z + r.z },
+        q: qmul(parent.q, q),
+      });
     }
   }
   return world;
@@ -54,7 +95,9 @@ describe("retargeting", () => {
         const [a, c] = BONES[b];
         const want = normalize(sub(body.joints[c].p, body.joints[a].p));
         const got = normalize(sub(world.get(node(c))!.p, world.get(node(a))!.p));
-        const deg = (Math.acos(Math.min(1, want.x * got.x + want.y * got.y + want.z * got.z)) * 180) / Math.PI;
+        const deg =
+          (Math.acos(Math.min(1, want.x * got.x + want.y * got.y + want.z * got.z)) * 180) /
+          Math.PI;
         expect([b, deg < 2]).toEqual([b, true]);
       }
     }

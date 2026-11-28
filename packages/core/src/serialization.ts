@@ -2,14 +2,21 @@ import { z } from "zod";
 import type { IRDocument, JsonValue } from "./types";
 
 const finite = z.number().finite();
+
 const point = z.object({ x: finite, y: finite }).strict();
-const matrix = z.object({ a: finite, b: finite, c: finite, d: finite, e: finite, f: finite }).strict();
+
+const matrix = z
+  .object({ a: finite, b: finite, c: finite, d: finite, e: finite, f: finite })
+  .strict();
+
 const matrixIndex = z.number().int().nonnegative();
 
 const segment = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("line"), m: matrixIndex, to: point }).strict(),
   z.object({ kind: z.literal("quad"), m: matrixIndex, cp: point, to: point }).strict(),
-  z.object({ kind: z.literal("cubic"), m: matrixIndex, cp1: point, cp2: point, to: point }).strict(),
+  z
+    .object({ kind: z.literal("cubic"), m: matrixIndex, cp1: point, cp2: point, to: point })
+    .strict(),
   z
     .object({
       kind: z.literal("arc"),
@@ -55,7 +62,11 @@ const pathGeometry = z
     path.subpaths.forEach((sub, i) => {
       const indices = [sub.m, ...sub.segments.map((s) => s.m)];
       if (indices.some((m) => m >= count)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["subpaths", i], message: "matrix index out of range" });
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["subpaths", i],
+          message: "matrix index out of range",
+        });
       }
     });
   });
@@ -73,15 +84,27 @@ const compositing = z
   .strict();
 
 const rect = z.object({ x: finite, y: finite, width: finite, height: finite }).strict();
-const sizedRect = z.object({ x: finite, y: finite, width: finite.positive(), height: finite.positive() }).strict();
+
+const sizedRect = z
+  .object({ x: finite, y: finite, width: finite.positive(), height: finite.positive() })
+  .strict();
+
 const stops = z.array(z.object({ offset: finite.min(0).max(1), color: z.string() }).strict());
+
 const imageRef = z
-  .object({ src: z.string(), width: finite.positive(), height: finite.positive(), outline: z.array(z.array(point)).optional() })
+  .object({
+    src: z.string(),
+    width: finite.positive(),
+    height: finite.positive(),
+    outline: z.array(z.array(point)).optional(),
+  })
   .strict();
 
 const paint = z.union([
   z.string(),
-  z.object({ kind: z.literal("linear"), x0: finite, y0: finite, x1: finite, y1: finite, stops }).strict(),
+  z
+    .object({ kind: z.literal("linear"), x0: finite, y0: finite, x1: finite, y1: finite, stops })
+    .strict(),
   z
     .object({
       kind: z.literal("radial"),
@@ -112,21 +135,29 @@ const strokeStyle = z
     lineCap: z.enum(["butt", "round", "square"]),
     lineJoin: z.enum(["miter", "round", "bevel"]),
     miterLimit: finite.positive(),
-    lineDash: z.array(finite.nonnegative()).refine((dash) => dash.length % 2 === 0, "lineDash must have even length"),
+    lineDash: z
+      .array(finite.nonnegative())
+      .refine((dash) => dash.length % 2 === 0, "lineDash must have even length"),
     lineDashOffset: finite,
   })
   .strict();
 
 const fillRule = z.enum(["nonzero", "evenodd"]);
-const clip = z.array(z.object({ fillRule, transform: matrix, path: pathGeometry }).strict()).min(1).optional();
+
+const clip = z
+  .array(z.object({ fillRule, transform: matrix, path: pathGeometry }).strict())
+  .min(1)
+  .optional();
 
 /** Fields every painting op has, in the order ops are built, so parsed documents serialize to the same JSON. */
 const group = z.string().optional();
+
 const base = { id: z.string(), transform: matrix, compositing, clip, group };
 
 const jsonValue: z.ZodType<JsonValue> = z.lazy(() =>
   z.union([z.null(), z.boolean(), finite, z.string(), z.array(jsonValue), z.record(jsonValue)]),
 );
+
 const groupSchema = z
   .object({ id: z.string(), parent: z.string().optional(), meta: z.record(jsonValue).optional() })
   .strict();
@@ -160,9 +191,23 @@ const textMeasure = z
 
 const op = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("fill"), ...base, fillRule, paint, path: pathGeometry }).strict(),
-  z.object({ kind: z.literal("stroke"), ...base, stroke: strokeStyle, path: pathGeometry }).strict(),
-  z.object({ kind: z.literal("clear"), id: z.string(), transform: matrix, rect, clip, group }).strict(),
-  z.object({ kind: z.literal("embed"), id: z.string(), transform: matrix, rect, content: z.record(jsonValue), clip, group }).strict(),
+  z
+    .object({ kind: z.literal("stroke"), ...base, stroke: strokeStyle, path: pathGeometry })
+    .strict(),
+  z
+    .object({ kind: z.literal("clear"), id: z.string(), transform: matrix, rect, clip, group })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("embed"),
+      id: z.string(),
+      transform: matrix,
+      rect,
+      content: z.record(jsonValue),
+      clip,
+      group,
+    })
+    .strict(),
   z
     .object({
       kind: z.literal("image"),
@@ -170,7 +215,9 @@ const op = z.discriminatedUnion("kind", [
       image: imageRef,
       source: sizedRect,
       dest: sizedRect,
-      smoothing: z.object({ enabled: z.boolean(), quality: z.enum(["low", "medium", "high"]) }).strict(),
+      smoothing: z
+        .object({ enabled: z.boolean(), quality: z.enum(["low", "medium", "high"]) })
+        .strict(),
     })
     .strict(),
   z
@@ -198,21 +245,43 @@ export const irDocumentSchema = z
     // Ids are one namespace, and a group's parent must come before it, so the nesting has no cycles.
     (doc.groups ?? []).forEach((g, i) => {
       if (g.parent !== undefined && !seen.has(g.parent)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["groups", i, "parent"], message: `parent ${g.parent} is not an earlier group` });
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["groups", i, "parent"],
+          message: `parent ${g.parent} is not an earlier group`,
+        });
       }
-      if (seen.has(g.id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["groups", i, "id"], message: `duplicate id ${g.id}` });
+      if (seen.has(g.id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["groups", i, "id"],
+          message: `duplicate id ${g.id}`,
+        });
+      }
       seen.add(g.id);
     });
     const groupIds = new Set(seen);
     doc.ops.forEach((entry, i) => {
       if (entry.kind === "text" && (entry.mode === "stroke") !== (entry.stroke !== undefined)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["ops", i, "stroke"], message: "stroked text, and only that, has a stroke" });
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["ops", i, "stroke"],
+          message: "stroked text, and only that, has a stroke",
+        });
       }
       if (entry.group !== undefined && !groupIds.has(entry.group)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["ops", i, "group"], message: `no group ${entry.group}` });
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["ops", i, "group"],
+          message: `no group ${entry.group}`,
+        });
       }
       if (seen.has(entry.id)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["ops", i, "id"], message: `duplicate op id ${entry.id}` });
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["ops", i, "id"],
+          message: `duplicate op id ${entry.id}`,
+        });
       }
       seen.add(entry.id);
     });
@@ -225,4 +294,5 @@ export const serializeDocument = (document: IRDocument): string => JSON.stringif
 export const deserializeDocument = (json: string): IRDocument => parseDocument(JSON.parse(json));
 
 // The cast only narrows optional fields Zod types as `T | undefined`; the schema has checked everything else.
-export const parseDocument = (value: unknown): IRDocument => irDocumentSchema.parse(value) as IRDocument;
+export const parseDocument = (value: unknown): IRDocument =>
+  irDocumentSchema.parse(value) as IRDocument;

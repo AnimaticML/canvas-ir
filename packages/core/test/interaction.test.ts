@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { RecordingContext } from "../src/context";
 import { Scene } from "../src/geometry/scene";
-import { EventRouter, type RouterEvent } from "../src/interaction";
+import { EventRouter } from "../src/interaction";
+import type { RouterEvent } from "../src/interaction";
 import { replayDocument } from "../src/replay";
 import { deserializeDocument, parseDocument, serializeDocument } from "../src/serialization";
 import type { IRDocument } from "../src/types";
@@ -29,7 +30,10 @@ const drawing = (): IRDocument => {
 describe("groups", () => {
   test("ops record their innermost group, and groups their parents", () => {
     const doc = drawing();
-    expect(doc.groups).toEqual([{ id: "asset", meta: { source: "badge.svg" } }, { id: "badge", parent: "asset" }]);
+    expect(doc.groups).toEqual([
+      { id: "asset", meta: { source: "badge.svg" } },
+      { id: "badge", parent: "asset" },
+    ]);
     expect(doc.ops.map((op) => op.group)).toEqual(["badge", "badge", undefined]);
   });
 
@@ -84,8 +88,12 @@ describe("groups", () => {
 
   test("the schema rejects unknown groups and parents declared later", () => {
     const doc = JSON.parse(serializeDocument(drawing()));
-    expect(() => parseDocument({ ...doc, ops: [{ ...doc.ops[0], group: "nope" }] })).toThrow(/no group nope/);
-    expect(() => parseDocument({ ...doc, groups: [...doc.groups].reverse() })).toThrow(/not an earlier group/);
+    expect(() => parseDocument({ ...doc, ops: [{ ...doc.ops[0], group: "nope" }] })).toThrow(
+      /no group nope/,
+    );
+    expect(() => parseDocument({ ...doc, groups: [...doc.groups].reverse() })).toThrow(
+      /not an earlier group/,
+    );
   });
 
   test("hits carry the group chain, and groups have bounds, moves and removal", () => {
@@ -122,7 +130,15 @@ describe("event router", () => {
     }
     router.pointerMove(at(50, 30));
     router.pointerMove(at(170, 50));
-    expect(log).toEqual(["enter@asset:o0", "enter@badge:o0", "enter@o0:o0", "leave@o0:o0", "leave@badge:o0", "leave@asset:o0", "enter@o2:o2"]);
+    expect(log).toEqual([
+      "enter@asset:o0",
+      "enter@badge:o0",
+      "enter@o0:o0",
+      "leave@o0:o0",
+      "leave@badge:o0",
+      "leave@asset:o0",
+      "enter@o2:o2",
+    ]);
   });
 
   test("clicks capture down through groups and bubble up, and can be stopped", () => {
@@ -135,7 +151,14 @@ describe("event router", () => {
     router.on("*", "click", record);
     router.pointerDown(at(50, 30));
     router.pointerUp(at(50, 30));
-    expect(log).toEqual(["click@*:o0", "click@asset:o0", "click@o0:o0", "click@badge:o0", "click@asset:o0", "click@*:o0"]);
+    expect(log).toEqual([
+      "click@*:o0",
+      "click@asset:o0",
+      "click@o0:o0",
+      "click@badge:o0",
+      "click@asset:o0",
+      "click@*:o0",
+    ]);
     log.length = 0;
     router.on("badge", "click", (e) => e.stopPropagation());
     router.pointerDown(at(50, 30));
@@ -146,7 +169,9 @@ describe("event router", () => {
   test("a press that moves past the threshold drags instead of clicking", () => {
     const { scene, router, log, record } = setup();
     const moves: { x: number; y: number }[] = [];
-    for (const type of ["dragstart", "drag", "dragend", "click"] as const) router.on("asset", type, record);
+    for (const type of ["dragstart", "drag", "dragend", "click"] as const) {
+      router.on("asset", type, record);
+    }
     router.on("asset", "drag", (e) => {
       scene.transform("asset", { a: 1, b: 0, c: 0, d: 1, e: e.delta!.x, f: e.delta!.y });
       moves.push(e.total!);
@@ -156,7 +181,12 @@ describe("event router", () => {
     router.pointerMove(at(60, 30));
     router.pointerMove(at(70, 40));
     router.pointerUp(at(70, 40));
-    expect(log).toEqual(["dragstart@asset:o0", "drag@asset:o0", "drag@asset:o0", "dragend@asset:o0"]);
+    expect(log).toEqual([
+      "dragstart@asset:o0",
+      "drag@asset:o0",
+      "drag@asset:o0",
+      "dragend@asset:o0",
+    ]);
     expect(moves.at(-1)).toEqual({ x: 20, y: 10 });
     // The badge moved with the pointer, in world units.
     expect(scene.bounds("badge")).toEqual({ x: 40, y: 30, width: 60, height: 60 });
@@ -241,23 +271,37 @@ describe("a router over another pickable", () => {
   };
   const left = surface("l");
   const right = surface("r");
-  const sceneOf = (id: string): Scene | null => (left.get(id) || left.getGroup(id) ? left : right.get(id) || right.getGroup(id) ? right : null);
-  const local = (p: { x: number; y: number }) => (p.x < 100 ? { scene: left, mesh: "left", at: p } : { scene: right, mesh: "right", at: { x: (p.x - 100) / 2, y: p.y / 2 } });
+  const sceneOf = (id: string): Scene | null =>
+    left.get(id) || left.getGroup(id) ? left : right.get(id) || right.getGroup(id) ? right : null;
+  const local = (p: { x: number; y: number }) =>
+    p.x < 100
+      ? { scene: left, mesh: "left", at: p }
+      : { scene: right, mesh: "right", at: { x: (p.x - 100) / 2, y: p.y / 2 } };
   const world = {
     hitTest: (p: { x: number; y: number }) => {
       const { scene, mesh, at } = local(p);
       const [hit] = scene.hitTest(at);
-      return [hit ? { id: hit.id, groups: [...hit.groups, mesh, "world"] } : { id: mesh, groups: ["world"] }];
+      return [
+        hit
+          ? { id: hit.id, groups: [...hit.groups, mesh, "world"] }
+          : { id: mesh, groups: ["world"] },
+      ];
     },
     get: (id: string) => sceneOf(id)?.get(id),
-    getGroup: (id: string) => (id === "left" || id === "right" || id === "world" ? {} : sceneOf(id)?.getGroup(id)),
+    getGroup: (id: string) =>
+      id === "left" || id === "right" || id === "world" ? {} : sceneOf(id)?.getGroup(id),
     groupChain: (id: string) => {
-      if (id === "world") return [];
-      if (id === "left" || id === "right") return ["world"];
+      if (id === "world") {
+        return [];
+      }
+      if (id === "left" || id === "right") {
+        return ["world"];
+      }
       const scene = sceneOf(id)!;
       return [...scene.groupChain(id), scene === left ? "left" : "right", "world"];
     },
-    pointAt: (screen: { x: number; y: number }, target: string | null) => (target && sceneOf(target) ? local(screen).at : null),
+    pointAt: (screen: { x: number; y: number }, target: string | null) =>
+      target && sceneOf(target) ? local(screen).at : null,
   };
 
   test("hits bubble from a drawing's op through its groups into the meshes that hold it", () => {
@@ -277,7 +321,15 @@ describe("a router over another pickable", () => {
   test("points and drags on a drawing are in its own units", () => {
     const router = new EventRouter(world);
     const seen: { type: string; x: number; y: number }[] = [];
-    for (const type of ["down", "drag"] as const) router.on("r-o0", type, (e) => seen.push({ type, x: (type === "drag" ? e.total! : e.point).x, y: (type === "drag" ? e.total! : e.point).y }));
+    for (const type of ["down", "drag"] as const) {
+      router.on("r-o0", type, (e) =>
+        seen.push({
+          type,
+          x: (type === "drag" ? e.total! : e.point).x,
+          y: (type === "drag" ? e.total! : e.point).y,
+        }),
+      );
+    }
     router.pointerDown({ x: 140, y: 40 });
     router.pointerMove({ x: 160, y: 50 });
     expect(seen).toEqual([

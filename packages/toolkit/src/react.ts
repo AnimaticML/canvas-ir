@@ -3,9 +3,12 @@
 // `BoardStage` is the markup it needs: a stage with the board's canvas, the cards' and the overlay, stacked.
 //
 // It is the one module that needs React (a peer dependency): import it as `@canvas-ir/toolkit/react`.
-import { createElement, type CSSProperties, type ReactElement, type RefObject, useEffect, useRef, useState } from "react";
-import { Board, type BoardOptions } from "./board";
-import { CardLayer, type LayerOptions } from "./cards";
+import { createElement, useEffect, useRef, useState } from "react";
+import type { CSSProperties, ReactElement, RefObject } from "react";
+import { Board } from "./board";
+import type { BoardOptions } from "./board";
+import { CardLayer } from "./cards";
+import type { LayerOptions } from "./cards";
 import { TextSink } from "./controls";
 
 export interface BoardRefs {
@@ -42,7 +45,9 @@ export const useBoard = (options: UseBoardOptions = {}): UseBoard => {
   const first = useRef(options);
   useEffect(() => {
     const o = first.current;
-    if (!stage.current || !canvas.current || !cards.current || !overlay.current) return;
+    if (!stage.current || !canvas.current || !cards.current || !overlay.current) {
+      return;
+    }
     const el = canvas.current;
     let board: Board | null = null;
     // Text is typed into an input of the stage's own, so it goes when the stage does, unless the app gives one.
@@ -50,13 +55,21 @@ export const useBoard = (options: UseBoardOptions = {}): UseBoard => {
     const layer = new CardLayer(cards.current, stage.current, {
       recorder: {},
       onCursor: (cursor) => {
-        if (board?.pointerOverCards) el.style.cursor = cursor ?? "default";
+        if (board?.pointerOverCards) {
+          el.style.cursor = cursor ?? "default";
+        }
       },
       onFocus: () => board?.keysToCardsLayer(),
       ...(own ? { text: own } : {}),
       ...o.layer,
     });
-    board = new Board({ ...o.board, stage: stage.current, canvas: el, overlay: overlay.current, cards: layer });
+    board = new Board({
+      ...o.board,
+      stage: stage.current,
+      canvas: el,
+      overlay: overlay.current,
+      cards: layer,
+    });
     const undo = o.setup?.(board, layer);
     setMade({ board, layer });
     return () => {
@@ -67,16 +80,35 @@ export const useBoard = (options: UseBoardOptions = {}): UseBoard => {
       setMade(null);
     };
   }, []);
-  return { refs: { stage, canvas, cards, overlay }, board: made?.board ?? null, layer: made?.layer ?? null };
+  return {
+    refs: { stage, canvas, cards, overlay },
+    board: made?.board ?? null,
+    layer: made?.layer ?? null,
+  };
 };
 
-const fill: CSSProperties = { position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", touchAction: "none" };
+const fill: CSSProperties = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  display: "block",
+  touchAction: "none",
+};
 
 /** The stage a board fills: its canvas, the cards' over it and the overlay over both. Sized by `style` or its parent. */
-export const BoardStage = (props: { readonly refs: BoardRefs; readonly style?: CSSProperties; readonly className?: string }): ReactElement =>
+export const BoardStage = (props: {
+  readonly refs: BoardRefs;
+  readonly style?: CSSProperties;
+  readonly className?: string;
+}): ReactElement =>
   createElement(
     "div",
-    { ref: props.refs.stage, className: props.className, style: { position: "relative", overflow: "hidden", ...props.style } },
+    {
+      ref: props.refs.stage,
+      className: props.className,
+      style: { position: "relative", overflow: "hidden", ...props.style },
+    },
     createElement("canvas", { ref: props.refs.canvas, style: fill }),
     createElement("canvas", { ref: props.refs.cards, style: { ...fill, pointerEvents: "none" } }),
     createElement("canvas", { ref: props.refs.overlay, style: { ...fill, pointerEvents: "none" } }),

@@ -1,12 +1,16 @@
 // Takes made up from scripted movements: a known body moved by a script, seen through a pinhole camera, with the
 // tracker's noise, its misses and parts leaving the frame. They are what the solver is tested against, since for them
 // the truth is known, and they let the playground show something before a camera is on.
-import { H, type Landmark, P } from "./landmarks";
-import { type BoneName, type JointName, type Joints, type Proportions, boneLength, proportionsFor, restPose } from "./skeleton";
-import { SETUPS, type SetupId } from "./setups";
+import { H, P } from "./landmarks";
+import type { Landmark } from "./landmarks";
+import { boneLength, proportionsFor, restPose } from "./skeleton";
+import type { BoneName, JointName, Joints, Proportions } from "./skeleton";
+import { SETUPS } from "./setups";
+import type { SetupId } from "./setups";
 import { boneFrames } from "./solve";
 import type { Frame, HandObservation, Take } from "./take";
-import { type Quat, type Vec3, add, axisAngle, cross, normalize, rotate, scale, sub, v } from "./vec";
+import { add, axisAngle, cross, normalize, rotate, scale, sub, v } from "./vec";
+import type { Quat, Vec3 } from "./vec";
 
 /** What a script says the body does at a moment. */
 export interface ScriptPose {
@@ -65,16 +69,21 @@ const random = (seed: number) => {
     s ^= s << 5;
     return (s >>> 0) / 4294967296;
   };
-  return { next, gauss: (): number => Math.sqrt(-2 * Math.log(next() + 1e-12)) * Math.cos(2 * Math.PI * next()) };
+  return {
+    next,
+    gauss: (): number => Math.sqrt(-2 * Math.log(next() + 1e-12)) * Math.cos(2 * Math.PI * next()),
+  };
 };
 
 /** Joints from bone directions at given proportions, the same forward kinematics the solver uses. */
 export const posed = (p: Proportions, dirs: Partial<Record<BoneName, Vec3>>, turn = 0): Joints => {
   const rest = restPose(p);
   const turnQ = axisAngle(v(0, 1, 0), turn);
-  const restDir = (b: BoneName, from: JointName, to: JointName): Vec3 => rotate(turnQ, normalize(dirs[b] ?? sub(rest[to], rest[from])));
+  const restDir = (b: BoneName, from: JointName, to: JointName): Vec3 =>
+    rotate(turnQ, normalize(dirs[b] ?? sub(rest[to], rest[from])));
   const j = {} as Record<JointName, Vec3>;
-  const go = (from: Vec3, b: BoneName, a: JointName, c: JointName) => add(from, scale(restDir(b, a, c), boneLength(p, b)));
+  const go = (from: Vec3, b: BoneName, a: JointName, c: JointName) =>
+    add(from, scale(restDir(b, a, c), boneLength(p, b)));
   j.hips = v(0, 0, 0);
   j.spine = go(j.hips, "hips", "hips", "spine");
   j.chest = go(j.spine, "spine", "spine", "chest");
@@ -98,19 +107,48 @@ export const posed = (p: Proportions, dirs: Partial<Record<BoneName, Vec3>>, tur
 /** An open hand's 21 points, for a hand 0.095 m from wrist to middle knuckle: x across toward the index, y along it. */
 const OPEN_HAND: readonly [number, number, number][] = [
   [0, 0, 0],
-  [0.025, 0.025, 0.012], [0.045, 0.045, 0.022], [0.06, 0.068, 0.028], [0.07, 0.092, 0.032],
-  [0.025, 0.09, 0], [0.028, 0.13, 0], [0.03, 0.155, 0], [0.031, 0.175, 0],
-  [0, 0.095, 0], [0, 0.14, 0], [0, 0.167, 0], [0, 0.19, 0],
-  [-0.02, 0.09, 0], [-0.022, 0.13, 0], [-0.024, 0.153, 0], [-0.025, 0.172, 0],
-  [-0.038, 0.08, 0], [-0.042, 0.11, 0], [-0.045, 0.128, 0], [-0.047, 0.145, 0],
+  [0.025, 0.025, 0.012],
+  [0.045, 0.045, 0.022],
+  [0.06, 0.068, 0.028],
+  [0.07, 0.092, 0.032],
+  [0.025, 0.09, 0],
+  [0.028, 0.13, 0],
+  [0.03, 0.155, 0],
+  [0.031, 0.175, 0],
+  [0, 0.095, 0],
+  [0, 0.14, 0],
+  [0, 0.167, 0],
+  [0, 0.19, 0],
+  [-0.02, 0.09, 0],
+  [-0.022, 0.13, 0],
+  [-0.024, 0.153, 0],
+  [-0.025, 0.172, 0],
+  [-0.038, 0.08, 0],
+  [-0.042, 0.11, 0],
+  [-0.045, 0.128, 0],
+  [-0.047, 0.145, 0],
 ];
-const CHAINS = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]] as const;
+
+const CHAINS = [
+  [1, 2, 3, 4],
+  [5, 6, 7, 8],
+  [9, 10, 11, 12],
+  [13, 14, 15, 16],
+  [17, 18, 19, 20],
+] as const;
 
 /**
  * A hand's points in body space: the open hand scaled to `size`, its fingers curled toward the palm by `grip`, its
  * thumb and index tips brought together by `pinch`, set on the wrist along the hand bone's frame.
  */
-export const handPoints = (side: "left" | "right", frameQ: Quat, wrist: Vec3, size: number, grip = 0, pinch = 0): Vec3[] => {
+export const handPoints = (
+  side: "left" | "right",
+  frameQ: Quat,
+  wrist: Vec3,
+  size: number,
+  grip = 0,
+  pinch = 0,
+): Vec3[] => {
   const k = size / 0.095;
   // The palm faces the frame's -z for a left hand and +z for a right one (their frames mirror each other).
   const palm = side === "left" ? -1 : 1;
@@ -121,15 +159,22 @@ export const handPoints = (side: "left" | "right", frameQ: Quat, wrist: Vec3, si
     for (let i = 0; i < chain.length - 1; i++) {
       const pivot = local[chain[i]!]!;
       const q = axisAngle(v(1, 0, 0), -palm * amount * (Math.PI / 2.4));
-      for (let n = i + 1; n < chain.length; n++) local[chain[n]!] = add(pivot, rotate(q, sub(local[chain[n]!]!, pivot)));
+      for (let n = i + 1; n < chain.length; n++) {
+        local[chain[n]!] = add(pivot, rotate(q, sub(local[chain[n]!]!, pivot)));
+      }
     }
   }
   if (pinch > 0) {
     // The thumb and index tips meet halfway, the joints before them following part of the way.
     const meet = scale(add(local[H.thumbTip]!, local[H.indexTip]!), 0.5);
-    for (const [tip, chain] of [[H.thumbTip, CHAINS[0]], [H.indexTip, CHAINS[1]]] as const) {
+    for (const [tip, chain] of [
+      [H.thumbTip, CHAINS[0]],
+      [H.indexTip, CHAINS[1]],
+    ] as const) {
       const shift = scale(sub(meet, local[tip]!), pinch);
-      chain.forEach((idx, i) => (local[idx] = add(local[idx]!, scale(shift, i / (chain.length - 1)))));
+      chain.forEach(
+        (idx, i) => (local[idx] = add(local[idx]!, scale(shift, i / (chain.length - 1)))),
+      );
     }
   }
   return local.map((p) => add(wrist, rotate(frameQ, p)));
@@ -142,7 +187,8 @@ const poseLandmarks = (j: Joints, hands: { left: Vec3[]; right: Vec3[] }, turn: 
   const left = normalize(sub(j.leftShoulder, j.rightShoulder));
   const fwd = normalize(cross(left, up));
   void turnQ;
-  const at = (base: Vec3, f: number, u: number, l: number) => add(base, add(scale(fwd, f), add(scale(up, u), scale(left, l))));
+  const at = (base: Vec3, f: number, u: number, l: number) =>
+    add(base, add(scale(fwd, f), add(scale(up, u), scale(left, l))));
   const out: Vec3[] = new Array(33);
   out[P.nose] = at(j.head, 0.1, -0.01, 0);
   out[P.leftEyeInner] = at(j.head, 0.085, 0.03, 0.015);
@@ -201,20 +247,55 @@ export const synthesize = (script: Script, options: SynthOptions = {}): Synth =>
     const s = script.at(t / 1000);
     const turn = s.turn ?? 0;
     // A seated script sits: thighs forward and shins down, unless it says otherwise.
-    const seat = own.stance === "seated" ? { leftThigh: dir(0, -0.15, 1), rightThigh: dir(0, -0.15, 1), leftShin: v(0, -1, 0), rightShin: v(0, -1, 0) } : {};
+    const seat =
+      own.stance === "seated"
+        ? {
+            leftThigh: dir(0, -0.15, 1),
+            rightThigh: dir(0, -0.15, 1),
+            leftShin: v(0, -1, 0),
+            rightShin: v(0, -1, 0),
+          }
+        : {};
     const j = posed(p, { ...seat, ...s.dirs }, turn);
     // Under another setup, a scripted place is kept but moved out to that setup's distance.
     const home = (u: typeof setup) => v(0, -u.hipsBelow, -u.distance);
     // Under another setup, a scripted place keeps its offset from where the script's own setup puts a person.
-    const root = s.root ? (setup === own ? s.root : add(home(setup), sub(s.root, home(own)))) : home(setup);
+    const root = s.root
+      ? setup === own
+        ? s.root
+        : add(home(setup), sub(s.root, home(own)))
+      : home(setup);
     const handFrames = boneFrames(j);
     const hands = {
-      left: handPoints("left", handFrames.leftHand, j.leftWrist, p.hand, s.grip?.left ?? 0, s.pinch?.left ?? 0),
-      right: handPoints("right", handFrames.rightHand, j.rightWrist, p.hand, s.grip?.right ?? 0, s.pinch?.right ?? 0),
+      left: handPoints(
+        "left",
+        handFrames.leftHand,
+        j.leftWrist,
+        p.hand,
+        s.grip?.left ?? 0,
+        s.pinch?.left ?? 0,
+      ),
+      right: handPoints(
+        "right",
+        handFrames.rightHand,
+        j.rightWrist,
+        p.hand,
+        s.grip?.right ?? 0,
+        s.pinch?.right ?? 0,
+      ),
     };
-    const across = (side: "left" | "right") => normalize(sub(hands[side][H.indexMcp]!, hands[side][H.pinkyMcp]!));
+    const across = (side: "left" | "right") =>
+      normalize(sub(hands[side][H.indexMcp]!, hands[side][H.pinkyMcp]!));
     const ear = normalize(sub(j.leftShoulder, j.rightShoulder));
-    truth.push({ joints: j, bones: boneFrames(j, { headLeft: ear, palmAcross: { left: across("left"), right: across("right") } }), root, hands });
+    truth.push({
+      joints: j,
+      bones: boneFrames(j, {
+        headLeft: ear,
+        palmAcross: { left: across("left"), right: across("right") },
+      }),
+      root,
+      hands,
+    });
     const body = poseLandmarks(j, hands, turn);
     const hidden = new Set(s.hidden ?? []);
     const image: Landmark[] = [];
@@ -224,16 +305,31 @@ export const synthesize = (script: Script, options: SynthOptions = {}): Synth =>
       const seen = at.inside && !hidden.has(k);
       // A missed point is still reported, as trackers do, but far off and marked unlikely.
       const off = seen ? 1 : 12;
-      image.push({ x: noisy(at.x, imn * off), y: noisy(at.y, imn * off), z: -q.z * fx * 0.5, visibility: seen ? 0.95 + rng.next() * 0.04 : 0.05 + rng.next() * 0.2 });
-      world.push({ x: noisy(q.x, wn * off), y: noisy(-q.y, wn * off), z: noisy(-q.z, wn * off), visibility: image[k]!.visibility! });
+      image.push({
+        x: noisy(at.x, imn * off),
+        y: noisy(at.y, imn * off),
+        z: -q.z * fx * 0.5,
+        visibility: seen ? 0.95 + rng.next() * 0.04 : 0.05 + rng.next() * 0.2,
+      });
+      world.push({
+        x: noisy(q.x, wn * off),
+        y: noisy(-q.y, wn * off),
+        z: noisy(-q.z, wn * off),
+        visibility: image[k]!.visibility!,
+      });
     });
     const handObs: HandObservation[] = [];
     for (const side of ["left", "right"] as const) {
       const wristIdx = side === "left" ? P.leftWrist : P.rightWrist;
       const at = project(add(j[`${side}Wrist`], root));
-      if (!at.inside || hidden.has(wristIdx)) continue;
+      if (!at.inside || hidden.has(wristIdx)) {
+        continue;
+      }
       const pts = hands[side];
-      const center = scale(pts.reduce((a, b) => add(a, b), v(0, 0, 0)), 1 / pts.length);
+      const center = scale(
+        pts.reduce((a, b) => add(a, b), v(0, 0, 0)),
+        1 / pts.length,
+      );
       handObs.push({
         side,
         score: 0.95,
@@ -249,12 +345,22 @@ export const synthesize = (script: Script, options: SynthOptions = {}): Synth =>
     }
     frames.push({ t, pose: { image, world }, hands: handObs });
   }
-  const take: Take = { version: 1, name: script.name, setup: setupId, camera: { width: cam.width, height: cam.height, facing: setup.facing, fov }, created: "2026-01-01T00:00:00.000Z", notes: script.notes, frames };
+  const take: Take = {
+    version: 1,
+    name: script.name,
+    setup: setupId,
+    camera: { width: cam.width, height: cam.height, facing: setup.facing, fov },
+    created: "2026-01-01T00:00:00.000Z",
+    notes: script.notes,
+    frames,
+  };
   return { take, truth, proportions: p };
 };
 
 const deg = Math.PI / 180;
+
 const dir = (x: number, y: number, z: number): Vec3 => normalize(v(x, y, z));
+
 const wave = (t: number, hz: number) => Math.sin(2 * Math.PI * hz * t);
 
 /** A few scripted movements, one per kind of thing worth testing. */
@@ -303,7 +409,8 @@ export const SCRIPTS: readonly Script[] = [
     name: "Joust",
     setup: "desk",
     seconds: 5,
-    notes: "Seated: the right arm couches a lance, the left holds the reins, leaning in and bracing, the torso turning.",
+    notes:
+      "Seated: the right arm couches a lance, the left holds the reins, leaning in and bracing, the torso turning.",
     at: (t) => {
       const lean = (1 - Math.cos(2 * Math.PI * 0.4 * t)) / 2;
       const swing = wave(t, 0.3) * 0.15;
@@ -340,10 +447,19 @@ export const SCRIPTS: readonly Script[] = [
       const torso = dir(0, 1, 0.5 * k);
       return {
         dirs: {
-          hips: torso, spine: torso, chest: torso,
-          leftThigh: thigh, rightThigh: thigh, leftShin: shin, rightShin: shin,
-          leftUpperArm: dir(0.1, -0.3 + 0.3 * k, 1), rightUpperArm: dir(-0.1, -0.3 + 0.3 * k, 1),
-          leftForearm: dir(0, 0, 1), rightForearm: dir(0, 0, 1), leftHand: dir(0, 0, 1), rightHand: dir(0, 0, 1),
+          hips: torso,
+          spine: torso,
+          chest: torso,
+          leftThigh: thigh,
+          rightThigh: thigh,
+          leftShin: shin,
+          rightShin: shin,
+          leftUpperArm: dir(0.1, -0.3 + 0.3 * k, 1),
+          rightUpperArm: dir(-0.1, -0.3 + 0.3 * k, 1),
+          leftForearm: dir(0, 0, 1),
+          rightForearm: dir(0, 0, 1),
+          leftHand: dir(0, 0, 1),
+          rightHand: dir(0, 0, 1),
         },
         root: v(0, -0.1 - 0.45 * k, -2.5),
       };
@@ -353,7 +469,8 @@ export const SCRIPTS: readonly Script[] = [
     name: "Out of frame",
     setup: "desk",
     seconds: 5,
-    notes: "Seated at a webcam: the right hand rises out of the top of the image, stays out a second, comes back; the left elbow is hidden behind the desk for a moment.",
+    notes:
+      "Seated at a webcam: the right hand rises out of the top of the image, stays out a second, comes back; the left elbow is hidden behind the desk for a moment.",
     at: (t) => {
       const k = t < 1 ? 0 : t < 2 ? t - 1 : t < 3 ? 1 : t < 4 ? 4 - t : 0;
       return {
@@ -393,8 +510,20 @@ export const randomScript = (seed: number, setup: SetupId = "phone-stand", secon
     };
     // A squat two times in five, a lifted leg one in four; otherwise standing with the knees a little soft.
     const squat = standing && rng.next() < 0.4 ? r(0.2, 1) : 0;
-    const leg = () => ({ lift: standing && rng.next() < 0.25 ? r(10, 60) * deg : 0, out: r(-0.1, 0.25), soft: r(0, 15) * deg });
-    return { left: arm(1), right: arm(-1), lean: r(-15, 40) * deg, side: r(-12, 12) * deg, turn: r(-45, 45) * deg, squat, legs: { left: leg(), right: leg() } };
+    const leg = () => ({
+      lift: standing && rng.next() < 0.25 ? r(10, 60) * deg : 0,
+      out: r(-0.1, 0.25),
+      soft: r(0, 15) * deg,
+    });
+    return {
+      left: arm(1),
+      right: arm(-1),
+      lean: r(-15, 40) * deg,
+      side: r(-12, 12) * deg,
+      turn: r(-45, 45) * deg,
+      squat,
+      legs: { left: leg(), right: leg() },
+    };
   });
   const ease = (x: number) => x * x * (3 - 2 * x);
   const lerpV = (a: Vec3, b: Vec3, k: number) => normalize(add(scale(a, 1 - k), scale(b, k)), b);
@@ -411,7 +540,12 @@ export const randomScript = (seed: number, setup: SetupId = "phone-stand", secon
       const a = poses[i]!;
       const b = poses[i + 1]!;
       const torso = dir(Math.sin(mix(a.side, b.side, k)), 1, Math.sin(mix(a.lean, b.lean, k)));
-      const dirs: Partial<Record<BoneName, Vec3>> = { hips: torso, spine: torso, chest: torso, neck: torso };
+      const dirs: Partial<Record<BoneName, Vec3>> = {
+        hips: torso,
+        spine: torso,
+        chest: torso,
+        neck: torso,
+      };
       for (const s of ["left", "right"] as const) {
         const upper = lerpV(a[s].upper, b[s].upper, k);
         const bend = mix(a[s].bend, b[s].bend, k);
@@ -436,10 +570,18 @@ export const randomScript = (seed: number, setup: SetupId = "phone-stand", secon
           const knee = squat * 100 * deg + lift * 1.2 + mix(a.legs[s].soft, b.legs[s].soft, k);
           const out = side * mix(a.legs[s].out, b.legs[s].out, k) * 0.3;
           dirs[`${s}Thigh`] = dir(out, -Math.cos(thighAngle), Math.sin(thighAngle));
-          dirs[`${s}Shin`] = dir(out * 0.5, -Math.cos(thighAngle - knee), Math.sin(thighAngle - knee));
+          dirs[`${s}Shin`] = dir(
+            out * 0.5,
+            -Math.cos(thighAngle - knee),
+            Math.sin(thighAngle - knee),
+          );
         }
       }
-      return { dirs, turn: mix(a.turn, b.turn, k), root: v(0, -home.hipsBelow - 0.45 * squat, -home.distance) };
+      return {
+        dirs,
+        turn: mix(a.turn, b.turn, k),
+        root: v(0, -home.hipsBelow - 0.45 * squat, -home.distance),
+      };
     },
   };
 };

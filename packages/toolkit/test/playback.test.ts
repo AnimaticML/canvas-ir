@@ -2,8 +2,14 @@ import { describe, expect, test } from "bun:test";
 import type { ComponentHandle, ComponentSpec, RouterEvent } from "canvas-ir";
 import { Playback, playButton, scrubber } from "../src/index";
 
-const event = (input: object = {}, x = 0): RouterEvent => ({ input, point: { x, y: 0 }, stopPropagation: () => {} }) as unknown as RouterEvent;
-const fire = <S>(spec: ComponentSpec<S>, type: string, e: RouterEvent) => (spec.on as Record<string, (e: RouterEvent, h: ComponentHandle<S>) => void>)[type]?.(e, {} as ComponentHandle<S>);
+const event = (input: object = {}, x = 0): RouterEvent =>
+  ({ input, point: { x, y: 0 }, stopPropagation: () => {} }) as unknown as RouterEvent;
+
+const fire = <S>(spec: ComponentSpec<S>, type: string, e: RouterEvent) =>
+  (spec.on as Record<string, (e: RouterEvent, h: ComponentHandle<S>) => void>)[type]?.(
+    e,
+    {} as ComponentHandle<S>,
+  );
 
 describe("playback", () => {
   test("plays, loops at the end, and played from the end starts again", () => {
@@ -50,7 +56,12 @@ describe("playback", () => {
   test("a scrub bar seeks where it is pressed and dragged, and its keys step, page, end and play", () => {
     const p = new Playback();
     p.load(2000, [0, 500, 1000, 1500]);
-    const bar = scrubber({ id: "scrub", playback: p, timeAt: (e) => e.point.x * 10, draw: () => {} });
+    const bar = scrubber({
+      id: "scrub",
+      playback: p,
+      timeAt: (e) => e.point.x * 10,
+      draw: () => {},
+    });
     fire(bar, "down", event({}, 30));
     expect(p.t).toBe(300);
     fire(bar, "drag", event({}, 120));
@@ -63,10 +74,15 @@ describe("playback", () => {
     expect(p.t).toBe(2000);
     fire(bar, "keydown", event({ key: " " }));
     expect(p.playing).toBe(true);
-    expect(typeof bar.meta === "function" ? bar.meta({ t: 1234, duration: 2000, playing: true }) : null).toEqual({ role: "slider", label: "Time", value: 1.2 });
+    expect(
+      typeof bar.meta === "function" ? bar.meta({ t: 1234, duration: 2000, playing: true }) : null,
+    ).toEqual({ role: "slider", label: "Time", value: 1.2 });
     const play = playButton({ id: "play", playback: p, draw: () => {} });
     fire(play, "click", event());
     expect(p.playing).toBe(false);
-    expect(typeof play.meta === "function" ? play.meta({ playing: true }) : null).toEqual({ role: "button", label: "Pause" });
+    expect(typeof play.meta === "function" ? play.meta({ playing: true }) : null).toEqual({
+      role: "button",
+      label: "Pause",
+    });
   });
 });

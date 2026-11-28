@@ -1,6 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { RecordingContext, type TextMeasure } from "canvas-ir";
-import { arrowPath, closeBox, drawArrow, edgePoint, fromMeta, inBox, route, toMeta, type Connector } from "../src/index";
+import { RecordingContext } from "canvas-ir";
+import type { TextMeasure } from "canvas-ir";
+import {
+  arrowPath,
+  closeBox,
+  drawArrow,
+  edgePoint,
+  fromMeta,
+  inBox,
+  route,
+  toMeta,
+} from "../src/index";
+import type { Connector } from "../src/index";
 
 const measureText = (text: string): TextMeasure => ({
   width: text.length * 6,
@@ -22,7 +33,14 @@ describe("connectors", () => {
   });
 
   test("an arrow's ends follow what they hold, and a loose end stays where it is", () => {
-    const c: Connector = { kind: "arrow", from: { key: "a", x: 0, y: 0 }, to: { x: 400, y: 25 }, bend: 0, color: "#000", seed: 1 };
+    const c: Connector = {
+      kind: "arrow",
+      from: { key: "a", x: 0, y: 0 },
+      to: { x: 400, y: 25 },
+      bend: 0,
+      color: "#000",
+      seed: 1,
+    };
     const boxes: Record<string, typeof box> = { a: box };
     const first = route(c, (k) => boxes[k] ?? null);
     expect(first.to).toEqual({ x: 400, y: 25 });
@@ -35,7 +53,14 @@ describe("connectors", () => {
   });
 
   test("a bow turns where the ends leave their boxes", () => {
-    const c: Connector = { kind: "arrow", from: { key: "a", x: 0, y: 0 }, to: { key: "b", x: 0, y: 0 }, bend: 0.4, color: "#000", seed: 1 };
+    const c: Connector = {
+      kind: "arrow",
+      from: { key: "a", x: 0, y: 0 },
+      to: { key: "b", x: 0, y: 0 },
+      bend: 0.4,
+      color: "#000",
+      seed: 1,
+    };
     const boxes: Record<string, typeof box> = { a: box, b: { ...box, x: 400 } };
     const bowed = route(c, (k) => boxes[k] ?? null);
     const straight = route({ ...c, bend: 0 }, (k) => boxes[k] ?? null);
@@ -44,16 +69,39 @@ describe("connectors", () => {
   });
 
   test("a connector goes into group meta and comes back, and anything else doesn't", () => {
-    const c: Connector = { kind: "ring", from: { key: "board:x", x: 1, y: 2 }, bend: 0, color: "#f00", seed: 3, word: "look" };
+    const c: Connector = {
+      kind: "ring",
+      from: { key: "board:x", x: 1, y: 2 },
+      bend: 0,
+      color: "#f00",
+      seed: 3,
+      word: "look",
+    };
     expect(fromMeta({ connector: toMeta(c) })).toEqual(c);
     expect(fromMeta({ connector: { kind: "line" } })).toBeNull();
     expect(fromMeta(undefined)).toBeNull();
-    const styled: Connector = { kind: "arrow", from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, bend: 0, color: "#000", seed: 1, style: { look: "clean", path: "elbow", dash: [6, 4], tail: "dot" } };
+    const styled: Connector = {
+      kind: "arrow",
+      from: { x: 0, y: 0 },
+      to: { x: 1, y: 1 },
+      bend: 0,
+      color: "#000",
+      seed: 1,
+      style: { look: "clean", path: "elbow", dash: [6, 4], tail: "dot" },
+    };
     expect(fromMeta({ connector: toMeta(styled) })).toEqual(styled);
   });
 
   test("a right-angled arrow leaves the middles of the sides that face each other", () => {
-    const c: Connector = { kind: "arrow", from: { key: "a", x: 0, y: 0 }, to: { key: "b", x: 0, y: 0 }, bend: 0.3, color: "#000", seed: 1, style: { path: "elbow", gap: 4 } };
+    const c: Connector = {
+      kind: "arrow",
+      from: { key: "a", x: 0, y: 0 },
+      to: { key: "b", x: 0, y: 0 },
+      bend: 0.3,
+      color: "#000",
+      seed: 1,
+      style: { path: "elbow", gap: 4 },
+    };
     const boxes: Record<string, typeof box> = { a: box, b: { ...box, x: 300, y: 200 } };
     const { from, to, across } = route(c, (k) => boxes[k] ?? null);
     expect(from).toEqual({ x: 104, y: 25 });
@@ -68,7 +116,15 @@ describe("connectors", () => {
   });
 
   test("a straight arrow ignores its bow", () => {
-    const c: Connector = { kind: "arrow", from: { key: "a", x: 0, y: 0 }, to: { key: "b", x: 0, y: 0 }, bend: 0.4, color: "#000", seed: 1, style: { path: "straight" } };
+    const c: Connector = {
+      kind: "arrow",
+      from: { key: "a", x: 0, y: 0 },
+      to: { key: "b", x: 0, y: 0 },
+      bend: 0.4,
+      color: "#000",
+      seed: 1,
+      style: { path: "straight" },
+    };
     const boxes: Record<string, typeof box> = { a: box, b: { ...box, x: 400 } };
     const { from, to } = route(c, (k) => boxes[k] ?? null);
     expect(from.y).toBeCloseTo(25);
@@ -78,7 +134,25 @@ describe("connectors", () => {
 
   test("a clean arrow is drawn dashed and thin, with a filled head, a dot for a tail and its label on a pill", () => {
     const ctx = new RecordingContext({ measureText });
-    drawArrow(ctx, { x: 0, y: 0 }, { x: 200, y: 0 }, { bend: 0, color: "#123456", seed: 1, word: "sends", style: { look: "clean", path: "straight", dash: [6, 4], head: "filled", tail: "dot", labelBackground: "#eeeeee" } });
+    drawArrow(
+      ctx,
+      { x: 0, y: 0 },
+      { x: 200, y: 0 },
+      {
+        bend: 0,
+        color: "#123456",
+        seed: 1,
+        word: "sends",
+        style: {
+          look: "clean",
+          path: "straight",
+          dash: [6, 4],
+          head: "filled",
+          tail: "dot",
+          labelBackground: "#eeeeee",
+        },
+      },
+    );
     const ops = ctx.getDocument().ops;
     const strokes = ops.filter((o) => o.kind === "stroke");
     expect(strokes).toHaveLength(1);

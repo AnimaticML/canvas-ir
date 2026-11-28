@@ -6,7 +6,10 @@
 const NAME = "canvas-ir-map-1";
 
 let opened: Promise<Cache | null> | null = null;
-const open = (): Promise<Cache | null> => (opened ??= typeof caches === "undefined" ? Promise.resolve(null) : caches.open(NAME).catch(() => null));
+
+const open = (): Promise<Cache | null> =>
+  (opened ??=
+    typeof caches === "undefined" ? Promise.resolve(null) : caches.open(NAME).catch(() => null));
 
 /** A kept answer, or null. */
 export const kept = async (url: string): Promise<Response | null> => {
@@ -16,5 +19,7 @@ export const kept = async (url: string): Promise<Response | null> => {
 
 /** Keeps an answer, after the caller has checked it is one worth keeping. */
 export const keep = (url: string, body: BodyInit, type: string): void => {
-  void open().then((cache) => cache?.put(url, new Response(body, { headers: { "content-type": type } })).catch(() => {}));
+  void open().then((cache) =>
+    cache?.put(url, new Response(body, { headers: { "content-type": type } })).catch(() => {}),
+  );
 };

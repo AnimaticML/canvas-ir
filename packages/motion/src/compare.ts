@@ -1,8 +1,10 @@
 // Measures for judging a solve: how far two takes' bodies differ bone by bone, how much a body shakes, how long the
 // parts were seen, and how far one take lags another. They are what experiments report and what tests hold to.
-import { BONE_NAMES, type BoneName, JOINTS, type JointName } from "./skeleton";
+import { BONE_NAMES, JOINTS } from "./skeleton";
+import type { BoneName, JointName } from "./skeleton";
 import type { Body } from "./solve";
-import { type Quat, angleBetween, conjugate, length, qmul, rotate, sub, v } from "./vec";
+import { angleBetween, conjugate, length, qmul, rotate, sub, v } from "./vec";
+import type { Quat } from "./vec";
 
 export interface BoneDifference {
   /** Mean and largest angle between the two bodies' bones, in degrees. */
@@ -28,7 +30,9 @@ export const boneDifference = (
     let dir = 0;
     let twist = 0;
     for (let i = 0; i < n; i++) {
-      if (only && !only(bone, i)) continue;
+      if (only && !only(bone, i)) {
+        continue;
+      }
       const qa = a[i]!.bones[bone];
       const qb = b[i]!.bones[bone];
       const d = (angleBetween(qa, qb) * 180) / Math.PI;
@@ -37,12 +41,19 @@ export const boneDifference = (
       count++;
       const ya = rotate(qa, v(0, 1, 0));
       const yb = rotate(qb, v(0, 1, 0));
-      dir += (Math.acos(Math.max(-1, Math.min(1, ya.x * yb.x + ya.y * yb.y + ya.z * yb.z))) * 180) / Math.PI;
+      dir +=
+        (Math.acos(Math.max(-1, Math.min(1, ya.x * yb.x + ya.y * yb.y + ya.z * yb.z))) * 180) /
+        Math.PI;
       // The twist: the turn from one to the other about the bone's length, once its direction is set right.
       const r = qmul(conjugate(qb), qa);
       twist += (2 * Math.atan2(Math.abs(r.y), Math.abs(r.w)) * 180) / Math.PI;
     }
-    out[bone] = { mean: count ? sum / count : NaN, max, direction: count ? dir / count : NaN, twist: count ? twist / count : NaN };
+    out[bone] = {
+      mean: count ? sum / count : NaN,
+      max,
+      direction: count ? dir / count : NaN,
+      twist: count ? twist / count : NaN,
+    };
   }
   return out;
 };
@@ -58,10 +69,17 @@ export const jitter = (bodies: readonly Body[]): Record<JointName, number> => {
     let count = 0;
     for (let i = 2; i < bodies.length; i++) {
       const [a, b, c] = [bodies[i - 2]!, bodies[i - 1]!, bodies[i]!];
-      if ([a, b, c].some((x) => x.joints[name].source !== "seen")) continue;
+      if ([a, b, c].some((x) => x.joints[name].source !== "seen")) {
+        continue;
+      }
       const dt = (c.t - a.t) / 2000;
-      if (dt <= 0) continue;
-      const acc = sub(sub(c.joints[name].p, b.joints[name].p), sub(b.joints[name].p, a.joints[name].p));
+      if (dt <= 0) {
+        continue;
+      }
+      const acc = sub(
+        sub(c.joints[name].p, b.joints[name].p),
+        sub(b.joints[name].p, a.joints[name].p),
+      );
       sum += length(acc) / (dt * dt);
       count++;
     }
@@ -73,7 +91,11 @@ export const jitter = (bodies: readonly Body[]): Record<JointName, number> => {
 /** The share of frames each joint was seen in. */
 export const coverage = (bodies: readonly Body[]): Record<JointName, number> => {
   const out = {} as Record<JointName, number>;
-  for (const name of JOINTS) out[name] = bodies.length ? bodies.filter((b) => b.joints[name].source === "seen").length / bodies.length : 0;
+  for (const name of JOINTS) {
+    out[name] = bodies.length
+      ? bodies.filter((b) => b.joints[name].source === "seen").length / bodies.length
+      : 0;
+  }
   return out;
 };
 
@@ -81,7 +103,12 @@ export const coverage = (bodies: readonly Body[]): Record<JointName, number> => 
  * How many frames `b` trails `a` by, the shift that makes a joint's path in `b` best match its path in `a`, searched up
  * to `most` frames each way: a smoothed solve against an unsmoothed one shows the smoothing's lag.
  */
-export const lag = (a: readonly Body[], b: readonly Body[], joint: JointName, most = 15): number => {
+export const lag = (
+  a: readonly Body[],
+  b: readonly Body[],
+  joint: JointName,
+  most = 15,
+): number => {
   let best = 0;
   let bestErr = Infinity;
   for (let shift = -most; shift <= most; shift++) {

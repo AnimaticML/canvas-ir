@@ -19,7 +19,8 @@ import type { Scene } from "@babylonjs/core/scene";
 export const STEPS_PER_SECOND = 60;
 
 /** Steps physics at a fixed rate from now on, `STEPS_PER_SECOND` a second of time passed, however often frames come. */
-export const fixedSteps = (scene: Scene): void => scene.getPhysicsEngine()?.setSubTimeStep(1000 / STEPS_PER_SECOND);
+export const fixedSteps = (scene: Scene): void =>
+  scene.getPhysicsEngine()?.setSubTimeStep(1000 / STEPS_PER_SECOND);
 
 export interface MachineOptions {
   /** Where the target is in the room: the middle of the icon the last ball presses, on the table (y = 0). */
@@ -36,7 +37,15 @@ export interface MachineOptions {
 }
 
 /** Where every moving part is: to tell whether two runs ended the same way. */
-export type Snapshot = readonly (readonly [number, number, number, number, number, number, number])[];
+export type Snapshot = readonly (readonly [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+])[];
 
 export interface Machine {
   /** Opens the gate: the ball rolls. Starts from the beginning, setting everything back first if it ran before. */
@@ -63,14 +72,25 @@ const color = (scene: Scene, name: string, hex: string): StandardMaterial => {
   return m;
 };
 
-export const buildMachine = (scene: Scene, shadows: ShadowGenerator, o: MachineOptions): Machine => {
+export const buildMachine = (
+  scene: Scene,
+  shadows: ShadowGenerator,
+  o: MachineOptions,
+): Machine => {
   // The machine's own frame: u along the table away from the target, w across it, y up.
   const u = o.along.normalizeToNew();
   const w = Vector3.Cross(u, Vector3.Up()).normalize();
-  const at = (pu: number, py: number, pw = 0): Vector3 => o.target.add(u.scale(pu)).add(w.scale(pw)).add(new Vector3(0, py, 0));
+  const at = (pu: number, py: number, pw = 0): Vector3 =>
+    o.target
+      .add(u.scale(pu))
+      .add(w.scale(pw))
+      .add(new Vector3(0, py, 0));
   /** A rotation that turns the box's x axis along u (and the rest with it), then tilts it by `pitch` about w, and turns by `yaw` on the table. */
   const yawOf = Math.atan2(-u.z, u.x);
-  const turn = (pitch: number, yaw = 0): Quaternion => Quaternion.RotationYawPitchRoll(yawOf + yaw, 0, 0).multiply(Quaternion.RotationAxis(new Vector3(0, 0, 1), pitch));
+  const turn = (pitch: number, yaw = 0): Quaternion =>
+    Quaternion.RotationYawPitchRoll(yawOf + yaw, 0, 0).multiply(
+      Quaternion.RotationAxis(new Vector3(0, 0, 1), pitch),
+    );
   const root = new TransformNode("machine", scene);
   const wood = color(scene, "wood", "#d6a56b");
   const rail = color(scene, "rail", "#8b5e34");
@@ -87,20 +107,51 @@ export const buildMachine = (scene: Scene, shadows: ShadowGenerator, o: MachineO
   };
 
   /** A static box from one point to another, `width` across and `thick` deep, with rails along both sides. */
-  const ramp = (name: string, u0: number, y0: number, u1: number, y1: number, width = 0.56): void => {
+  const ramp = (
+    name: string,
+    u0: number,
+    y0: number,
+    u1: number,
+    y1: number,
+    width = 0.56,
+  ): void => {
     const length = Math.hypot(u1 - u0, y1 - y0);
     const pitch = Math.atan2(y1 - y0, u1 - u0);
     const thick = 0.06;
     const mid = at((u0 + u1) / 2, (y0 + y1) / 2 - thick / 2);
-    const board = add(CreateBox(`machine/${name}`, { width: length, height: thick, depth: width }, scene), wood);
+    const board = add(
+      CreateBox(`machine/${name}`, { width: length, height: thick, depth: width }, scene),
+      wood,
+    );
     board.position.copyFrom(mid);
     board.rotationQuaternion = turn(pitch);
-    statics.push(new PhysicsAggregate(board, PhysicsShapeType.BOX, { mass: 0, friction: 0.4, restitution: 0.1 }, scene));
+    statics.push(
+      new PhysicsAggregate(
+        board,
+        PhysicsShapeType.BOX,
+        { mass: 0, friction: 0.4, restitution: 0.1 },
+        scene,
+      ),
+    );
     for (const side of [-1, 1]) {
-      const r = add(CreateBox(`machine/${name}/rail${side}`, { width: length, height: 0.14, depth: 0.04 }, scene), rail);
+      const r = add(
+        CreateBox(
+          `machine/${name}/rail${side}`,
+          { width: length, height: 0.14, depth: 0.04 },
+          scene,
+        ),
+        rail,
+      );
       r.position.copyFrom(mid.add(w.scale(side * (width / 2 + 0.02))).add(new Vector3(0, 0.06, 0)));
       r.rotationQuaternion = turn(pitch);
-      statics.push(new PhysicsAggregate(r, PhysicsShapeType.BOX, { mass: 0, friction: 0.2, restitution: 0.1 }, scene));
+      statics.push(
+        new PhysicsAggregate(
+          r,
+          PhysicsShapeType.BOX,
+          { mass: 0, friction: 0.2, restitution: 0.1 },
+          scene,
+        ),
+      );
     }
   };
   /** A post holding a ramp up, from the table to `y`. */
@@ -120,14 +171,20 @@ export const buildMachine = (scene: Scene, shadows: ShadowGenerator, o: MachineO
     post(KNEE.u, KNEE.y - 0.03, pw);
   }
   // A back wall at the top, so the ball can only go one way.
-  const wall = add(CreateBox("machine/wall", { width: 0.06, height: 0.5, depth: 0.6 }, scene), rail);
+  const wall = add(
+    CreateBox("machine/wall", { width: 0.06, height: 0.5, depth: 0.6 }, scene),
+    rail,
+  );
   wall.position.copyFrom(at(TOP.u + 0.33, TOP.y + 0.4));
   wall.rotationQuaternion = turn(0);
   statics.push(new PhysicsAggregate(wall, PhysicsShapeType.BOX, { mass: 0 }, scene));
 
   // The dominoes: a curve on the table from the foot of the ramp toward the target, ending straight at it.
   const DOMINO = { width: 0.36, height: 0.62, thick: 0.08 };
-  const path = (t: number): { u: number; w: number } => ({ u: FOOT.u - 0.6 - t * 3.0, w: 0.8 * Math.sin(t * Math.PI) ** 2 });
+  const path = (t: number): { u: number; w: number } => ({
+    u: FOOT.u - 0.6 - t * 3.0,
+    w: 0.8 * Math.sin(t * Math.PI) ** 2,
+  });
   const dominoes: { u: number; w: number; yaw: number }[] = [];
   // Even steps along the curve, about 0.27 m apart (under half a domino's height, so each one reaches the next).
   let last = path(0);
@@ -150,10 +207,20 @@ export const buildMachine = (scene: Scene, shadows: ShadowGenerator, o: MachineO
   {
     const from = FOOT.u - 0.2;
     const to = end.u + 0.2;
-    const curb = add(CreateBox("machine/curb", { width: from - to, height: 0.22, depth: 0.06 }, scene), rail);
+    const curb = add(
+      CreateBox("machine/curb", { width: from - to, height: 0.22, depth: 0.06 }, scene),
+      rail,
+    );
     curb.position.copyFrom(at((from + to) / 2, 0.11, -0.5));
     curb.rotationQuaternion = turn(0);
-    statics.push(new PhysicsAggregate(curb, PhysicsShapeType.BOX, { mass: 0, friction: 0.5, restitution: 0.05 }, scene));
+    statics.push(
+      new PhysicsAggregate(
+        curb,
+        PhysicsShapeType.BOX,
+        { mass: 0, friction: 0.5, restitution: 0.05 },
+        scene,
+      ),
+    );
   }
   // The second ball, just past the last domino, which pushes it the rest of the way.
   const BALL2 = { u: end.u - 0.42, w: end.w, r: 0.2 };
@@ -165,7 +232,9 @@ export const buildMachine = (scene: Scene, shadows: ShadowGenerator, o: MachineO
   let gateMesh: Mesh | null = null;
   let ball2: Part | null = null;
   const palette = ["#2563eb", "#7c3aed", "#db2777", "#ea580c", "#16a34a", "#0891b2"];
-  const dominoMaterials = dominoes.map((_, i) => color(scene, `domino${i}`, palette[i % palette.length]!));
+  const dominoMaterials = dominoes.map((_, i) =>
+    color(scene, `domino${i}`, palette[i % palette.length]!),
+  );
   const ballOneMaterial = color(scene, "ball1", "#e11d48");
   const ballMaterial = color(scene, "ball", "#f59e0b");
   const make = (): void => {
@@ -184,27 +253,50 @@ export const buildMachine = (scene: Scene, shadows: ShadowGenerator, o: MachineO
       // The moving parts can be picked up; the rest lets clicks through to the table under it.
       mesh.isPickable = true;
       const body = new PhysicsAggregate(mesh, shape, { mass, friction, restitution: 0.15 }, scene);
-      const part = { mesh, body, start: { p: mesh.position.clone(), q: mesh.rotationQuaternion?.clone() ?? Quaternion.Identity() } };
+      const part = {
+        mesh,
+        body,
+        start: {
+          p: mesh.position.clone(),
+          q: mesh.rotationQuaternion?.clone() ?? Quaternion.Identity(),
+        },
+      };
       parts.push(part);
       o.onPart?.(mesh, body);
       return part;
     };
-    const ball = add(CreateSphere("machine/ball", { diameter: 0.36, segments: 20 }, scene), ballOneMaterial);
+    const ball = add(
+      CreateSphere("machine/ball", { diameter: 0.36, segments: 20 }, scene),
+      ballOneMaterial,
+    );
     ball.position.copyFrom(at(TOP.u + 0.05, TOP.y + 0.24));
     ball.rotationQuaternion = Quaternion.Identity();
     dynamic(ball, PhysicsShapeType.SPHERE, 1.2, 0.5);
     dominoes.forEach((d, i) => {
-      const m = add(CreateBox(`machine/domino${i}`, { width: DOMINO.thick, height: DOMINO.height, depth: DOMINO.width }, scene), dominoMaterials[i]!);
+      const m = add(
+        CreateBox(
+          `machine/domino${i}`,
+          { width: DOMINO.thick, height: DOMINO.height, depth: DOMINO.width },
+          scene,
+        ),
+        dominoMaterials[i]!,
+      );
       m.position.copyFrom(at(d.u, DOMINO.height / 2 + 0.002, d.w));
       m.rotationQuaternion = turn(0, d.yaw);
       dynamic(m, PhysicsShapeType.BOX, 0.25, 0.6);
     });
-    const b2 = add(CreateSphere("machine/ball2", { diameter: BALL2.r * 2, segments: 20 }, scene), ballMaterial);
+    const b2 = add(
+      CreateSphere("machine/ball2", { diameter: BALL2.r * 2, segments: 20 }, scene),
+      ballMaterial,
+    );
     b2.position.copyFrom(at(BALL2.u, BALL2.r + 0.002, BALL2.w));
     b2.rotationQuaternion = Quaternion.Identity();
     ball2 = dynamic(b2, PhysicsShapeType.SPHERE, 0.5, 0.4);
     // The gate: a thin plate across the top ramp, in front of the ball.
-    gateMesh = add(CreateBox("machine/gate", { width: 0.04, height: 0.4, depth: 0.6 }, scene), metal);
+    gateMesh = add(
+      CreateBox("machine/gate", { width: 0.04, height: 0.4, depth: 0.6 }, scene),
+      metal,
+    );
     gateMesh.position.copyFrom(at(TOP.u - 0.25, TOP.y + 0.08));
     gateMesh.rotationQuaternion = turn(0);
     gate = new PhysicsAggregate(gateMesh, PhysicsShapeType.BOX, { mass: 0 }, scene);
@@ -222,10 +314,14 @@ export const buildMachine = (scene: Scene, shadows: ShadowGenerator, o: MachineO
       return [p.x, p.y, p.z, q.x, q.y, q.z, q.w] as const;
     });
   scene.onAfterPhysicsObservable.add(() => {
-    if (!running) return;
+    if (!running) {
+      return;
+    }
     steps++;
     for (let i = waits.length - 1; i >= 0; i--) {
-      if (waits[i]!.step !== steps) continue;
+      if (waits[i]!.step !== steps) {
+        continue;
+      }
       waits[i]!.then(snapshot());
       waits.splice(i, 1);
     }
@@ -233,12 +329,16 @@ export const buildMachine = (scene: Scene, shadows: ShadowGenerator, o: MachineO
       const p = ball2.mesh.position;
       if (Math.hypot(p.x - o.target.x, p.z - o.target.z) < 0.3) {
         arrived = true;
-        o.onEvent?.(`The machine pressed its icon after ${(steps / STEPS_PER_SECOND).toFixed(2)} s`);
+        o.onEvent?.(
+          `The machine pressed its icon after ${(steps / STEPS_PER_SECOND).toFixed(2)} s`,
+        );
         o.onArrive();
       }
     }
     // A run ends some time after it arrived, or when it took too long.
-    if (steps > STEPS_PER_SECOND * 30) running = false;
+    if (steps > STEPS_PER_SECOND * 30) {
+      running = false;
+    }
   });
 
   const reset = (): void => {

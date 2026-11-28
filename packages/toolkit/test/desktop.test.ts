@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { Components, EventRouter, RecordingContext, Scene, type TextMeasure } from "canvas-ir";
+import { Components, EventRouter, RecordingContext, Scene } from "canvas-ir";
+import type { TextMeasure } from "canvas-ir";
 import { Desktop, Windows, fixedTheme } from "../src/index";
 
 const measureText = (text: string): TextMeasure => ({
@@ -18,6 +19,7 @@ const layer = (doc: ConstructorParameters<typeof Scene>[0] = { version: 1, ops: 
   const components = new Components(scene, router, { recorder: { measureText } });
   return { scene, router, components };
 };
+
 const colors = fixedTheme().colors;
 
 describe("desktop", () => {
@@ -25,8 +27,21 @@ describe("desktop", () => {
     const l = layer();
     let open = false;
     const toggled: string[] = [];
-    const desktop = new Desktop({ layer: l, colors, redraw: () => {}, onToggle: (id, opened) => toggled.push(`${id} ${opened}`) });
-    desktop.add({ id: "map", name: "World map", x: 0, y: 0, open: () => open, show: () => (open = true), hide: () => (open = false) });
+    const desktop = new Desktop({
+      layer: l,
+      colors,
+      redraw: () => {},
+      onToggle: (id, opened) => toggled.push(`${id} ${opened}`),
+    });
+    desktop.add({
+      id: "map",
+      name: "World map",
+      x: 0,
+      y: 0,
+      open: () => open,
+      show: () => (open = true),
+      hide: () => (open = false),
+    });
     const ops = () => l.scene.document.ops.length;
     // A press on the tile, as the router delivers it.
     l.router.pointerDown({ x: 75, y: 75, button: 0 });
@@ -45,7 +60,13 @@ describe("desktop", () => {
   test("an icon dragged moves, and the host is told where it was let go; a kept place is where it starts", () => {
     const l = layer();
     const moved: unknown[] = [];
-    const desktop = new Desktop({ layer: l, colors, redraw: () => {}, moved: { cat: { x: 300, y: 0 } }, onMoved: (id, at) => moved.push([id, at]) });
+    const desktop = new Desktop({
+      layer: l,
+      colors,
+      redraw: () => {},
+      moved: { cat: { x: 300, y: 0 } },
+      onMoved: (id, at) => moved.push([id, at]),
+    });
     let acted = 0;
     desktop.add({ id: "cat", name: "Cat", x: 0, y: 0, show: () => acted++ });
     expect(desktop.position("cat")).toEqual({ x: 300, y: 0 });
@@ -75,7 +96,11 @@ describe("windows", () => {
     const board = layer(ctx.getDocument());
     const followed: string[] = [];
     let closed = 0;
-    const windows = new Windows({ board, moved: (id) => followed.push(id), onClose: () => closed++ });
+    const windows = new Windows({
+      board,
+      moved: (id) => followed.push(id),
+      onClose: () => closed++,
+    });
     windows.frame("demo", "Demo", ["demo", "demo-button", "gone"], () => {});
     expect(windows.with(["demo-button"]).sort()).toEqual(["demo", "demo-button", "demo:window"]);
     expect(windows.with(["other"])).toEqual(["other"]);

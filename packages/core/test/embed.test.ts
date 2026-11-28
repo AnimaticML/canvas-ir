@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { type EmbedOp, RecordingContext, Scene, deserializeDocument, morph, replayDocument, serializeDocument, toSVG } from "../src";
+import {
+  RecordingContext,
+  Scene,
+  deserializeDocument,
+  morph,
+  replayDocument,
+  serializeDocument,
+  toSVG,
+} from "../src";
+import type { EmbedOp } from "../src";
 
 const board = () => {
   const ctx = new RecordingContext();
@@ -20,7 +29,13 @@ describe("embed", () => {
   test("records its place, content, transform and group", () => {
     const { doc, id } = board();
     const op = doc.ops[1] as EmbedOp;
-    expect(op).toMatchObject({ kind: "embed", id, rect: { x: 0, y: 0, width: 100, height: 60 }, content: { type: "video", src: "clip.mp4" }, group: "player" });
+    expect(op).toMatchObject({
+      kind: "embed",
+      id,
+      rect: { x: 0, y: 0, width: 100, height: 60 },
+      content: { type: "video", src: "clip.mp4" },
+      group: "player",
+    });
     expect(op.transform.e).toBe(50);
     expect(deserializeDocument(serializeDocument(doc))).toEqual(doc);
   });
@@ -31,7 +46,12 @@ describe("embed", () => {
     const canvas = new Proxy(
       {},
       {
-        get: (_, key) => (typeof key === "string" && /^[a-z]/.test(key) && !["fillStyle", "strokeStyle", "canvas", "embed", "beginGroup", "endGroup"].includes(key) ? (...args: unknown[]) => calls.push(`${key}(${args.join(",")})`) : undefined),
+        get: (_, key) =>
+          typeof key === "string" &&
+          /^[a-z]/.test(key) &&
+          !["fillStyle", "strokeStyle", "canvas", "embed", "beginGroup", "endGroup"].includes(key)
+            ? (...args: unknown[]) => calls.push(`${key}(${args.join(",")})`)
+            : undefined,
         set: () => true,
       },
     );
@@ -40,7 +60,10 @@ describe("embed", () => {
     const again = new RecordingContext();
     replayDocument(again, doc);
     expect(again.getDocument().ops.map((o) => o.kind)).toEqual(["fill", "embed", "fill"]);
-    expect(again.getDocument().ops[1]).toMatchObject({ content: { src: "clip.mp4" }, transform: { e: 50, f: 50 } });
+    expect(again.getDocument().ops[1]).toMatchObject({
+      content: { src: "clip.mp4" },
+      transform: { e: 50, f: 50 },
+    });
   });
 
   test("covers what was drawn before it in hit tests, and is a target itself", () => {

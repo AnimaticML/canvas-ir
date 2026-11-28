@@ -3,26 +3,44 @@
 // are recorded again as it scrolls. The data is never stored: each cell is
 // made from its row number, and sorting keeps an order of row numbers. Cells
 // are selected as a spreadsheet's are, and copied as tab-separated text.
-import { type ComponentHandle, type ComponentSpec, type Components, type EventRouter, type RecordingContext, type RouterEvent, type Scene, VirtualGroup } from "canvas-ir";
+import { VirtualGroup } from "canvas-ir";
+import type {
+  ComponentHandle,
+  ComponentSpec,
+  Components,
+  EventRouter,
+  RecordingContext,
+  RouterEvent,
+  Scene,
+} from "canvas-ir";
 import { TITLE_LEFT, closeBox, drawClose, inBox } from "@canvas-ir/toolkit";
 import { origin } from "./collage";
 
 export const TABLE_ID = "million-rows";
+
 export const TABLE_AT = origin("table");
+
 const ROWS = 1_000_000;
+
 const ROW = 28;
+
 const TITLE = 44;
+
 const HEADER = 34;
+
 const BODY = 476;
+
 const FONT = "13px system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 type Key = "id" | "name" | "city" | "product" | "amount" | "date" | "status";
+
 interface Column {
   readonly key: Key;
   readonly title: string;
   readonly width: number;
   readonly right?: boolean;
 }
+
 const COLUMNS: readonly Column[] = [
   { key: "id", title: "#", width: 96, right: true },
   { key: "name", title: "Name", width: 170 },
@@ -32,14 +50,109 @@ const COLUMNS: readonly Column[] = [
   { key: "date", title: "Date", width: 112 },
   { key: "status", title: "Status", width: 100 },
 ];
+
 const WIDTH = COLUMNS.reduce((w, c) => w + c.width, 0);
+
 const LEFT = COLUMNS.map((_, i) => COLUMNS.slice(0, i).reduce((w, c) => w + c.width, 0));
 
-const FIRST = ["Ada", "Alan", "Anya", "Bo", "Carmen", "Dmitri", "Elena", "Femi", "Grace", "Hana", "Ivan", "Jun", "Kai", "Lena", "Maya", "Nia", "Omar", "Priya", "Quinn", "Rosa", "Sven", "Tara", "Uma", "Vera", "Wei", "Yuki", "Zoe"];
-const LAST = ["Abe", "Berg", "Costa", "Dias", "Evans", "Fischer", "Garcia", "Hall", "Ito", "Jensen", "Khan", "Lopez", "Moreau", "Novak", "Okafor", "Petrov", "Quist", "Rossi", "Sato", "Tanaka", "Ueda", "Volkov", "Weber", "Young", "Zhang"];
-const CITIES = ["Amsterdam", "Berlin", "Cairo", "Dublin", "Kyiv", "Lagos", "Lima", "Lisbon", "Madrid", "Nairobi", "Oslo", "Osaka", "Paris", "Prague", "Seoul", "Sydney", "Tbilisi", "Tokyo", "Toronto", "Vienna"];
-const PRODUCTS = ["Canvas", "Easel", "Brush set", "Oil paints", "Palette knife", "Sketchbook", "Charcoal", "Ink", "Pastels", "Frame", "Varnish", "Gouache"];
+const FIRST = [
+  "Ada",
+  "Alan",
+  "Anya",
+  "Bo",
+  "Carmen",
+  "Dmitri",
+  "Elena",
+  "Femi",
+  "Grace",
+  "Hana",
+  "Ivan",
+  "Jun",
+  "Kai",
+  "Lena",
+  "Maya",
+  "Nia",
+  "Omar",
+  "Priya",
+  "Quinn",
+  "Rosa",
+  "Sven",
+  "Tara",
+  "Uma",
+  "Vera",
+  "Wei",
+  "Yuki",
+  "Zoe",
+];
+
+const LAST = [
+  "Abe",
+  "Berg",
+  "Costa",
+  "Dias",
+  "Evans",
+  "Fischer",
+  "Garcia",
+  "Hall",
+  "Ito",
+  "Jensen",
+  "Khan",
+  "Lopez",
+  "Moreau",
+  "Novak",
+  "Okafor",
+  "Petrov",
+  "Quist",
+  "Rossi",
+  "Sato",
+  "Tanaka",
+  "Ueda",
+  "Volkov",
+  "Weber",
+  "Young",
+  "Zhang",
+];
+
+const CITIES = [
+  "Amsterdam",
+  "Berlin",
+  "Cairo",
+  "Dublin",
+  "Kyiv",
+  "Lagos",
+  "Lima",
+  "Lisbon",
+  "Madrid",
+  "Nairobi",
+  "Oslo",
+  "Osaka",
+  "Paris",
+  "Prague",
+  "Seoul",
+  "Sydney",
+  "Tbilisi",
+  "Tokyo",
+  "Toronto",
+  "Vienna",
+];
+
+const PRODUCTS = [
+  "Canvas",
+  "Easel",
+  "Brush set",
+  "Oil paints",
+  "Palette knife",
+  "Sketchbook",
+  "Charcoal",
+  "Ink",
+  "Pastels",
+  "Frame",
+  "Varnish",
+  "Gouache",
+];
+
 const STATUSES = ["Paid", "Pending", "Shipped", "Refunded"];
+
 const STATUS_COLORS = ["#16a34a", "#d97706", "#2563eb", "#dc2626"];
 
 /** A number from a row and a column, the same every time: the cell's content without storing it. */
@@ -50,9 +163,14 @@ const hash = (row: number, salt: number): number => {
   h ^= h >>> 16;
   return h >>> 0;
 };
-const pick = <T>(list: readonly T[], row: number, salt: number): number => hash(row, salt) % list.length;
+
+const pick = <T>(list: readonly T[], row: number, salt: number): number =>
+  hash(row, salt) % list.length;
+
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
 const DAY = 86_400_000;
+
 const START = Date.UTC(2020, 0, 1);
 
 const cell = (row: number, key: Key): string => {
@@ -127,17 +245,29 @@ export interface TableHost {
 export class MillionRows {
   /** Row numbers in display order; null while unsorted. */
   private order: Uint32Array | null = null;
+
   private scroll = 0;
+
   private x = TABLE_AT.x;
+
   private y = TABLE_AT.y;
+
   private anchor: Cell | null = null;
+
   private focus: Cell | null = null;
+
   private sort: { key: Key; desc: boolean } | null = null;
+
   private note = "";
+
   private readonly body: VirtualGroup;
+
   private frame: ComponentHandle<FrameState> | null = null;
+
   private unlisten: (() => void)[] = [];
+
   private readonly widths = new Map<string, number>();
+
   private measure: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
   constructor(
@@ -147,7 +277,10 @@ export class MillionRows {
   ) {
     this.measure = new OffscreenCanvas(1, 1).getContext("2d")!;
     this.measure.font = FONT;
-    scene.addGroup({ id: TABLE_ID, meta: { role: "grid", label: "A million rows", source: "million rows" } });
+    scene.addGroup({
+      id: TABLE_ID,
+      meta: { role: "grid", label: "A million rows", source: "million rows" },
+    });
     this.frame = host.components().mount(this.frameSpec());
     this.body = new VirtualGroup(scene, {
       id: `${TABLE_ID}:rows`,
@@ -168,10 +301,14 @@ export class MillionRows {
   /** The table's box on the board. */
   /** Takes the window off the board. */
   close(): void {
-    for (const off of this.unlisten) off();
+    for (const off of this.unlisten) {
+      off();
+    }
     this.unlisten = [];
     this.host.components().unmount(`${TABLE_ID}:frame`);
-    if (this.alive) this.scene.remove(TABLE_ID);
+    if (this.alive) {
+      this.scene.remove(TABLE_ID);
+    }
     this.host.render();
     this.host.closed?.();
   }
@@ -196,7 +333,9 @@ export class MillionRows {
   }
 
   private listen(): void {
-    for (const off of this.unlisten) off();
+    for (const off of this.unlisten) {
+      off();
+    }
     const rows = `${TABLE_ID}:rows`;
     const at = (e: RouterEvent): Cell | null => {
       const x = e.point.x - this.x;
@@ -210,8 +349,12 @@ export class MillionRows {
       this.router.on(rows, "down", (e) => {
         e.stopPropagation();
         const c = at(e);
-        if (!c) return;
-        if (!("shiftKey" in e.input && e.input.shiftKey) || !this.anchor) this.anchor = c;
+        if (!c) {
+          return;
+        }
+        if (!("shiftKey" in e.input && e.input.shiftKey) || !this.anchor) {
+          this.anchor = c;
+        }
         this.focus = c;
         this.body.refresh();
         this.host.render();
@@ -220,7 +363,9 @@ export class MillionRows {
       this.router.on(rows, "drag", (e) => {
         e.stopPropagation();
         const c = at(e);
-        if (!c || (c.pos === this.focus?.pos && c.col === this.focus.col)) return;
+        if (!c || (c.pos === this.focus?.pos && c.col === this.focus.col)) {
+          return;
+        }
         this.focus = c;
         this.body.refresh();
         this.host.render();
@@ -228,29 +373,54 @@ export class MillionRows {
       this.router.on(rows, "click", (e) => e.stopPropagation()),
       this.router.on(TABLE_ID, "wheel", (e) => {
         const input = e.input as { deltaY?: number; ctrlKey?: boolean; metaKey?: boolean };
-        if (input.ctrlKey || input.metaKey) return;
+        if (input.ctrlKey || input.metaKey) {
+          return;
+        }
         e.stopPropagation();
         this.scrollTo(this.scroll + (input.deltaY ?? 0));
       }),
       this.router.on(TABLE_ID, "keydown", (e) => {
-        const k = e.input as { key: string; shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean };
+        const k = e.input as {
+          key: string;
+          shiftKey?: boolean;
+          ctrlKey?: boolean;
+          metaKey?: boolean;
+        };
         if ((k.ctrlKey || k.metaKey) && k.key.toLowerCase() === "c") {
           e.stopPropagation();
           this.copy();
           return;
         }
-        const step: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], PageUp: [-16, 0], PageDown: [16, 0] };
+        const step: Record<string, [number, number]> = {
+          ArrowUp: [-1, 0],
+          ArrowDown: [1, 0],
+          ArrowLeft: [0, -1],
+          ArrowRight: [0, 1],
+          PageUp: [-16, 0],
+          PageDown: [16, 0],
+        };
         const d = step[k.key];
-        if (!d || !this.focus) return;
+        if (!d || !this.focus) {
+          return;
+        }
         e.stopPropagation();
-        const next = { pos: Math.max(0, Math.min(ROWS - 1, this.focus.pos + d[0])), col: Math.max(0, Math.min(COLUMNS.length - 1, this.focus.col + d[1])) };
-        if (!k.shiftKey) this.anchor = next;
+        const next = {
+          pos: Math.max(0, Math.min(ROWS - 1, this.focus.pos + d[0])),
+          col: Math.max(0, Math.min(COLUMNS.length - 1, this.focus.col + d[1])),
+        };
+        if (!k.shiftKey) {
+          this.anchor = next;
+        }
         this.focus = next;
         // Keep the focused cell in view.
         const top = next.pos * ROW;
-        if (top < this.scroll) this.scrollTo(top);
-        else if (top + ROW > this.scroll + BODY) this.scrollTo(top + ROW - BODY);
-        else this.body.refresh();
+        if (top < this.scroll) {
+          this.scrollTo(top);
+        } else if (top + ROW > this.scroll + BODY) {
+          this.scrollTo(top + ROW - BODY);
+        } else {
+          this.body.refresh();
+        }
         this.host.render();
       }),
     ];
@@ -258,7 +428,9 @@ export class MillionRows {
 
   private scrollTo(y: number): void {
     const next = Math.max(0, Math.min(ROWS * ROW - BODY, y));
-    if (next === this.scroll) return;
+    if (next === this.scroll) {
+      return;
+    }
     this.scroll = next;
     this.show();
   }
@@ -275,7 +447,9 @@ export class MillionRows {
     const ms = performance.now() - t0;
     const rows = Math.ceil(BODY / ROW) + 1;
     this.note = `${rows} of ${ROWS.toLocaleString("en-US")} rows recorded in ${ms.toFixed(1)} ms`;
-    if (!moved) this.frame?.setState({ scroll: this.scroll, note: this.note });
+    if (!moved) {
+      this.frame?.setState({ scroll: this.scroll, note: this.note });
+    }
     this.host.render();
   }
 
@@ -284,7 +458,9 @@ export class MillionRows {
   }
 
   private selected(): { top: number; bottom: number; left: number; right: number } | null {
-    if (!this.anchor || !this.focus) return null;
+    if (!this.anchor || !this.focus) {
+      return null;
+    }
     return {
       top: Math.min(this.anchor.pos, this.focus.pos),
       bottom: Math.max(this.anchor.pos, this.focus.pos),
@@ -297,12 +473,18 @@ export class MillionRows {
     let w = this.widths.get(text);
     if (w === undefined) {
       w = this.measure.measureText(text).width;
-      if (this.widths.size > 20_000) this.widths.clear();
+      if (this.widths.size > 20_000) {
+        this.widths.clear();
+      }
       this.widths.set(text, w);
     }
-    if (w <= width) return text;
+    if (w <= width) {
+      return text;
+    }
     let s = text;
-    while (s.length > 1 && this.measure.measureText(`${s}…`).width > width) s = s.slice(0, -1);
+    while (s.length > 1 && this.measure.measureText(`${s}…`).width > width) {
+      s = s.slice(0, -1);
+    }
     return `${s}…`;
   }
 
@@ -321,12 +503,22 @@ export class MillionRows {
       ctx.fillRect(0, y, WIDTH, ROW);
       if (sel && pos >= sel.top && pos <= sel.bottom) {
         ctx.fillStyle = "rgba(37, 99, 235, 0.14)";
-        ctx.fillRect(LEFT[sel.left]!, y, LEFT[sel.right]! + COLUMNS[sel.right]!.width - LEFT[sel.left]!, ROW);
+        ctx.fillRect(
+          LEFT[sel.left]!,
+          y,
+          LEFT[sel.right]! + COLUMNS[sel.right]!.width - LEFT[sel.left]!,
+          ROW,
+        );
       }
       COLUMNS.forEach((col, i) => {
         const text = cell(row, col.key);
         const shown = this.fit(text, col.width - 20);
-        ctx.fillStyle = col.key === "status" ? STATUS_COLORS[STATUSES.indexOf(text)]! : col.key === "id" ? "#94a3b8" : "#1f2937";
+        ctx.fillStyle =
+          col.key === "status"
+            ? STATUS_COLORS[STATUSES.indexOf(text)]!
+            : col.key === "id"
+              ? "#94a3b8"
+              : "#1f2937";
         ctx.textAlign = col.right ? "right" : "left";
         ctx.fillText(shown, col.right ? LEFT[i]! + col.width - 10 : LEFT[i]! + 10, y + ROW / 2);
       });
@@ -334,7 +526,12 @@ export class MillionRows {
       if (this.focus && this.focus.pos === pos) {
         ctx.strokeStyle = "#2563eb";
         ctx.lineWidth = 2;
-        ctx.strokeRect(LEFT[this.focus.col]! + 1, y + 1, COLUMNS[this.focus.col]!.width - 2, ROW - 2);
+        ctx.strokeRect(
+          LEFT[this.focus.col]! + 1,
+          y + 1,
+          COLUMNS[this.focus.col]!.width - 2,
+          ROW - 2,
+        );
       }
       ctx.endGroup();
     }
@@ -343,13 +540,18 @@ export class MillionRows {
   private sortBy(key: Key): void {
     const desc = this.sort?.key === key ? !this.sort.desc : false;
     const t0 = performance.now();
-    if (key === "id") this.order = desc ? Uint32Array.from({ length: ROWS }, (_, i) => ROWS - 1 - i) : null;
-    else {
+    if (key === "id") {
+      this.order = desc ? Uint32Array.from({ length: ROWS }, (_, i) => ROWS - 1 - i) : null;
+    } else {
       const of = sortKey(key);
       const keys = new Float64Array(ROWS);
-      for (let r = 0; r < ROWS; r++) keys[r] = of(r);
+      for (let r = 0; r < ROWS; r++) {
+        keys[r] = of(r);
+      }
       const order = new Uint32Array(ROWS);
-      for (let r = 0; r < ROWS; r++) order[r] = r;
+      for (let r = 0; r < ROWS; r++) {
+        order[r] = r;
+      }
       const sign = desc ? -1 : 1;
       order.sort((a, b) => sign * (keys[a]! - keys[b]!) || a - b);
       this.order = order;
@@ -357,7 +559,9 @@ export class MillionRows {
     const ms = performance.now() - t0;
     this.sort = { key, desc };
     this.anchor = this.focus = null;
-    this.host.log(`million rows: sorted by ${key}${desc ? ", descending" : ""} in ${ms.toFixed(0)} ms`);
+    this.host.log(
+      `million rows: sorted by ${key}${desc ? ", descending" : ""} in ${ms.toFixed(0)} ms`,
+    );
     this.scroll = 0;
     this.body.refresh();
     this.show();
@@ -366,13 +570,19 @@ export class MillionRows {
 
   private copy(): void {
     const sel = this.selected();
-    if (!sel) return;
+    if (!sel) {
+      return;
+    }
     // Up to 10,000 rows: past that a clipboard is the wrong tool.
     const bottom = Math.min(sel.bottom, sel.top + 9999);
     const lines: string[] = [];
     for (let pos = sel.top; pos <= bottom; pos++) {
       const row = this.rowAt(pos);
-      lines.push(COLUMNS.slice(sel.left, sel.right + 1).map((c) => cell(row, c.key)).join("\t"));
+      lines.push(
+        COLUMNS.slice(sel.left, sel.right + 1)
+          .map((c) => cell(row, c.key))
+          .join("\t"),
+      );
     }
     void navigator.clipboard.writeText(lines.join("\n")).then(
       () => this.host.log(`million rows: copied ${lines.length} rows as tab-separated text`),
@@ -387,7 +597,8 @@ export class MillionRows {
       parent: TABLE_ID,
       state: { scroll: 0, sort: null, note: "" },
       transform: { a: 1, b: 0, c: 0, d: 1, e: this.x, f: this.y },
-      cursor: (_, ui) => (ui.hoveredParts.some((g) => g.meta?.["column"] !== undefined) ? "pointer" : null),
+      cursor: (_, ui) =>
+        ui.hoveredParts.some((g) => g.meta?.["column"] !== undefined) ? "pointer" : null,
       draw: (c, s) => {
         c.shadowColor = "rgba(15, 23, 42, 0.16)";
         c.shadowBlur = 18;
@@ -408,19 +619,30 @@ export class MillionRows {
         c.font = "12px system-ui, sans-serif";
         c.fillStyle = "#64748b";
         c.textAlign = "right";
-        c.fillText(`${s.note}. Click a header to sort; Shift-click or drag to select; Ctrl+C copies.`, WIDTH, TITLE / 2);
+        c.fillText(
+          `${s.note}. Click a header to sort; Shift-click or drag to select; Ctrl+C copies.`,
+          WIDTH,
+          TITLE / 2,
+        );
         c.textAlign = "left";
         c.fillStyle = "#f1f5f9";
         c.fillRect(0, TITLE, WIDTH + 14, HEADER);
         c.font = "600 12.5px system-ui, sans-serif";
         COLUMNS.forEach((col, i) => {
-          c.beginGroup({ id: `h-${col.key}`, meta: { role: "columnheader", label: col.title, column: col.key } });
+          c.beginGroup({
+            id: `h-${col.key}`,
+            meta: { role: "columnheader", label: col.title, column: col.key },
+          });
           c.fillStyle = "#f1f5f9";
           c.fillRect(LEFT[i]!, TITLE, col.width, HEADER);
           const arrow = s.sort?.key === col.key ? (s.sort.desc ? " ↓" : " ↑") : "";
           c.fillStyle = "#334155";
           c.textAlign = col.right ? "right" : "left";
-          c.fillText(col.title + arrow, col.right ? LEFT[i]! + col.width - 10 : LEFT[i]! + 10, TITLE + HEADER / 2);
+          c.fillText(
+            col.title + arrow,
+            col.right ? LEFT[i]! + col.width - 10 : LEFT[i]! + 10,
+            TITLE + HEADER / 2,
+          );
           c.textAlign = "left";
           c.endGroup();
         });
@@ -442,8 +664,12 @@ export class MillionRows {
             this.close();
             return;
           }
-          const column = e.path.map((id) => this.scene.getGroup(id)?.meta?.["column"]).find((k) => k !== undefined);
-          if (typeof column !== "string") return;
+          const column = e.path
+            .map((id) => this.scene.getGroup(id)?.meta?.["column"])
+            .find((k) => k !== undefined);
+          if (typeof column !== "string") {
+            return;
+          }
           e.stopPropagation();
           this.sortBy(column as Key);
         },

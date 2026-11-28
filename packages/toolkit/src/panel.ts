@@ -3,7 +3,17 @@
 // value through a function, and `refresh` sets what changed. A toolbar and an inspector are panels.
 import type { ComponentSpec } from "canvas-ir";
 import type { Card, CardLayer } from "./cards";
-import { type Box, type ButtonLook, type TextBoxState, button, buttonWidth, section, slider, swatches, textBox, textField, toggle } from "./controls";
+import {
+  button,
+  buttonWidth,
+  section,
+  slider,
+  swatches,
+  textBox,
+  textField,
+  toggle,
+} from "./controls";
+import type { Box, ButtonLook, TextBoxState } from "./controls";
 
 export interface PanelButton {
   readonly id: string;
@@ -17,12 +27,30 @@ export interface PanelButton {
 
 export type PanelItem =
   /** A heading, with a hint under it. */
-  | { readonly kind: "section"; readonly id: string; readonly title: string; readonly hint?: string }
+  | {
+      readonly kind: "section";
+      readonly id: string;
+      readonly title: string;
+      readonly hint?: string;
+    }
   /** Buttons left to right, wrapping onto as many rows as they need. */
   | { readonly kind: "buttons"; readonly buttons: readonly PanelButton[] }
   /** One button as wide as the panel; its text is read on refresh. */
-  | { readonly kind: "button"; readonly id: string; readonly text: () => string; readonly onClick: () => void; readonly look?: ButtonLook }
-  | { readonly kind: "swatches"; readonly id: string; readonly text: string; readonly colors: readonly string[]; readonly value: () => string; readonly onChange: (color: string) => void }
+  | {
+      readonly kind: "button";
+      readonly id: string;
+      readonly text: () => string;
+      readonly onClick: () => void;
+      readonly look?: ButtonLook;
+    }
+  | {
+      readonly kind: "swatches";
+      readonly id: string;
+      readonly text: string;
+      readonly colors: readonly string[];
+      readonly value: () => string;
+      readonly onChange: (color: string) => void;
+    }
   | {
       readonly kind: "slider";
       readonly id: string;
@@ -34,7 +62,13 @@ export type PanelItem =
       readonly format?: (v: number) => string;
       readonly onChange: (v: number) => void;
     }
-  | { readonly kind: "toggle"; readonly id: string; readonly text: string; readonly checked: () => boolean; readonly onChange: (checked: boolean) => void }
+  | {
+      readonly kind: "toggle";
+      readonly id: string;
+      readonly text: string;
+      readonly checked: () => boolean;
+      readonly onChange: (checked: boolean) => void;
+    }
   /** A box of text, scrolled when longer than it; its text is read on refresh. */
   | {
       readonly kind: "text";
@@ -46,9 +80,19 @@ export type PanelItem =
       readonly onRow?: (row: number) => void;
       readonly picked?: () => number;
     }
-  | { readonly kind: "field"; readonly id: string; readonly placeholder: string; readonly value: () => string; readonly onChange: (value: string) => void }
+  | {
+      readonly kind: "field";
+      readonly id: string;
+      readonly placeholder: string;
+      readonly value: () => string;
+      readonly onChange: (value: string) => void;
+    }
   /** Anything else, given its place. */
-  | { readonly kind: "custom"; readonly height: number; readonly spec: (box: Box) => ComponentSpec<unknown> }
+  | {
+      readonly kind: "custom";
+      readonly height: number;
+      readonly spec: (box: Box) => ComponentSpec<unknown>;
+    }
   /** Space between groups of controls. */
   | { readonly kind: "gap" };
 
@@ -66,11 +110,14 @@ export interface PanelOptions {
 }
 
 const PAD = 14;
+
 const H = 28;
+
 const GAP = 6;
 
 export class Panel {
   readonly card: Card;
+
   private items: readonly PanelItem[] = [];
 
   constructor(
@@ -104,18 +151,33 @@ export class Panel {
   refresh(id?: string): void {
     for (const item of this.items) {
       if (item.kind === "buttons") {
-        for (const b of item.buttons) if (b.active && (id === undefined || id === b.id)) this.card.get<{ active: boolean }>(b.id)?.setState({ active: b.active() });
+        for (const b of item.buttons) {
+          if (b.active && (id === undefined || id === b.id)) {
+            this.card.get<{ active: boolean }>(b.id)?.setState({ active: b.active() });
+          }
+        }
         continue;
       }
-      if (!("id" in item) || (id !== undefined && id !== item.id)) continue;
+      if (!("id" in item) || (id !== undefined && id !== item.id)) {
+        continue;
+      }
       const handle = this.card.get<Record<string, unknown>>(item.id);
-      if (!handle) continue;
-      if (item.kind === "text") handle.setState({ text: item.text() });
-      else if (item.kind === "button") handle.setState({ text: item.text() });
-      else if (item.kind === "swatches") handle.setState({ value: item.value() });
-      else if (item.kind === "slider") handle.setState({ value: item.value() });
-      else if (item.kind === "toggle") handle.setState({ checked: item.checked() });
-      else if (item.kind === "field" && !(handle.state as { editing?: boolean }).editing) handle.setState({ value: item.value() });
+      if (!handle) {
+        continue;
+      }
+      if (item.kind === "text") {
+        handle.setState({ text: item.text() });
+      } else if (item.kind === "button") {
+        handle.setState({ text: item.text() });
+      } else if (item.kind === "swatches") {
+        handle.setState({ value: item.value() });
+      } else if (item.kind === "slider") {
+        handle.setState({ value: item.value() });
+      } else if (item.kind === "toggle") {
+        handle.setState({ checked: item.checked() });
+      } else if (item.kind === "field" && !(handle.state as { editing?: boolean }).editing) {
+        handle.setState({ value: item.value() });
+      }
     }
   }
 
@@ -138,7 +200,9 @@ export class Panel {
     for (const item of this.items) {
       switch (item.kind) {
         case "section": {
-          if (!first) y += 10;
+          if (!first) {
+            y += 10;
+          }
           const s = section(p, item.id, PAD, y, w, item.title, item.hint);
           p.mount(s.spec);
           y += s.height + 8;
@@ -170,10 +234,29 @@ export class Panel {
           break;
         }
         case "button":
-          p.mount(button({ id: item.id, panel: p, box: row(H), text: item.text(), onClick: item.onClick, ...(item.look ? { look: item.look } : {}) }));
+          p.mount(
+            button({
+              id: item.id,
+              panel: p,
+              box: row(H),
+              text: item.text(),
+              onClick: item.onClick,
+              ...(item.look ? { look: item.look } : {}),
+            }),
+          );
           break;
         case "swatches":
-          p.mount(swatches({ id: item.id, panel: p, box: row(26), text: item.text, colors: item.colors, value: item.value(), onChange: item.onChange }));
+          p.mount(
+            swatches({
+              id: item.id,
+              panel: p,
+              box: row(26),
+              text: item.text,
+              colors: item.colors,
+              value: item.value(),
+              onChange: item.onChange,
+            }),
+          );
           break;
         case "slider":
           p.mount(
@@ -192,7 +275,16 @@ export class Panel {
           );
           break;
         case "toggle":
-          p.mount(toggle({ id: item.id, panel: p, box: row(26), text: item.text, checked: item.checked(), onChange: item.onChange }));
+          p.mount(
+            toggle({
+              id: item.id,
+              panel: p,
+              box: row(26),
+              text: item.text,
+              checked: item.checked(),
+              onChange: item.onChange,
+            }),
+          );
           break;
         case "text": {
           const box = { x: PAD, y, w, h: item.height };
@@ -212,9 +304,19 @@ export class Panel {
           break;
         }
         case "field": {
-          p.mount(textField({ id: item.id, panel: p, box: row(H), placeholder: item.placeholder, onChange: item.onChange }));
+          p.mount(
+            textField({
+              id: item.id,
+              panel: p,
+              box: row(H),
+              placeholder: item.placeholder,
+              onChange: item.onChange,
+            }),
+          );
           const value = item.value();
-          if (value) p.get<{ value: string }>(item.id)?.setState({ value });
+          if (value) {
+            p.get<{ value: string }>(item.id)?.setState({ value });
+          }
           break;
         }
         case "custom":

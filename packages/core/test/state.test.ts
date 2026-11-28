@@ -66,7 +66,9 @@ describe("invalid property values are ignored", () => {
     ["lineDashOffset", [NaN, Infinity], 0],
   ] as const)("%s", (property, values, expected) => {
     const ctx = new RecordingContext();
-    for (const value of values) (ctx as unknown as Record<string, number>)[property] = value;
+    for (const value of values) {
+      (ctx as unknown as Record<string, number>)[property] = value;
+    }
     expect((ctx as unknown as Record<string, number>)[property]).toBe(expected);
   });
 
@@ -75,7 +77,11 @@ describe("invalid property values are ignored", () => {
     (ctx as unknown as Record<string, string>).lineCap = "flat";
     (ctx as unknown as Record<string, string>).lineJoin = "sharp";
     ctx.globalCompositeOperation = "add";
-    expect([ctx.lineCap, ctx.lineJoin, ctx.globalCompositeOperation]).toEqual(["butt", "miter", "source-over"]);
+    expect([ctx.lineCap, ctx.lineJoin, ctx.globalCompositeOperation]).toEqual([
+      "butt",
+      "miter",
+      "source-over",
+    ]);
   });
 });
 
@@ -133,7 +139,9 @@ describe("snapshots", () => {
       }),
     );
     expect(op.kind).toBe("stroke");
-    if (op.kind !== "stroke") return;
+    if (op.kind !== "stroke") {
+      return;
+    }
     expect(op.stroke).toEqual({
       paint: "#008000",
       lineWidth: 3,
@@ -172,10 +180,13 @@ describe("snapshots", () => {
 });
 
 describe("unsupported calls", () => {
-  test.each(["getImageData", "putImageData", "createImageData"])("%s throws UnsupportedCanvasCallError", (method) => {
-    const ctx = new RecordingContext() as unknown as Record<string, () => unknown>;
-    expect(() => ctx[method]!()).toThrow(UnsupportedCanvasCallError);
-  });
+  test.each(["getImageData", "putImageData", "createImageData"])(
+    "%s throws UnsupportedCanvasCallError",
+    (method) => {
+      const ctx = new RecordingContext() as unknown as Record<string, () => unknown>;
+      expect(() => ctx[method]!()).toThrow(UnsupportedCanvasCallError);
+    },
+  );
 
   test("a gradient from another context throws", () => {
     const ctx = new RecordingContext();
@@ -186,6 +197,9 @@ describe("unsupported calls", () => {
 
   test("ctx.canvas reports a size", () => {
     expect(new RecordingContext().canvas).toEqual({ width: 300, height: 150 });
-    expect(new RecordingContext({ width: 10, height: 20 }).canvas).toEqual({ width: 10, height: 20 });
+    expect(new RecordingContext({ width: 10, height: 20 }).canvas).toEqual({
+      width: 10,
+      height: 20,
+    });
   });
 });

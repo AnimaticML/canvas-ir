@@ -16,7 +16,14 @@ export const embedSample: Sample = {
     ctx.ellipse(at.x + 300, at.y + 150, 330, 120, -0.08, 0, Math.PI * 2);
     ctx.fill();
     ctx.endGroup();
-    const card = (title: string, x: number, y: number, w: number, h: number, content: { type: string; label: string }): void => {
+    const card = (
+      title: string,
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      content: { type: string; label: string },
+    ): void => {
       ctx.beginGroup({ meta: { source: title } });
       ctx.fillStyle = "#1f2937";
       ctx.beginPath();
@@ -60,7 +67,8 @@ export const embedSample: Sample = {
 
 const form = (): HTMLElement => {
   const el = document.createElement("form");
-  el.style.cssText = "background:#fff;padding:12px;font:13px system-ui,sans-serif;display:flex;flex-direction:column;gap:8px;border-radius:0 0 6px 6px";
+  el.style.cssText =
+    "background:#fff;padding:12px;font:13px system-ui,sans-serif;display:flex;flex-direction:column;gap:8px;border-radius:0 0 6px 6px";
   el.innerHTML = `
     <label>Name <input name="name" placeholder="Type here" style="width:100%"></label>
     <label><input type="checkbox" name="news"> Real checkbox</label>
@@ -82,7 +90,9 @@ const webgl = (): HTMLElement | null => {
   canvas.height = 424;
   canvas.style.background = "#0f172a";
   const gl = canvas.getContext("webgl");
-  if (!gl) return null;
+  if (!gl) {
+    return null;
+  }
   const shader = (type: number, source: string): WebGLShader => {
     const s = gl.createShader(type)!;
     gl.shaderSource(s, source);
@@ -90,25 +100,69 @@ const webgl = (): HTMLElement | null => {
     return s;
   };
   const program = gl.createProgram()!;
-  gl.attachShader(program, shader(gl.VERTEX_SHADER, "attribute vec3 p; attribute vec3 c; uniform mat4 m; varying vec3 v; void main() { gl_Position = m * vec4(p, 1.0); v = c; }"));
-  gl.attachShader(program, shader(gl.FRAGMENT_SHADER, "precision mediump float; varying vec3 v; void main() { gl_FragColor = vec4(v, 1.0); }"));
+  gl.attachShader(
+    program,
+    shader(
+      gl.VERTEX_SHADER,
+      "attribute vec3 p; attribute vec3 c; uniform mat4 m; varying vec3 v; void main() { gl_Position = m * vec4(p, 1.0); v = c; }",
+    ),
+  );
+  gl.attachShader(
+    program,
+    shader(
+      gl.FRAGMENT_SHADER,
+      "precision mediump float; varying vec3 v; void main() { gl_FragColor = vec4(v, 1.0); }",
+    ),
+  );
   gl.linkProgram(program);
   gl.useProgram(program);
   const faces: [number[], number[]][] = [
-    [[0, 0, 1], [0.39, 0.4, 0.95]],
-    [[0, 0, -1], [0.98, 0.45, 0.09]],
-    [[0, 1, 0], [0.13, 0.77, 0.37]],
-    [[0, -1, 0], [0.92, 0.7, 0.03]],
-    [[1, 0, 0], [0.93, 0.27, 0.6]],
-    [[-1, 0, 0], [0.05, 0.65, 0.91]],
+    [
+      [0, 0, 1],
+      [0.39, 0.4, 0.95],
+    ],
+    [
+      [0, 0, -1],
+      [0.98, 0.45, 0.09],
+    ],
+    [
+      [0, 1, 0],
+      [0.13, 0.77, 0.37],
+    ],
+    [
+      [0, -1, 0],
+      [0.92, 0.7, 0.03],
+    ],
+    [
+      [1, 0, 0],
+      [0.93, 0.27, 0.6],
+    ],
+    [
+      [-1, 0, 0],
+      [0.05, 0.65, 0.91],
+    ],
   ];
   const data: number[] = [];
   for (const [n, color] of faces) {
     // Two axes across the face.
     const u = n[0] !== 0 ? [0, 1, 0] : [1, 0, 0];
-    const w = [n[1]! * u[2]! - n[2]! * u[1]!, n[2]! * u[0]! - n[0]! * u[2]!, n[0]! * u[1]! - n[1]! * u[0]!];
-    const corner = (a: number, b: number) => [0, 1, 2].map((i) => 0.5 * (n[i]! + a * u[i]! + b * w[i]!));
-    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const) data.push(...corner(a, b), ...color);
+    const w = [
+      n[1]! * u[2]! - n[2]! * u[1]!,
+      n[2]! * u[0]! - n[0]! * u[2]!,
+      n[0]! * u[1]! - n[1]! * u[0]!,
+    ];
+    const corner = (a: number, b: number) =>
+      [0, 1, 2].map((i) => 0.5 * (n[i]! + a * u[i]! + b * w[i]!));
+    for (const [a, b] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const) {
+      data.push(...corner(a, b), ...color);
+    }
   }
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
@@ -131,7 +185,12 @@ const webgl = (): HTMLElement | null => {
       [sb * sa, cb, -sb * ca],
       [-cb * sa, sb, cb * ca],
     ];
-    const rows = [R[0]!.map((v) => 0.75 * v).concat(0), R[1]!.map((v) => 0.75 * v).concat(0), R[2]!.map((v) => -0.5 * v).concat(0), R[2]!.map((v) => -0.3 * v).concat(1.6)];
+    const rows = [
+      R[0]!.map((v) => 0.75 * v).concat(0),
+      R[1]!.map((v) => 0.75 * v).concat(0),
+      R[2]!.map((v) => -0.5 * v).concat(0),
+      R[2]!.map((v) => -0.3 * v).concat(1.6),
+    ];
     // WebGL takes the matrix column by column.
     const matrix = new Float32Array([0, 1, 2, 3].flatMap((col) => rows.map((row) => row[col]!)));
     gl.uniformMatrix4fv(m, false, matrix);
@@ -157,4 +216,5 @@ export const createEmbed = (op: EmbedOp): HTMLElement | null => {
   }
 };
 
-export const destroyEmbed = (element: HTMLElement): void => (element as HTMLElement & { stop?: () => void }).stop?.();
+export const destroyEmbed = (element: HTMLElement): void =>
+  (element as HTMLElement & { stop?: () => void }).stop?.();

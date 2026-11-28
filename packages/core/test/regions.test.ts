@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { RecordingContext } from "../src/context";
 import { Scene } from "../src/geometry/scene";
-import { labelRegions, regionRings, traceBorders, traceRegion, traceRegionPath } from "../src/geometry/regions";
+import {
+  labelRegions,
+  regionRings,
+  traceBorders,
+  traceRegion,
+  traceRegionPath,
+} from "../src/geometry/regions";
 import { traceMask } from "../src/geometry/trace";
 import type { Point } from "../src/types";
 
@@ -13,8 +19,11 @@ const winding = (rings: readonly (readonly Point[])[], p: Point): number => {
       const a = ring[i]!;
       const b = ring[(i + 1) % ring.length]!;
       const cross = (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y);
-      if (a.y <= p.y && b.y > p.y && cross > 0) w++;
-      else if (a.y > p.y && b.y <= p.y && cross < 0) w--;
+      if (a.y <= p.y && b.y > p.y && cross > 0) {
+        w++;
+      } else if (a.y > p.y && b.y <= p.y && cross < 0) {
+        w--;
+      }
     }
   }
   return w;
@@ -25,7 +34,9 @@ const picture = (rows: string[]): { width: number; height: number; values: Int32
   const width = rows[0]!.length;
   const height = rows.length;
   const values = new Int32Array(width * height);
-  rows.forEach((row, y) => [...row].forEach((c, x) => (values[y * width + x] = c === "." ? -1 : c.charCodeAt(0) - 97)));
+  rows.forEach((row, y) =>
+    [...row].forEach((c, x) => (values[y * width + x] = c === "." ? -1 : c.charCodeAt(0) - 97)),
+  );
   return { width, height, values };
 };
 
@@ -35,11 +46,21 @@ const blobs = (width = 64, height = 48): { width: number; height: number; values
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       let v = 0;
-      if (Math.hypot(x - 20, y - 20) < 14) v = 1;
-      if (Math.hypot(x - 36, y - 24) < 12) v = 2;
-      if (Math.hypot(x - 28, y - 30) < 6) v = 3;
-      if (Math.hypot(x - 50, y - 10) < 4) v = 1;
-      if (Math.hypot(x - 20, y - 18) < 3) v = 0;
+      if (Math.hypot(x - 20, y - 20) < 14) {
+        v = 1;
+      }
+      if (Math.hypot(x - 36, y - 24) < 12) {
+        v = 2;
+      }
+      if (Math.hypot(x - 28, y - 30) < 6) {
+        v = 3;
+      }
+      if (Math.hypot(x - 50, y - 10) < 4) {
+        v = 1;
+      }
+      if (Math.hypot(x - 20, y - 18) < 3) {
+        v = 0;
+      }
       values[y * width + x] = v;
     }
   }
@@ -82,7 +103,9 @@ describe("labelRegions", () => {
     const { width, height, values } = blobs();
     const one = labelRegions(width, height, values);
     const two = labelRegions(width, height, values);
-    expect(two.regions.map((r) => [r.value, r.area, r.bounds])).toEqual(one.regions.map((r) => [r.value, r.area, r.bounds]));
+    expect(two.regions.map((r) => [r.value, r.area, r.bounds])).toEqual(
+      one.regions.map((r) => [r.value, r.area, r.bounds]),
+    );
   });
 });
 
@@ -94,7 +117,9 @@ describe("tracing", () => {
       const rings = traceRegion(map, region.id);
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
-          expect(winding(rings, { x: x + 0.5, y: y + 0.5 }) !== 0).toBe(map.labels[y * width + x] === region.id);
+          expect(winding(rings, { x: x + 0.5, y: y + 0.5 }) !== 0).toBe(
+            map.labels[y * width + x] === region.id,
+          );
         }
       }
     }
@@ -104,17 +129,31 @@ describe("tracing", () => {
     const { width, height, values } = blobs();
     const inside = (x: number, y: number) => values[y * width + x] === 2;
     const whole = traceMask(width, height, inside);
-    const boxed = traceMask(width, height, inside, { bounds: { x: 20, y: 10, width: 30, height: 30 } });
-    const area = (rings: Point[][]) => rings.reduce((s, r) => s + r.reduce((t, p, i) => t + p.x * r[(i + 1) % r.length]!.y - r[(i + 1) % r.length]!.x * p.y, 0) / 2, 0);
+    const boxed = traceMask(width, height, inside, {
+      bounds: { x: 20, y: 10, width: 30, height: 30 },
+    });
+    const area = (rings: Point[][]) =>
+      rings.reduce(
+        (s, r) =>
+          s +
+          r.reduce(
+            (t, p, i) => t + p.x * r[(i + 1) % r.length]!.y - r[(i + 1) % r.length]!.x * p.y,
+            0,
+          ) /
+            2,
+        0,
+      );
     expect(area(boxed)).toBe(area(whole));
-    expect(traceMask(width, height, inside, { bounds: { x: 0, y: 0, width: 0, height: 5 } })).toEqual([]);
+    expect(
+      traceMask(width, height, inside, { bounds: { x: 0, y: 0, width: 0, height: 5 } }),
+    ).toEqual([]);
   });
 });
 
 describe("shared borders", () => {
   const sample = (width: number, height: number, count: number): Point[] => {
     let seed = 3;
-    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     return Array.from({ length: count }, () => ({ x: random() * width, y: random() * height }));
   };
 
@@ -126,7 +165,9 @@ describe("shared borders", () => {
       const rings = regionRings(outlines, region.id);
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
-          expect(winding(rings, { x: x + 0.5, y: y + 0.5 }) !== 0).toBe(map.labels[y * width + x] === region.id);
+          expect(winding(rings, { x: x + 0.5, y: y + 0.5 }) !== 0).toBe(
+            map.labels[y * width + x] === region.id,
+          );
         }
       }
     }
@@ -157,12 +198,20 @@ describe("shared borders", () => {
     for (const tolerance of [0.4, 1.5]) {
       const outlines = traceBorders(map, { tolerance });
       const rings = map.regions.map((r) => regionRings(outlines, r.id));
-      for (const p of sample(width, height, 3000)) expect(rings.filter((r) => winding(r, p) !== 0).length).toBe(1);
+      for (const p of sample(width, height, 3000)) {
+        expect(rings.filter((r) => winding(r, p) !== 0).length).toBe(1);
+      }
       let wrong = 0;
       for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) if (winding(rings[map.labels[y * width + x]!]!, { x: x + 0.5, y: y + 0.5 }) === 0) wrong++;
+        for (let x = 0; x < width; x++) {
+          if (winding(rings[map.labels[y * width + x]!]!, { x: x + 0.5, y: y + 0.5 }) === 0) {
+            wrong++;
+          }
+        }
       }
-      if (tolerance < 0.5) expect(wrong).toBe(0);
+      if (tolerance < 0.5) {
+        expect(wrong).toBe(0);
+      }
     }
   });
 
@@ -172,13 +221,23 @@ describe("shared borders", () => {
     const width = 160;
     const height = 120;
     const values = new Int32Array(width * height);
-    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) values[y * width + x] = Math.floor((Math.sin(x / 9 + random() * 0.6) + Math.cos(y / 7 + x / 13) + 2) * 2);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        values[y * width + x] = Math.floor(
+          (Math.sin(x / 9 + random() * 0.6) + Math.cos(y / 7 + x / 13) + 2) * 2,
+        );
+      }
+    }
     const map = labelRegions(width, height, values);
     const outlines = traceBorders(map, { tolerance: 0.75, curves: true });
     // Borders keep curves, at worst with their pixel corners cut; hardly any is left a staircase.
-    expect(outlines.borders.filter((b) => !b.pieces).length).toBeLessThan(outlines.borders.length / 500);
+    expect(outlines.borders.filter((b) => !b.pieces).length).toBeLessThan(
+      outlines.borders.length / 500,
+    );
     const rings = map.regions.map((r) => regionRings(outlines, r.id));
-    for (const p of sample(width, height, 1000)) expect(rings.filter((r) => winding(r, p) !== 0).length).toBe(1);
+    for (const p of sample(width, height, 1000)) {
+      expect(rings.filter((r) => winding(r, p) !== 0).length).toBe(1);
+    }
   });
 
   test("each border separates two regions, and both walk it", () => {
@@ -188,8 +247,12 @@ describe("shared borders", () => {
     for (const border of outlines.borders) {
       expect(border.left).not.toBe(border.right);
       for (const side of [border.left, border.right]) {
-        if (side < 0) continue;
-        expect(outlines.rings[side]!.some((ring) => ring.some((use) => use.border === border.id))).toBe(true);
+        if (side < 0) {
+          continue;
+        }
+        expect(
+          outlines.rings[side]!.some((ring) => ring.some((use) => use.border === border.id)),
+        ).toBe(true);
       }
     }
     // The island inside region 1's hole is a closed border with no junction.
@@ -200,7 +263,11 @@ describe("shared borders", () => {
     const { width, height, values } = blobs();
     const map = labelRegions(width, height, values);
     const outlines = traceBorders(map, { curves: true });
-    expect(outlines.borders.some((b) => b.pieces?.some((p) => p.c1.x !== p.from.x || p.c1.y !== p.from.y))).toBe(true);
+    expect(
+      outlines.borders.some((b) =>
+        b.pieces?.some((p) => p.c1.x !== p.from.x || p.c1.y !== p.from.y),
+      ),
+    ).toBe(true);
     const ctx = new RecordingContext();
     for (const region of map.regions) {
       ctx.beginGroup({ id: `r${region.id}` });
@@ -211,7 +278,11 @@ describe("shared borders", () => {
     }
     const scene = new Scene(ctx.getDocument());
     let misses = 0;
-    for (const p of sample(width, height, 3000)) if (scene.hitTest(p).length !== 1) misses++;
+    for (const p of sample(width, height, 3000)) {
+      if (scene.hitTest(p).length !== 1) {
+        misses++;
+      }
+    }
     // Only points within a flattening tolerance of a border can land in two or none.
     expect(misses).toBeLessThan(15);
   });

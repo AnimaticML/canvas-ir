@@ -5,48 +5,249 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Board in 3D</title>
     <style>
-      * { box-sizing: border-box; }
-      html, body { margin: 0; height: 100%; background: #dbe4ee; color: #0f172a; font: 14px/1.4 system-ui, sans-serif; overflow: hidden; }
-      #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-      .hud { position: fixed; z-index: 3; top: 12px; left: 12px; right: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; pointer-events: none; }
-      .chip { background: rgba(255, 255, 255, 0.85); border-radius: 999px; padding: 6px 12px; backdrop-filter: blur(4px); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      #event { font: 12px/1.4 ui-monospace, monospace; }
-      #hint { white-space: normal; }
-      .title { margin-left: auto; color: #475569; }
-      .title a { color: inherit; pointer-events: auto; }
-      #page { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 2; background: transparent; }
-      .controls { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 3; display: flex; gap: 8px; }
-      .controls button { border: 0; border-radius: 999px; padding: 12px 20px; background: #0f172a; color: #fff; font: 600 15px/1 system-ui, sans-serif; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.25); cursor: pointer; white-space: nowrap; }
-      .controls button:hover { background: #1e293b; }
-      .flying .controls { bottom: 156px; }
-      .controls #fly { background: rgba(255, 255, 255, 0.9); color: #0f172a; }
-      .controls #fly[aria-pressed="true"] { background: #2563eb; color: #fff; }
-      .controls #head { background: rgba(255, 255, 255, 0.9); color: #0f172a; }
-      .controls #head[aria-pressed="true"] { background: #2563eb; color: #fff; }
-      .head-settings { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; padding: 8px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.9); color: #0f172a; font: 13px/1.2 system-ui, sans-serif; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.15); max-width: calc(100vw - 32px); }
-      .head-settings[hidden] { display: none; }
-      .head-settings label { display: flex; align-items: center; gap: 8px; }
-      .head-settings input { width: 120px; }
-      .head-settings output { min-width: 3.2em; font-variant-numeric: tabular-nums; }
-      .flying .head-settings { bottom: 212px; }
-      .laptop-setup { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(15, 23, 42, 0.35); padding: 16px; }
-      .laptop-card { width: min(640px, 100%); max-height: 100%; overflow: auto; background: #fff; color: #0f172a; border-radius: 16px; padding: 16px 20px; box-shadow: 0 12px 40px rgba(15, 23, 42, 0.3); font: 14px/1.4 system-ui, sans-serif; display: flex; flex-direction: column; gap: 10px; }
-      .laptop-card h2 { margin: 0; font-size: 18px; }
-      .laptop-card p { margin: 0; color: #475569; }
-      .laptop-card canvas { width: 100%; height: min(360px, 50vh); border-radius: 10px; touch-action: none; outline: none; }
-      .laptop-row { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; align-items: center; }
-      .laptop-row label { display: flex; align-items: center; gap: 8px; }
-      .laptop-row output { min-width: 3em; font-variant-numeric: tabular-nums; }
-      .laptop-row button { border: 0; border-radius: 999px; padding: 10px 18px; font: 600 14px/1 system-ui, sans-serif; cursor: pointer; background: #e2e8f0; color: #0f172a; }
-      .laptop-row button[data-done] { background: #2563eb; color: #fff; margin-left: auto; }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #dbe4ee;
+        color: #0f172a;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+        overflow: hidden;
+      }
+      #scene {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+      .hud {
+        position: fixed;
+        z-index: 3;
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+        pointer-events: none;
+      }
+      .chip {
+        background: rgba(255, 255, 255, 0.85);
+        border-radius: 999px;
+        padding: 6px 12px;
+        backdrop-filter: blur(4px);
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #event {
+        font:
+          12px/1.4 ui-monospace,
+          monospace;
+      }
+      #hint {
+        white-space: normal;
+      }
+      .title {
+        margin-left: auto;
+        color: #475569;
+      }
+      .title a {
+        color: inherit;
+        pointer-events: auto;
+      }
+      #page {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        z-index: 2;
+        background: transparent;
+      }
+      .controls {
+        position: fixed;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        z-index: 3;
+        display: flex;
+        gap: 8px;
+      }
+      .controls button {
+        border: 0;
+        border-radius: 999px;
+        padding: 12px 20px;
+        background: #0f172a;
+        color: #fff;
+        font:
+          600 15px/1 system-ui,
+          sans-serif;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.25);
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .controls button:hover {
+        background: #1e293b;
+      }
+      .flying .controls {
+        bottom: 156px;
+      }
+      .controls #fly {
+        background: rgba(255, 255, 255, 0.9);
+        color: #0f172a;
+      }
+      .controls #fly[aria-pressed="true"] {
+        background: #2563eb;
+        color: #fff;
+      }
+      .controls #head {
+        background: rgba(255, 255, 255, 0.9);
+        color: #0f172a;
+      }
+      .controls #head[aria-pressed="true"] {
+        background: #2563eb;
+        color: #fff;
+      }
+      .head-settings {
+        position: fixed;
+        left: 50%;
+        bottom: 72px;
+        transform: translateX(-50%);
+        z-index: 3;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px 16px;
+        padding: 8px 14px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.9);
+        color: #0f172a;
+        font:
+          13px/1.2 system-ui,
+          sans-serif;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.15);
+        max-width: calc(100vw - 32px);
+      }
+      .head-settings[hidden] {
+        display: none;
+      }
+      .head-settings label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .head-settings input {
+        width: 120px;
+      }
+      .head-settings output {
+        min-width: 3.2em;
+        font-variant-numeric: tabular-nums;
+      }
+      .flying .head-settings {
+        bottom: 212px;
+      }
+      .laptop-setup {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: grid;
+        place-items: center;
+        background: rgba(15, 23, 42, 0.35);
+        padding: 16px;
+      }
+      .laptop-card {
+        width: min(640px, 100%);
+        max-height: 100%;
+        overflow: auto;
+        background: #fff;
+        color: #0f172a;
+        border-radius: 16px;
+        padding: 16px 20px;
+        box-shadow: 0 12px 40px rgba(15, 23, 42, 0.3);
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .laptop-card h2 {
+        margin: 0;
+        font-size: 18px;
+      }
+      .laptop-card p {
+        margin: 0;
+        color: #475569;
+      }
+      .laptop-card canvas {
+        width: 100%;
+        height: min(360px, 50vh);
+        border-radius: 10px;
+        touch-action: none;
+        outline: none;
+      }
+      .laptop-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .laptop-row label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .laptop-row output {
+        min-width: 3em;
+        font-variant-numeric: tabular-nums;
+      }
+      .laptop-row button {
+        border: 0;
+        border-radius: 999px;
+        padding: 10px 18px;
+        font:
+          600 14px/1 system-ui,
+          sans-serif;
+        cursor: pointer;
+        background: #e2e8f0;
+        color: #0f172a;
+      }
+      .laptop-row button[data-done] {
+        background: #2563eb;
+        color: #fff;
+        margin-left: auto;
+      }
     </style>
   </head>
   <body>
-    <canvas id="scene" aria-label="A Babylon.js scene of crates and balls under Havok physics, with a panel of controls drawn with CanvasIR"></canvas>
+    <canvas
+      id="scene"
+      aria-label="A Babylon.js scene of crates and balls under Havok physics, with a panel of controls drawn with CanvasIR"
+    ></canvas>
     <div class="hud">
       <span class="chip" id="event">Drag a crate or a ball to throw it</span>
-      <span class="chip" id="hint">Click what is drawn on the table to use it · drag to orbit the pin, right-drag or Shift to slide · wheel toward the pointer · click the table to move the pin, double-click to look down · double-click a window's title bar to lift it as a tablet, drag its title bar to carry it (Shift turns it), wheel over its face to zoom in · WASD, Q/E, R/F</span>
-      <span class="title chip">The board in 3D · Babylon.js and Havok with CanvasIR · <a href="./ar.html">AR table lab</a> · <a href="./motion.html">motion lab</a> · <a href="./space.html">three.js</a> · <a href="./">playground</a></span>
+      <span class="chip" id="hint"
+        >Click what is drawn on the table to use it · drag to orbit the pin, right-drag or Shift to
+        slide · wheel toward the pointer · click the table to move the pin, double-click to look
+        down · double-click a window's title bar to lift it as a tablet, drag its title bar to carry
+        it (Shift turns it), wheel over its face to zoom in · WASD, Q/E, R/F</span
+      >
+      <span class="title chip"
+        >The board in 3D · Babylon.js and Havok with CanvasIR ·
+        <a href="./ar.html">AR table lab</a> · <a href="./motion.html">motion lab</a> ·
+        <a href="./space.html">three.js</a> · <a href="./">playground</a></span
+      >
     </div>
     <iframe id="page" src="./index.html" title="The playground's board"></iframe>
     <div class="controls">

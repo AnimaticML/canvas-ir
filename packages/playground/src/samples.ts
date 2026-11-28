@@ -1,7 +1,9 @@
-import { type LiveTextOptions, type RichText, type TextRun, drawTextLayout, layoutText } from "@canvas-ir/text";
+import { drawTextLayout, layoutText } from "@canvas-ir/text";
+import type { LiveTextOptions, RichText, TextRun } from "@canvas-ir/text";
 import { chartJs, d3Chart } from "./charts";
 import { embedSample } from "./embeds";
-import { type ComponentHandle, type ComponentSpec, type RecordingContext, applyToPoint, invert } from "canvas-ir";
+import { applyToPoint, invert } from "canvas-ir";
+import type { ComponentHandle, ComponentSpec, RecordingContext } from "canvas-ir";
 
 /**
  * Text the playground lays out again whenever an obstacle moves. Its block group
@@ -28,13 +30,20 @@ export interface Drawn {
 /** Something to put on the board: SVG markup drawn through canvg, or a function drawing on the recorder. */
 export type Sample =
   | { readonly name: string; readonly svg: string; readonly at: { x: number; y: number } }
-  | { readonly name: string; readonly draw: (ctx: RecordingContext, hooks: ControlHooks) => Drawn | void };
+  | {
+      readonly name: string;
+      readonly draw: (ctx: RecordingContext, hooks: ControlHooks) => Drawn | void;
+    };
 
 let nextId = 0;
+
 const unique = (name: string): string => `${name}-${nextId++}`;
 
 const circleRing = (cx: number, cy: number, r: number) =>
-  Array.from({ length: 128 }, (_, i) => ({ x: cx + r * Math.cos((i / 128) * 2 * Math.PI), y: cy + r * Math.sin((i / 128) * 2 * Math.PI) }));
+  Array.from({ length: 128 }, (_, i) => ({
+    x: cx + r * Math.cos((i / 128) * 2 * Math.PI),
+    y: cy + r * Math.sin((i / 128) * 2 * Math.PI),
+  }));
 
 const prose =
   "Text here flows around the purple shape and the orange sticker, which is an image: lines follow its opaque pixels, not its box. Drag either one and every line is laid out again. Drag the column by its text or its dashed outline, and the text moves with it.";
@@ -48,7 +57,11 @@ const sticker = (): OffscreenCanvas => {
   const c = canvas.getContext("2d")!;
   c.fillStyle = "#fb923c";
   c.beginPath();
-  for (const [x, y, r] of [[62, 72, 50], [112, 58, 46], [120, 98, 34]] as const) {
+  for (const [x, y, r] of [
+    [62, 72, 50],
+    [112, 58, 46],
+    [120, 98, 34],
+  ] as const) {
     c.moveTo(x + r, y);
     c.arc(x, y, r, 0, Math.PI * 2);
   }
@@ -91,15 +104,20 @@ const wrap: Sample = {
     ctx.endGroup();
     return {
       live: [
-      {
-        id: `${column}-text`,
-        parent: column,
-        text: { blocks: [{ type: "heading", level: 4, content: ["Wrapping around"] }, { type: "paragraph", content: [prose] }] },
-        theme: { fontSize: 14 },
-        container: { x: 40, y: 258, width: 272, height: 286 },
-        obstacles: [shape, image],
-        obstacleMargin: 8,
-      },
+        {
+          id: `${column}-text`,
+          parent: column,
+          text: {
+            blocks: [
+              { type: "heading", level: 4, content: ["Wrapping around"] },
+              { type: "paragraph", content: [prose] },
+            ],
+          },
+          theme: { fontSize: 14 },
+          container: { x: 40, y: 258, width: 272, height: 286 },
+          obstacles: [shape, image],
+          obstacleMargin: 8,
+        },
       ],
     };
   },
@@ -116,22 +134,24 @@ const circle: Sample = {
     ctx.endGroup();
     return {
       live: [
-      {
-        id: `${group}-text`,
-        parent: group,
-        text: {
-          blocks: [
-            {
-              type: "paragraph",
-              align: "center",
-              content: ["The container is any path: here a circle. Each line gets the part of its band that is inside the circle for the line's whole height, so nothing pokes out at the curve."],
-            },
-          ],
+        {
+          id: `${group}-text`,
+          parent: group,
+          text: {
+            blocks: [
+              {
+                type: "paragraph",
+                align: "center",
+                content: [
+                  "The container is any path: here a circle. Each line gets the part of its band that is inside the circle for the line's whole height, so nothing pokes out at the curve.",
+                ],
+              },
+            ],
+          },
+          theme: { fontSize: 14 },
+          container: { rings: [circleRing(700, 380, 100)] },
+          obstacles: [],
         },
-        theme: { fontSize: 14 },
-        container: { rings: [circleRing(700, 380, 100)] },
-        obstacles: [],
-      },
       ],
     };
   },
@@ -159,9 +179,21 @@ const noteText: RichText = {
     { type: "heading", level: 3, content: ["Rich text, recorded"] },
     {
       type: "paragraph",
-      content: ["Laid out by ", { text: "@canvas-ir/text", code: true }, " and drawn as ", { text: "fillText", bold: true }, " calls. Each line is a group you can hit."],
+      content: [
+        "Laid out by ",
+        { text: "@canvas-ir/text", code: true },
+        " and drawn as ",
+        { text: "fillText", bold: true },
+        " calls. Each line is a group you can hit.",
+      ],
     },
-    { type: "list", items: [[{ type: "paragraph", content: ["Wraps like the DOM"] }], [{ type: "paragraph", content: ["Works in any shape"] }]] },
+    {
+      type: "list",
+      items: [
+        [{ type: "paragraph", content: ["Wraps like the DOM"] }],
+        [{ type: "paragraph", content: ["Works in any shape"] }],
+      ],
+    },
     {
       type: "paragraph",
       content: [
@@ -180,7 +212,9 @@ const noteText: RichText = {
 };
 
 /** The link a component's pointer is over, from the text-run group it hovers. */
-const hoveredHref = (parts: readonly { meta?: { readonly [key: string]: unknown } }[]): string | null => {
+const hoveredHref = (
+  parts: readonly { meta?: { readonly [key: string]: unknown } }[],
+): string | null => {
   const href = parts.find((g) => typeof g.meta?.href === "string")?.meta?.href;
   return typeof href === "string" ? href : null;
 };
@@ -206,17 +240,27 @@ const note: Sample = {
           ctx.roundRect(330, 40, 230, 310, 10);
           ctx.fill();
           ctx.restore();
-          const style = (run: TextRun): TextRun => (hovered !== null && run.href === hovered ? { ...run, color: "#0842a0" } : run);
+          const style = (run: TextRun): TextRun =>
+            hovered !== null && run.href === hovered ? { ...run, color: "#0842a0" } : run;
           const text: RichText = {
-            blocks: noteText.blocks.map((b) => (b.type === "paragraph" ? { ...b, content: b.content.map((r) => (typeof r === "string" ? r : style(r))) } : b)),
+            blocks: noteText.blocks.map((b) =>
+              b.type === "paragraph"
+                ? { ...b, content: b.content.map((r) => (typeof r === "string" ? r : style(r))) }
+                : b,
+            ),
           };
-          const layout = layoutText(text, { container: { x: 346, y: 52, width: 198, height: 290 }, theme: { fontSize: 14 } });
+          const layout = layoutText(text, {
+            container: { x: 346, y: 52, width: 198, height: 290 },
+            theme: { fontSize: 14 },
+          });
           if (hovered !== null) {
             // A tint behind every fragment of the hovered link.
             ctx.fillStyle = "rgba(11, 87, 208, 0.12)";
             for (const line of layout.lines) {
               for (const f of line.fragments) {
-                if (layout.paragraphs[line.paragraph]?.runs[f.run]?.href !== hovered) continue;
+                if (layout.paragraphs[line.paragraph]?.runs[f.run]?.href !== hovered) {
+                  continue;
+                }
                 ctx.beginPath();
                 ctx.roundRect(f.x - 2, line.top + 1, f.width + 4, line.height - 2, 3);
                 ctx.fill();
@@ -228,7 +272,9 @@ const note: Sample = {
         on: {
           click: (e, c) => {
             const href = hoveredHref(c.ui.hoveredParts);
-            if (href === null || ("shiftKey" in e.input && e.input.shiftKey)) return;
+            if (href === null || ("shiftKey" in e.input && e.input.shiftKey)) {
+              return;
+            }
             hooks.openLink(href);
           },
         },
@@ -269,7 +315,14 @@ const controls: Sample = {
       id: knobId,
       parent: panel,
       state: { value: knobValue(8) },
-      meta: ({ value }) => ({ source: "knob", role: "slider", label: "Margin", value: Math.round(value * 24), min: 0, max: 24 }),
+      meta: ({ value }) => ({
+        source: "knob",
+        role: "slider",
+        label: "Margin",
+        value: Math.round(value * 24),
+        min: 0,
+        max: 24,
+      }),
       cursor: (_s, ui) => (ui.pressed ? "grabbing" : "grab"),
       draw: (c, { value }, ui) => {
         const start = 0.75 * Math.PI;
@@ -314,8 +367,15 @@ const controls: Sample = {
         },
         keydown: (e, k) => {
           const key = (e.input as { key: string }).key;
-          const step = key === "ArrowRight" || key === "ArrowUp" ? 1 / 24 : key === "ArrowLeft" || key === "ArrowDown" ? -1 / 24 : 0;
-          if (step === 0) return;
+          const step =
+            key === "ArrowRight" || key === "ArrowUp"
+              ? 1 / 24
+              : key === "ArrowLeft" || key === "ArrowDown"
+                ? -1 / 24
+                : 0;
+          if (step === 0) {
+            return;
+          }
           const value = Math.min(1, Math.max(0, k.state.value + step));
           k.setState({ value });
           hooks.setMargin(value * 24);
@@ -336,7 +396,14 @@ const controls: Sample = {
       id: sliderId,
       parent: panel,
       state: { value: 0.25 },
-      meta: ({ value }) => ({ source: "slider", role: "slider", label: "Text size", value: sizeAt(value), min: 12, max: 20 }),
+      meta: ({ value }) => ({
+        source: "slider",
+        role: "slider",
+        label: "Text size",
+        value: sizeAt(value),
+        min: 12,
+        max: 20,
+      }),
       cursor: "pointer",
       draw: (c, { value }, ui) => {
         // A transparent grip taller than the track, so the thin track is easy to hit.
@@ -367,8 +434,15 @@ const controls: Sample = {
         },
         keydown: (e, s) => {
           const key = (e.input as { key: string }).key;
-          const step = key === "ArrowRight" || key === "ArrowUp" ? 1 / 8 : key === "ArrowLeft" || key === "ArrowDown" ? -1 / 8 : 0;
-          if (step === 0) return;
+          const step =
+            key === "ArrowRight" || key === "ArrowUp"
+              ? 1 / 8
+              : key === "ArrowLeft" || key === "ArrowDown"
+                ? -1 / 8
+                : 0;
+          if (step === 0) {
+            return;
+          }
           const value = Math.min(1, Math.max(0, s.state.value + step));
           s.setState({ value });
           hooks.setSize(sizeAt(value));

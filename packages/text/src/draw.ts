@@ -1,8 +1,10 @@
 import type { JsonValue } from "canvas-ir";
 import { decorationMetrics } from "./decoration";
 import type { TextFragment, TextLayout } from "./layout";
-import { type TextMeasurer, canvasMeasurer } from "./measure";
-import { DEFAULT_THEME, type Theme } from "./model";
+import { canvasMeasurer } from "./measure";
+import type { TextMeasurer } from "./measure";
+import { DEFAULT_THEME } from "./model";
+import type { Theme } from "./model";
 
 /** The part of a 2D context drawing text needs; a `RecordingContext` or any real context will do. */
 export interface TextTarget {
@@ -41,48 +43,82 @@ export interface DrawTextOptions {
  * `{ type: "text-run", paragraph, run, href, data }` as meta, so a hit reports
  * the link.
  */
-export const drawTextLayout = (ctx: TextTarget, layout: TextLayout, options: DrawTextOptions = {}): void => {
+export const drawTextLayout = (
+  ctx: TextTarget,
+  layout: TextLayout,
+  options: DrawTextOptions = {},
+): void => {
   const grouped = typeof ctx.beginGroup === "function" && typeof ctx.endGroup === "function";
   const linkUnderline = options.theme?.linkUnderline ?? DEFAULT_THEME.linkUnderline;
   if (grouped) {
     const { pretext, engine, fonts } = layout.fingerprint;
     ctx.beginGroup!({
       ...(options.id !== undefined ? { id: options.id } : {}),
-      meta: { ...options.meta, type: "text-block", fingerprint: { pretext, engine, fonts: [...fonts] } },
+      meta: {
+        ...options.meta,
+        type: "text-block",
+        fingerprint: { pretext, engine, fonts: [...fonts] },
+      },
     });
   }
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   let measurer = options.measurer;
-  const decorate = (f: TextFragment, baseline: number, size: number, lines: readonly ("underline" | "strikethrough" | "overline")[]): void => {
-    if (lines.length === 0 || f.width <= 0) return;
+  const decorate = (
+    f: TextFragment,
+    baseline: number,
+    size: number,
+    lines: readonly ("underline" | "strikethrough" | "overline")[],
+  ): void => {
+    if (lines.length === 0 || f.width <= 0) {
+      return;
+    }
     measurer ??= canvasMeasurer();
     const metrics = decorationMetrics(size, measurer.metrics(f.font).ascent);
     ctx.fillStyle = f.color;
-    for (const kind of lines) ctx.fillRect(f.x, baseline + metrics[kind].offset, f.width, metrics[kind].thickness);
+    for (const kind of lines) {
+      ctx.fillRect(f.x, baseline + metrics[kind].offset, f.width, metrics[kind].thickness);
+    }
   };
   const draw = (f: TextFragment, baseline: number, paragraph: number): void => {
-    if (f.text.length === 0) return;
+    if (f.text.length === 0) {
+      return;
+    }
     const p = layout.paragraphs[paragraph];
     const run = f.run >= 0 ? p?.runs[f.run] : undefined;
     const size = run?.size ?? p?.size ?? 16;
-    const underline = run !== undefined && (run.underline === true || (run.href !== undefined && linkUnderline && run.underline !== false));
-    decorate(f, baseline, size, [...(underline ? ["underline" as const] : []), ...(run?.overline ? ["overline" as const] : [])]);
-    if (ctx.font !== f.font) ctx.font = f.font;
+    const underline =
+      run !== undefined &&
+      (run.underline === true ||
+        (run.href !== undefined && linkUnderline && run.underline !== false));
+    decorate(f, baseline, size, [
+      ...(underline ? ["underline" as const] : []),
+      ...(run?.overline ? ["overline" as const] : []),
+    ]);
+    if (ctx.font !== f.font) {
+      ctx.font = f.font;
+    }
     ctx.fillStyle = f.color;
     ctx.direction = f.direction;
     ctx.fillText(f.text, f.x, baseline);
-    if (run?.strikethrough) decorate(f, baseline, size, ["strikethrough"]);
+    if (run?.strikethrough) {
+      decorate(f, baseline, size, ["strikethrough"]);
+    }
   };
   layout.lines.forEach((line, index) => {
-    if (grouped) ctx.beginGroup!({ meta: { type: "text-line", line: index, paragraph: line.paragraph } });
-    if (line.marker) draw(line.marker, line.baseline, line.paragraph);
+    if (grouped) {
+      ctx.beginGroup!({ meta: { type: "text-line", line: index, paragraph: line.paragraph } });
+    }
+    if (line.marker) {
+      draw(line.marker, line.baseline, line.paragraph);
+    }
     // Consecutive fragments of a run with a link or data share one group.
     let open: number | null = null;
     for (const f of line.fragments) {
       const run = layout.paragraphs[line.paragraph]?.runs[f.run];
-      const wanted = grouped && run && (run.href !== undefined || run.data !== undefined) ? f.run : null;
+      const wanted =
+        grouped && run && (run.href !== undefined || run.data !== undefined) ? f.run : null;
       if (open !== null && open !== wanted) {
         ctx.endGroup!();
         open = null;
@@ -101,9 +137,15 @@ export const drawTextLayout = (ctx: TextTarget, layout: TextLayout, options: Dra
       }
       draw(f, line.baseline, line.paragraph);
     }
-    if (open !== null) ctx.endGroup!();
-    if (grouped) ctx.endGroup!();
+    if (open !== null) {
+      ctx.endGroup!();
+    }
+    if (grouped) {
+      ctx.endGroup!();
+    }
   });
   ctx.restore();
-  if (grouped) ctx.endGroup!();
+  if (grouped) {
+    ctx.endGroup!();
+  }
 };

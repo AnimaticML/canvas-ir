@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { RecordingContext, type TextMeasure, type TextStyle } from "canvas-ir";
+import { RecordingContext } from "canvas-ir";
+import type { TextMeasure, TextStyle } from "canvas-ir";
 import { fillFitted, fitText } from "../src/index";
 
 // Each character is as wide as 0.6 of the font's size.
@@ -16,6 +17,7 @@ const measureText = (text: string, style: TextStyle): TextMeasure => {
     fontBoundingBoxDescent: size * 0.3,
   };
 };
+
 const ctx = () => new RecordingContext({ measureText });
 
 describe("fitText", () => {
@@ -37,7 +39,9 @@ describe("fitText", () => {
     // Larger than on one line, which would be 200 / (18 × 0.6) = 18.
     expect(t.size).toBeGreaterThan(18);
     expect(t.lines.length * t.lineHeight).toBeLessThanOrEqual(200);
-    for (const l of t.lines) expect(l.length * t.size * 0.6).toBeLessThanOrEqual(200);
+    for (const l of t.lines) {
+      expect(l.length * t.size * 0.6).toBeLessThanOrEqual(200);
+    }
   });
 
   test("text that does not fit at the smallest size says so; the font is left as it was", () => {
@@ -50,7 +54,12 @@ describe("fitText", () => {
   });
 
   test("without wrapping, lines stay as written", () => {
-    const t = fitText(ctx(), "one two\nthree", { width: 300, height: 300 }, { wrap: false, max: 300 });
+    const t = fitText(
+      ctx(),
+      "one two\nthree",
+      { width: 300, height: 300 },
+      { wrap: false, max: 300 },
+    );
     expect(t.lines).toEqual(["one two", "three"]);
     // "one two" is 7 characters across 300: size ≤ 71.
     expect(t.size).toBe(71);
@@ -58,10 +67,17 @@ describe("fitText", () => {
 
   test("fillFitted draws each line, centred in the box, at the size it found", () => {
     const c = ctx();
-    const t = fillFitted(c, "one two three four", { x: 10, y: 20, width: 200, height: 200 }, { font: "system-ui", weight: "600" });
+    const t = fillFitted(
+      c,
+      "one two three four",
+      { x: 10, y: 20, width: 200, height: 200 },
+      { font: "system-ui", weight: "600" },
+    );
     const texts = c.getDocument().ops.filter((o) => o.kind === "text");
     expect(texts.map((o) => (o as { text: string }).text)).toEqual([...t.lines]);
-    for (const o of texts) expect((o as { x: number }).x).toBe(110);
+    for (const o of texts) {
+      expect((o as { x: number }).x).toBe(110);
+    }
     expect(t.font).toBe(`600 ${t.size}px system-ui`);
   });
 });

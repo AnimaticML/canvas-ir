@@ -42,15 +42,26 @@ export const mountCanvas = (canvas: HTMLCanvasElement, options: CanvasHostOption
   const size = { width: 0, height: 0, pixelRatio: 1 };
   const draw = (): void => {
     frame = 0;
-    if (!alive) return;
+    if (!alive) {
+      return;
+    }
     wanted = false;
     const ratio = Math.min(globalThis.devicePixelRatio || 1, options.maxPixelRatio ?? Infinity);
     const m = options.measure?.() ?? canvas.getBoundingClientRect();
     const w = Math.max(1, Math.round(m.width * ratio));
     const h = Math.max(1, Math.round(m.height * ratio));
-    const resized = canvas.width !== w || canvas.height !== h || size.pixelRatio !== ratio || size.width !== m.width || size.height !== m.height;
-    if (canvas.width !== w) canvas.width = w;
-    if (canvas.height !== h) canvas.height = h;
+    const resized =
+      canvas.width !== w ||
+      canvas.height !== h ||
+      size.pixelRatio !== ratio ||
+      size.width !== m.width ||
+      size.height !== m.height;
+    if (canvas.width !== w) {
+      canvas.width = w;
+    }
+    if (canvas.height !== h) {
+      canvas.height = h;
+    }
     size.width = m.width;
     size.height = m.height;
     size.pixelRatio = ratio;
@@ -58,22 +69,33 @@ export const mountCanvas = (canvas: HTMLCanvasElement, options: CanvasHostOption
   };
   const schedule = (): void => {
     wanted = true;
-    if (alive && !frame) frame = requestAnimationFrame(draw);
+    if (alive && !frame) {
+      frame = requestAnimationFrame(draw);
+    }
   };
-  const observer = options.observeResize === false || typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+  const observer =
+    options.observeResize === false || typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver(schedule);
   observer?.observe(canvas);
   schedule();
   return {
     schedule,
     flush: () => {
-      if (!wanted) return;
-      if (frame) cancelAnimationFrame(frame);
+      if (!wanted) {
+        return;
+      }
+      if (frame) {
+        cancelAnimationFrame(frame);
+      }
       draw();
     },
     size,
     dispose: () => {
       alive = false;
-      if (frame) cancelAnimationFrame(frame);
+      if (frame) {
+        cancelAnimationFrame(frame);
+      }
       frame = 0;
       observer?.disconnect();
     },
@@ -121,7 +143,11 @@ export interface BindOptions {
 }
 
 /** Feeds an element's pointer and wheel events to gestures, in the element's CSS pixels. Returns what unbinds them. */
-export const bindGestures = (element: HTMLElement, gestures: Gestures, options: BindOptions = {}): (() => void) => {
+export const bindGestures = (
+  element: HTMLElement,
+  gestures: Gestures,
+  options: BindOptions = {},
+): (() => void) => {
   const at = (e: { clientX: number; clientY: number }): Point => {
     const r = element.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -149,7 +175,9 @@ export const bindGestures = (element: HTMLElement, gestures: Gestures, options: 
   const move = (e: PointerEvent): void => {
     const p = at(e);
     options.raw?.(e, p);
-    if (claimed.has(e.pointerId)) return above!.move(p, e);
+    if (claimed.has(e.pointerId)) {
+      return above!.move(p, e);
+    }
     if (above && gestures.active === 0) {
       const hit = above.hits(p);
       if (hit) {
@@ -166,12 +194,16 @@ export const bindGestures = (element: HTMLElement, gestures: Gestures, options: 
   const up = (e: PointerEvent): void => {
     const p = at(e);
     options.raw?.(e, p);
-    if (claimed.delete(e.pointerId)) return above!.up(p, e);
+    if (claimed.delete(e.pointerId)) {
+      return above!.up(p, e);
+    }
     gestures.up(e.pointerId, p);
   };
   const cancel = (e: PointerEvent): void => {
     options.raw?.(e, at(e));
-    if (claimed.delete(e.pointerId)) return above!.cancel();
+    if (claimed.delete(e.pointerId)) {
+      return above!.cancel();
+    }
     gestures.cancel(e.pointerId);
   };
   const leave = (e: PointerEvent): void => {
@@ -179,13 +211,28 @@ export const bindGestures = (element: HTMLElement, gestures: Gestures, options: 
       over = false;
       above!.leave(at(e));
     }
-    if (gestures.active === 0) options.leave?.();
+    if (gestures.active === 0) {
+      options.leave?.();
+    }
   };
   const wheel = (e: WheelEvent): void => {
-    if (!options.wheel) return;
+    if (!options.wheel) {
+      return;
+    }
     const d = wheelPixels(e, element.clientHeight);
-    const used = options.wheel({ point: at(e), deltaX: d.x, deltaY: d.y, timeStamp: e.timeStamp, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey });
-    if (used !== false) e.preventDefault();
+    const used = options.wheel({
+      point: at(e),
+      deltaX: d.x,
+      deltaY: d.y,
+      timeStamp: e.timeStamp,
+      ctrlKey: e.ctrlKey,
+      shiftKey: e.shiftKey,
+      altKey: e.altKey,
+      metaKey: e.metaKey,
+    });
+    if (used !== false) {
+      e.preventDefault();
+    }
   };
   element.addEventListener("pointerdown", down);
   element.addEventListener("pointermove", move);

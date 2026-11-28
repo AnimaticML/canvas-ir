@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { Actions, Gestures, wrapAngle, type GestureHandlers, Viewport, wheelPixels, wheelZoom } from "../src";
+import { Actions, Gestures, wrapAngle, Viewport, wheelPixels, wheelZoom } from "../src";
+import type { GestureHandlers } from "../src";
 
 describe("viewport", () => {
   test("zooming at a point keeps the world point under it", () => {
@@ -24,7 +25,10 @@ describe("viewport", () => {
 
   test("a clamp keeps the view in bounds", () => {
     // A 1000-wide picture in a 400-wide window, never panned past its edges.
-    const clamp = (view: { zoom: number; x: number; y: number }) => ({ ...view, x: Math.min(0, Math.max(400 - 1000 * view.zoom, view.x)) });
+    const clamp = (view: { zoom: number; x: number; y: number }) => ({
+      ...view,
+      x: Math.min(0, Math.max(400 - 1000 * view.zoom, view.x)),
+    });
     const v = new Viewport({ zoom: 1, x: 0, y: 0 }, { clamp });
     v.panBy(100, 0);
     expect(v.view.x).toBe(0);
@@ -111,7 +115,15 @@ describe("gestures", () => {
     g.up(2);
     g.move(1, { x: 60, y: 0 });
     g.up(1);
-    expect(said).toEqual(["press", "dragStart 0,0", "drag 20,0", "cancel", "pinchStart", "pinch 1.25 70,0", "pinchEnd"]);
+    expect(said).toEqual([
+      "press",
+      "dragStart 0,0",
+      "drag 20,0",
+      "cancel",
+      "pinchStart",
+      "pinch 1.25 70,0",
+      "pinchEnd",
+    ]);
     // Clear again: the next press taps.
     g.down(3, { x: 5, y: 5 });
     g.up(3);

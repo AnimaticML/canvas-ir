@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { type FillOp, type IRDocument, RecordingContext, keyByMeta, mixColors, morph, pathRings, replayDocument } from "../src";
+import { RecordingContext, keyByMeta, mixColors, morph, pathRings, replayDocument } from "../src";
+import type { FillOp, IRDocument } from "../src";
 import { parseColor } from "../src/color";
 
 const record = (draw: (ctx: RecordingContext) => void): IRDocument => {
@@ -12,13 +13,19 @@ const box = (doc: IRDocument, i = 0) => {
   const ring = pathRings((doc.ops[i] as FillOp).path, 0.01).flat();
   const xs = ring.map((p) => p.x);
   const ys = ring.map((p) => p.y);
-  return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
+  return {
+    minX: Math.min(...xs),
+    minY: Math.min(...ys),
+    maxX: Math.max(...xs),
+    maxY: Math.max(...ys),
+  };
 };
 
 const square = record((ctx) => {
   ctx.fillStyle = "#ff0000";
   ctx.fillRect(0, 0, 100, 100);
 });
+
 const circle = record((ctx) => {
   ctx.fillStyle = "#0000ff";
   ctx.beginPath();
@@ -59,7 +66,9 @@ describe("morph", () => {
     const fading = parseColor(mixColors("rgba(0, 0, 0, 0)", "#ff0000", 0.5))!;
     expect(fading.r).toBe(255);
     expect(fading.a).toBeCloseTo(0.5, 1);
-    expect((morph(square, circle).at(0.5).ops[0] as FillOp).paint).toBe(mixColors("#ff0000", "#0000ff", 0.5));
+    expect((morph(square, circle).at(0.5).ops[0] as FillOp).paint).toBe(
+      mixColors("#ff0000", "#0000ff", 0.5),
+    );
   });
 
   test("turns a rotated shape instead of squashing it", () => {
@@ -90,7 +99,12 @@ describe("morph", () => {
     // Ids: o0 pairs; two's o1 is a fill and one's o1 a stroke, so they cross-fade.
     const m = morph(two, one);
     const frame = m.at(0.25);
-    expect(frame.ops.map((o) => [o.kind, o.kind === "clear" || o.kind === "embed" ? 1 : o.compositing.globalAlpha])).toEqual([
+    expect(
+      frame.ops.map((o) => [
+        o.kind,
+        o.kind === "clear" || o.kind === "embed" ? 1 : o.compositing.globalAlpha,
+      ]),
+    ).toEqual([
       ["fill", 1],
       ["fill", 0.75],
       ["stroke", 0.25],
@@ -101,7 +115,9 @@ describe("morph", () => {
   test("pairs drawings recorded apart by their groups' names", () => {
     const face = (x: number, eyes: number) =>
       record((ctx) => {
-        if (eyes === 1) ctx.fillRect(0, 0, 5, 5); // shifts every id
+        if (eyes === 1) {
+          ctx.fillRect(0, 0, 5, 5);
+        } // shifts every id
         ctx.beginGroup({ meta: { name: "head" } });
         ctx.beginPath();
         ctx.arc(x, 50, 30, 0, Math.PI * 2);
@@ -122,7 +138,9 @@ describe("morph", () => {
   test("frames replay like any drawing", () => {
     const m = morph(square, circle);
     const target = new RecordingContext();
-    for (let i = 1; i < 10; i++) replayDocument(target, m.at(i / 10));
+    for (let i = 1; i < 10; i++) {
+      replayDocument(target, m.at(i / 10));
+    }
     expect(target.getDocument().ops.length).toBe(9);
   });
 });

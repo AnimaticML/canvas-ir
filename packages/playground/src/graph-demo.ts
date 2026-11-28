@@ -1,14 +1,28 @@
 // A force-directed graph: d3-force lays it out, and each node is a group on
 // the board moved by a live transform. The edges are one path, drawn again
 // each tick; the nodes are drawn once.
-import { type ComponentSpec, type Point, RecordingContext, type Scene } from "canvas-ir";
-import { type Simulation, type SimulationLinkDatum, type SimulationNodeDatum, forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from "d3-force";
+import { RecordingContext } from "canvas-ir";
+import type { ComponentSpec, Point, Scene } from "canvas-ir";
+import {
+  forceCenter,
+  forceCollide,
+  forceLink,
+  forceManyBody,
+  forceSimulation,
+  forceX,
+  forceY,
+} from "d3-force";
+import type { Simulation, SimulationLinkDatum, SimulationNodeDatum } from "d3-force";
 import { origin } from "./collage";
 
 export const GRAPH_ID = "graph";
+
 export const GRAPH_AT = origin("graph");
+
 const W = 560;
+
 const H = 420;
+
 const COLORS = ["#2563eb", "#16a34a", "#dc2626", "#9333ea", "#ea580c", "#0891b2"];
 
 interface Node extends SimulationNodeDatum {
@@ -32,7 +46,7 @@ export interface ForceGraph {
 
 const random = (() => {
   let seed = 11;
-  return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 })();
 
 /**
@@ -47,11 +61,26 @@ export const createGraph = (board: () => Scene, onTick: () => void): ForceGraph 
     const first = nodes.length;
     const size = 14 + Math.floor(random() * 10);
     for (let i = 0; i < size; i++) {
-      nodes.push({ id: `${GRAPH_ID}/n${nodes.length}`, cluster: c, r: i === 0 ? 11 : 5 + random() * 3, x: GRAPH_AT.x + W / 2 + (random() - 0.5) * 200, y: GRAPH_AT.y + H / 2 + (random() - 0.5) * 200 });
-      if (i > 0) links.push({ source: nodes[first + Math.floor(random() * i)]!, target: nodes.at(-1)! });
+      nodes.push({
+        id: `${GRAPH_ID}/n${nodes.length}`,
+        cluster: c,
+        r: i === 0 ? 11 : 5 + random() * 3,
+        x: GRAPH_AT.x + W / 2 + (random() - 0.5) * 200,
+        y: GRAPH_AT.y + H / 2 + (random() - 0.5) * 200,
+      });
+      if (i > 0) {
+        links.push({ source: nodes[first + Math.floor(random() * i)]!, target: nodes.at(-1)! });
+      }
     }
-    for (let k = 0; k < 3; k++) links.push({ source: nodes[first + Math.floor(random() * size)]!, target: nodes[first + Math.floor(random() * size)]! });
-    if (c > 0) links.push({ source: nodes[first]!, target: nodes[Math.floor(random() * first)]! });
+    for (let k = 0; k < 3; k++) {
+      links.push({
+        source: nodes[first + Math.floor(random() * size)]!,
+        target: nodes[first + Math.floor(random() * size)]!,
+      });
+    }
+    if (c > 0) {
+      links.push({ source: nodes[first]!, target: nodes[Math.floor(random() * first)]! });
+    }
   }
 
   const drawEdges = (c: RecordingContext): void => {
@@ -81,12 +110,23 @@ export const createGraph = (board: () => Scene, onTick: () => void): ForceGraph 
     ctx.font = "600 13px system-ui, sans-serif";
     ctx.fillStyle = "#cbd5e1";
     ctx.textBaseline = "top";
-    ctx.fillText(`Force graph: d3-force, ${nodes.length} nodes, ${links.length} links. Drag a node.`, GRAPH_AT.x + 16, GRAPH_AT.y + 14);
+    ctx.fillText(
+      `Force graph: d3-force, ${nodes.length} nodes, ${links.length} links. Drag a node.`,
+      GRAPH_AT.x + 16,
+      GRAPH_AT.y + 14,
+    );
     ctx.endGroup();
     drawEdges(ctx);
     // Each node is drawn once, at the origin; its live transform places it.
     for (const n of nodes) {
-      ctx.beginGroup({ id: n.id, meta: { name: "node", role: "img", label: `node ${n.id.slice(GRAPH_ID.length + 2)} in cluster ${n.cluster + 1}` } });
+      ctx.beginGroup({
+        id: n.id,
+        meta: {
+          name: "node",
+          role: "img",
+          label: `node ${n.id.slice(GRAPH_ID.length + 2)} in cluster ${n.cluster + 1}`,
+        },
+      });
       ctx.fillStyle = COLORS[n.cluster]!;
       ctx.beginPath();
       ctx.arc(0, 0, n.r, 0, Math.PI * 2);
@@ -108,7 +148,9 @@ export const createGraph = (board: () => Scene, onTick: () => void): ForceGraph 
     if (board() !== scene) {
       scene = board();
       // The replayed board holds the nodes where they were drawn; draw them again at the origin to move them.
-      if (scene.getGroup(GRAPH_ID)) scene.remove(GRAPH_ID);
+      if (scene.getGroup(GRAPH_ID)) {
+        scene.remove(GRAPH_ID);
+      }
       record();
     }
     if (!scene.getGroup(GRAPH_ID)) {
@@ -130,9 +172,17 @@ export const createGraph = (board: () => Scene, onTick: () => void): ForceGraph 
     onTick();
   };
   const simulation = forceSimulation(nodes)
-    .force("link", forceLink(links).distance((l) => ((l.source as Node).cluster === (l.target as Node).cluster ? 26 : 90)).strength(0.6))
+    .force(
+      "link",
+      forceLink(links)
+        .distance((l) => ((l.source as Node).cluster === (l.target as Node).cluster ? 26 : 90))
+        .strength(0.6),
+    )
     .force("charge", forceManyBody().strength(-40))
-    .force("collide", forceCollide<Node>((n) => n.r + 2))
+    .force(
+      "collide",
+      forceCollide<Node>((n) => n.r + 2),
+    )
     .force("center", forceCenter(GRAPH_AT.x + W / 2, GRAPH_AT.y + H / 2 + 14))
     .force("x", forceX(GRAPH_AT.x + W / 2).strength(0.03))
     .force("y", forceY(GRAPH_AT.y + H / 2).strength(0.05))
@@ -148,19 +198,25 @@ export const createGraph = (board: () => Scene, onTick: () => void): ForceGraph 
     nodeOf: (id) => byId.get(id),
     grab(id, at) {
       held = byId.get(id) ?? null;
-      if (!held) return;
+      if (!held) {
+        return;
+      }
       offset = { x: held.x! - at.x, y: held.y! - at.y };
       held.fx = held.x;
       held.fy = held.y;
       simulation.alphaTarget(0.3).restart();
     },
     drag(at) {
-      if (!held) return;
+      if (!held) {
+        return;
+      }
       held.fx = at.x + offset.x;
       held.fy = at.y + offset.y;
     },
     release() {
-      if (!held) return;
+      if (!held) {
+        return;
+      }
       held.fx = null;
       held.fy = null;
       held = null;
@@ -195,7 +251,13 @@ export const graphButton = (onShake: () => void): ComponentSpec<{ ms: number }> 
       c.fillText("Shake", x + 22, y + 1);
       c.fillStyle = "#6b7280";
       c.font = "12px system-ui, sans-serif";
-      c.fillText(ms > 0 ? `each tick moves every node and redraws the edges in ${ms.toFixed(1)} ms` : "nodes are drawn once; ticks only move them", x + 102, y + 1);
+      c.fillText(
+        ms > 0
+          ? `each tick moves every node and redraws the edges in ${ms.toFixed(1)} ms`
+          : "nodes are drawn once; ticks only move them",
+        x + 102,
+        y + 1,
+      );
     },
     on: {
       click: (e) => {

@@ -1,5 +1,13 @@
 import { allFinite, applyToPoint, ellipsePoint, invert, sameMatrix } from "./math";
-import type { ArcSegment, EllipseSegment, Matrix2D, PathGeometry, Point, Segment, Subpath } from "./types";
+import type {
+  ArcSegment,
+  EllipseSegment,
+  Matrix2D,
+  PathGeometry,
+  Point,
+  Segment,
+  Subpath,
+} from "./types";
 
 const TWO_PI = Math.PI * 2;
 
@@ -15,12 +23,22 @@ interface MutableSubpath {
 }
 
 export const indexSizeError = (message: string): Error =>
-  typeof DOMException === "function" ? new DOMException(message, "IndexSizeError") : new RangeError(message);
+  typeof DOMException === "function"
+    ? new DOMException(message, "IndexSizeError")
+    : new RangeError(message);
 
 /** The angle the arc actually ends at, following the spec's rule for sweeps of a full turn or more. */
-const effectiveEndAngle = (startAngle: number, endAngle: number, counterclockwise: boolean): number => {
-  if (!counterclockwise && endAngle - startAngle >= TWO_PI) return startAngle;
-  if (counterclockwise && startAngle - endAngle >= TWO_PI) return startAngle;
+const effectiveEndAngle = (
+  startAngle: number,
+  endAngle: number,
+  counterclockwise: boolean,
+): number => {
+  if (!counterclockwise && endAngle - startAngle >= TWO_PI) {
+    return startAngle;
+  }
+  if (counterclockwise && startAngle - endAngle >= TWO_PI) {
+    return startAngle;
+  }
   return endAngle;
 };
 
@@ -32,8 +50,11 @@ const effectiveEndAngle = (startAngle: number, endAngle: number, counterclockwis
  */
 export class PathBuilder {
   private matrices: Matrix2D[] = [];
+
   private subpaths: MutableSubpath[] = [];
+
   private current: MutableSubpath | null = null;
+
   /** The last point in world space, for the spec's same-point checks. */
   private lastWorld: Point | null = null;
 
@@ -45,7 +66,9 @@ export class PathBuilder {
   }
 
   moveTo(ctm: Matrix2D, x: number, y: number): void {
-    if (!allFinite(x, y)) return;
+    if (!allFinite(x, y)) {
+      return;
+    }
     const subpath: MutableSubpath = {
       m: this.matrixIndex(ctm),
       start: { x, y },
@@ -59,7 +82,9 @@ export class PathBuilder {
   }
 
   lineTo(ctm: Matrix2D, x: number, y: number): void {
-    if (!allFinite(x, y)) return;
+    if (!allFinite(x, y)) {
+      return;
+    }
     if (this.current === null) {
       this.moveTo(ctm, x, y);
       return;
@@ -69,14 +94,26 @@ export class PathBuilder {
   }
 
   quadraticCurveTo(ctm: Matrix2D, cpx: number, cpy: number, x: number, y: number): void {
-    if (!allFinite(cpx, cpy, x, y)) return;
+    if (!allFinite(cpx, cpy, x, y)) {
+      return;
+    }
     this.ensureSubpath(ctm, cpx, cpy);
     this.push({ kind: "quad", m: this.matrixIndex(ctm), cp: { x: cpx, y: cpy }, to: { x, y } });
     this.setLast(ctm, x, y);
   }
 
-  bezierCurveTo(ctm: Matrix2D, cp1x: number, cp1y: number, cp2x: number, cp2y: number, x: number, y: number): void {
-    if (!allFinite(cp1x, cp1y, cp2x, cp2y, x, y)) return;
+  bezierCurveTo(
+    ctm: Matrix2D,
+    cp1x: number,
+    cp1y: number,
+    cp2x: number,
+    cp2y: number,
+    x: number,
+    y: number,
+  ): void {
+    if (!allFinite(cp1x, cp1y, cp2x, cp2y, x, y)) {
+      return;
+    }
     this.ensureSubpath(ctm, cp1x, cp1y);
     this.push({
       kind: "cubic",
@@ -88,10 +125,30 @@ export class PathBuilder {
     this.setLast(ctm, x, y);
   }
 
-  arc(ctm: Matrix2D, x: number, y: number, radius: number, startAngle: number, endAngle: number, counterclockwise: boolean): void {
-    if (!allFinite(x, y, radius, startAngle, endAngle)) return;
-    if (radius < 0) throw indexSizeError(`The radius provided (${radius}) is negative.`);
-    this.addArc(ctm, { kind: "arc", m: 0, center: { x, y }, radius, startAngle, endAngle, counterclockwise });
+  arc(
+    ctm: Matrix2D,
+    x: number,
+    y: number,
+    radius: number,
+    startAngle: number,
+    endAngle: number,
+    counterclockwise: boolean,
+  ): void {
+    if (!allFinite(x, y, radius, startAngle, endAngle)) {
+      return;
+    }
+    if (radius < 0) {
+      throw indexSizeError(`The radius provided (${radius}) is negative.`);
+    }
+    this.addArc(ctm, {
+      kind: "arc",
+      m: 0,
+      center: { x, y },
+      radius,
+      startAngle,
+      endAngle,
+      counterclockwise,
+    });
   }
 
   ellipse(
@@ -105,9 +162,15 @@ export class PathBuilder {
     endAngle: number,
     counterclockwise: boolean,
   ): void {
-    if (!allFinite(x, y, radiusX, radiusY, rotation, startAngle, endAngle)) return;
-    if (radiusX < 0) throw indexSizeError(`The major-axis radius provided (${radiusX}) is negative.`);
-    if (radiusY < 0) throw indexSizeError(`The minor-axis radius provided (${radiusY}) is negative.`);
+    if (!allFinite(x, y, radiusX, radiusY, rotation, startAngle, endAngle)) {
+      return;
+    }
+    if (radiusX < 0) {
+      throw indexSizeError(`The major-axis radius provided (${radiusX}) is negative.`);
+    }
+    if (radiusY < 0) {
+      throw indexSizeError(`The minor-axis radius provided (${radiusY}) is negative.`);
+    }
     this.addArc(ctm, {
       kind: "ellipse",
       m: 0,
@@ -123,9 +186,13 @@ export class PathBuilder {
 
   /** `arcTo`, lowered as the spec describes it: a line to the first tangent point, then a circular arc. */
   arcTo(ctm: Matrix2D, x1: number, y1: number, x2: number, y2: number, radius: number): void {
-    if (!allFinite(x1, y1, x2, y2, radius)) return;
+    if (!allFinite(x1, y1, x2, y2, radius)) {
+      return;
+    }
     this.ensureSubpath(ctm, x1, y1);
-    if (radius < 0) throw indexSizeError(`The radius provided (${radius}) is negative.`);
+    if (radius < 0) {
+      throw indexSizeError(`The radius provided (${radius}) is negative.`);
+    }
 
     // The spec works in user space: the last point mapped through the inverse of the current transform.
     const inverse = invert(ctm);
@@ -171,7 +238,14 @@ export class PathBuilder {
    * corners' already-validated radii, top-left, top-right, bottom-right,
    * bottom-left; they are scaled down together when adjacent ones overlap.
    */
-  roundRect(ctm: Matrix2D, x: number, y: number, w: number, h: number, radii: readonly Point[]): void {
+  roundRect(
+    ctm: Matrix2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    radii: readonly Point[],
+  ): void {
     let [ul, ur, lr, ll] = radii as [Point, Point, Point, Point];
     const width = Math.abs(w);
     const height = Math.abs(h);
@@ -185,41 +259,63 @@ export class PathBuilder {
       [ul, ur, lr, ll] = [k(ul), k(ur), k(lr), k(ll)];
     }
     // A negative width or height mirrors the rectangle, so the corners swap and the direction reverses.
-    if (w < 0) [ul, ur, ll, lr] = [ur, ul, lr, ll];
-    if (h < 0) [ul, ll, ur, lr] = [ll, ul, lr, ur];
+    if (w < 0) {
+      [ul, ur, ll, lr] = [ur, ul, lr, ll];
+    }
+    if (h < 0) {
+      [ul, ll, ur, lr] = [ll, ul, lr, ur];
+    }
     const x0 = Math.min(x, x + w);
     const y0 = Math.min(y, y + h);
     const x1 = x0 + width;
     const y1 = y0 + height;
     // Clockwise from the top edge, as the spec draws it; reversed below when mirrored once.
-    const clockwise = (w < 0) === (h < 0);
+    const clockwise = w < 0 === h < 0;
     if (clockwise) {
       this.moveTo(ctm, x0 + ul.x, y0);
       this.lineTo(ctm, x1 - ur.x, y0);
-      if (ur.x && ur.y) this.ellipse(ctm, x1 - ur.x, y0 + ur.y, ur.x, ur.y, 0, -Math.PI / 2, 0, false);
+      if (ur.x && ur.y) {
+        this.ellipse(ctm, x1 - ur.x, y0 + ur.y, ur.x, ur.y, 0, -Math.PI / 2, 0, false);
+      }
       this.lineTo(ctm, x1, y1 - lr.y);
-      if (lr.x && lr.y) this.ellipse(ctm, x1 - lr.x, y1 - lr.y, lr.x, lr.y, 0, 0, Math.PI / 2, false);
+      if (lr.x && lr.y) {
+        this.ellipse(ctm, x1 - lr.x, y1 - lr.y, lr.x, lr.y, 0, 0, Math.PI / 2, false);
+      }
       this.lineTo(ctm, x0 + ll.x, y1);
-      if (ll.x && ll.y) this.ellipse(ctm, x0 + ll.x, y1 - ll.y, ll.x, ll.y, 0, Math.PI / 2, Math.PI, false);
+      if (ll.x && ll.y) {
+        this.ellipse(ctm, x0 + ll.x, y1 - ll.y, ll.x, ll.y, 0, Math.PI / 2, Math.PI, false);
+      }
       this.lineTo(ctm, x0, y0 + ul.y);
-      if (ul.x && ul.y) this.ellipse(ctm, x0 + ul.x, y0 + ul.y, ul.x, ul.y, 0, Math.PI, (3 * Math.PI) / 2, false);
+      if (ul.x && ul.y) {
+        this.ellipse(ctm, x0 + ul.x, y0 + ul.y, ul.x, ul.y, 0, Math.PI, (3 * Math.PI) / 2, false);
+      }
     } else {
       this.moveTo(ctm, x1 - ur.x, y0);
       this.lineTo(ctm, x0 + ul.x, y0);
-      if (ul.x && ul.y) this.ellipse(ctm, x0 + ul.x, y0 + ul.y, ul.x, ul.y, 0, (3 * Math.PI) / 2, Math.PI, true);
+      if (ul.x && ul.y) {
+        this.ellipse(ctm, x0 + ul.x, y0 + ul.y, ul.x, ul.y, 0, (3 * Math.PI) / 2, Math.PI, true);
+      }
       this.lineTo(ctm, x0, y1 - ll.y);
-      if (ll.x && ll.y) this.ellipse(ctm, x0 + ll.x, y1 - ll.y, ll.x, ll.y, 0, Math.PI, Math.PI / 2, true);
+      if (ll.x && ll.y) {
+        this.ellipse(ctm, x0 + ll.x, y1 - ll.y, ll.x, ll.y, 0, Math.PI, Math.PI / 2, true);
+      }
       this.lineTo(ctm, x1 - lr.x, y1);
-      if (lr.x && lr.y) this.ellipse(ctm, x1 - lr.x, y1 - lr.y, lr.x, lr.y, 0, Math.PI / 2, 0, true);
+      if (lr.x && lr.y) {
+        this.ellipse(ctm, x1 - lr.x, y1 - lr.y, lr.x, lr.y, 0, Math.PI / 2, 0, true);
+      }
       this.lineTo(ctm, x1, y0 + ur.y);
-      if (ur.x && ur.y) this.ellipse(ctm, x1 - ur.x, y0 + ur.y, ur.x, ur.y, 0, 0, -Math.PI / 2, true);
+      if (ur.x && ur.y) {
+        this.ellipse(ctm, x1 - ur.x, y0 + ur.y, ur.x, ur.y, 0, 0, -Math.PI / 2, true);
+      }
     }
     this.closePath();
     this.moveTo(ctm, x, y);
   }
 
   rect(ctm: Matrix2D, x: number, y: number, w: number, h: number): void {
-    if (!allFinite(x, y, w, h)) return;
+    if (!allFinite(x, y, w, h)) {
+      return;
+    }
     this.moveTo(ctm, x, y);
     this.lineTo(ctm, x + w, y);
     this.lineTo(ctm, x + w, y + h);
@@ -229,10 +325,18 @@ export class PathBuilder {
 
   closePath(): void {
     const current = this.current;
-    if (current === null) return;
+    if (current === null) {
+      return;
+    }
     current.closed = true;
     // The spec starts a new subpath at the closed subpath's first point.
-    const next: MutableSubpath = { m: current.m, start: current.start, segments: [], closed: false, startImplied: false };
+    const next: MutableSubpath = {
+      m: current.m,
+      start: current.start,
+      segments: [],
+      closed: false,
+      startImplied: false,
+    };
     this.subpaths.push(next);
     this.current = next;
     const matrix = this.matrices[current.m]!;
@@ -263,7 +367,9 @@ export class PathBuilder {
     const subpaths: Subpath[] = [];
     for (const subpath of this.subpaths) {
       // A lone point counts only once closed: a stroke draws its caps, as browsers do.
-      if (subpath.segments.length === 0 && !subpath.closed) continue;
+      if (subpath.segments.length === 0 && !subpath.closed) {
+        continue;
+      }
       const m = use(subpath.m);
       const segments = subpath.segments.map((segment) => ({ ...segment, m: use(segment.m) }));
       subpaths.push(
@@ -278,7 +384,10 @@ export class PathBuilder {
   /** Adds an `arc` or `ellipse` segment (its `m` is filled in here) with the spec's connecting line. */
   private addArc(ctm: Matrix2D, segment: ArcSegment | EllipseSegment): void {
     const { center, startAngle, endAngle, counterclockwise } = segment;
-    const [rx, ry, rotation] = segment.kind === "arc" ? [segment.radius, segment.radius, 0] : [segment.rx, segment.ry, segment.rotation];
+    const [rx, ry, rotation] =
+      segment.kind === "arc"
+        ? [segment.radius, segment.radius, 0]
+        : [segment.rx, segment.ry, segment.rotation];
     const start = ellipsePoint(center.x, center.y, rx, ry, rotation, startAngle);
     const startWorld = applyToPoint(ctm, start.x, start.y);
     if (this.current === null) {
@@ -288,12 +397,21 @@ export class PathBuilder {
       this.push({ kind: "line", m: this.matrixIndex(ctm), to: start });
     }
     this.push({ ...segment, m: this.matrixIndex(ctm) });
-    const end = ellipsePoint(center.x, center.y, rx, ry, rotation, effectiveEndAngle(startAngle, endAngle, counterclockwise));
+    const end = ellipsePoint(
+      center.x,
+      center.y,
+      rx,
+      ry,
+      rotation,
+      effectiveEndAngle(startAngle, endAngle, counterclockwise),
+    );
     this.setLast(ctm, end.x, end.y);
   }
 
   private ensureSubpath(ctm: Matrix2D, x: number, y: number): void {
-    if (this.current === null) this.moveTo(ctm, x, y);
+    if (this.current === null) {
+      this.moveTo(ctm, x, y);
+    }
   }
 
   private push(segment: Segment): void {
@@ -315,7 +433,9 @@ export class PathBuilder {
 
   private matrixIndex(ctm: Matrix2D): number {
     const existing = this.matrices.findIndex((matrix) => sameMatrix(matrix, ctm));
-    if (existing !== -1) return existing;
+    if (existing !== -1) {
+      return existing;
+    }
     this.matrices.push(ctm);
     return this.matrices.length - 1;
   }

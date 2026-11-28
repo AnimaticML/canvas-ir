@@ -17,12 +17,26 @@ export interface DecorationResult {
   readonly ascent: number;
 }
 
-const CSS = { underline: "underline", strikethrough: "line-through", overline: "overline" } as const;
+const CSS = {
+  underline: "underline",
+  strikethrough: "line-through",
+  overline: "overline",
+} as const;
+
 export const DECORATION_SIZES = [11, 12, 14, 15, 16, 17, 20, 24, 28, 32, 40, 48];
 
 export const checkDecorations = async (browser: Browser): Promise<DecorationResult[]> => {
-  const families = [...new Set(textFixtures.map((f) => f.theme?.fontFamily).filter((f): f is string => typeof f === "string"))];
-  const page = await browser.newPage({ viewport: { width: 400, height: 240 }, deviceScaleFactor: 1 });
+  const families = [
+    ...new Set(
+      textFixtures
+        .map((f) => f.theme?.fontFamily)
+        .filter((f): f is string => typeof f === "string"),
+    ),
+  ];
+  const page = await browser.newPage({
+    viewport: { width: 400, height: 240 },
+    deviceScaleFactor: 1,
+  });
   const out: DecorationResult[] = [];
   try {
     for (const family of families) {
@@ -34,7 +48,9 @@ export const checkDecorations = async (browser: Browser): Promise<DecorationResu
             `<body style="margin:0;background:#fff"><div style="position:absolute;left:10px;top:100px;font:${font};line-height:1.5;color:transparent;text-decoration:${CSS[kind]};text-decoration-color:#000">MMMM<span id="b" style="display:inline-block;width:1px;height:0"></span></div></body>`,
           );
           await page.evaluate(() => document.fonts.ready);
-          const baseline = await page.evaluate(() => document.getElementById("b")!.getBoundingClientRect().bottom);
+          const baseline = await page.evaluate(
+            () => document.getElementById("b")!.getBoundingClientRect().bottom,
+          );
           const png = await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 240 } });
           const rows = await page.evaluate(async (b64) => {
             const img = new Image();
@@ -46,8 +62,12 @@ export const checkDecorations = async (browser: Browser): Promise<DecorationResu
             const dark: number[] = [];
             for (let y = 0; y < img.height; y++) {
               let v = 0;
-              for (let x = 0; x < img.width; x++) v = Math.max(v, 255 - d[(y * img.width + x) * 4]!);
-              if (v > 20) dark.push(y);
+              for (let x = 0; x < img.width; x++) {
+                v = Math.max(v, 255 - d[(y * img.width + x) * 4]!);
+              }
+              if (v > 20) {
+                dark.push(y);
+              }
             }
             return dark;
           }, png.toString("base64"));

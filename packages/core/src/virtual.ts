@@ -1,4 +1,5 @@
-import { RecordingContext, type RecordingContextOptions } from "./context";
+import { RecordingContext } from "./context";
+import type { RecordingContextOptions } from "./context";
 import { Scene } from "./geometry/scene";
 import { IDENTITY, applyToPoint, invert, sameMatrix } from "./math";
 import type { FillOp, IRDocument, JsonValue, Matrix2D, Op, Rect } from "./types";
@@ -52,7 +53,10 @@ const intersect = (a: Rect, b: Rect): Rect | null => {
 };
 
 const contains = (outer: Rect, inner: Rect): boolean =>
-  inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
+  inner.x >= outer.x &&
+  inner.y >= outer.y &&
+  inner.x + inner.width <= outer.x + outer.width &&
+  inner.y + inner.height <= outer.y + outer.height;
 
 /** The axis-aligned box around a world rect in content coordinates. */
 const toContent = (transform: Matrix2D, r: Rect): Rect => {
@@ -80,7 +84,9 @@ const toContent = (transform: Matrix2D, r: Rect): Rect => {
  */
 export class VirtualGroup {
   private drawn: Rect | null = null;
+
   private view: VirtualView | null = null;
+
   private placed: Matrix2D = IDENTITY;
 
   constructor(
@@ -102,10 +108,20 @@ export class VirtualGroup {
   get bounds(): Rect {
     const t = this.view?.transform ?? IDENTITY;
     const e = this.spec.extent;
-    const corners = [applyToPoint(t, e.x, e.y), applyToPoint(t, e.x + e.width, e.y + e.height), applyToPoint(t, e.x + e.width, e.y), applyToPoint(t, e.x, e.y + e.height)];
+    const corners = [
+      applyToPoint(t, e.x, e.y),
+      applyToPoint(t, e.x + e.width, e.y + e.height),
+      applyToPoint(t, e.x + e.width, e.y),
+      applyToPoint(t, e.x, e.y + e.height),
+    ];
     const x = Math.min(...corners.map((p) => p.x));
     const y = Math.min(...corners.map((p) => p.y));
-    return { x, y, width: Math.max(...corners.map((p) => p.x)) - x, height: Math.max(...corners.map((p) => p.y)) - y };
+    return {
+      x,
+      y,
+      width: Math.max(...corners.map((p) => p.x)) - x,
+      height: Math.max(...corners.map((p) => p.y)) - y,
+    };
   }
 
   /**
@@ -117,20 +133,33 @@ export class VirtualGroup {
     const transform = view.transform ?? IDENTITY;
     let moved = !sameMatrix(transform, this.placed);
     const visible = intersect(toContent(transform, view.visible), this.spec.extent);
-    const clipChanged = view.clip === true && (this.view?.clip !== true || !sameRect(view.visible, this.view.visible));
+    const clipChanged =
+      view.clip === true &&
+      (this.view?.clip !== true || !sameRect(view.visible, this.view.visible));
     const detailChanged = this.drawn !== null && (view.detail ?? 0) !== (this.view?.detail ?? 0);
     this.view = view;
-    if (detailChanged) moved = true;
-    if (!moved && !clipChanged && visible && this.drawn && contains(this.drawn, visible)) return false;
-    if (!moved && !clipChanged && !visible && this.drawn) return false;
+    if (detailChanged) {
+      moved = true;
+    }
+    if (!moved && !clipChanged && visible && this.drawn && contains(this.drawn, visible)) {
+      return false;
+    }
+    if (!moved && !clipChanged && !visible && this.drawn) {
+      return false;
+    }
     this.record(visible);
     return true;
   }
 
   /** Draws the current window again, as after the data changed. */
   refresh(): void {
-    if (!this.view) return;
-    const visible = intersect(toContent(this.view.transform ?? IDENTITY, this.view.visible), this.spec.extent);
+    if (!this.view) {
+      return;
+    }
+    const visible = intersect(
+      toContent(this.view.transform ?? IDENTITY, this.view.visible),
+      this.spec.extent,
+    );
     this.record(visible);
   }
 
@@ -148,7 +177,9 @@ export class VirtualGroup {
 
   /** Takes the group out of the scene. */
   remove(): void {
-    if (this.scene.getGroup(this.spec.id)) this.scene.remove(this.spec.id);
+    if (this.scene.getGroup(this.spec.id)) {
+      this.scene.remove(this.spec.id);
+    }
     this.drawn = null;
   }
 
@@ -158,18 +189,39 @@ export class VirtualGroup {
     let window: Rect | null = null;
     if (visible) {
       const k = view.clip ? 0 : (this.spec.overscan ?? 0.5);
-      window = intersect({ x: visible.x - visible.width * k, y: visible.y - visible.height * k, width: visible.width * (1 + 2 * k), height: visible.height * (1 + 2 * k) }, this.spec.extent);
+      window = intersect(
+        {
+          x: visible.x - visible.width * k,
+          y: visible.y - visible.height * k,
+          width: visible.width * (1 + 2 * k),
+          height: visible.height * (1 + 2 * k),
+        },
+        this.spec.extent,
+      );
     }
     const ctx = new RecordingContext(this.options.recorder);
     ctx.beginGroup({ id: this.spec.id, meta: { ...this.spec.meta, virtual: true } });
     if (window) {
-      ctx.setTransform(transform.a, transform.b, transform.c, transform.d, transform.e, transform.f);
+      ctx.setTransform(
+        transform.a,
+        transform.b,
+        transform.c,
+        transform.d,
+        transform.e,
+        transform.f,
+      );
       this.spec.draw(ctx, window, view.detail ?? 0);
     }
     ctx.endGroup();
     let document = ctx.getDocument();
-    if (window && view.clip) document = clipEdges(document, view.visible);
-    this.scene.replaceGroup(this.spec.id, document, this.spec.parent !== undefined ? { parent: this.spec.parent } : {});
+    if (window && view.clip) {
+      document = clipEdges(document, view.visible);
+    }
+    this.scene.replaceGroup(
+      this.spec.id,
+      document,
+      this.spec.parent !== undefined ? { parent: this.spec.parent } : {},
+    );
     this.drawn = window;
     this.placed = transform;
   }
@@ -189,10 +241,19 @@ const clipEdges = (document: IRDocument, visible: Rect): IRDocument => {
   const boxes = new Scene(document);
   const ops = document.ops.map((op) => {
     const b = boxes.bounds(op.id, "index");
-    if (b && b.x >= visible.x && b.y >= visible.y && b.x + b.width <= visible.x + visible.width && b.y + b.height <= visible.y + visible.height) return op;
+    if (
+      b &&
+      b.x >= visible.x &&
+      b.y >= visible.y &&
+      b.x + b.width <= visible.x + visible.width &&
+      b.y + b.height <= visible.y + visible.height
+    ) {
+      return op;
+    }
     return { ...op, clip: [...clip, ...(op.clip ?? [])] } as Op;
   });
   return { ...document, ops };
 };
 
-const sameRect = (a: Rect, b: Rect): boolean => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+const sameRect = (a: Rect, b: Rect): boolean =>
+  a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;

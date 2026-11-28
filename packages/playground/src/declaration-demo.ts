@@ -10,6 +10,7 @@ import type { Entry, ReaderSpec, SectionSource } from "./reader";
 import { origin } from "./collage";
 
 export const DECLARATION_ID = "human-rights";
+
 export const DECLARATION_AT = origin("declaration");
 
 export const declaration: ReaderSpec = {
@@ -28,7 +29,9 @@ export const declaration: ReaderSpec = {
     let script = "";
     let titled = false;
     for (const line of source.split("\n")) {
-      if (line === "") continue;
+      if (line === "") {
+        continue;
+      }
       if (line.startsWith("# ")) {
         script = line.slice(2);
         entries.push({ section: sections.length, text: script, group: true });
@@ -48,7 +51,9 @@ export const declaration: ReaderSpec = {
         const text = heading ? line.slice(4) : line;
         // The declaration's own title is bigger than its articles'.
         levels.push(heading ? (titled ? 4 : 2) : 0);
-        if (heading) titled = true;
+        if (heading) {
+          titled = true;
+        }
         const s = sections[sections.length - 1]!;
         sections[sections.length - 1] = { ...s, count: s.count + 1, chars: s.chars + text.length };
         paragraphs.push(text);

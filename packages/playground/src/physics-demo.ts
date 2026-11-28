@@ -1,13 +1,17 @@
 // A physics sandbox: crates, balls and stars drawn as canvas code, made bodies
 // by @canvas-ir/physics. planck.js simulates; each body's group moves by a
 // live transform, so nothing is recorded again while it falls.
-import { type ComponentSpec, type IRDocument, RecordingContext, type Scene } from "canvas-ir";
+import { RecordingContext } from "canvas-ir";
+import type { ComponentSpec, IRDocument, Scene } from "canvas-ir";
 import { Physics } from "@canvas-ir/physics";
 import { origin } from "./collage";
 
 export const PHYSICS_ID = "physics";
+
 export const PHYSICS_AT = origin("physics");
+
 const W = 620;
+
 const H = 420;
 
 const PALETTE = ["#f97316", "#0ea5e9", "#22c55e", "#e11d48", "#a855f7", "#eab308"];
@@ -15,7 +19,15 @@ const PALETTE = ["#f97316", "#0ea5e9", "#22c55e", "#e11d48", "#a855f7", "#eab308
 type Kind = "crate" | "ball" | "star";
 
 /** One body's drawing, in its own group, around (x, y). */
-const drawBody = (ctx: RecordingContext, id: string, kind: Kind, x: number, y: number, size: number, color: string): void => {
+const drawBody = (
+  ctx: RecordingContext,
+  id: string,
+  kind: Kind,
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+): void => {
   ctx.beginGroup({ id, meta: { name: kind, body: true } });
   ctx.save();
   ctx.translate(x, y);
@@ -95,7 +107,9 @@ const drawStage = (ctx: RecordingContext): void => {
     ctx.quadraticCurveTo(x + 470, y + 356, x + 340, y + 272);
     ctx.closePath();
   });
-  for (let i = 0; i < 5; i++) wall(`peg ${i}`, () => ctx.arc(x + 300 + i * 56, y + 120 + (i % 2) * 34, 7, 0, Math.PI * 2));
+  for (let i = 0; i < 5; i++) {
+    wall(`peg ${i}`, () => ctx.arc(x + 300 + i * 56, y + 120 + (i % 2) * 34, 7, 0, Math.PI * 2));
+  }
 };
 
 export interface Sandbox {
@@ -105,9 +119,10 @@ export interface Sandbox {
 }
 
 let made = 0;
+
 const random = (() => {
   let seed = 7;
-  return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 })();
 
 /** Draws the sandbox onto the scene and gives its parts bodies. */
@@ -118,7 +133,14 @@ export const createSandbox = (scene: Scene): Sandbox => {
   ctx.endGroup();
   scene.replaceGroup(PHYSICS_ID, ctx.getDocument());
   const physics = new Physics(scene);
-  for (const id of ["floor", "left wall", "right wall", "ramp", "bowl", ...Array.from({ length: 5 }, (_, i) => `peg ${i}`)]) {
+  for (const id of [
+    "floor",
+    "left wall",
+    "right wall",
+    "ramp",
+    "bowl",
+    ...Array.from({ length: 5 }, (_, i) => `peg ${i}`),
+  ]) {
     physics.add(`${PHYSICS_ID}/${id}`, { collider: "outline" });
   }
   const drop = (count: number): string[] => {
@@ -174,7 +196,11 @@ export const sandboxButton = (onDrop: () => void): ComponentSpec<{ bodies: numbe
       c.fillText("Drop 6 more", x + 20, y + 1);
       c.fillStyle = "#6b7280";
       c.font = "12px system-ui, sans-serif";
-      c.fillText(`${bodies} bodies, each a group moved by a live transform, nothing re-recorded`, x + 132, y + 1);
+      c.fillText(
+        `${bodies} bodies, each a group moved by a live transform, nothing re-recorded`,
+        x + 132,
+        y + 1,
+      );
     },
     on: {
       click: (e) => {

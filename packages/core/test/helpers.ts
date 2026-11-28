@@ -8,7 +8,9 @@ export const record = (draw: (ctx: RecordingContext) => void): IRDocument => {
 };
 
 export const onlyOp = (doc: IRDocument): Op => {
-  if (doc.ops.length !== 1) throw new Error(`expected 1 op, got ${doc.ops.length}`);
+  if (doc.ops.length !== 1) {
+    throw new Error(`expected 1 op, got ${doc.ops.length}`);
+  }
   return doc.ops[0]!;
 };
 

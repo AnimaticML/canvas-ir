@@ -10,13 +10,23 @@
 // - compare.ts: measures for judging a solve.
 // - synthetic.ts: scripted takes with a known truth, for tests and demos.
 export * from "./vec";
+
 export * from "./landmarks";
+
 export * from "./take";
+
 export * from "./setups";
+
 export * from "./skeleton";
+
 export * from "./filter";
+
 export * from "./solve";
+
 export * from "./compare";
+
 export * from "./synthetic";
+
 export * from "./retarget";
+
 export * from "./correct";

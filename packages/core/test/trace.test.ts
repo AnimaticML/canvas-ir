@@ -14,19 +14,33 @@ const random = (seed: number) => () => {
 /** RGBA pixels whose alpha is set by `alpha(x, y)`. */
 const pixels = (width: number, height: number, alpha: (x: number, y: number) => number) => {
   const data = new Uint8ClampedArray(width * height * 4);
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data[(y * width + x) * 4 + 3] = alpha(x, y);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      data[(y * width + x) * 4 + 3] = alpha(x, y);
+    }
+  }
   return { width, height, data };
 };
 
 /** Every pixel whose center is farther than `margin` from the rings is inside them exactly when `opaque` says so. */
-const expectAgrees = (rings: Point[][], width: number, height: number, opaque: (x: number, y: number) => boolean, margin: number): number => {
+const expectAgrees = (
+  rings: Point[][],
+  width: number,
+  height: number,
+  opaque: (x: number, y: number) => boolean,
+  margin: number,
+): number => {
   let checked = 0;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const c = { x: x + 0.5, y: y + 0.5 };
-      if (margin > 0 && rings.some((r) => distanceToRing(c, r) <= margin)) continue;
+      if (margin > 0 && rings.some((r) => distanceToRing(c, r) <= margin)) {
+        continue;
+      }
       checked++;
-      if (insideFill(c, rings, "nonzero") !== opaque(x, y)) throw new Error(`pixel ${x},${y} disagrees`);
+      if (insideFill(c, rings, "nonzero") !== opaque(x, y)) {
+        throw new Error(`pixel ${x},${y} disagrees`);
+      }
     }
   }
   return checked;
@@ -48,8 +62,16 @@ describe("tracing", () => {
 
   test("outer rings run clockwise and holes counterclockwise", () => {
     // A 6×6 square with a 2×2 hole.
-    const rings = traceMask(8, 8, (x, y) => x >= 1 && x < 7 && y >= 1 && y < 7 && !(x >= 3 && x < 5 && y >= 3 && y < 5));
-    const area = (r: Point[]) => r.reduce((a, p, i) => a + p.x * r[(i + 1) % r.length]!.y - r[(i + 1) % r.length]!.x * p.y, 0) / 2;
+    const rings = traceMask(
+      8,
+      8,
+      (x, y) => x >= 1 && x < 7 && y >= 1 && y < 7 && !(x >= 3 && x < 5 && y >= 3 && y < 5),
+    );
+    const area = (r: Point[]) =>
+      r.reduce(
+        (a, p, i) => a + p.x * r[(i + 1) % r.length]!.y - r[(i + 1) % r.length]!.x * p.y,
+        0,
+      ) / 2;
     const simple = rings.map((r) => simplifyRing(r, 0.01));
     expect(simple.map((r) => r.length).sort()).toEqual([4, 4]);
     expect(simple.map(area).sort((a, b) => a - b)).toEqual([-4, 36]);
@@ -89,7 +111,9 @@ describe("images with outlines", () => {
   );
   const scene = (draw: (ctx: RecordingContext, img: object) => void) => {
     const img = {};
-    const ctx = new RecordingContext({ describeImage: () => ({ src: "donut.png", width: 100, height: 100, outline }) });
+    const ctx = new RecordingContext({
+      describeImage: () => ({ src: "donut.png", width: 100, height: 100, outline }),
+    });
     draw(ctx, img);
     return new Scene(ctx.getDocument());
   };
@@ -119,7 +143,9 @@ describe("images with outlines", () => {
   });
 
   test("a source crop cuts the silhouette", () => {
-    const s = scene((ctx, img) => ctx.drawImage(img as CanvasImageSource, 0, 0, 50, 100, 0, 0, 50, 100));
+    const s = scene((ctx, img) =>
+      ctx.drawImage(img as CanvasImageSource, 0, 0, 50, 100, 0, 0, 50, 100),
+    );
     expect(s.hitTest({ x: 20, y: 50 })).toHaveLength(1);
     expect(s.hitTest({ x: 52, y: 50 })).toHaveLength(0);
     expect(s.bounds("o0")!.x + s.bounds("o0")!.width).toBeCloseTo(50);

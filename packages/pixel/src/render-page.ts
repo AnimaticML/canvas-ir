@@ -3,8 +3,17 @@
 // remove and add ops, and after each one a partial render must match a full
 // replay of the board pixel for pixel. Lifted layers must match within
 // rounding. A drag on a 10,000-op board is timed frame by frame.
-import { RecordingContext, RecordingPath2D, Renderer, Scene, multiply, replayDocument, type Matrix2D, type Op, type RecordingContextOptions } from "canvas-ir";
-import { HEIGHT, WIDTH, fixtures, type FixtureEnv } from "./fixtures";
+import {
+  RecordingContext,
+  RecordingPath2D,
+  Renderer,
+  Scene,
+  multiply,
+  replayDocument,
+} from "canvas-ir";
+import type { Matrix2D, Op, RecordingContextOptions } from "canvas-ir";
+import { HEIGHT, WIDTH, fixtures } from "./fixtures";
+import type { FixtureEnv } from "./fixtures";
 
 export interface RenderCheck {
   readonly name: string;
@@ -21,7 +30,11 @@ export interface RenderCheck {
    * again: Chromium anti-aliases an edge a little differently at another
    * offset, even a whole pixel away, and a hairline may land a pixel over.
    */
-  readonly panned?: { readonly frames: number; readonly edgePixels: number; readonly maxDelta: number };
+  readonly panned?: {
+    readonly frames: number;
+    readonly edgePixels: number;
+    readonly maxDelta: number;
+  };
   readonly error?: string;
 }
 
@@ -46,35 +59,47 @@ const makeImage = (): OffscreenCanvas => {
 };
 
 const image = makeImage();
+
 const imagesById = new Map<string, unknown>([["image-0", image]]);
+
 const recorderOptions: RecordingContextOptions = {
   describeImage: (img) => {
     const source = img as { width?: number; height?: number };
-    return source.width && source.height ? { src: "image-0", width: source.width, height: source.height } : null;
+    return source.width && source.height
+      ? { src: "image-0", width: source.width, height: source.height }
+      : null;
   },
 };
 
 let seed = 1;
+
 const random = (): number => {
   seed = (seed * 1103515245 + 12345) % 2 ** 31;
   return seed / 2 ** 31;
 };
 
 const COLUMNS = 8;
+
 const CANVAS = { width: 1280, height: 600 };
+
 const VIEW: Matrix2D = { a: 0.78, b: 0, c: 0, d: 0.78, e: 12, f: 20 };
 
 /** The fixtures tiled into one board, each in a group named after it. */
 const fixtureBoard = async (): Promise<RecordingContext> => {
   const ctx = new RecordingContext(recorderOptions);
-  const fixtureEnv: FixtureEnv = { Path2D: RecordingPath2D as unknown as FixtureEnv["Path2D"], image };
+  const fixtureEnv: FixtureEnv = {
+    Path2D: RecordingPath2D as unknown as FixtureEnv["Path2D"],
+    image,
+  };
   fixtures.forEach((fixture, i) => {
     ctx.save();
     ctx.translate((i % COLUMNS) * (WIDTH + 10), Math.floor(i / COLUMNS) * (HEIGHT + 10));
     ctx.beginGroup({ id: `tile-${i}`, meta: { name: fixture.name } });
     fixture.draw(ctx as unknown as CanvasRenderingContext2D, fixtureEnv);
     // Some tiles hold an embed: a hole each render must cut the same way, over the tile's drawing and under nothing.
-    if (i % 7 === 3) ctx.embed(30, 25, 90, 55, { type: "pixel check" });
+    if (i % 7 === 3) {
+      ctx.embed(30, 25, 90, 55, { type: "pixel check" });
+    }
     ctx.endGroup();
     ctx.restore();
   });
@@ -89,7 +114,12 @@ const canvasPair = () => {
   return { ours: make(), full: make() };
 };
 
-const fullReplay = (ctx: OffscreenCanvasRenderingContext2D, scene: Scene, background: string, view = VIEW): void => {
+const fullReplay = (
+  ctx: OffscreenCanvasRenderingContext2D,
+  scene: Scene,
+  background: string,
+  view = VIEW,
+): void => {
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -100,6 +130,7 @@ const fullReplay = (ctx: OffscreenCanvasRenderingContext2D, scene: Scene, backgr
 };
 
 let lastDiff = "";
+
 /**
  * Compares two canvases. Returns how many differing pixels are interior: their
  * 3 x 3 neighbourhood in the reference is one flat color, so no edge is near.
@@ -125,33 +156,76 @@ const compare = (
       for (let dx = -1; dx <= 1; dx++) {
         const qx = px + dx;
         const qy = py + dy;
-        if (qx < 0 || qy < 0 || qx >= width || qy >= height) continue;
+        if (qx < 0 || qy < 0 || qx >= width || qy >= height) {
+          continue;
+        }
         const q = (qy * width + qx) * 4;
-        if (y[q] !== y[at] || y[q + 1] !== y[at + 1] || y[q + 2] !== y[at + 2] || y[q + 3] !== y[at + 3]) return false;
+        if (
+          y[q] !== y[at] ||
+          y[q + 1] !== y[at + 1] ||
+          y[q + 2] !== y[at + 2] ||
+          y[q + 3] !== y[at + 3]
+        ) {
+          return false;
+        }
       }
     }
     return true;
   };
   for (let i = 0; i < x.length; i += 4) {
-    const d = Math.max(Math.abs(x[i]! - y[i]!), Math.abs(x[i + 1]! - y[i + 1]!), Math.abs(x[i + 2]! - y[i + 2]!), Math.abs(x[i + 3]! - y[i + 3]!));
-    if (d === 0) continue;
+    const d = Math.max(
+      Math.abs(x[i]! - y[i]!),
+      Math.abs(x[i + 1]! - y[i + 1]!),
+      Math.abs(x[i + 2]! - y[i + 2]!),
+      Math.abs(x[i + 3]! - y[i + 3]!),
+    );
+    if (d === 0) {
+      continue;
+    }
     const px = (i >> 2) % width;
     const py = Math.floor((i >> 2) / width);
     if (flat(px, py)) {
-      if (d > 2 && samples.length < 6) samples.push(`${px},${py} ours ${x.slice(i, i + 4).join(",")} full ${y.slice(i, i + 4).join(",")}`);
+      if (d > 2 && samples.length < 6) {
+        samples.push(
+          `${px},${py} ours ${x.slice(i, i + 4).join(",")} full ${y.slice(i, i + 4).join(",")}`,
+        );
+      }
       interior++;
       interiorMax = Math.max(interiorMax, d);
-      box = [Math.min(box[0]!, px), Math.min(box[1]!, py), Math.max(box[2]!, px), Math.max(box[3]!, py)];
-    } else edge++;
-    if (d > max) max = d;
+      box = [
+        Math.min(box[0]!, px),
+        Math.min(box[1]!, py),
+        Math.max(box[2]!, px),
+        Math.max(box[3]!, py),
+      ];
+    } else {
+      edge++;
+    }
+    if (d > max) {
+      max = d;
+    }
   }
   lastDiff = `${interior} interior and ${edge} edge pixels differ, by up to ${max}, interior in ${box.join(",")}: ${samples.join("; ")}`;
   return { interior, interiorMax, edge, max };
 };
 
 const translate = (dx: number, dy: number): Matrix2D => ({ a: 1, b: 0, c: 0, d: 1, e: dx, f: dy });
+
 const rotateAbout = (angle: number, x: number, y: number): Matrix2D =>
-  multiply(translate(x, y), multiply({ a: Math.cos(angle), b: Math.sin(angle), c: -Math.sin(angle), d: Math.cos(angle), e: 0, f: 0 }, translate(-x, -y)));
+  multiply(
+    translate(x, y),
+    multiply(
+      {
+        a: Math.cos(angle),
+        b: Math.sin(angle),
+        c: -Math.sin(angle),
+        d: Math.cos(angle),
+        e: 0,
+        f: 0,
+      },
+      translate(-x, -y),
+    ),
+  );
 
 /** One random edit: move or rotate a tile or an op, recolor or remove an op, or add a box (sometimes with a shadow or blur). */
 const edit = (scene: Scene, step: number): string => {
@@ -159,19 +233,31 @@ const edit = (scene: Scene, step: number): string => {
   const pick = ops[Math.floor(random() * ops.length)]!;
   const tile = `tile-${Math.floor(random() * fixtures.length)}`;
   const r = random();
-  const where = (id: string) => `${id} in ${scene.groupChain(id).map((g) => scene.getGroup(g)?.meta?.["name"] ?? g).join("/")}`;
+  const where = (id: string) =>
+    `${id} in ${scene
+      .groupChain(id)
+      .map((g) => scene.getGroup(g)?.meta?.["name"] ?? g)
+      .join("/")}`;
   if (r < 0.3) {
     scene.transform(tile, translate((random() - 0.5) * 120, (random() - 0.5) * 80));
     return `move ${scene.getGroup(tile)?.meta?.["name"]}`;
   } else if (r < 0.4) {
     const b = scene.bounds(tile);
-    if (b) scene.transform(tile, rotateAbout((random() - 0.5) * 0.6, b.x + b.width / 2, b.y + b.height / 2));
+    if (b) {
+      scene.transform(
+        tile,
+        rotateAbout((random() - 0.5) * 0.6, b.x + b.width / 2, b.y + b.height / 2),
+      );
+    }
     return `rotate ${scene.getGroup(tile)?.meta?.["name"]}`;
   } else if (r < 0.6) {
     scene.transform(pick.id, translate((random() - 0.5) * 60, (random() - 0.5) * 60));
     return `move op ${where(pick.id)} (${pick.kind})`;
   } else if (r < 0.7 && pick.kind === "fill" && typeof pick.paint === "string") {
-    scene.replace({ ...pick, paint: `rgb(${Math.floor(random() * 255)}, 90, ${Math.floor(random() * 255)})` });
+    scene.replace({
+      ...pick,
+      paint: `rgb(${Math.floor(random() * 255)}, 90, ${Math.floor(random() * 255)})`,
+    });
     return `recolor ${where(pick.id)}`;
   } else if (r < 0.8) {
     const w = where(pick.id);
@@ -201,7 +287,11 @@ const checkPartial = async (): Promise<RenderCheck> => {
   seed = 11;
   const scene = new Scene((await fixtureBoard()).getDocument());
   const { ours, full } = canvasPair();
-  const renderer = new Renderer(scene, ours, { images: (src) => imagesById.get(src), background: BACKGROUND, lod: false });
+  const renderer = new Renderer(scene, ours, {
+    images: (src) => imagesById.get(src),
+    background: BACKGROUND,
+    lod: false,
+  });
   renderer.setView(VIEW, CANVAS.width, CANVAS.height);
   const modes: Record<string, number> = {};
   let mismatched = 0;
@@ -215,7 +305,11 @@ const checkPartial = async (): Promise<RenderCheck> => {
     let what = step > 0 ? edit(scene, step) : "start";
     if (step % 7 === 3) {
       // A pan by whole pixels, which moves what is on the canvas.
-      view = { ...view, e: view.e + Math.round((random() - 0.5) * 80), f: view.f + Math.round((random() - 0.5) * 60) };
+      view = {
+        ...view,
+        e: view.e + Math.round((random() - 0.5) * 80),
+        f: view.f + Math.round((random() - 0.5) * 60),
+      };
       renderer.setView(view, CANVAS.width, CANVAS.height);
       what += " and pan";
     }
@@ -233,7 +327,11 @@ const checkPartial = async (): Promise<RenderCheck> => {
     }
     if (d.interior > 0) {
       mismatched++;
-      if (failures.length < 5) failures.push(`step ${step} (${what}, ${stats.mode} ${JSON.stringify(stats.rects)}): ${lastDiff}`);
+      if (failures.length < 5) {
+        failures.push(
+          `step ${step} (${what}, ${stats.mode} ${JSON.stringify(stats.rects)}): ${lastDiff}`,
+        );
+      }
     }
     if (d.interior > 0 || d.edge > 0) {
       // Start over from a full render, so each difference is counted once.
@@ -241,15 +339,29 @@ const checkPartial = async (): Promise<RenderCheck> => {
       renderer.render();
     }
   }
-  return { name: "partial redraws after random edits and pans", frames, modes, mismatched, edgePixels, maxDelta, panned, ...(failures.length ? { error: failures.join("; ") } : {}) };
+  return {
+    name: "partial redraws after random edits and pans",
+    frames,
+    modes,
+    mismatched,
+    edgePixels,
+    maxDelta,
+    panned,
+    ...(failures.length ? { error: failures.join("; ") } : {}),
+  };
 };
 
 let lastEdit = "";
+
 const checkLayers = async (): Promise<RenderCheck> => {
   seed = 23;
   const scene = new Scene((await fixtureBoard()).getDocument());
   const { ours, full } = canvasPair();
-  const renderer = new Renderer(scene, ours, { images: (src) => imagesById.get(src), background: BACKGROUND, lod: false });
+  const renderer = new Renderer(scene, ours, {
+    images: (src) => imagesById.get(src),
+    background: BACKGROUND,
+    lod: false,
+  });
   renderer.setView(VIEW, CANVAS.width, CANVAS.height);
   renderer.render();
   const modes: Record<string, number> = {};
@@ -265,7 +377,8 @@ const checkLayers = async (): Promise<RenderCheck> => {
     for (let step = 0; step < 8; step++) {
       scene.transform(tile, translate((random() - 0.5) * 40, (random() - 0.5) * 30));
       // Now and then something else changes mid-drag, as text that wraps around the dragged shape does.
-      const what = step % 3 === 2 ? (lastEdit = edit(scene, drag * 100 + step)) : `drag after ${lastEdit}`;
+      const what =
+        step % 3 === 2 ? (lastEdit = edit(scene, drag * 100 + step)) : `drag after ${lastEdit}`;
       const stats = renderer.render();
       const mode = `${stats.mode} ${JSON.stringify(stats.rects)}`;
       modes[stats.mode] = (modes[stats.mode] ?? 0) + 1;
@@ -276,21 +389,39 @@ const checkLayers = async (): Promise<RenderCheck> => {
       // Compositing a cached layer rounds translucent pixels once more: off by 2 at most.
       if (d.interiorMax > 2) {
         mismatched++;
-        if (failures.length < 5) failures.push(`drag ${drag} of ${tile}, step ${step} (${what}, ${mode}): ${lastDiff}`);
+        if (failures.length < 5) {
+          failures.push(`drag ${drag} of ${tile}, step ${step} (${what}, ${mode}): ${lastDiff}`);
+        }
       }
       frames++;
     }
     renderer.drop();
     renderer.render();
   }
-  return { name: "lifted layers while dragging tiles", frames, modes, mismatched, edgePixels, maxDelta, ...(failures.length ? { error: failures.join("; ") } : {}) };
+  return {
+    name: "lifted layers while dragging tiles",
+    frames,
+    modes,
+    mismatched,
+    edgePixels,
+    maxDelta,
+    ...(failures.length ? { error: failures.join("; ") } : {}),
+  };
 };
 
 const run = async (check: () => Promise<RenderCheck>, name: string): Promise<RenderCheck> => {
   try {
     return await check();
   } catch (error) {
-    return { name, frames: 0, modes: {}, mismatched: 0, edgePixels: 0, maxDelta: 0, error: String((error as Error)?.stack ?? error) };
+    return {
+      name,
+      frames: 0,
+      modes: {},
+      mismatched: 0,
+      edgePixels: 0,
+      maxDelta: 0,
+      error: String((error as Error)?.stack ?? error),
+    };
   }
 };
 
@@ -385,7 +516,13 @@ const percentile = (values: number[], p: number): number => {
         times.push(performance.now() - start);
       }
       renderer.dispose();
-      results.push({ mode: `${what}, ${mode}`, frames, median: percentile(times, 0.5), p99: percentile(times, 0.99), opsPerFrame: ops / frames });
+      results.push({
+        mode: `${what}, ${mode}`,
+        frames,
+        median: percentile(times, 0.5),
+        p99: percentile(times, 0.99),
+        opsPerFrame: ops / frames,
+      });
     }
   }
   return results;

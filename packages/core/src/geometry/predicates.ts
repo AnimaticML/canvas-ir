@@ -2,7 +2,11 @@ import type { FillRule, Point } from "../types";
 import type { Box } from "./bounds";
 
 /** Distance from `p` to segment ab, and the closest point on it. */
-export const segmentClosest = (p: Point, a: Point, b: Point): { point: Point; distance: number; t: number } => {
+export const segmentClosest = (
+  p: Point,
+  a: Point,
+  b: Point,
+): { point: Point; distance: number; t: number } => {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const len2 = dx * dx + dy * dy;
@@ -18,10 +22,15 @@ export const inConvex = (p: Point, polygon: readonly Point[]): boolean => {
     const a = polygon[i]!;
     const b = polygon[(i + 1) % polygon.length]!;
     const c = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
-    if (c === 0) continue;
+    if (c === 0) {
+      continue;
+    }
     const s = c > 0 ? 1 : -1;
-    if (sign === 0) sign = s;
-    else if (s !== sign) return false;
+    if (sign === 0) {
+      sign = s;
+    } else if (s !== sign) {
+      return false;
+    }
   }
   return true;
 };
@@ -31,10 +40,14 @@ export const distanceToRing = (p: Point, ring: readonly Point[], closed = true):
   let best = Infinity;
   const n = ring.length;
   const edges = closed ? n : n - 1;
-  if (n === 1) return Math.hypot(p.x - ring[0]!.x, p.y - ring[0]!.y);
+  if (n === 1) {
+    return Math.hypot(p.x - ring[0]!.x, p.y - ring[0]!.y);
+  }
   for (let i = 0; i < edges; i++) {
     const d = segmentClosest(p, ring[i]!, ring[(i + 1) % n]!).distance;
-    if (d < best) best = d;
+    if (d < best) {
+      best = d;
+    }
   }
   return best;
 };
@@ -48,7 +61,9 @@ export const winding = (p: Point, rings: readonly (readonly Point[])[]): number 
       const a = ring[i]!;
       const b = ring[(i + 1) % n]!;
       if (a.y <= p.y) {
-        if (b.y > p.y && (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y) > 0) w++;
+        if (b.y > p.y && (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y) > 0) {
+          w++;
+        }
       } else if (b.y <= p.y && (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y) < 0) {
         w--;
       }
@@ -57,12 +72,17 @@ export const winding = (p: Point, rings: readonly (readonly Point[])[]): number 
   return w;
 };
 
-export const insideFill = (p: Point, rings: readonly (readonly Point[])[], rule: FillRule): boolean => {
+export const insideFill = (
+  p: Point,
+  rings: readonly (readonly Point[])[],
+  rule: FillRule,
+): boolean => {
   const w = winding(p, rings);
   return rule === "nonzero" ? w !== 0 : w % 2 !== 0;
 };
 
-export const inBox = (p: Point, b: Box): boolean => p.x >= b.minX && p.x <= b.maxX && p.y >= b.minY && p.y <= b.maxY;
+export const inBox = (p: Point, b: Box): boolean =>
+  p.x >= b.minX && p.x <= b.maxX && p.y >= b.minY && p.y <= b.maxY;
 
 /** Whether segment ab touches the box (Liang-Barsky clipping). */
 export const segmentTouchesBox = (a: Point, b: Point, box: Box): boolean => {
@@ -71,14 +91,24 @@ export const segmentTouchesBox = (a: Point, b: Point, box: Box): boolean => {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const clip = (p: number, q: number): boolean => {
-    if (p === 0) return q >= 0;
+    if (p === 0) {
+      return q >= 0;
+    }
     const r = q / p;
     if (p < 0) {
-      if (r > t1) return false;
-      if (r > t0) t0 = r;
+      if (r > t1) {
+        return false;
+      }
+      if (r > t0) {
+        t0 = r;
+      }
     } else {
-      if (r < t0) return false;
-      if (r < t1) t1 = r;
+      if (r < t0) {
+        return false;
+      }
+      if (r < t1) {
+        t1 = r;
+      }
     }
     return true;
   };
@@ -100,8 +130,14 @@ export const boxCorners = (b: Box): Point[] => [
 /** Whether a ring's boundary or vertices touch the box. Interior containment of the box is tested separately. */
 export const ringTouchesBox = (ring: readonly Point[], box: Box, closed = true): boolean => {
   const n = ring.length;
-  if (n === 1) return inBox(ring[0]!, box);
+  if (n === 1) {
+    return inBox(ring[0]!, box);
+  }
   const edges = closed ? n : n - 1;
-  for (let i = 0; i < edges; i++) if (segmentTouchesBox(ring[i]!, ring[(i + 1) % n]!, box)) return true;
+  for (let i = 0; i < edges; i++) {
+    if (segmentTouchesBox(ring[i]!, ring[(i + 1) % n]!, box)) {
+      return true;
+    }
+  }
   return false;
 };

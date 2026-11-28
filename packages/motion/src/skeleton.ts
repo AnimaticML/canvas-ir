@@ -4,24 +4,58 @@
 // Body space: meters, the middle of the hips at the origin, y up, z toward the camera, x to the camera's right, which
 // is the person's left while they face it. Its axes are the camera's, turned upright; a body that turns toward or away
 // from the camera turns in it.
-import { type Quat, type Vec3, add, frame, normalize, scale, v } from "./vec";
+import { add, frame, normalize, scale, v } from "./vec";
+import type { Quat, Vec3 } from "./vec";
 
 export const JOINTS = [
-  "hips", "spine", "chest", "neck", "head",
-  "leftShoulder", "leftElbow", "leftWrist", "leftHandTip",
-  "rightShoulder", "rightElbow", "rightWrist", "rightHandTip",
-  "leftHip", "leftKnee", "leftAnkle", "leftToe",
-  "rightHip", "rightKnee", "rightAnkle", "rightToe",
+  "hips",
+  "spine",
+  "chest",
+  "neck",
+  "head",
+  "leftShoulder",
+  "leftElbow",
+  "leftWrist",
+  "leftHandTip",
+  "rightShoulder",
+  "rightElbow",
+  "rightWrist",
+  "rightHandTip",
+  "leftHip",
+  "leftKnee",
+  "leftAnkle",
+  "leftToe",
+  "rightHip",
+  "rightKnee",
+  "rightAnkle",
+  "rightToe",
 ] as const;
+
 export type JointName = (typeof JOINTS)[number];
 
 /** Each joint's parent; the hips have none. */
 export const PARENT: Record<JointName, JointName | null> = {
-  hips: null, spine: "hips", chest: "spine", neck: "chest", head: "neck",
-  leftShoulder: "chest", leftElbow: "leftShoulder", leftWrist: "leftElbow", leftHandTip: "leftWrist",
-  rightShoulder: "chest", rightElbow: "rightShoulder", rightWrist: "rightElbow", rightHandTip: "rightWrist",
-  leftHip: "hips", leftKnee: "leftHip", leftAnkle: "leftKnee", leftToe: "leftAnkle",
-  rightHip: "hips", rightKnee: "rightHip", rightAnkle: "rightKnee", rightToe: "rightAnkle",
+  hips: null,
+  spine: "hips",
+  chest: "spine",
+  neck: "chest",
+  head: "neck",
+  leftShoulder: "chest",
+  leftElbow: "leftShoulder",
+  leftWrist: "leftElbow",
+  leftHandTip: "leftWrist",
+  rightShoulder: "chest",
+  rightElbow: "rightShoulder",
+  rightWrist: "rightElbow",
+  rightHandTip: "rightWrist",
+  leftHip: "hips",
+  leftKnee: "leftHip",
+  leftAnkle: "leftKnee",
+  leftToe: "leftAnkle",
+  rightHip: "hips",
+  rightKnee: "rightHip",
+  rightAnkle: "rightKnee",
+  rightToe: "rightAnkle",
 };
 
 /**
@@ -46,16 +80,29 @@ export const BONES = {
   rightShin: ["rightKnee", "rightAnkle"],
   rightFoot: ["rightAnkle", "rightToe"],
 } as const satisfies Record<string, readonly [JointName, JointName]>;
+
 export type BoneName = keyof typeof BONES;
+
 export const BONE_NAMES = Object.keys(BONES) as BoneName[];
 
 /** Each bone's parent bone, for local rotations; the hips bone has none. */
 export const BONE_PARENT: Record<BoneName, BoneName | null> = {
-  hips: null, spine: "hips", chest: "spine", neck: "chest",
-  leftUpperArm: "chest", leftForearm: "leftUpperArm", leftHand: "leftForearm",
-  rightUpperArm: "chest", rightForearm: "rightUpperArm", rightHand: "rightForearm",
-  leftThigh: "hips", leftShin: "leftThigh", leftFoot: "leftShin",
-  rightThigh: "hips", rightShin: "rightThigh", rightFoot: "rightShin",
+  hips: null,
+  spine: "hips",
+  chest: "spine",
+  neck: "chest",
+  leftUpperArm: "chest",
+  leftForearm: "leftUpperArm",
+  leftHand: "leftForearm",
+  rightUpperArm: "chest",
+  rightForearm: "rightUpperArm",
+  rightHand: "rightForearm",
+  leftThigh: "hips",
+  leftShin: "leftThigh",
+  leftFoot: "leftShin",
+  rightThigh: "hips",
+  rightShin: "rightThigh",
+  rightFoot: "rightShin",
 };
 
 /** How long a person's bones are, in meters, and how wide their shoulders and hips. */
@@ -80,28 +127,53 @@ export interface Proportions {
 export const proportionsFor = (height = 1.72): Proportions => {
   const k = height / 1.72;
   return {
-    torso: 0.5 * k, neck: 0.2 * k, shoulderWidth: 0.36 * k, hipWidth: 0.2 * k, upperArm: 0.29 * k, forearm: 0.25 * k,
-    hand: 0.095 * k, thigh: 0.43 * k, shin: 0.41 * k, foot: 0.16 * k,
+    torso: 0.5 * k,
+    neck: 0.2 * k,
+    shoulderWidth: 0.36 * k,
+    hipWidth: 0.2 * k,
+    upperArm: 0.29 * k,
+    forearm: 0.25 * k,
+    hand: 0.095 * k,
+    thigh: 0.43 * k,
+    shin: 0.41 * k,
+    foot: 0.16 * k,
   };
 };
 
 /** Where the spine and the chest sit along the torso, from the hips (0) to the shoulders (1). */
 export const SPINE_AT = 0.35;
+
 export const CHEST_AT = 0.7;
 
 /** Each bone's length for given proportions, the torso split at the spine and the chest. */
 export const boneLength = (p: Proportions, bone: BoneName): number => {
   switch (bone) {
-    case "hips": return p.torso * SPINE_AT;
-    case "spine": return p.torso * (CHEST_AT - SPINE_AT);
-    case "chest": return p.torso * (1 - CHEST_AT);
-    case "neck": return p.neck;
-    case "leftUpperArm": case "rightUpperArm": return p.upperArm;
-    case "leftForearm": case "rightForearm": return p.forearm;
-    case "leftHand": case "rightHand": return p.hand;
-    case "leftThigh": case "rightThigh": return p.thigh;
-    case "leftShin": case "rightShin": return p.shin;
-    case "leftFoot": case "rightFoot": return p.foot;
+    case "hips":
+      return p.torso * SPINE_AT;
+    case "spine":
+      return p.torso * (CHEST_AT - SPINE_AT);
+    case "chest":
+      return p.torso * (1 - CHEST_AT);
+    case "neck":
+      return p.neck;
+    case "leftUpperArm":
+    case "rightUpperArm":
+      return p.upperArm;
+    case "leftForearm":
+    case "rightForearm":
+      return p.forearm;
+    case "leftHand":
+    case "rightHand":
+      return p.hand;
+    case "leftThigh":
+    case "rightThigh":
+      return p.thigh;
+    case "leftShin":
+    case "rightShin":
+      return p.shin;
+    case "leftFoot":
+    case "rightFoot":
+      return p.foot;
   }
 };
 
@@ -138,11 +210,27 @@ export const restPose = (p: Proportions = proportionsFor()): Joints => {
   const ll = leg(1);
   const rl = leg(-1);
   return {
-    hips, spine, chest, neck, head,
-    leftShoulder: l.shoulder, leftElbow: l.elbow, leftWrist: l.wrist, leftHandTip: l.tip,
-    rightShoulder: r.shoulder, rightElbow: r.elbow, rightWrist: r.wrist, rightHandTip: r.tip,
-    leftHip: ll.hip, leftKnee: ll.knee, leftAnkle: ll.ankle, leftToe: ll.toe,
-    rightHip: rl.hip, rightKnee: rl.knee, rightAnkle: rl.ankle, rightToe: rl.toe,
+    hips,
+    spine,
+    chest,
+    neck,
+    head,
+    leftShoulder: l.shoulder,
+    leftElbow: l.elbow,
+    leftWrist: l.wrist,
+    leftHandTip: l.tip,
+    rightShoulder: r.shoulder,
+    rightElbow: r.elbow,
+    rightWrist: r.wrist,
+    rightHandTip: r.tip,
+    leftHip: ll.hip,
+    leftKnee: ll.knee,
+    leftAnkle: ll.ankle,
+    leftToe: ll.toe,
+    rightHip: rl.hip,
+    rightKnee: rl.knee,
+    rightAnkle: rl.ankle,
+    rightToe: rl.toe,
   };
 };
 
