@@ -6,8 +6,22 @@
 // thing to another and holds on to both (the board draws it; see connectors.ts).
 import { textSink } from "./controls";
 import type { TextInput } from "./controls";
-import { applyToPoint, fitCurve, simplifyPolyline, traceCurve } from "canvas-ir";
 import type { Matrix2D, Point, RecordingContextOptions, Scene, RecordingContext } from "canvas-ir";
+import {
+  penStroke,
+  previewArrow,
+  previewHeld,
+  previewMark,
+  previewPen,
+  previewShape,
+  previewText,
+  recordPen,
+  recordShape,
+  recordText,
+} from "./tool-drawing";
+import type { Corners, Editor, Overlay, Style } from "./tool-drawing";
+
+export type { Style } from "./tool-drawing";
 
 export type ToolName = "select" | "pen" | "rect" | "ellipse" | "text" | "arrow";
 
@@ -37,12 +51,6 @@ export interface ToolHost {
   readonly log: (line: string) => void;
 }
 
-export interface Style {
-  fill: string;
-  stroke: string;
-  lineWidth: number;
-}
-
 let count = 0;
 
 /** Drawings get ids no earlier visit's drawings, kept on the board, already have. */
@@ -69,7 +77,7 @@ export class Tools {
   private link: { from: string | null; over: string | null } | null = null;
 
   /** Text being typed: where, what so far, and the caret. */
-  private editor: { world: Point; value: string; caret: number } | null = null;
+  private editor: Editor | null = null;
 
   constructor(private readonly host: ToolHost) {}
 
@@ -128,182 +136,115 @@ export class Tools {
   }
 
   up(): void {
-    if (!this.from) {
-      return;
-    }
-    if (this.link) {
-      const link = this.link;
-      const pointA = this.from;
-      const pointB = this.to ?? pointA;
-      this.link = null;
-      this.from = null;
-      this.to = null;
-      // A press without a drag, or one that ends on what it began on, draws nothing.
-      if (
-        (link.from !== null && link.from === link.over) ||
-        Math.hypot(pointB.x - pointA.x, pointB.y - pointA.y) < 8 * this.host.pixel()
-      ) {
-        this.host.redraw();
-        return;
-      }
-      this.host.connect({ key: link.from, point: pointA }, { key: link.over, point: pointB });
-      return;
-    }
     const from = this.from;
-    const to = this.box(from, this.to ?? from);
+    if (!from) {
+      return;
+    }
+    const to = this.to ?? from;
     const points = this.points;
+    const link = this.link;
+    this.link = null;
     this.from = null;
     this.to = null;
     this.points = [];
-    this.mark = null;
-    const id = nextId(this.current);
-    const { fill, stroke, lineWidth } = this.style;
-    if (this.current === "pen") {
-      if (points.length < 2) {
-        this.host.redraw();
-        return;
-      }
-      // Thin the freehand points, then fit as few curves as stay within a screen pixel or so.
-      const pixelX = this.host.pixel();
-      const simple = simplifyPolyline(points, 0.6 * pixelX);
-      const pieces = fitCurve(simple, 1.2 * pixelX, { cornerAngle: 70 });
-      this.host.commit(id, (ctx) => {
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = lineWidth;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.beginPath();
-        traceCurve(ctx, pieces);
-        ctx.stroke();
-      });
-      this.host.log(
-        `pen: ${String(points.length)} points, simplified to ${String(simple.length)}, fitted with ${String(pieces.length)} curves`,
-      );
+    if (link) {
+      this.connect(link, { from, to });
       return;
     }
-    const x = Math.min(from.x, to.x);
-    const y = Math.min(from.y, to.y);
-    const w = Math.abs(to.x - from.x);
-    const h = Math.abs(to.y - from.y);
-    if (w < 1 && h < 1) {
+    this.mark = null;
+    if (this.current === "pen") {
+      this.commitPen(points);
+    } else {
+      this.commitShape({ from, to: this.box(from, to) });
+    }
+  }
+
+  /** An arrow between its ends; a press without a drag, or one that ends on what it began on, draws nothing. */
+  private connect(link: { from: string | null; over: string | null }, ends: Corners): void {
+    const { from, to } = ends;
+    const onItself = link.from !== null && link.from === link.over;
+    if (onItself || Math.hypot(to.x - from.x, to.y - from.y) < 8 * this.host.pixel()) {
       this.host.redraw();
       return;
     }
-    this.host.commit(id, (ctx) => {
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = lineWidth;
-      ctx.beginPath();
-      if (this.current === "rect") {
-        ctx.rect(x, y, w, h);
-      } else {
-        ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
-      }
-      ctx.fill();
-      ctx.stroke();
+    this.host.connect({ key: link.from, point: from }, { key: link.over, point: to });
+  }
+
+  private commitPen(points: readonly Point[]): void {
+    if (points.length < 2) {
+      this.host.redraw();
+      return;
+    }
+    const { simple, pieces } = penStroke(points, this.host.pixel());
+    const style = { ...this.style };
+    this.host.commit(nextId("pen"), (ctx) => {
+      recordPen(ctx, pieces, style);
     });
-    this.host.log(`${this.current} ${w.toFixed(0)} × ${h.toFixed(0)}`);
+    this.host.log(
+      `pen: ${String(points.length)} points, simplified to ${String(simple.length)}, fitted with ${String(pieces.length)} curves`,
+    );
+  }
+
+  private commitShape(corners: Corners): void {
+    const { from, to } = corners;
+    const shape = {
+      round: this.current !== "rect",
+      x: Math.min(from.x, to.x),
+      y: Math.min(from.y, to.y),
+      w: Math.abs(to.x - from.x),
+      h: Math.abs(to.y - from.y),
+    };
+    if (shape.w < 1 && shape.h < 1) {
+      this.host.redraw();
+      return;
+    }
+    const style = { ...this.style };
+    this.host.commit(nextId(this.current), (ctx) => {
+      recordShape(ctx, shape, style);
+    });
+    this.host.log(`${this.current} ${shape.w.toFixed(0)} × ${shape.h.toFixed(0)}`);
   }
 
   /** The preview, in device pixels on the overlay. */
   preview(ctx: CanvasRenderingContext2D, device: Matrix2D, dpr: number): void {
-    if (this.link && this.from && this.to) {
-      // What each end will hold, outlined, and a dashed line between the ends.
-      for (const key of [this.link.from, this.link.over]) {
-        const box = key ? this.host.boxOf(key) : null;
-        if (!box) {
-          continue;
-        }
-        const pointPP = applyToPoint(device, box.x, box.y);
-        const pointQ3 = applyToPoint(device, box.x + box.width, box.y + box.height);
-        ctx.strokeStyle = "#2563eb";
-        ctx.lineWidth = 2 * dpr;
-        ctx.setLineDash([]);
-        ctx.strokeRect(pointPP.x, pointPP.y, pointQ3.x - pointPP.x, pointQ3.y - pointPP.y);
-      }
-      const pointAA = applyToPoint(device, this.from.x, this.from.y);
-      const pointBB = applyToPoint(device, this.to.x, this.to.y);
-      ctx.strokeStyle = this.style.stroke;
-      ctx.lineWidth = 3 * dpr;
-      ctx.setLineDash([8 * dpr, 6 * dpr]);
-      ctx.beginPath();
-      ctx.moveTo(pointAA.x, pointAA.y);
-      ctx.lineTo(pointBB.x, pointBB.y);
-      ctx.stroke();
-      ctx.setLineDash([]);
+    const overlay: Overlay = { ctx, device, dpr };
+    const { from, to, link } = this;
+    if (link && from && to) {
+      this.previewLink(overlay, link, { from, to });
     }
-    if (this.current === "pen" && this.points.length > 1) {
-      ctx.strokeStyle = this.style.stroke;
-      ctx.lineWidth = this.style.lineWidth * Math.hypot(device.a, device.b);
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      for (const pointP of this.points) {
-        const pointQ2 = applyToPoint(device, pointP.x, pointP.y);
-        ctx.lineTo(pointQ2.x, pointQ2.y);
-      }
-      ctx.stroke();
-    } else if (this.from && this.to && (this.current === "rect" || this.current === "ellipse")) {
-      const to = this.box(this.from, this.to);
-      const pointA = applyToPoint(device, this.from.x, this.from.y);
-      const pointB = applyToPoint(device, to.x, to.y);
-      ctx.fillStyle = this.style.fill;
-      ctx.strokeStyle = this.style.stroke;
-      ctx.lineWidth = this.style.lineWidth * Math.hypot(device.a, device.b);
-      ctx.globalAlpha = 0.7;
-      ctx.beginPath();
-      if (this.current === "rect") {
-        ctx.rect(pointA.x, pointA.y, pointB.x - pointA.x, pointB.y - pointA.y);
-      } else {
-        ctx.ellipse(
-          (pointA.x + pointB.x) / 2,
-          (pointA.y + pointB.y) / 2,
-          Math.abs(pointB.x - pointA.x) / 2,
-          Math.abs(pointB.y - pointA.y) / 2,
-          0,
-          0,
-          Math.PI * 2,
-        );
-      }
-      ctx.fill();
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
+    this.previewDrawing(overlay);
     if (this.editor) {
-      // The text as it will be drawn, with a caret and a dashed box around it.
-      const { world, value, caret } = this.editor;
-      const k = Math.hypot(device.a, device.b);
-      const pointQQ = applyToPoint(device, world.x, world.y);
-      ctx.font = `${String(18 * k)}px system-ui, sans-serif`;
-      ctx.textBaseline = "top";
-      const lines = value === "" ? [""] : value.split("\n");
-      const width = Math.max(160 * k, ...lines.map((text) => ctx.measureText(text).width + 8 * k));
-      ctx.setLineDash([4 * dpr, 3 * dpr]);
-      ctx.strokeStyle = "#2563eb";
-      ctx.lineWidth = dpr;
-      ctx.strokeRect(pointQQ.x - 4 * k, pointQQ.y - 4 * k, width, lines.length * 24 * k + 4 * k);
-      ctx.setLineDash([]);
-      ctx.fillStyle = value === "" ? "#94a3b8" : this.style.stroke;
-      if (value === "") {
-        ctx.fillText("Type, then Enter", pointQQ.x, pointQQ.y);
-      } else {
-        lines.forEach((line, i) => {
-          ctx.fillText(line, pointQQ.x, pointQQ.y + i * 24 * k);
-        });
-      }
-      const before = value.slice(0, caret).split("\n");
-      const row = before.length - 1;
-      const centerX = pointQQ.x + (value === "" ? 0 : ctx.measureText(before.at(-1)!).width);
-      ctx.fillStyle = "#2563eb";
-      ctx.fillRect(centerX, pointQQ.y + row * 24 * k, 1.5 * dpr, 20 * k);
+      previewText(overlay, this.editor, this.style.stroke);
     }
     if (this.mark) {
-      const pointQ = applyToPoint(device, this.mark.point.x, this.mark.point.y);
-      const amount = 5 * dpr;
-      ctx.strokeStyle = "#e11d48";
-      ctx.lineWidth = 1.5 * dpr;
-      ctx.strokeRect(pointQ.x - amount, pointQ.y - amount, 2 * amount, 2 * amount);
+      previewMark(overlay, this.mark.point);
     }
+  }
+
+  /** A pen stroke, rectangle or ellipse being drawn. */
+  private previewDrawing(overlay: Overlay): void {
+    const { from, to } = this;
+    if (this.current === "pen" && this.points.length > 1) {
+      previewPen(overlay, this.points, this.style);
+    } else if (from && to && (this.current === "rect" || this.current === "ellipse")) {
+      const round = this.current === "ellipse";
+      previewShape(overlay, { from, to: this.box(from, to), round }, this.style);
+    }
+  }
+
+  /** What each end of an arrow being drawn will hold, outlined, and a dashed line between its ends. */
+  private previewLink(
+    overlay: Overlay,
+    link: { from: string | null; over: string | null },
+    ends: Corners,
+  ): void {
+    for (const key of [link.from, link.over]) {
+      const box = key ? this.host.boxOf(key) : null;
+      if (box) {
+        previewHeld(overlay, box);
+      }
+    }
+    previewArrow(overlay, ends, this.style.stroke);
   }
 
   cancel(): void {
@@ -337,32 +278,7 @@ export class Tools {
   }
 
   private openEditor(screen: Point, world: Point): void {
-    const editor = { world, value: "", caret: 0 };
-    let keep = true;
-    const finish = (): void => {
-      if (this.editor !== editor) {
-        return;
-      }
-      this.editor = null;
-      this.host.redraw();
-      const text = editor.value.trimEnd();
-      if (!keep || text === "") {
-        return;
-      }
-      const lines = text.split("\n");
-      const id = nextId("text");
-      this.host.commit(id, (ctx) => {
-        ctx.font = "18px system-ui, sans-serif";
-        ctx.fillStyle = this.style.stroke;
-        ctx.textBaseline = "top";
-        lines.forEach((line, i) => {
-          ctx.fillText(line, world.x, world.y + i * 24);
-        });
-      });
-      this.host.log(
-        `text "${String(lines[0])}"${lines.length > 1 ? ` and ${String(lines.length - 1)} more lines` : ""}`,
-      );
-    };
+    const editor = { world, value: "", caret: 0, keep: true };
     const box = this.host.stage.getBoundingClientRect();
     this.editor = editor;
     this.input.take(
@@ -376,19 +292,40 @@ export class Tools {
         },
         // Enter ends the text (Shift+Enter starts a line); Escape drops it.
         onKey: (event) => {
-          if (event.key === "Enter" && !event.shiftKey) {
-            this.input.release();
-            return true;
+          const ends = event.key === "Enter" && !event.shiftKey;
+          const drops = event.key === "Escape";
+          if (drops) {
+            editor.keep = false;
           }
-          if (event.key === "Escape") {
-            keep = false;
+          if (ends || drops) {
             this.input.release();
-            return true;
           }
-          return false;
+          return ends || drops;
         },
-        onBlur: finish,
+        onBlur: () => {
+          this.finishText(editor);
+        },
       },
     );
+  }
+
+  /** The typing stopped: what was typed goes on the board, unless it was dropped or is empty. */
+  private finishText(editor: Editor & { keep: boolean }): void {
+    if (this.editor !== editor) {
+      return;
+    }
+    this.editor = null;
+    this.host.redraw();
+    const text = editor.value.trimEnd();
+    if (!editor.keep || text === "") {
+      return;
+    }
+    const lines = text.split("\n");
+    const color = this.style.stroke;
+    this.host.commit(nextId("text"), (ctx) => {
+      recordText(ctx, lines, { world: editor.world, color });
+    });
+    const more = lines.length > 1 ? ` and ${String(lines.length - 1)} more lines` : "";
+    this.host.log(`text "${String(lines[0])}"${more}`);
   }
 }

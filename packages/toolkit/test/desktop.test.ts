@@ -101,7 +101,11 @@ test("windows: a frame goes round what a window holds, moves with it, and its cl
     moved: (id) => followed.push(id),
     onClose: () => closed++,
   });
-  windows.frame("demo", "Demo", ["demo", "demo-button", "gone"], () => {});
+  windows.frame("demo", {
+    title: "Demo",
+    held: ["demo", "demo-button", "gone"],
+    close: () => undefined,
+  });
   expect(windows.with(["demo-button"]).sort()).toEqual(["demo", "demo-button", "demo:window"]);
   expect(windows.with(["other"])).toEqual(["other"]);
   const [w] = windows.list();

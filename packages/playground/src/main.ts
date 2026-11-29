@@ -1206,7 +1206,7 @@ function openWindows(): FloorWindow[] {
 
 /** Puts a frame with a title bar and a close button around a demo and its controls, as they are now. */
 const frameAround = (id: string, title: string, held: readonly string[], close: () => void): void =>
-  windows.frame(id, title, held, close);
+  windows.frame(id, { title, held, close });
 
 const unframe = (id: string): void => windows.unframe(id);
 

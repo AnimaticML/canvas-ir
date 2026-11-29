@@ -13,7 +13,7 @@ import { JOINTS } from "./skeleton";
 import type { BoneName, JointName, Joints } from "./skeleton";
 import { boneFrames } from "./solve";
 import type { Body } from "./solve";
-import { add, conjugate, frame, normalize, qmul, rotate, sub } from "./vec";
+import { add, conjugate, frame, normalize, qmul, rotate, scale, sub } from "./vec";
 import type { Quat, Vec3 } from "./vec";
 import { nth } from "./nth";
 
@@ -58,14 +58,34 @@ const SEGMENT_POINTS = (finger: FingerSegment): [number, number] => {
   return [nth(chain, i), nth(chain, Math.min(i + 1, chain.length - 1))];
 };
 
+type Side = "left" | "right";
+
+/** What a mapped bone follows: a body bone, or a segment of a finger. */
+type Source =
+  { readonly bone: BoneName } | { readonly side: Side; readonly segment: FingerSegment };
+
+/** The rest joints with the spine and the chest, when the map leaves them out, placed along the torso. */
+const withTorso = (joints: Partial<Joints>): Joints => {
+  const { hips, neck } = joints;
+  const along = (share: number) =>
+    hips && neck ? add(hips, scale(sub(neck, hips), share)) : undefined;
+  const spine = joints.spine ?? along(0.35);
+  const chest = joints.chest ?? along(0.7);
+  return { ...joints, ...(spine ? { spine } : {}), ...(chest ? { chest } : {}) } as Joints;
+};
+
+/** The finger bone after `segment` on the same finger, if the rig has one. */
+const nextSegment = (
+  fingers: Partial<Record<FingerSegment, string>>,
+  segment: FingerSegment,
+): string | undefined =>
+  fingers[`${segment.slice(0, -1)}${String(Number(segment.slice(-1)) + 1)}` as FingerSegment];
+
 export class Retarget {
   private readonly byName = new Map<string, RigBone>();
 
   /** Each mapped bone's rest frame, and the body bone or finger segment it follows. */
-  private readonly mapped = new Map<
-    string,
-    { rest: Quat; source: { bone: BoneName } | { side: "left" | "right"; segment: FingerSegment } }
-  >();
+  private readonly mapped = new Map<string, { rest: Quat; source: Source }>();
 
   /** Each bone's rest rotation relative to its parent. */
   private readonly restLocal = new Map<string, Quat>();
@@ -77,93 +97,101 @@ export class Retarget {
     readonly rig: Rig,
     readonly map: RigMap,
   ) {
-    for (const bone2 of rig.bones) {
-      this.byName.set(bone2.name, bone2);
+    for (const bone of rig.bones) {
+      this.byName.set(bone.name, bone);
     }
-    for (const boneB of rig.bones) {
-      const parent = boneB.parent ? this.byName.get(boneB.parent) : null;
+    for (const bone of rig.bones) {
+      const parent = bone.parent ? this.byName.get(bone.parent) : null;
       this.restLocal.set(
-        boneB.name,
-        parent ? qmul(conjugate(parent.rest.q), boneB.rest.q) : boneB.rest.q,
+        bone.name,
+        parent ? qmul(conjugate(parent.rest.q), bone.rest.q) : bone.rest.q,
       );
     }
-    const at = (name: string): Vec3 => {
-      const bone = this.byName.get(name);
-      if (!bone) {
-        throw new Error(`the rig has no bone ${name}`);
-      }
-      return bone.rest.p;
-    };
-    for (const j of JOINTS) {
-      const vec = map.joints[j];
-      if (!vec) {
-        continue;
-      }
-      this.restJoints[j] = typeof vec === "string" ? at(vec) : add(at(vec.node), vec.offset);
-    }
+    this.placeJoints();
     // Joints the map leaves out sit where their neighbours put them, so every bone has a direction.
-    const JOINTSJ = this.restJoints as Record<JointName, Vec3>;
-    JOINTSJ.spine ??=
-      JOINTSJ.hips && JOINTSJ.neck
-        ? add(JOINTSJ.hips, scaleV(sub(JOINTSJ.neck, JOINTSJ.hips), 0.35))
-        : JOINTSJ.spine;
-    JOINTSJ.chest ??=
-      JOINTSJ.hips && JOINTSJ.neck
-        ? add(JOINTSJ.hips, scaleV(sub(JOINTSJ.neck, JOINTSJ.hips), 0.7))
-        : JOINTSJ.chest;
-    const across = (side: "left" | "right"): Vec3 | undefined => {
-      const pair = map.palmAcross?.[side];
-      return pair ? normalize(sub(at(pair[1]), at(pair[0]))) : undefined;
-    };
-    const palmAcross = { left: across("left"), right: across("right") };
-    const frames = boneFrames(JOINTSJ, {
-      palmAcross: {
-        ...(palmAcross.left ? { left: palmAcross.left } : {}),
-        ...(palmAcross.right ? { right: palmAcross.right } : {}),
-      },
-    });
-    for (const [bone, nodes] of Object.entries(map.bones) as [
+    Object.assign(this.restJoints, withTorso(this.restJoints));
+    const frames = boneFrames(this.restJoints as Joints, { palmAcross: this.palms() });
+    this.mapBones(frames);
+    this.mapFingers("left", frames);
+    this.mapFingers("right", frames);
+  }
+
+  /** The lines across the hands the map gives. */
+  private palms(): { left?: Vec3; right?: Vec3 } {
+    const left = this.across("left");
+    const right = this.across("right");
+    return { ...(left ? { left } : {}), ...(right ? { right } : {}) };
+  }
+
+  /** Where each of the body's joints is on the rig at rest, as the map places them. */
+  private placeJoints(): void {
+    for (const joint of JOINTS) {
+      const place = this.map.joints[joint];
+      if (place) {
+        this.restJoints[joint] =
+          typeof place === "string" ? this.at(place) : add(this.at(place.node), place.offset);
+      }
+    }
+  }
+
+  /** Maps the rig's bones the body's bones turn, each with the body bone's frame measured on the rig at rest. */
+  private mapBones(frames: Record<BoneName, Quat>): void {
+    for (const [bone, nodes] of Object.entries(this.map.bones) as [
       BoneName,
       string | readonly string[],
     ][]) {
-      for (const n of typeof nodes === "string" ? [nodes] : nodes) {
-        this.mapped.set(n, { rest: frames[bone], source: { bone } });
+      for (const node of typeof nodes === "string" ? [nodes] : nodes) {
+        this.mapped.set(node, { rest: frames[bone], source: { bone } });
       }
     }
-    for (const side of ["left", "right"] as const) {
-      const fingers = map.fingers?.[side];
-      if (!fingers) {
-        continue;
+  }
+
+  private bone(name: string): RigBone {
+    const bone = this.byName.get(name);
+    if (!bone) {
+      throw new Error(`the rig has no bone ${name}`);
+    }
+    return bone;
+  }
+
+  private at(name: string): Vec3 {
+    return this.bone(name).rest.p;
+  }
+
+  /** The line across a hand at rest, from the little finger's side to the index's, when the map gives one. */
+  private across(side: Side): Vec3 | undefined {
+    const pair = this.map.palmAcross?.[side];
+    return pair ? normalize(sub(this.at(pair[1]), this.at(pair[0]))) : undefined;
+  }
+
+  /** Maps a hand's finger bones, each with its rest frame twisted by the line across the palm (or the hand's). */
+  private mapFingers(side: Side, frames: Record<BoneName, Quat>): void {
+    const fingers = this.map.fingers?.[side] ?? {};
+    const across = this.across(side) ?? rotate(frames[`${side}Hand`], { x: 1, y: 0, z: 0 });
+    for (const [segment, node] of Object.entries(fingers) as [FingerSegment, string][]) {
+      // A finger bone's rest direction: toward the next bone of its finger, or its parent's direction at the tip.
+      const bone = this.bone(node);
+      const next = nextSegment(fingers, segment);
+      const parent = bone.parent ? this.byName.get(bone.parent) : null;
+      let direction: Vec3 = { x: 0, y: 1, z: 0 };
+      if (next) {
+        direction = sub(this.at(next), bone.rest.p);
+      } else if (parent) {
+        direction = sub(bone.rest.p, parent.rest.p);
       }
-      const acr = palmAcross[side] ?? rotate(frames[`${side}Hand`], { x: 1, y: 0, z: 0 });
-      for (const [segment, node] of Object.entries(fingers) as [FingerSegment, string][]) {
-        // A finger bone's rest direction: toward the next bone of its finger, or its parent's direction at the tip.
-        const next = Object.entries(fingers).find(
-          ([text]) =>
-            text.slice(0, -1) === segment.slice(0, -1) &&
-            Number(text.slice(-1)) === Number(segment.slice(-1)) + 1,
-        )?.[1];
-        const bone = this.byName.get(node)!;
-        const parent = bone.parent ? this.byName.get(bone.parent) : null;
-        const dir = next
-          ? sub(at(next), bone.rest.p)
-          : parent
-            ? sub(bone.rest.p, parent.rest.p)
-            : { x: 0, y: 1, z: 0 };
-        this.mapped.set(node, { rest: frame(dir, acr), source: { side, segment } });
-      }
+      this.mapped.set(node, { rest: frame(direction, across), source: { side, segment } });
     }
   }
 
   /** How long the rig is from hips to neck and down the left leg, in its units: for scaling it to a person. */
   get size(): number {
-    const JOINTS = this.restJoints;
-    const vec = (vecA?: Vec3, vecB?: Vec3) =>
-      vecA && vecB ? Math.hypot(vecA.x - vecB.x, vecA.y - vecB.y, vecA.z - vecB.z) : 0;
+    const joints = this.restJoints;
+    const between = (from?: Vec3, to?: Vec3) =>
+      from && to ? Math.hypot(from.x - to.x, from.y - to.y, from.z - to.z) : 0;
     return (
-      vec(JOINTS.hips, JOINTS.neck) +
-      vec(JOINTS.leftHip, JOINTS.leftKnee) +
-      vec(JOINTS.leftKnee, JOINTS.leftAnkle)
+      between(joints.hips, joints.neck) +
+      between(joints.leftHip, joints.leftKnee) +
+      between(joints.leftKnee, joints.leftAnkle)
     );
   }
 
@@ -173,35 +201,35 @@ export class Retarget {
     const local = new Map<string, Quat>();
     for (const bone of this.rig.bones) {
       const parentWorld = bone.parent ? world.get(bone.parent) : undefined;
-      const quat = this.mapped.get(bone.name);
-      let w: Quat;
-      if (quat) {
-        let now: Quat | null = null;
-        if ("bone" in quat.source) {
-          now = body.bones[quat.source.bone];
-        } else {
-          const hand = body.hands[quat.source.side];
-          if (hand) {
-            const [valueA, valueC] = SEGMENT_POINTS(quat.source.segment);
-            const across = normalize(
-              sub(nth(hand.points, H.indexMcp), nth(hand.points, H.pinkyMcp)),
-            );
-            now = frame(sub(nth(hand.points, valueC), nth(hand.points, valueA)), across);
-          }
-        }
-        w = now
-          ? qmul(qmul(now, conjugate(quat.rest)), bone.rest.q)
-          : parentWorld
-            ? qmul(parentWorld, this.restLocal.get(bone.name)!)
-            : bone.rest.q;
-      } else {
-        w = parentWorld ? qmul(parentWorld, this.restLocal.get(bone.name)!) : bone.rest.q;
-      }
-      world.set(bone.name, w);
-      local.set(bone.name, parentWorld ? qmul(conjugate(parentWorld), w) : w);
+      const turned = this.worldOf(bone, body, parentWorld);
+      world.set(bone.name, turned);
+      local.set(bone.name, parentWorld ? qmul(conjugate(parentWorld), turned) : turned);
     }
     return local;
   }
+
+  /** A bone's new world rotation: turned as what it follows has turned, or kept at rest under its parent. */
+  private worldOf(bone: RigBone, body: Body, parentWorld: Quat | undefined): Quat {
+    const mapped = this.mapped.get(bone.name);
+    const now = mapped ? frameNow(mapped.source, body) : null;
+    if (mapped && now) {
+      return qmul(qmul(now, conjugate(mapped.rest)), bone.rest.q);
+    }
+    const restLocal = this.restLocal.get(bone.name);
+    return parentWorld && restLocal ? qmul(parentWorld, restLocal) : bone.rest.q;
+  }
 }
 
-const scaleV = (vec: Vec3, k: number): Vec3 => ({ x: vec.x * k, y: vec.y * k, z: vec.z * k });
+/** The frame of what a bone follows now: the body bone's, or a finger segment's when its hand is seen. */
+const frameNow = (source: Source, body: Body): Quat | null => {
+  if ("bone" in source) {
+    return body.bones[source.bone];
+  }
+  const hand = body.hands[source.side];
+  if (!hand) {
+    return null;
+  }
+  const [from, to] = SEGMENT_POINTS(source.segment);
+  const across = normalize(sub(nth(hand.points, H.indexMcp), nth(hand.points, H.pinkyMcp)));
+  return frame(sub(nth(hand.points, to), nth(hand.points, from)), across);
+};
