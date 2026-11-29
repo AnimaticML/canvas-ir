@@ -50,6 +50,23 @@ export class RoomSync {
         this.join(controls.input.value.trim());
       }
     });
+    // A link with ?room= joins that room straight away, so the same link opened on each device puts them together.
+    const linked = new URLSearchParams(location.search).get("room");
+    if (linked) {
+      controls.input.value = linked;
+      this.join(linked);
+    }
+  }
+
+  /** Puts the room in the address, or takes it out, so the page can be shared or reloaded into the same room. */
+  private static address(room: string | null): void {
+    const url = new URL(location.href);
+    if (room) {
+      url.searchParams.set("room", room);
+    } else {
+      url.searchParams.delete("room");
+    }
+    history.replaceState(null, "", url);
   }
 
   private join(room: string): void {
@@ -74,26 +91,40 @@ export class RoomSync {
         }
       },
       closed: () => {
+        if (!this.client) {
+          return;
+        }
+        const reached = this.client.you !== null;
         this.client = null;
-        this.show("Left the room");
+        this.peers = [];
+        this.controls.button.textContent = "Join";
+        this.show(reached ? "Disconnected from the room" : "Couldn't reach the room server");
       },
     });
     this.controls.button.textContent = "Leave";
+    RoomSync.address(room);
     this.show("Joining…");
   }
 
   private leave(): void {
-    this.client?.leave();
+    const client = this.client;
     this.client = null;
+    client?.leave();
+    this.peers = [];
     this.controls.button.textContent = "Join";
+    RoomSync.address(null);
     this.show("");
   }
 
   private show(note?: string): void {
     const clock = this.client?.clock;
     const others = this.peers.length;
+    const who =
+      others === 0
+        ? "alone so far"
+        : `with ${String(others)} other camera${others === 1 ? "" : "s"}`;
     const text = clock
-      ? `${String(others)} other camera${others === 1 ? "" : "s"}, clock ±${(clock.roundTrip / 2).toFixed(0)} ms`
+      ? `In room ${this.room} ${who}, clock ±${(clock.roundTrip / 2).toFixed(0)} ms`
       : "";
     this.controls.status.textContent = note ?? text;
   }

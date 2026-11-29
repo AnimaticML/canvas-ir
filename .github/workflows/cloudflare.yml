@@ -42,4 +42,8 @@ jobs:
         run: bun run --cwd packages/playground build
       - if: steps.secrets.outputs.ready == 'true'
         working-directory: packages/rooms
-        run: bunx wrangler@4.169.0 deploy
+        run: bunx wrangler@4.169.0 deploy | tee deploy.log
+      - if: steps.secrets.outputs.ready == 'true'
+        name: Check the deployed rooms
+        working-directory: packages/rooms
+        run: bun scripts/smoke.ts "$(grep -o 'https://[^ ]*workers.dev' deploy.log | head -1)"
