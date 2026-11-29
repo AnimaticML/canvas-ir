@@ -9,6 +9,7 @@
 //   in front of the camera.
 // - compare.ts: measures for judging a solve.
 // - synthetic.ts: scripted takes with a known truth, for tests and demos; scripts.ts: the scripts they play.
+// - fuse.ts, two-view.ts: several cameras on one person; two-view.ts calibrates a pair from the body and triangulates.
 export * from "./vec";
 
 export * from "./landmarks";
@@ -34,3 +35,13 @@ export * from "./retarget";
 export * from "./correct";
 
 export * from "./fuse";
+
+export * from "./linalg";
+
+export * from "./triangulate";
+
+export * from "./epipolar";
+
+export * from "./two-view";
+
+export { projection } from "./place-root";

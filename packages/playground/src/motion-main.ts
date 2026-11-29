@@ -32,6 +32,7 @@ import {
   labelsAt,
   lag,
   loadTake,
+  projection,
   saveTake,
   solveTake,
   v,
@@ -366,8 +367,10 @@ const openTake = (take: Take, videoBlob: Blob | null = null): void => {
 const capture = new Capture(video, ({ frame, ms }) => {
   state.inferMs = state.inferMs * 0.9 + ms * 0.1;
   state.liveFrame = frame;
-  // In a room, what is drawn is one body from every camera there.
-  state.liveBody = room.share(liveSolver.solve(frame, capture.camera()));
+  // In a room, two cameras give the body its depth together, and what is drawn is one body from every camera there.
+  const camera = capture.camera();
+  const seen = room.see(frame, projection(camera, SETUPS[setupSelect.value as SetupId]));
+  state.liveBody = room.share(liveSolver.solve(seen, camera));
   if (state.recording) {
     state.recording.push(frame);
     timeline.setRecording(state.recording.length, frame.t);

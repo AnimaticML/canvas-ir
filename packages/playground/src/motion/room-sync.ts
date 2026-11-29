@@ -4,8 +4,9 @@
 // (offsetBetween in packages/motion). On a site without rooms (GitHub Pages), `?rooms=<origin>` names one.
 import { RoomClient, roomUrl } from "@canvas-ir/rooms";
 import type { Peer } from "@canvas-ir/rooms";
-import type { Body, TakeSync } from "@canvas-ir/motion";
+import type { Body, Frame, Pinhole, TakeSync } from "@canvas-ir/motion";
 import { RoomBodies } from "./room-bodies";
+import { RoomViews } from "./room-views";
 
 /** How far ahead a start or stop is set, so it reaches every camera before it is due. */
 const LEAD_MS = 800;
@@ -42,6 +43,11 @@ export class RoomSync {
 
   /** The poses the cameras in the room share. */
   private readonly bodies = new RoomBodies((data) => {
+    this.client?.send(data);
+  });
+
+  /** What the cameras see, for depth from two of them. */
+  private readonly views = new RoomViews((data) => {
     this.client?.send(data);
   });
 
@@ -87,19 +93,13 @@ export class RoomSync {
     this.room = room;
     this.client = new RoomClient(roomUrl(room, { name, role: "camera" }, base), {
       peers: (peers) => {
-        this.peers = peers;
-        this.bodies.keep(peers.map((peer) => peer.id));
-        this.show();
+        this.meet(peers);
       },
       clock: () => {
         this.show();
       },
       message: (data, from) => {
-        if (isOrder(data)) {
-          this.schedule(data);
-        } else if (from && this.bodies.receive(from.id, data)) {
-          this.showNow();
-        }
+        this.hear(data, from);
       },
       closed: () => {
         if (!this.client) {
@@ -117,10 +117,28 @@ export class RoomSync {
     this.show("Joining…");
   }
 
+  /** Who else is in the room now. */
+  private meet(peers: readonly Peer[]): void {
+    this.peers = peers;
+    this.bodies.keep(peers.map((peer) => peer.id));
+    this.views.keep(peers.map((peer) => peer.id));
+    this.show();
+  }
+
+  /** A message from the room: an order to record or stop, or what another camera sees. */
+  private hear(data: unknown, from: Peer | undefined): void {
+    if (isOrder(data)) {
+      this.schedule(data);
+    } else if (from && (this.views.receive(from.id, data) || this.bodies.receive(from.id, data))) {
+      this.showNow();
+    }
+  }
+
   private leave(): void {
     const client = this.client;
     this.client = null;
     client?.leave();
+    this.views.reset();
     this.peers = [];
     this.controls.button.textContent = "Join";
     RoomSync.address(null);
@@ -142,6 +160,13 @@ export class RoomSync {
 
   /** What is known of the other cameras' poses, for the status. */
   private posesNote(): string {
+    const views = this.views.status(this.client?.serverNow() ?? 0);
+    if (views.rig) {
+      return `; depth from both cameras, ${views.rig.baseline.toFixed(2)} m apart`;
+    }
+    if (views.pairing) {
+      return `; calibrating the cameras, ${String(Math.min(views.moments, 40))} of 40: move about with your arms out`;
+    }
     const { incoming, aligned } = this.bodies.status;
     if (incoming === 0) {
       return "";
@@ -160,13 +185,26 @@ export class RoomSync {
     }
   }
 
-  /** Sends this camera's body to the room, and gives the body to draw: fused with the other cameras' when in a room. */
+  /** The frame to solve: sent to the room, and with its depth from both cameras once the two are calibrated. */
+  see(frame: Frame, pinhole: Pinhole): Frame {
+    const at = this.client?.serverNow();
+    if (at === null || at === undefined) {
+      return frame;
+    }
+    this.views.share(frame, pinhole, at);
+    return this.views.see(frame, pinhole, at);
+  }
+
+  /**
+   * Sends this camera's body to the room, and gives the body to draw: with depth from both cameras it is already the
+   * whole body; before that, one fused from every camera's.
+   */
   share(body: Body | null): Body | null {
     if (!this.client) {
       return body;
     }
     this.bodies.share(body);
-    return this.bodies.fuse(body);
+    return this.views.status(0).rig ? body : this.bodies.fuse(body);
   }
 
   /** Starts (or stops) every camera in the room at one moment a little ahead. */

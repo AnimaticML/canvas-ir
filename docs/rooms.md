@@ -39,3 +39,15 @@ all likewise. Each take keeps `sync`: the room, the camera's name, where its t =
 far that may be off. `offsetBetween(take, other)` in `@canvas-ir/motion` is what to add to a time in `other` for the
 same moment in `take`. A busy device may start a frame or more late; the take records when it really started, so the
 takes still line up. On GitHub Pages, which has no rooms, `?rooms=<origin of the worker>` names where they are.
+
+## Depth from two cameras
+
+In a room, each camera also sends what its tracker sees of the body (image points and the tracker's own 3D guess)
+about every frame, stamped with the server's clock, and pairs its own frames with the other camera's view at the same
+moment, blended between the two views either side. The person calibrates the pair just by moving: the two trackers'
+3D guesses give a rough turn between the cameras, and from it the turn and the direction between them are fitted so
+that each pair of rays meets as nearly as it can (`calibrate` in `packages/motion/src/epipolar.ts`); the tracker's
+limb lengths give the distance in meters. The status counts the moments it has (40 to start), then says the cameras
+are giving depth together and how far apart they are. From then on each frame's body points are where the two
+cameras' rays meet (`triangulateFrame` in `packages/motion/src/two-view.ts`), so depth comes from both views instead
+of one tracker's guess. The fields of view are the setup's; a camera whose real one differs much skews the scale.
