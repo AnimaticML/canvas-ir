@@ -153,6 +153,16 @@ export const outlineOf = (nodes: readonly AccessibleNode[], depth = 0): string[]
   ]);
 
 /** What the board's text boxes show, kept from what the board does, and the panels to refresh when it changes. */
+/** What the selection box says: a hint when nothing is selected, one thing described, or how many. */
+const selectionText = (board: Board, ids: readonly string[]): string => {
+  if (ids.length === 0) {
+    return "Click something on the board.";
+  }
+  return ids.length === 1
+    ? board.describe(nth(ids, 0))
+    : `${String(ids.length)} objects\n${ids.join(", ")}`;
+};
+
 export class BoardFeed {
   selection = "Click something on the board.";
 
@@ -169,16 +179,13 @@ export class BoardFeed {
     private readonly keep = 200,
   ) {
     board.on("selected", (ids) => {
-      this.selection =
-        ids.length === 0
-          ? "Click something on the board."
-          : ids.length === 1
-            ? board.describe(nth(ids, 0))
-            : `${String(ids.length)} objects\n${ids.join(", ")}`;
+      this.selection = selectionText(board, ids);
       this.refresh("selection");
     });
     board.on("drawn", (stats, value) => {
-      this.stats = `${stats.mode} redraw: ${String(stats.ops)} of ${String(board.scene.document.ops.length)} ops in ${value.toFixed(1)} ms${stats.rects.length > 0 ? `, ${String(stats.rects.length)} rect${stats.rects.length > 1 ? "s" : ""}` : ""}`;
+      const rects = stats.rects.length;
+      const where = rects > 0 ? `, ${String(rects)} rect${rects > 1 ? "s" : ""}` : "";
+      this.stats = `${stats.mode} redraw: ${String(stats.ops)} of ${String(board.scene.document.ops.length)} ops in ${value.toFixed(1)} ms${where}`;
       this.refresh("render-stats");
     });
     board.on("mirror", (tree) => {
@@ -265,14 +272,9 @@ export interface BoardPanelsOptions {
   readonly height?: number;
 }
 
-/** A toolbar (the tools and the host's actions) and, to its right, an inspector (style, selection, snapping, redraws, the tree, a log). */
-export const boardPanels = (
-  board: Board,
-  layer: CardLayer,
-  options: BoardPanelsOptions,
-): { toolbar: Panel; inspector: Panel; feed: BoardFeed } => {
-  const feed = new BoardFeed(board);
-  const toolbar = new Panel(layer, {
+/** The toolbar: the tools, and the host's actions under them. */
+const toolbarPanel = (board: Board, layer: CardLayer, options: BoardPanelsOptions): Panel =>
+  new Panel(layer, {
     id: "toolbar",
     title: options.title ?? "Tools",
     x: options.x,
@@ -294,7 +296,14 @@ export const boardPanels = (
         : []),
     ],
   });
-  const inspector = new Panel(layer, {
+
+/** The inspector: style, selection, snapping, redraws, the tree and a log. */
+const inspectorPanel = (
+  layer: CardLayer,
+  options: BoardPanelsOptions,
+  shows: { readonly board: Board; readonly feed: BoardFeed },
+): Panel =>
+  new Panel(layer, {
     id: "inspector",
     title: "Inspector",
     x: options.x + 320,
@@ -303,9 +312,9 @@ export const boardPanels = (
     ...(options.height !== undefined ? { height: options.height } : {}),
     items: () => [
       { kind: "section", id: "draw-head", title: "Draw" },
-      ...styleItems(board),
+      ...styleItems(shows.board),
       { kind: "section", id: "selection-head", title: "Selection" },
-      selectionItems(feed),
+      selectionItems(shows.feed),
       ...(options.snap
         ? [
             { kind: "section", id: "snap-head", title: "Snapping" } as const,
@@ -313,13 +322,23 @@ export const boardPanels = (
           ]
         : []),
       { kind: "section", id: "render-head", title: "Rendering" },
-      renderItems(feed),
+      renderItems(shows.feed),
       { kind: "section", id: "a11y-head", title: "Accessibility" },
-      mirrorItems(feed),
+      mirrorItems(shows.feed),
       { kind: "section", id: "log-head", title: "Events" },
-      logItems(feed),
+      logItems(shows.feed),
     ],
   });
+
+/** A toolbar (the tools and the host's actions) and, to its right, an inspector (style, selection, snapping, redraws, the tree, a log). */
+export const boardPanels = (
+  board: Board,
+  layer: CardLayer,
+  options: BoardPanelsOptions,
+): { toolbar: Panel; inspector: Panel; feed: BoardFeed } => {
+  const feed = new BoardFeed(board);
+  const toolbar = toolbarPanel(board, layer, options);
+  const inspector = inspectorPanel(layer, options, { board, feed });
   feed.attach(toolbar);
   feed.attach(inspector);
   return { toolbar, inspector, feed };

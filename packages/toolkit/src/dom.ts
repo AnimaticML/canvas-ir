@@ -34,73 +34,100 @@ export interface CanvasHost {
   dispose(): void;
 }
 
-/** Keeps a canvas at its laid-out size in device pixels and draws it at most once a frame. */
-export const mountCanvas = (canvas: HTMLCanvasElement, options: CanvasHostOptions): CanvasHost => {
-  let frame = 0;
-  let wanted = false;
-  let alive = true;
-  const size = { width: 0, height: 0, pixelRatio: 1 };
-  const draw = (): void => {
-    frame = 0;
-    if (!alive) {
+/** A canvas kept at its laid-out size in device pixels, drawn at most once a frame. */
+class CanvasMount implements CanvasHost {
+  readonly size = { width: 0, height: 0, pixelRatio: 1 };
+
+  private frame = 0;
+
+  private wanted = false;
+
+  private alive = true;
+
+  private readonly observer: ResizeObserver | null;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly options: CanvasHostOptions,
+  ) {
+    this.observer =
+      options.observeResize === false || typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(() => {
+            this.schedule();
+          });
+    this.observer?.observe(canvas);
+    this.schedule();
+  }
+
+  schedule(): void {
+    this.wanted = true;
+    if (this.alive && !this.frame) {
+      this.frame = requestAnimationFrame(() => {
+        this.draw();
+      });
+    }
+  }
+
+  flush(): void {
+    if (!this.wanted) {
       return;
     }
-    wanted = false;
-    const ratio = Math.min(globalThis.devicePixelRatio || 1, options.maxPixelRatio ?? Infinity);
-    const sizeM = options.measure?.() ?? canvas.getBoundingClientRect();
-    const w = Math.max(1, Math.round(sizeM.width * ratio));
-    const h = Math.max(1, Math.round(sizeM.height * ratio));
+    if (this.frame) {
+      cancelAnimationFrame(this.frame);
+    }
+    this.draw();
+  }
+
+  dispose(): void {
+    this.alive = false;
+    if (this.frame) {
+      cancelAnimationFrame(this.frame);
+    }
+    this.frame = 0;
+    this.observer?.disconnect();
+  }
+
+  private draw(): void {
+    this.frame = 0;
+    if (!this.alive) {
+      return;
+    }
+    this.wanted = false;
+    const ratio = Math.min(
+      globalThis.devicePixelRatio || 1,
+      this.options.maxPixelRatio ?? Infinity,
+    );
+    const css = this.options.measure?.() ?? this.canvas.getBoundingClientRect();
+    const resized = this.resize(css, ratio);
+    this.options.draw({ width: css.width, height: css.height, pixelRatio: ratio, resized });
+  }
+
+  /** Sizes the canvas to `css` at `ratio` canvas pixels each; says whether anything changed. */
+  private resize(css: { width: number; height: number }, ratio: number): boolean {
+    const { canvas, size } = this;
+    const w = Math.max(1, Math.round(css.width * ratio));
+    const h = Math.max(1, Math.round(css.height * ratio));
     const resized =
       canvas.width !== w ||
       canvas.height !== h ||
       size.pixelRatio !== ratio ||
-      size.width !== sizeM.width ||
-      size.height !== sizeM.height;
+      size.width !== css.width ||
+      size.height !== css.height;
     if (canvas.width !== w) {
       canvas.width = w;
     }
     if (canvas.height !== h) {
       canvas.height = h;
     }
-    size.width = sizeM.width;
-    size.height = sizeM.height;
-    size.pixelRatio = ratio;
-    options.draw({ width: sizeM.width, height: sizeM.height, pixelRatio: ratio, resized });
-  };
-  const schedule = (): void => {
-    wanted = true;
-    if (alive && !frame) {
-      frame = requestAnimationFrame(draw);
-    }
-  };
-  const observer =
-    options.observeResize === false || typeof ResizeObserver === "undefined"
-      ? null
-      : new ResizeObserver(schedule);
-  observer?.observe(canvas);
-  schedule();
-  return {
-    schedule,
-    flush: () => {
-      if (!wanted) {
-        return;
-      }
-      if (frame) {
-        cancelAnimationFrame(frame);
-      }
-      draw();
-    },
-    size,
-    dispose: () => {
-      alive = false;
-      if (frame) {
-        cancelAnimationFrame(frame);
-      }
-      frame = 0;
-      observer?.disconnect();
-    },
-  };
-};
+    Object.assign(size, { width: css.width, height: css.height, pixelRatio: ratio });
+    return resized;
+  }
+}
+
+/** Keeps a canvas at its laid-out size in device pixels and draws it at most once a frame. */
+export const mountCanvas = (canvas: HTMLCanvasElement, options: CanvasHostOptions): CanvasHost =>
+  new CanvasMount(canvas, options);
 
 export interface WheelInput {
   /** Where the wheel turned, in the element's CSS pixels, and how far, in pixels whatever the device counted in. */
@@ -132,8 +159,8 @@ export interface PointerLayer {
 export interface BindOptions {
   /** Keep a pointer that pressed here while it moves elsewhere. Default true. */
   readonly capture?: boolean;
-  /** The wheel, already in pixels. Return false to let the page scroll instead. */
-  readonly wheel?: (input: WheelInput) => boolean | void;
+  /** The wheel, already in pixels. Return false to let the page scroll instead; anything else keeps it. */
+  readonly wheel?: (input: WheelInput) => unknown;
   /** The pointer left the element with nothing pressed. */
   readonly leave?: () => void;
   /** Every pointer event before the gestures see it, for hosts that also feed an EventRouter its modifier keys. */
@@ -142,92 +169,161 @@ export interface BindOptions {
   readonly above?: PointerLayer;
 }
 
-/** Feeds an element's pointer and wheel events to gestures, in the element's CSS pixels. Returns what unbinds them. */
-export const bindGestures = (
-  element: HTMLElement,
-  gestures: Gestures,
-  options: BindOptions = {},
-): (() => void) => {
-  const at = (event: { clientX: number; clientY: number }): Point => {
-    const box = element.getBoundingClientRect();
-    return { x: event.clientX - box.left, y: event.clientY - box.top };
+/** An element's pointer and wheel events fed to gestures, or to the layer above where it has something. */
+class GestureBinding {
+  /** Pointers pressed on the layer above, which it keeps until they are up. */
+  private readonly claimed = new Set<number>();
+
+  /** Whether a pointer hovers over the layer above. */
+  private over = false;
+
+  private readonly listeners: {
+    [K in keyof HTMLElementEventMap]?: (event: HTMLElementEventMap[K]) => void;
+  } = {
+    pointerdown: (event) => {
+      this.down(event);
+    },
+    pointermove: (event) => {
+      this.move(event);
+    },
+    pointerup: (event) => {
+      this.up(event);
+    },
+    pointercancel: (event) => {
+      this.cancel(event);
+    },
+    pointerleave: (event) => {
+      this.leave(event);
+    },
+    wheel: (event) => {
+      this.wheel(event);
+    },
   };
-  const above = options.above;
-  // Pointers pressed on the layer above, which it keeps until they are up; and whether a pointer hovers over it.
-  const claimed = new Set<number>();
-  let over = false;
-  const down = (event: PointerEvent): void => {
-    if (options.capture !== false) {
-      // A pointer a host page forwards (an embedding page showing this on a 3D panel) can't be captured.
-      try {
-        element.setPointerCapture(event.pointerId);
-      } catch {}
+
+  constructor(
+    private readonly element: HTMLElement,
+    private readonly gestures: Gestures,
+    private readonly options: BindOptions,
+  ) {
+    for (const [type, listener] of Object.entries(this.listeners)) {
+      element.addEventListener(
+        type,
+        listener as EventListener,
+        type === "wheel" ? { passive: false } : {},
+      );
     }
-    const point = at(event);
-    options.raw?.(event, point);
-    if (above && gestures.active === 0 && above.hits(point)) {
-      claimed.add(event.pointerId);
+  }
+
+  dispose(): void {
+    for (const [type, listener] of Object.entries(this.listeners)) {
+      this.element.removeEventListener(type, listener as EventListener);
+    }
+  }
+
+  private at(event: { clientX: number; clientY: number }): Point {
+    const box = this.element.getBoundingClientRect();
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
+  }
+
+  /** The point of a pointer event, after the host has seen it. */
+  private seen(event: PointerEvent): Point {
+    const point = this.at(event);
+    this.options.raw?.(event, point);
+    return point;
+  }
+
+  /** The layer above, when it is free to take a pointer: no gesture is under way on the board. */
+  private get free(): PointerLayer | null {
+    return this.options.above && this.gestures.active === 0 ? this.options.above : null;
+  }
+
+  private down(event: PointerEvent): void {
+    if (this.options.capture !== false) {
+      this.capture(event.pointerId);
+    }
+    const point = this.seen(event);
+    const above = this.free;
+    if (above?.hits(point)) {
+      this.claimed.add(event.pointerId);
       above.down(point, event);
       return;
     }
-    gestures.down(event.pointerId, point);
-  };
-  const move = (event: PointerEvent): void => {
-    const point = at(event);
-    options.raw?.(event, point);
-    if (claimed.has(event.pointerId)) {
-      above!.move(point, event);
+    this.gestures.down(event.pointerId, point);
+  }
+
+  /** A pointer a host page forwards (an embedding page showing this on a 3D panel) can't be captured: that's fine. */
+  private capture(pointer: number): void {
+    try {
+      this.element.setPointerCapture(pointer);
+    } catch {
       return;
     }
-    if (above && gestures.active === 0) {
-      const hit = above.hits(point);
-      if (hit) {
-        over = true;
-        above.move(point, event);
-        return;
-      }
-      if (over) {
-        over = false;
-        above.leave(point);
-      }
-    }
-    gestures.move(event.pointerId, point);
-  };
-  const upward = (event: PointerEvent): void => {
-    const point = at(event);
-    options.raw?.(event, point);
-    if (claimed.delete(event.pointerId)) {
-      above!.up(point, event);
+  }
+
+  private move(event: PointerEvent): void {
+    const point = this.seen(event);
+    const above = this.options.above;
+    if (above && this.claimed.has(event.pointerId)) {
+      above.move(point, event);
       return;
     }
-    gestures.up(event.pointerId, point);
-  };
-  const cancel = (event: PointerEvent): void => {
-    options.raw?.(event, at(event));
-    if (claimed.delete(event.pointerId)) {
-      above!.cancel();
+    if (!this.hover(point, event)) {
+      this.gestures.move(event.pointerId, point);
+    }
+  }
+
+  /** Hands a hovering pointer to the layer above while it is over something there; says whether it took it. */
+  private hover(point: Point, event: PointerEvent): boolean {
+    const above = this.free;
+    if (above?.hits(point)) {
+      this.over = true;
+      above.move(point, event);
+      return true;
+    }
+    if (above && this.over) {
+      this.over = false;
+      above.leave(point);
+    }
+    return false;
+  }
+
+  private up(event: PointerEvent): void {
+    const point = this.seen(event);
+    if (this.claimed.delete(event.pointerId)) {
+      this.options.above?.up(point, event);
       return;
     }
-    gestures.cancel(event.pointerId);
-  };
-  const leave = (event: PointerEvent): void => {
-    if (over && claimed.size === 0) {
-      over = false;
-      above!.leave(at(event));
-    }
-    if (gestures.active === 0) {
-      options.leave?.();
-    }
-  };
-  const wheel = (event: WheelEvent): void => {
-    if (!options.wheel) {
+    this.gestures.up(event.pointerId, point);
+  }
+
+  private cancel(event: PointerEvent): void {
+    this.seen(event);
+    if (this.claimed.delete(event.pointerId)) {
+      this.options.above?.cancel();
       return;
     }
-    const point = wheelPixels(event, element.clientHeight);
-    const used = options.wheel({
-      point: at(event),
-      deltaX: point.x,
-      deltaY: point.y,
+    this.gestures.cancel(event.pointerId);
+  }
+
+  private leave(event: PointerEvent): void {
+    if (this.over && this.claimed.size === 0) {
+      this.over = false;
+      this.options.above?.leave(this.at(event));
+    }
+    if (this.gestures.active === 0) {
+      this.options.leave?.();
+    }
+  }
+
+  private wheel(event: WheelEvent): void {
+    if (!this.options.wheel) {
+      return;
+    }
+    const delta = wheelPixels(event, this.element.clientHeight);
+    const used = this.options.wheel({
+      point: this.at(event),
+      deltaX: delta.x,
+      deltaY: delta.y,
       timeStamp: event.timeStamp,
       ctrlKey: event.ctrlKey,
       shiftKey: event.shiftKey,
@@ -237,19 +333,17 @@ export const bindGestures = (
     if (used !== false) {
       event.preventDefault();
     }
-  };
-  element.addEventListener("pointerdown", down);
-  element.addEventListener("pointermove", move);
-  element.addEventListener("pointerup", upward);
-  element.addEventListener("pointercancel", cancel);
-  element.addEventListener("pointerleave", leave);
-  element.addEventListener("wheel", wheel, { passive: false });
+  }
+}
+
+/** Feeds an element's pointer and wheel events to gestures, in the element's CSS pixels. Returns what unbinds them. */
+export const bindGestures = (
+  element: HTMLElement,
+  gestures: Gestures,
+  options: BindOptions = {},
+): (() => void) => {
+  const binding = new GestureBinding(element, gestures, options);
   return () => {
-    element.removeEventListener("pointerdown", down);
-    element.removeEventListener("pointermove", move);
-    element.removeEventListener("pointerup", upward);
-    element.removeEventListener("pointercancel", cancel);
-    element.removeEventListener("pointerleave", leave);
-    element.removeEventListener("wheel", wheel);
+    binding.dispose();
   };
 };

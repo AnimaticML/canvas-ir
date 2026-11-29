@@ -115,7 +115,7 @@ test("solving scripted takes: smoothing takes out most of the shake for a frame 
   const raw = solveTake(take, { filter: false });
   const smooth = solveTake(take);
   expect(jitter(smooth).rightWrist).toBeLessThan(jitter(raw).rightWrist / 3);
-  expect(Math.abs(lag(raw, smooth, "rightWrist"))).toBeLessThanOrEqual(2);
+  expect(Math.abs(lag([raw, smooth], "rightWrist"))).toBeLessThanOrEqual(2);
 });
 
 test("solving scripted takes: places the body in front of the camera", () => {

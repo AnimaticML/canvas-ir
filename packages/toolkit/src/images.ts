@@ -6,7 +6,7 @@
 // by hand; this is them, with loading by URL done once however many drawings ask, and a listener to redraw when an
 // image arrives.
 import { traceImageSource } from "canvas-ir";
-import type { ImageRef, Point, RecordingContext } from "canvas-ir";
+import type { ImageRef, Point, RecordingContext, Rect } from "canvas-ir";
 
 export interface ImageRegistryOptions {
   /** Traces each image's opaque pixels, so hit tests, snapping and text wrap follow them. Default true. */
@@ -149,21 +149,14 @@ export class ImageRegistry {
    * Draws the image under a key into a box, starting to load `url` (default the key) if it isn't here yet; until then
    * nothing is drawn and it returns false, and `onChange` says when to draw again.
    */
-  draw(
-    ctx: RecordingContext,
-    key: string,
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    url?: string,
-  ): boolean {
+  draw(ctx: RecordingContext, image: { key: string; url?: string }, box: Rect): boolean {
+    const { key, url } = image;
     const img = this.byKey.get(key);
     if (!img) {
-      void this.load(key, url).catch(() => {});
+      void this.load(key, url).catch(() => undefined);
       return false;
     }
-    ctx.drawImage(img, x, y, width, height);
+    ctx.drawImage(img, box.x, box.y, box.width, box.height);
     return true;
   }
 }

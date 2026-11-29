@@ -75,48 +75,69 @@ export class WheelGesture {
     if (sample.deltaX === 0 && sample.deltaY === 0) {
       return this.action;
     }
-    const previous = this.previous;
-    if (
-      !previous ||
-      sample.timeStamp - previous.timeStamp >= this.idleMs ||
-      sample.ctrlKey !== previous.ctrlKey
-    ) {
-      if (previous && !previous.ctrlKey) {
-        this.learn();
-      }
-      this.vertical = [];
-      this.horizontal = false;
-      const knownNotch =
-        sample.deltaX === 0 && this.notch !== undefined && matchesNotch(sample.deltaY, this.notch);
-      this.action = sample.ctrlKey || knownNotch ? "zoom" : "pan";
+    if (this.startsBurst(sample)) {
+      this.startBurst(sample);
     }
     this.previous = sample;
     if (!sample.ctrlKey) {
-      if (sample.deltaX !== 0) {
-        this.horizontal = true;
-      }
-      if (sample.deltaY !== 0 && this.vertical.length < 12) {
-        this.vertical.push(Math.abs(sample.deltaY));
-      }
+      this.collect(sample);
     }
     return this.action;
   }
 
-  private learn(): void {
-    if (!this.horizontal && this.vertical.length === 1) {
-      // A mouse can deliver isolated clicks separated by more than the idle gap.
-      this.isolated.push(nth(this.vertical, 0));
-      if (this.isolated.length > 3) {
-        this.isolated.shift();
-      }
-      if (this.isolated.length === 3) {
-        this.notch = notchSize(this.isolated) ?? this.notch;
-      }
-      return;
+  /** A sample after a pause, or with Control pressed or let go, starts a new burst. */
+  private startsBurst(sample: WheelSample): boolean {
+    const previous = this.previous;
+    return (
+      !previous ||
+      sample.timeStamp - previous.timeStamp >= this.idleMs ||
+      sample.ctrlKey !== previous.ctrlKey
+    );
+  }
+
+  /** Learns from the burst that ended, then decides the new one: zoom with Control or on a known mouse notch. */
+  private startBurst(sample: WheelSample): void {
+    if (this.previous && !this.previous.ctrlKey) {
+      this.learn();
     }
-    this.isolated = [];
-    if (!this.horizontal && this.vertical.length >= 3) {
-      this.notch = notchSize(this.vertical) ?? this.notch;
+    this.vertical = [];
+    this.horizontal = false;
+    const knownNotch =
+      sample.deltaX === 0 && this.notch !== undefined && matchesNotch(sample.deltaY, this.notch);
+    this.action = sample.ctrlKey || knownNotch ? "zoom" : "pan";
+  }
+
+  /** Keeps what the burst shows about the device: any sideways movement, and the first few vertical deltas. */
+  private collect(sample: WheelSample): void {
+    if (sample.deltaX !== 0) {
+      this.horizontal = true;
+    }
+    if (sample.deltaY !== 0 && this.vertical.length < 12) {
+      this.vertical.push(Math.abs(sample.deltaY));
+    }
+  }
+
+  private learn(): void {
+    if (this.horizontal) {
+      this.isolated = [];
+    } else if (this.vertical.length === 1) {
+      this.learnIsolated(nth(this.vertical, 0));
+    } else {
+      this.isolated = [];
+      if (this.vertical.length >= 3) {
+        this.notch = notchSize(this.vertical) ?? this.notch;
+      }
+    }
+  }
+
+  /** A mouse can deliver isolated clicks separated by more than the idle gap: three alike give its notch. */
+  private learnIsolated(delta: number): void {
+    this.isolated.push(delta);
+    if (this.isolated.length > 3) {
+      this.isolated.shift();
+    }
+    if (this.isolated.length === 3) {
+      this.notch = notchSize(this.isolated) ?? this.notch;
     }
   }
 }

@@ -59,12 +59,115 @@ const floats = (label: string): Float32Array => {
   return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
 };
 
+type Bone = CorrectionWeights["bones"][number];
+
+interface Layer {
+  readonly inputs: number;
+  readonly outputs: number;
+  readonly w: Float32Array;
+  readonly b: Float32Array;
+}
+
+/** One frame's landmarks as the tracker gave them: in the image, and in the world. */
+export interface TrackedPose {
+  readonly image: readonly Landmark[];
+  readonly world: readonly Landmark[];
+}
+
+const meanOf = (list: readonly number[], at: (i: number) => Vec3): Vec3 =>
+  scale(list.map(at).reduce(add, v(0, 0, 0)), 1 / list.length);
+
+/** The network's inputs for one frame, and the tracker's directions for the bones, which are among them. */
+const inputsOf = (
+  weights: CorrectionWeights,
+  pose: TrackedPose,
+  camera: CameraInfo,
+): { inputs: number[]; seen: Vec3[] } => {
+  const { points, bones } = weights;
+  const world = pose.world.map((landmark) => v(landmark.x, -landmark.y, -landmark.z));
+  const aspect = camera.width / camera.height;
+  const flat = pose.image.map((landmark) => v((landmark.x - 0.5) * aspect, -(landmark.y - 0.5), 0));
+  const atWorld = (i: number) => nth(world, i);
+  const atImage = (i: number) => nth(flat, i);
+  const hipWorld = meanOf([23, 24], atWorld);
+  const hipImage = meanOf([23, 24], atImage);
+  // The torso's length in the image, which scales the image points.
+  const torso = length(sub(meanOf([11, 12], atImage), hipImage)) + 1e-6;
+  const seen = bones.map((bone) =>
+    normalize(sub(meanOf(bone.to, atWorld), meanOf(bone.from, atWorld))),
+  );
+  const inputs = [
+    ...points.flatMap((i) => {
+      const point = sub(atWorld(i), hipWorld);
+      return [point.x, point.y, point.z];
+    }),
+    ...points.flatMap((i) => [
+      (atImage(i).x - hipImage.x) / torso,
+      (atImage(i).y - hipImage.y) / torso,
+    ]),
+    ...points.map((i) => nth(pose.image, i).visibility ?? 1),
+    hipImage.x,
+    hipImage.y,
+    torso,
+    ...seen.flatMap((vector) => [vector.x, vector.y, vector.z]),
+  ];
+  return { inputs, seen };
+};
+
+/** One layer of the network: weights and biases, rectified unless it is the last. */
+const runLayer = (layer: Layer, input: Float32Array, rectify: boolean): Float32Array => {
+  const out = Float32Array.from(layer.b);
+  for (let i = 0; i < layer.inputs; i++) {
+    const value = nth(input, i);
+    if (value === 0) {
+      continue;
+    }
+    const row = i * layer.outputs;
+    for (let k = 0; k < layer.outputs; k++) {
+      out[k] = nth(out, k) + value * nth(layer.w, row + k);
+    }
+  }
+  return rectify ? out.map((value) => Math.max(0, value)) : out;
+};
+
+/** Whether all of a bone's landmarks were seen clearly enough to move it. */
+const seenClearly = (image: readonly Landmark[], bone: Bone, visible: number): boolean =>
+  Math.min(...[...bone.from, ...bone.to].map((i) => image[i]?.visibility ?? 1)) >= visible;
+
+/** The landmarks that move when a bone's far end does: its far end and all that hangs from it. */
+const carriedBy = (bone: Bone): Set<number> => {
+  const moved = new Set(bone.to.flatMap((i) => [i, ...(CARRIED[i] ?? [])]));
+  // The torso's far end is the shoulders: the head goes with them. The neck's is the ears: the face goes with them.
+  if (bone.to.includes(11) || bone.to.includes(7)) {
+    HEAD.forEach((i) => moved.add(i));
+  }
+  return moved;
+};
+
+/** Turns a bone of the (tracker's, y down) landmarks to point along `direction`, keeping its length. */
+const turnBone = (landmarks: Landmark[], bone: Bone, direction: Vec3): void => {
+  const at = (i: number): Vec3 =>
+    v(nth(landmarks, i).x, -nth(landmarks, i).y, -nth(landmarks, i).z);
+  const near = meanOf(bone.from, at);
+  const far = meanOf(bone.to, at);
+  const shift = sub(add(near, scale(direction, length(sub(far, near)))), far);
+  for (const i of carriedBy(bone)) {
+    const landmark = nth(landmarks, i);
+    landmarks[i] = {
+      ...landmark,
+      x: landmark.x + shift.x,
+      y: landmark.y - shift.y,
+      z: landmark.z - shift.z,
+    };
+  }
+};
+
 export class Correction {
   private readonly mean: Float32Array;
 
   private readonly spread: Float32Array;
 
-  private readonly layers: { inputs: number; outputs: number; w: Float32Array; b: Float32Array }[];
+  private readonly layers: readonly Layer[];
 
   constructor(private readonly weights: CorrectionWeights) {
     this.mean = floats(weights.mean);
@@ -78,70 +181,23 @@ export class Correction {
   }
 
   /** The tracker's directions for the bones, and the network's corrected ones, from one frame's landmarks. */
-  directions(
-    image: readonly Landmark[],
-    world: readonly Landmark[],
-    camera: CameraInfo,
-  ): { seen: Vec3[]; corrected: Vec3[] } {
-    const { points, bones } = this.weights;
-    const WIDTH = world.map((landmark) => v(landmark.x, -landmark.y, -landmark.z));
-    const aspect = camera.width / camera.height;
-    const point = image.map((landmark) => ({
-      x: (landmark.x - 0.5) * aspect,
-      y: -(landmark.y - 0.5),
-    }));
-    const avg = (list: readonly number[], at: (i: number) => Vec3): Vec3 =>
-      scale(list.map(at).reduce(add, v(0, 0, 0)), 1 / list.length);
-    const hipW = avg([23, 24], (i) => nth(WIDTH, i));
-    const at2 = (i: number) => v(nth(point, i).x, nth(point, i).y, 0);
-    const hipI = avg([23, 24], at2);
-    const number = length(sub(avg([11, 12], at2), hipI)) + 1e-6;
-    const seen = bones.map((options) =>
-      normalize(
-        sub(
-          avg(options.to, (i) => nth(WIDTH, i)),
-          avg(options.from, (i) => nth(WIDTH, i)),
-        ),
-      ),
+  directions(pose: TrackedPose, camera: CameraInfo): { seen: Vec3[]; corrected: Vec3[] } {
+    const { inputs, seen } = inputsOf(this.weights, pose, camera);
+    let values: Float32Array = Float32Array.from(
+      inputs,
+      (value, i) => (value - nth(this.mean, i)) / nth(this.spread, i),
     );
-    const x: number[] = [];
-    for (const i of points) {
-      x.push(nth(WIDTH, i).x - hipW.x, nth(WIDTH, i).y - hipW.y, nth(WIDTH, i).z - hipW.z);
-    }
-    for (const i of points) {
-      x.push((nth(point, i).x - hipI.x) / number, (nth(point, i).y - hipI.y) / number);
-    }
-    for (const i of points) {
-      x.push(nth(image, i).visibility ?? 1);
-    }
-    x.push(hipI.x, hipI.y, number);
-    for (const vector of seen) {
-      x.push(vector.x, vector.y, vector.z);
-    }
-    let h = Float32Array.from(x, (value, i) => (value - nth(this.mean, i)) / nth(this.spread, i));
     this.layers.forEach((layer, k) => {
-      const out = Float32Array.from(layer.b);
-      for (let i = 0; i < layer.inputs; i++) {
-        const high = nth(h, i);
-        if (high === 0) {
-          continue;
-        }
-        const row = i * layer.outputs;
-        for (let amount = 0; amount < layer.outputs; amount++) {
-          out[amount]! += high * nth(layer.w, row + amount);
-        }
-      }
-      if (k < this.layers.length - 1) {
-        for (let value = 0; value < layer.outputs; value++) {
-          out[value] = Math.max(0, nth(out, value));
-        }
-      }
-      h = out;
+      values = runLayer(layer, values, k < this.layers.length - 1);
     });
     // The network says how far to turn each of the tracker's directions.
     const corrected = seen.map((vec, k) =>
       normalize(
-        v(vec.x + nth(h, 3 * k), vec.y + nth(h, 3 * k + 1), vec.z + nth(h, 3 * k + 2)),
+        v(
+          vec.x + nth(values, 3 * k),
+          vec.y + nth(values, 3 * k + 1),
+          vec.z + nth(values, 3 * k + 2),
+        ),
         vec,
       ),
     );
@@ -150,55 +206,16 @@ export class Correction {
 
   /**
    * The world landmarks moved so the corrected bones point where the network says, each keeping its length, with what
-   * hangs from it moved along. Bones whose landmarks weren't seen clearly are left as the tracker had them.
+   * hangs from it moved along. Bones whose landmarks weren't seen clearly (below `visible`) are left as the tracker
+   * had them.
    */
-  apply(
-    image: readonly Landmark[],
-    world: readonly Landmark[],
-    camera: CameraInfo,
-    visible = 0.5,
-  ): Landmark[] {
-    const { corrected } = this.directions(image, world, camera);
-    const out = world.map((landmark) => ({ ...landmark }));
-    const vector = (i: number): Vec3 => v(nth(out, i).x, -nth(out, i).y, -nth(out, i).z);
-    const move = (i: number, vec: Vec3) => {
-      out[i] = {
-        ...nth(out, i),
-        x: nth(out, i).x + vec.x,
-        y: nth(out, i).y - vec.y,
-        z: nth(out, i).z - vec.z,
-      };
-    };
-    const avg = (list: readonly number[]): Vec3 =>
-      scale(list.map(vector).reduce(add, v(0, 0, 0)), 1 / list.length);
+  apply(pose: TrackedPose, camera: CameraInfo, visible = 0.5): Landmark[] {
+    const { corrected } = this.directions(pose, camera);
+    const out = pose.world.map((landmark) => ({ ...landmark }));
     // In the order of the outputs, which goes from the torso out, so a bone's near end has already moved.
-    this.weights.bones.forEach((options, k) => {
-      if (!this.weights.apply.includes(options.name)) {
-        return;
-      }
-      if (
-        Math.min(...[...options.from, ...options.to].map((i) => image[i]?.visibility ?? 1)) <
-        visible
-      ) {
-        return;
-      }
-      const near = avg(options.from);
-      const far = avg(options.to);
-      const vec = sub(add(near, scale(nth(corrected, k), length(sub(far, near)))), far);
-      const moved = new Set<number>();
-      for (const i of options.to) {
-        for (const j of [i, ...(CARRIED[i] ?? [])]) {
-          moved.add(j);
-        }
-      }
-      // The torso's far end is the shoulders: the head goes with them. The neck's is the ears: the face goes with them.
-      if (options.to.includes(11) || options.to.includes(7)) {
-        for (const j of HEAD) {
-          moved.add(j);
-        }
-      }
-      for (const j of moved) {
-        move(j, vec);
+    this.weights.bones.forEach((bone, k) => {
+      if (this.weights.apply.includes(bone.name) && seenClearly(pose.image, bone, visible)) {
+        turnBone(out, bone, nth(corrected, k));
       }
     });
     return out;

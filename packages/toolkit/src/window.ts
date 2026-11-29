@@ -45,6 +45,30 @@ export const drawClose = (ctx: RecordingContext, box: Rect, dark = false): void 
 /** The title bar's height in a frame around drawn content. */
 export const WINDOW_BAR = 40;
 
+/** A title bar above `rect`, with a soft shadow, and a border around both. */
+const drawFrame = (ctx: RecordingContext, rect: Rect, title: string): void => {
+  ctx.translate(rect.x, rect.y - WINDOW_BAR);
+  ctx.shadowColor = "rgba(15, 23, 42, 0.16)";
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 4;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, rect.width, WINDOW_BAR, [10, 10, 0, 0]);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(0.5, 0.5, rect.width - 1, WINDOW_BAR + rect.height - 1, 10);
+  ctx.stroke();
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillRect(0, WINDOW_BAR - 1, rect.width, 1);
+  ctx.font = `600 15px ${FONT}`;
+  ctx.fillStyle = "#0f172a";
+  ctx.textBaseline = "middle";
+  ctx.fillText(title, TITLE_LEFT, WINDOW_BAR / 2);
+};
+
 /**
  * A window frame for content drawn straight on the board, such as the pelican
  * or the physics sandbox: a title bar above `rect` with the close button, and
@@ -65,26 +89,7 @@ export const windowFrame = (options: {
     meta: { role: "dialog", label: options.title, source: "window frame" },
     cursor: () => "default",
     draw: (ctx) => {
-      ctx.translate(rect.x, rect.y - WINDOW_BAR);
-      ctx.shadowColor = "rgba(15, 23, 42, 0.16)";
-      ctx.shadowBlur = 18;
-      ctx.shadowOffsetY = 4;
-      ctx.beginPath();
-      ctx.roundRect(0, 0, rect.width, WINDOW_BAR, [10, 10, 0, 0]);
-      ctx.fillStyle = "#ffffff";
-      ctx.fill();
-      ctx.shadowColor = "transparent";
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(0.5, 0.5, rect.width - 1, WINDOW_BAR + rect.height - 1, 10);
-      ctx.stroke();
-      ctx.fillStyle = "#e2e8f0";
-      ctx.fillRect(0, WINDOW_BAR - 1, rect.width, 1);
-      ctx.font = `600 15px ${FONT}`;
-      ctx.fillStyle = "#0f172a";
-      ctx.textBaseline = "middle";
-      ctx.fillText(options.title, TITLE_LEFT, WINDOW_BAR / 2);
+      drawFrame(ctx, rect, options.title);
       ctx.beginGroup({ id: "close" });
       drawClose(ctx, close);
       ctx.endGroup();

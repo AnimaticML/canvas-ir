@@ -11,6 +11,7 @@
 //   tap on release.
 // - A cancelled pointer (the browser took it for scrolling, or the window lost it) ends the gesture without a tap.
 import type { Point } from "canvas-ir";
+import { present } from "./nth";
 
 export interface DragEvent {
   readonly pointerId: number;
@@ -61,13 +62,21 @@ export interface GestureOptions {
   readonly slop?: number;
 }
 
+/** A single press: which pointer, where it began and last was, and whether it has become a drag. */
+interface Press {
+  readonly id: number;
+  readonly start: Point;
+  last: Point;
+  dragging: boolean;
+}
+
 export class Gestures {
   private readonly pointers = new Map<number, Point>();
 
   private readonly slop: number;
 
   /** The single press under way, if any. */
-  private press: { id: number; start: Point; last: Point; dragging: boolean } | null = null;
+  private press: Press | null = null;
 
   /** More than one finger has been down since the screen was last clear: nothing taps or drags until it is. */
   private multi = false;
@@ -108,14 +117,11 @@ export class Gestures {
       return;
     }
     this.multi = true;
-    if (this.press) {
-      this.press = null;
-      this.on.cancel?.();
-    }
+    this.cancelPress();
     if (!this.spread && this.pointers.size >= 2) {
-      const [valueA, valueB] = [...this.pointers.keys()] as [number, number];
-      const state = this.measure(valueA, valueB);
-      this.spread = { ids: [valueA, valueB], ...state };
+      const [first, second] = [...this.pointers.keys()] as [number, number];
+      const state = this.measure(first, second);
+      this.spread = { ids: [first, second], ...state };
       this.on.pinchStart?.({ ...state, scale: 1, pan: { x: 0, y: 0 }, twist: 0 });
     }
   }
@@ -129,24 +135,75 @@ export class Gestures {
     }
     this.pointers.set(id, point);
     if (this.spread) {
-      if (!this.spread.ids.includes(id)) {
-        return;
+      this.movePinch(id);
+    } else if (this.press?.id === id) {
+      this.movePress(this.press, point);
+    }
+  }
+
+  up(id: number, point?: Point): void {
+    const last = this.pointers.get(id);
+    if (!last) {
+      return;
+    }
+    this.pointers.delete(id);
+    this.endSpread(id);
+    if (this.press?.id === id) {
+      this.endPress(this.press, point ?? last);
+    }
+    if (this.pointers.size === 0) {
+      this.multi = false;
+    }
+  }
+
+  /** A press ends: a drag ends where it is, and a press that never moved far is a tap. */
+  private endPress(pointer: Press, at: Point): void {
+    this.press = null;
+    if (pointer.dragging) {
+      this.on.dragEnd?.(this.dragEvent(pointer, at));
+    } else {
+      this.on.tap?.(at, pointer.id);
+    }
+  }
+
+  /** A pointer the browser cancelled; with no id, every pointer (the window lost them all). */
+  cancel(id?: number): void {
+    const ids = id === undefined ? [...this.pointers.keys()] : [id];
+    for (const each of ids.filter((pointer) => this.pointers.has(pointer))) {
+      this.pointers.delete(each);
+      this.endSpread(each);
+      if (this.press?.id === each) {
+        this.cancelPress();
       }
-      const state = this.measure(...this.spread.ids);
-      const was = this.spread;
-      this.spread = { ids: was.ids, ...state };
-      this.on.pinch?.({
-        ...state,
-        scale: state.distance / Math.max(1, was.distance),
-        pan: { x: state.center.x - was.center.x, y: state.center.y - was.center.y },
-        twist: wrapAngle(state.angle - was.angle),
-      });
+    }
+    this.multi = this.pointers.size > 0;
+  }
+
+  /** The press under way stops: a second finger, or a lost pointer. */
+  private cancelPress(): void {
+    if (this.press) {
+      this.press = null;
+      this.on.cancel?.();
+    }
+  }
+
+  private movePinch(id: number): void {
+    const was = this.spread;
+    if (!was?.ids.includes(id)) {
       return;
     }
-    const pointer = this.press;
-    if (!pointer || pointer.id !== id) {
-      return;
-    }
+    const state = this.measure(...was.ids);
+    this.spread = { ids: was.ids, ...state };
+    this.on.pinch?.({
+      ...state,
+      scale: state.distance / Math.max(1, was.distance),
+      pan: { x: state.center.x - was.center.x, y: state.center.y - was.center.y },
+      twist: wrapAngle(state.angle - was.angle),
+    });
+  }
+
+  /** A press becomes a drag once it has moved further than the slop, and then drags. */
+  private movePress(pointer: Press, point: Point): void {
     if (!pointer.dragging) {
       if (Math.hypot(point.x - pointer.start.x, point.y - pointer.start.y) <= this.slop) {
         return;
@@ -158,45 +215,6 @@ export class Gestures {
     pointer.last = point;
   }
 
-  up(id: number, point?: Point): void {
-    if (!this.pointers.has(id)) {
-      return;
-    }
-    const at = point ?? this.pointers.get(id)!;
-    this.pointers.delete(id);
-    this.endSpread(id);
-    const pointer = this.press;
-    if (pointer && pointer.id === id) {
-      this.press = null;
-      if (pointer.dragging) {
-        this.on.dragEnd?.(this.dragEvent(pointer, at));
-      } else {
-        this.on.tap?.(at, id);
-      }
-    }
-    if (this.pointers.size === 0) {
-      this.multi = false;
-    }
-  }
-
-  /** A pointer the browser cancelled; with no id, every pointer (the window lost them all). */
-  cancel(id?: number): void {
-    const ids = id === undefined ? [...this.pointers.keys()] : this.pointers.has(id) ? [id] : [];
-    for (const i of ids) {
-      this.pointers.delete(i);
-      this.endSpread(i);
-      if (this.press?.id === i) {
-        this.press = null;
-        this.on.cancel?.();
-      }
-    }
-    if (this.pointers.size > 0) {
-      this.multi = true;
-    } else {
-      this.multi = false;
-    }
-  }
-
   private endSpread(id: number): void {
     if (this.spread?.ids.includes(id)) {
       this.spread = null;
@@ -205,15 +223,15 @@ export class Gestures {
   }
 
   private measure(
-    valueA: number,
-    valueB: number,
+    first: number,
+    second: number,
   ): { distance: number; center: Point; angle: number } {
-    const pointP = this.pointers.get(valueA)!;
-    const pointQ = this.pointers.get(valueB)!;
+    const from = present(this.pointers.get(first), "first finger");
+    const to = present(this.pointers.get(second), "second finger");
     return {
-      distance: Math.hypot(pointP.x - pointQ.x, pointP.y - pointQ.y),
-      center: { x: (pointP.x + pointQ.x) / 2, y: (pointP.y + pointQ.y) / 2 },
-      angle: Math.atan2(pointQ.y - pointP.y, pointQ.x - pointP.x),
+      distance: Math.hypot(from.x - to.x, from.y - to.y),
+      center: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
+      angle: Math.atan2(to.y - from.y, to.x - from.x),
     };
   }
 

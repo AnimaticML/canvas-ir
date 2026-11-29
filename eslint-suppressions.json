@@ -1263,28 +1263,6 @@
       "count": 2
     }
   },
-  "packages/motion/src/compare.ts": {
-    "max-depth": {
-      "count": 3
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/motion/src/correct.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
   "packages/motion/src/landmarks.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 2
@@ -1308,14 +1286,6 @@
     },
     "no-nested-ternary": {
       "count": 2
-    }
-  },
-  "packages/motion/src/skeleton.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "packages/motion/src/solve.ts": {
@@ -1377,11 +1347,6 @@
     },
     "no-nested-ternary": {
       "count": 4
-    }
-  },
-  "packages/motion/src/take.ts": {
-    "max-nested-callbacks": {
-      "count": 2
     }
   },
   "packages/motion/src/vec.ts": {
@@ -3655,14 +3620,6 @@
       "count": 3
     }
   },
-  "packages/toolkit/src/behaviours.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/toolkit/src/board.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 1
@@ -3718,11 +3675,6 @@
       "count": 1
     }
   },
-  "packages/toolkit/src/connectors.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
   "packages/toolkit/src/controls.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -3766,47 +3718,6 @@
       "count": 1
     }
   },
-  "packages/toolkit/src/dom.ts": {
-    "@typescript-eslint/no-invalid-void-type": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "no-empty": {
-      "count": 1
-    }
-  },
-  "packages/toolkit/src/gestures.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "complexity": {
-      "count": 3
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/toolkit/src/images.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/toolkit/src/inspector.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/toolkit/src/panel.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -3818,25 +3729,6 @@
       "count": 6
     },
     "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/toolkit/src/playback.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/toolkit/src/react.ts": {
-    "@typescript-eslint/no-invalid-void-type": {
-      "count": 1
-    },
-    "complexity": {
       "count": 1
     },
     "max-lines-per-function": {
@@ -3858,21 +3750,6 @@
     },
     "max-lines-per-function": {
       "count": 3
-    }
-  },
-  "packages/toolkit/src/viewport.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/toolkit/src/wheel.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
-  "packages/toolkit/src/window.ts": {
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "packages/vectorize/src/index.ts": {

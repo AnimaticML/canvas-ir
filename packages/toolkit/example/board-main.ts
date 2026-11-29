@@ -118,7 +118,9 @@ shape("shot", { x: 360, y: 240, fill: "#bbf7d0", round: true });
 const PIN = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="26" r="20" fill="#e11d48"/><path d="M32 62 18 38h28z" fill="#e11d48"/><circle cx="32" cy="26" r="8" fill="#fff"/></svg>')}`;
 
 void images.load("pin", PIN).then(() => {
-  board.drawGroup("pin", (ctx) => images.draw(ctx, "pin", 120, 230, 64, 64));
+  board.drawGroup("pin", (ctx) =>
+    images.draw(ctx, { key: "pin" }, { x: 120, y: 230, width: 64, height: 64 }),
+  );
   commit("drawn");
 });
 

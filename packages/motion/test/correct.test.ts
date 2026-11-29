@@ -43,7 +43,7 @@ const WIDTH = (landmark: Landmark) => v(landmark.x, -landmark.y, -landmark.z);
 
 test("correction: that turns nothing leaves the landmarks where they were", () => {
   const { pose, camera } = frame();
-  const out = fixed([0, 0, 0, 0, 0, 0]).apply(pose.image, pose.world, camera);
+  const out = fixed([0, 0, 0, 0, 0, 0]).apply(pose, camera);
   for (let i = 0; i < out.length; i++) {
     expect(nth(out, i).x).toBeCloseTo(nth(pose.world, i).x, 6);
     expect(nth(out, i).z).toBeCloseTo(nth(pose.world, i).z, 6);
@@ -53,8 +53,8 @@ test("correction: that turns nothing leaves the landmarks where they were", () =
 test("correction: turns a bone where it says, keeps its length, and moves what hangs from it along", () => {
   const { pose, camera } = frame();
   const correction = fixed([0, 0, 0, 0, 0, 0.8], ["leftUpperArm"]);
-  const { corrected } = correction.directions(pose.image, pose.world, camera);
-  const out = correction.apply(pose.image, pose.world, camera);
+  const { corrected } = correction.directions(pose, camera);
+  const out = correction.apply(pose, camera);
   const [valueS, valueE, w] = [P.leftShoulder, P.leftElbow, P.leftWrist];
   expect(distance(WIDTH(nth(out, valueS)), WIDTH(nth(pose.world, valueS)))).toBeCloseTo(0, 6);
   expect(distance(WIDTH(nth(out, valueS)), WIDTH(nth(out, valueE)))).toBeCloseTo(
@@ -86,14 +86,17 @@ test("correction: leaves bones it wasn't asked to apply, and those not seen", ()
     expect(distance(WIDTH(landmarkA), WIDTH(landmarkB))).toBeCloseTo(0, 6);
   };
   near(
-    nth(fixed([0, 0, 0, 0, 0, 0.8], ["hips"]).apply(pose.image, pose.world, camera), P.leftElbow),
+    nth(fixed([0, 0, 0, 0, 0, 0.8], ["hips"]).apply(pose, camera), P.leftElbow),
     nth(pose.world, P.leftElbow),
   );
   const hidden = pose.image.map((landmark, i) =>
     i === P.leftElbow ? { ...landmark, visibility: 0.1 } : landmark,
   );
   near(
-    nth(fixed([0, 0, 0, 0, 0, 0.8]).apply(hidden, pose.world, camera), P.leftElbow),
+    nth(
+      fixed([0, 0, 0, 0, 0, 0.8]).apply({ image: hidden, world: pose.world }, camera),
+      P.leftElbow,
+    ),
     nth(pose.world, P.leftElbow),
   );
 });

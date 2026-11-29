@@ -633,7 +633,7 @@ const takeStats = () => {
   stats = { coverage: coverage(state.bodies), jitter: jitter(state.bodies) };
   if (state.bodiesB.length) {
     stats.diff = boneDifference(state.bodies, state.bodiesB);
-    stats.lag = lag(state.bodiesB, state.bodies, "rightWrist");
+    stats.lag = lag([state.bodiesB, state.bodies], "rightWrist");
   }
   return stats;
 };

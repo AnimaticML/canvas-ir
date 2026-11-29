@@ -4,7 +4,7 @@ import { BONE_NAMES, JOINTS } from "./skeleton";
 import type { BoneName, JointName } from "./skeleton";
 import type { Body } from "./solve";
 import { angleBetween, conjugate, length, qmul, rotate, sub, v } from "./vec";
-import type { Quat } from "./vec";
+import type { Quat, Vec3 } from "./vec";
 import { nth } from "./nth";
 
 export interface BoneDifference {
@@ -51,15 +51,16 @@ export const boneDifference = (
   for (const bone of BONE_NAMES) {
     const frames = [];
     for (let i = 0; i < n; i++) {
-      if (!only || only(bone, i)) {
-        frames.push(differenceOf(nth(first, i).bones[bone], nth(second, i).bones[bone]));
-      }
+      frames.push(i);
     }
+    const differences = frames
+      .filter((i) => !only || only(bone, i))
+      .map((i) => differenceOf(nth(first, i).bones[bone], nth(second, i).bones[bone]));
     out[bone] = {
-      mean: meanOf(frames.map((frame) => frame.angle)),
-      max: Math.max(0, ...frames.map((frame) => frame.angle)),
-      direction: meanOf(frames.map((frame) => frame.direction)),
-      twist: meanOf(frames.map((frame) => frame.twist)),
+      mean: meanOf(differences.map((frame) => frame.angle)),
+      max: Math.max(0, ...differences.map((frame) => frame.angle)),
+      direction: meanOf(differences.map((frame) => frame.direction)),
+      twist: meanOf(differences.map((frame) => frame.twist)),
     };
   }
   return out;
@@ -72,27 +73,24 @@ export const boneDifference = (
 export const jitter = (bodies: readonly Body[]): Record<JointName, number> => {
   const out = {} as Record<JointName, number>;
   for (const name of JOINTS) {
-    let sum = 0;
-    let count = 0;
+    const sizes = [];
     for (let i = 2; i < bodies.length; i++) {
-      const [bodyA, bodyB, bodyC] = [nth(bodies, i - 2), nth(bodies, i - 1), nth(bodies, i)];
-      if ([bodyA, bodyB, bodyC].some((x) => x.joints[name].source !== "seen")) {
-        continue;
-      }
-      const dt = (bodyC.t - bodyA.t) / 2000;
-      if (dt <= 0) {
-        continue;
-      }
-      const acc = sub(
-        sub(bodyC.joints[name].p, bodyB.joints[name].p),
-        sub(bodyB.joints[name].p, bodyA.joints[name].p),
-      );
-      sum += length(acc) / (dt * dt);
-      count++;
+      sizes.push(accelerationAt([nth(bodies, i - 2), nth(bodies, i - 1), nth(bodies, i)], name));
     }
-    out[name] = count ? sum / count : NaN;
+    out[name] = meanOf(sizes.filter((size) => !Number.isNaN(size)));
   }
   return out;
+};
+
+/** The size of a joint's acceleration over three frames, or NaN when it wasn't seen in all three. */
+const accelerationAt = (frames: readonly [Body, Body, Body], name: JointName): number => {
+  const [first, , last] = frames;
+  const dt = (last.t - first.t) / 2000;
+  if (dt <= 0 || frames.some((body) => body.joints[name].source !== "seen")) {
+    return NaN;
+  }
+  const [from, via, to] = frames.map((body) => body.joints[name].p) as [Vec3, Vec3, Vec3];
+  return length(sub(sub(to, via), sub(via, from))) / (dt * dt);
 };
 
 /** The share of frames each joint was seen in. */
@@ -107,28 +105,38 @@ export const coverage = (bodies: readonly Body[]): Record<JointName, number> => 
 };
 
 /**
- * How many frames `b` trails `a` by, the shift that makes a joint's path in `b` best match its path in `a`, searched up
+ * How many frames the second take trails the first by, the shift that makes a joint's path in it best match its path in the first, searched up
  * to `most` frames each way: a smoothed solve against an unsmoothed one shows the smoothing's lag.
  */
 export const lag = (
-  bodyA: readonly Body[],
-  bodyB: readonly Body[],
+  takes: readonly [readonly Body[], readonly Body[]],
   joint: JointName,
   most = 15,
 ): number => {
   let best = 0;
   let bestErr = Infinity;
   for (let shift = -most; shift <= most; shift++) {
-    let err = 0;
-    let count = 0;
-    for (let i = Math.max(0, -shift); i < Math.min(bodyA.length, bodyB.length - shift); i++) {
-      err += length(sub(nth(bodyA, i).joints[joint].p, nth(bodyB, i + shift).joints[joint].p)) ** 2;
-      count++;
-    }
-    if (count && err / count < bestErr) {
-      bestErr = err / count;
+    const err = shiftError(takes, joint, shift);
+    if (err < bestErr) {
+      bestErr = err;
       best = shift;
     }
   }
   return best;
+};
+
+/** The mean squared distance between a joint's path in the first take and in the second shifted by `shift` frames. */
+const shiftError = (
+  takes: readonly [readonly Body[], readonly Body[]],
+  joint: JointName,
+  shift: number,
+): number => {
+  const [first, second] = takes;
+  const errors = [];
+  for (let i = Math.max(0, -shift); i < Math.min(first.length, second.length - shift); i++) {
+    errors.push(
+      length(sub(nth(first, i).joints[joint].p, nth(second, i + shift).joints[joint].p)) ** 2,
+    );
+  }
+  return errors.length ? meanOf(errors) : Infinity;
 };

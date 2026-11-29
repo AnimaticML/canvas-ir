@@ -335,7 +335,7 @@ export class Solver {
     const vis = this.visible;
     const tracked =
       frame.pose && this.correction
-        ? this.correction.apply(frame.pose.image, frame.pose.world, camera, this.visible)
+        ? this.correction.apply(frame.pose, camera, this.visible)
         : frame.pose?.world;
     const world = tracked
       ? this.poseFilter

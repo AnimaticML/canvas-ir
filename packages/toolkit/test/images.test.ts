@@ -65,8 +65,10 @@ test("image registry: drawing by key starts the load and draws nothing until it 
   const img = picture();
   const images = new ImageRegistry({ trace: false, load: () => Promise.resolve(img) });
   const ctx = new RecordingContext({ describeImage: images.describe });
-  expect(images.draw(ctx, "cat", 0, 0, 40, 20, "/cat.png")).toBe(false);
+  expect(
+    images.draw(ctx, { key: "cat", url: "/cat.png" }, { x: 0, y: 0, width: 40, height: 20 }),
+  ).toBe(false);
   await images.load("cat");
-  expect(images.draw(ctx, "cat", 0, 0, 40, 20)).toBe(true);
+  expect(images.draw(ctx, { key: "cat" }, { x: 0, y: 0, width: 40, height: 20 })).toBe(true);
   expect(ctx.getDocument().ops).toHaveLength(1);
 });

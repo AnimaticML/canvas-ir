@@ -4,7 +4,7 @@
 //
 // It is the one module that needs React (a peer dependency): import it as `@canvas-ir/toolkit/react`.
 import { createElement, useEffect, useRef, useState } from "react";
-import type { CSSProperties, ReactElement, RefObject } from "react";
+import type { CSSProperties, EffectCallback, ReactElement, RefObject } from "react";
 import { Board } from "./board";
 import type { BoardOptions } from "./board";
 import { CardLayer } from "./cards";
@@ -24,7 +24,7 @@ export interface UseBoardOptions {
   /** The cards' options; their cursor and focus go to the board unless given. */
   readonly layer?: Partial<LayerOptions>;
   /** What the app puts on the board once it is made; what it returns runs before the board is disposed. */
-  readonly setup?: (board: Board, layer: CardLayer) => void | (() => void);
+  readonly setup?: (board: Board, layer: CardLayer) => ReturnType<EffectCallback>;
 }
 
 export interface UseBoard {
@@ -33,6 +33,45 @@ export interface UseBoard {
   readonly board: Board | null;
   readonly layer: CardLayer | null;
 }
+
+interface Elements {
+  readonly stage: HTMLDivElement;
+  readonly canvas: HTMLCanvasElement;
+  readonly cards: HTMLCanvasElement;
+  readonly overlay: HTMLCanvasElement;
+}
+
+/** Makes the board and its cards on the stage's elements, runs the app's setup, and gives what takes them down. */
+const makeBoard = (
+  elements: Elements,
+  options: UseBoardOptions,
+): { board: Board; layer: CardLayer; dispose: () => void } => {
+  const { stage, canvas } = elements;
+  let board: Board | null = null;
+  // Text is typed into an input of the stage's own, so it goes when the stage does, unless the app gives one.
+  const own = (options.board?.text ?? options.layer?.text) ? null : new TextSink(stage);
+  const layer = new CardLayer(elements.cards, stage, {
+    recorder: {},
+    onCursor: (cursor) => {
+      if (board?.pointerOverCards) {
+        canvas.style.cursor = cursor ?? "default";
+      }
+    },
+    onFocus: () => board?.keysToCardsLayer(),
+    ...(own ? { text: own } : {}),
+    ...options.layer,
+  });
+  const made = new Board({ ...options.board, ...elements, cards: layer });
+  board = made;
+  const undo = options.setup?.(made, layer);
+  const dispose = (): void => {
+    undo?.();
+    made.dispose();
+    layer.dispose();
+    own?.dispose();
+  };
+  return { board: made, layer, dispose };
+};
 
 /** Makes a board when the stage mounts and disposes it when it unmounts. Pass `refs` to a `BoardStage`. */
 export const useBoard = (options: UseBoardOptions = {}): UseBoard => {
@@ -44,39 +83,19 @@ export const useBoard = (options: UseBoardOptions = {}): UseBoard => {
   // The options as they were when the stage mounted: the board is made once.
   const first = useRef(options);
   useEffect(() => {
-    const options = first.current;
-    if (!stage.current || !canvas.current || !cards.current || !overlay.current) {
+    const elements = {
+      stage: stage.current,
+      canvas: canvas.current,
+      cards: cards.current,
+      overlay: overlay.current,
+    };
+    if (!elements.stage || !elements.canvas || !elements.cards || !elements.overlay) {
       return;
     }
-    const canvasEl = canvas.current;
-    let board: Board | null = null;
-    // Text is typed into an input of the stage's own, so it goes when the stage does, unless the app gives one.
-    const own = (options.board?.text ?? options.layer?.text) ? null : new TextSink(stage.current);
-    const layer = new CardLayer(cards.current, stage.current, {
-      recorder: {},
-      onCursor: (cursor) => {
-        if (board?.pointerOverCards) {
-          canvasEl.style.cursor = cursor ?? "default";
-        }
-      },
-      onFocus: () => board?.keysToCardsLayer(),
-      ...(own ? { text: own } : {}),
-      ...options.layer,
-    });
-    board = new Board({
-      ...options.board,
-      stage: stage.current,
-      canvas: canvasEl,
-      overlay: overlay.current,
-      cards: layer,
-    });
-    const undo = options.setup?.(board, layer);
+    const { board, layer, dispose } = makeBoard(elements as Elements, first.current);
     setMade({ board, layer });
     return () => {
-      undo?.();
-      board.dispose();
-      layer.dispose();
-      own?.dispose();
+      dispose();
       setMade(null);
     };
   }, []);

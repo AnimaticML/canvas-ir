@@ -169,6 +169,7 @@ export const wheelPixels = (
   event: { deltaX: number; deltaY: number; deltaMode: number },
   pageHeight: number,
 ): { x: number; y: number } => {
-  const unit = event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? pageHeight : 1;
+  // Lines are about 33 pixels; pages are a screenful.
+  const unit = [1, 33, pageHeight][event.deltaMode] ?? 1;
   return { x: event.deltaX * unit, y: event.deltaY * unit };
 };

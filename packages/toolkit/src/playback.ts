@@ -140,6 +140,37 @@ export class Playback {
   }
 }
 
+/** What each key does on a scrub bar: the arrows step a frame, Page Up and Down a second, Home and End go to the ends. */
+const SCRUB_KEYS: Readonly<Record<string, (playback: Playback) => void>> = {
+  ArrowRight: (playback) => {
+    playback.step(1);
+  },
+  ArrowUp: (playback) => {
+    playback.step(1);
+  },
+  ArrowLeft: (playback) => {
+    playback.step(-1);
+  },
+  ArrowDown: (playback) => {
+    playback.step(-1);
+  },
+  PageUp: (playback) => {
+    playback.seek(playback.t + 1000);
+  },
+  PageDown: (playback) => {
+    playback.seek(playback.t - 1000);
+  },
+  Home: (playback) => {
+    playback.seek(0);
+  },
+  End: (playback) => {
+    playback.seek(playback.duration);
+  },
+  " ": (playback) => {
+    playback.toggle();
+  },
+};
+
 export interface ScrubState {
   readonly t: number;
   readonly duration: number;
@@ -185,22 +216,7 @@ export const scrubber = (options: {
         playback.seek(options.timeAt(event));
       },
       keydown: (event) => {
-        const k = key(event);
-        if (k === "ArrowRight" || k === "ArrowUp") {
-          playback.step(1);
-        } else if (k === "ArrowLeft" || k === "ArrowDown") {
-          playback.step(-1);
-        } else if (k === "PageUp") {
-          playback.seek(playback.t + 1000);
-        } else if (k === "PageDown") {
-          playback.seek(playback.t - 1000);
-        } else if (k === "Home") {
-          playback.seek(0);
-        } else if (k === "End") {
-          playback.seek(playback.duration);
-        } else if (k === " ") {
-          playback.toggle();
-        }
+        SCRUB_KEYS[key(event)]?.(playback);
       },
     },
   };

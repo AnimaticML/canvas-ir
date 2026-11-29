@@ -249,13 +249,17 @@ export const arrowPath = (
 export const toMeta = (connector: Connector): JsonValue =>
   JSON.parse(JSON.stringify(connector)) as JsonValue;
 
-export const fromMeta = (
-  meta: { readonly [key: string]: JsonValue } | undefined,
-): Connector | null => {
-  const connector = meta?.connector as unknown as Connector | undefined;
-  return connector &&
-    (connector.kind === "arrow" || connector.kind === "ring") &&
-    typeof connector.from?.x === "number"
-    ? connector
-    : null;
+type JsonRecord = { readonly [key: string]: JsonValue };
+
+const isRecord = (value: JsonValue | undefined): value is JsonRecord =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
+/** The connector kept in a group's meta, if it holds one. */
+export const fromMeta = (meta: JsonRecord | undefined): Connector | null => {
+  const value = meta?.["connector"];
+  if (!isRecord(value) || (value["kind"] !== "arrow" && value["kind"] !== "ring")) {
+    return null;
+  }
+  const from = value["from"];
+  return isRecord(from) && typeof from["x"] === "number" ? (value as unknown as Connector) : null;
 };

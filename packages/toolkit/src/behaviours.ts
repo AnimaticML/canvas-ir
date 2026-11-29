@@ -16,6 +16,10 @@ type Draw<S> = (c: RecordingContext, state: S, ui: ComponentUi) => void;
 
 type Meta = { readonly [key: string]: JsonValue };
 
+const stopHere = (event: RouterEvent): void => {
+  event.stopPropagation();
+};
+
 const keyOf = (event: RouterEvent): string => (event.input as { key?: string }).key ?? "";
 
 /** Something that clicks: a press released on it, or Enter or Space when it has the focus. */
@@ -121,20 +125,15 @@ export interface RangeOptions {
  */
 export const ranged = (options: RangeOptions): ComponentSpec<{ value: number }> => {
   const step = options.step ?? 1;
-  const page = options.page ?? step * 10;
-  const set = (self: ComponentHandle<{ value: number }>, amount: number): void => {
-    const value = Math.min(
-      options.max,
-      Math.max(options.min, Math.round((amount - options.min) / step) * step + options.min),
-    );
-    if (value === self.state.value) {
-      return;
-    }
-    self.setState({ value });
-    options.onChange(value);
-  };
+  const set = rangeSetter(options, step);
+  const keyed = keyedValue(options, step);
   // Where a relative drag began: the value then, and the value at the point it began.
   let from: { value: number; at: number } | null = null;
+  const dragTo = (event: RouterEvent, self: ComponentHandle<{ value: number }>): void => {
+    event.stopPropagation();
+    const at = options.valueAt(event);
+    set(self, options.relative && from ? from.value + at - from.at : at);
+  };
   return {
     id: options.id,
     state: { value: options.value },
@@ -143,44 +142,54 @@ export const ranged = (options: RangeOptions): ComponentSpec<{ value: number }> 
     draw: options.draw,
     on: {
       down: (event, self) => {
-        event.stopPropagation();
         if (options.relative) {
+          event.stopPropagation();
           from = { value: self.state.value, at: options.valueAt(event) };
         } else {
-          set(self, options.valueAt(event));
+          dragTo(event, self);
         }
       },
-      dragstart: (event) => {
-        event.stopPropagation();
-      },
-      drag: (event, self) => {
-        event.stopPropagation();
-        if (options.relative && from) {
-          set(self, from.value + options.valueAt(event) - from.at);
-        } else {
-          set(self, options.valueAt(event));
-        }
-      },
+      dragstart: stopHere,
+      drag: dragTo,
       up: () => {
         from = null;
       },
       keydown: (event, self) => {
-        const key = keyOf(event);
-        const value = self.state.value;
-        if (key === "ArrowRight" || key === "ArrowUp") {
-          set(self, value + step);
-        } else if (key === "ArrowLeft" || key === "ArrowDown") {
-          set(self, value - step);
-        } else if (key === "PageUp") {
-          set(self, value + page);
-        } else if (key === "PageDown") {
-          set(self, value - page);
-        } else if (key === "Home") {
-          set(self, options.min);
-        } else if (key === "End") {
-          set(self, options.max);
+        const value = keyed(keyOf(event), self.state.value);
+        if (value !== null) {
+          set(self, value);
         }
       },
     },
   };
+};
+
+/** Sets a ranged value, kept in its range on its steps, and says so when it changed. */
+const rangeSetter =
+  (options: RangeOptions, step: number) =>
+  (self: ComponentHandle<{ value: number }>, amount: number): void => {
+    const value = Math.min(
+      options.max,
+      Math.max(options.min, Math.round((amount - options.min) / step) * step + options.min),
+    );
+    if (value !== self.state.value) {
+      self.setState({ value });
+      options.onChange(value);
+    }
+  };
+
+/** Where a key moves a ranged value: the arrows a step, Page Up and Down a page, Home and End to the ends. */
+const keyedValue = (options: RangeOptions, step: number) => {
+  const page = options.page ?? step * 10;
+  const moves: Readonly<Record<string, (value: number) => number>> = {
+    ArrowRight: (value) => value + step,
+    ArrowUp: (value) => value + step,
+    ArrowLeft: (value) => value - step,
+    ArrowDown: (value) => value - step,
+    PageUp: (value) => value + page,
+    PageDown: (value) => value - page,
+    Home: () => options.min,
+    End: () => options.max,
+  };
+  return (key: string, value: number): number | null => moves[key]?.(value) ?? null;
 };

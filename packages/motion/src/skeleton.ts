@@ -146,35 +146,26 @@ export const SPINE_AT = 0.35;
 export const CHEST_AT = 0.7;
 
 /** Each bone's length for given proportions, the torso split at the spine and the chest. */
-export const boneLength = (proportions: Proportions, bone: BoneName): number => {
-  switch (bone) {
-    case "hips":
-      return proportions.torso * SPINE_AT;
-    case "spine":
-      return proportions.torso * (CHEST_AT - SPINE_AT);
-    case "chest":
-      return proportions.torso * (1 - CHEST_AT);
-    case "neck":
-      return proportions.neck;
-    case "leftUpperArm":
-    case "rightUpperArm":
-      return proportions.upperArm;
-    case "leftForearm":
-    case "rightForearm":
-      return proportions.forearm;
-    case "leftHand":
-    case "rightHand":
-      return proportions.hand;
-    case "leftThigh":
-    case "rightThigh":
-      return proportions.thigh;
-    case "leftShin":
-    case "rightShin":
-      return proportions.shin;
-    case "leftFoot":
-    case "rightFoot":
-      return proportions.foot;
-  }
+export const boneLength = (proportions: Proportions, bone: BoneName): number =>
+  BONE_LENGTH[bone](proportions);
+
+const BONE_LENGTH: Record<BoneName, (proportions: Proportions) => number> = {
+  hips: (proportions) => proportions.torso * SPINE_AT,
+  spine: (proportions) => proportions.torso * (CHEST_AT - SPINE_AT),
+  chest: (proportions) => proportions.torso * (1 - CHEST_AT),
+  neck: (proportions) => proportions.neck,
+  leftUpperArm: (proportions) => proportions.upperArm,
+  rightUpperArm: (proportions) => proportions.upperArm,
+  leftForearm: (proportions) => proportions.forearm,
+  rightForearm: (proportions) => proportions.forearm,
+  leftHand: (proportions) => proportions.hand,
+  rightHand: (proportions) => proportions.hand,
+  leftThigh: (proportions) => proportions.thigh,
+  rightThigh: (proportions) => proportions.thigh,
+  leftShin: (proportions) => proportions.shin,
+  rightShin: (proportions) => proportions.shin,
+  leftFoot: (proportions) => proportions.foot,
+  rightFoot: (proportions) => proportions.foot,
 };
 
 export type Joints = Record<JointName, Vec3>;
@@ -184,54 +175,51 @@ export type Joints = Record<JointName, Vec3>;
  * bent forward, knees a little bent forward, so each hinge has a direction to be measured from.
  */
 export const restPose = (proportions: Proportions = proportionsFor()): Joints => {
-  const value = proportions.shoulderWidth / 2;
-  const halfWidth = proportions.hipWidth / 2;
-  const hips = v(0, 0, 0);
-  const spine = v(0, proportions.torso * SPINE_AT, 0);
-  const chest = v(0, proportions.torso * CHEST_AT, 0);
-  const neck = v(0, proportions.torso, 0);
-  const head = v(0, proportions.torso + proportions.neck, 0);
-  const arm = (side: 1 | -1) => {
-    const shoulder = v(side * value, proportions.torso, 0);
-    const elbow = add(shoulder, scale(normalize(v(side, 0, 0.08)), proportions.upperArm));
-    const wrist = add(elbow, scale(normalize(v(side, 0, 0.12)), proportions.forearm));
-    const tip = add(wrist, scale(v(side, 0, 0), proportions.hand));
-    return { shoulder, elbow, wrist, tip };
-  };
-  const leg = (side: 1 | -1) => {
-    const hip = v(side * halfWidth, 0, 0);
-    const knee = add(hip, scale(normalize(v(0, -1, 0.04)), proportions.thigh));
-    const ankle = add(knee, scale(normalize(v(0, -1, -0.04)), proportions.shin));
-    const toe = add(ankle, scale(normalize(v(0, -0.25, 1)), proportions.foot));
-    return { hip, knee, ankle, toe };
-  };
-  const vecL = arm(1);
-  const vecR = arm(-1);
-  const vecLl = leg(1);
-  const vecRl = leg(-1);
+  const left = restArm(proportions, 1);
+  const right = restArm(proportions, -1);
+  const leftLeg = restLeg(proportions, 1);
+  const rightLeg = restLeg(proportions, -1);
   return {
-    hips,
-    spine,
-    chest,
-    neck,
-    head,
-    leftShoulder: vecL.shoulder,
-    leftElbow: vecL.elbow,
-    leftWrist: vecL.wrist,
-    leftHandTip: vecL.tip,
-    rightShoulder: vecR.shoulder,
-    rightElbow: vecR.elbow,
-    rightWrist: vecR.wrist,
-    rightHandTip: vecR.tip,
-    leftHip: vecLl.hip,
-    leftKnee: vecLl.knee,
-    leftAnkle: vecLl.ankle,
-    leftToe: vecLl.toe,
-    rightHip: vecRl.hip,
-    rightKnee: vecRl.knee,
-    rightAnkle: vecRl.ankle,
-    rightToe: vecRl.toe,
+    hips: v(0, 0, 0),
+    spine: v(0, proportions.torso * SPINE_AT, 0),
+    chest: v(0, proportions.torso * CHEST_AT, 0),
+    neck: v(0, proportions.torso, 0),
+    head: v(0, proportions.torso + proportions.neck, 0),
+    leftShoulder: left.shoulder,
+    leftElbow: left.elbow,
+    leftWrist: left.wrist,
+    leftHandTip: left.tip,
+    rightShoulder: right.shoulder,
+    rightElbow: right.elbow,
+    rightWrist: right.wrist,
+    rightHandTip: right.tip,
+    leftHip: leftLeg.hip,
+    leftKnee: leftLeg.knee,
+    leftAnkle: leftLeg.ankle,
+    leftToe: leftLeg.toe,
+    rightHip: rightLeg.hip,
+    rightKnee: rightLeg.knee,
+    rightAnkle: rightLeg.ankle,
+    rightToe: rightLeg.toe,
   };
+};
+
+/** An arm at rest, out to the side (+1 left, -1 right), palm down, the elbow a little bent forward. */
+const restArm = (proportions: Proportions, side: 1 | -1) => {
+  const shoulder = v((side * proportions.shoulderWidth) / 2, proportions.torso, 0);
+  const elbow = add(shoulder, scale(normalize(v(side, 0, 0.08)), proportions.upperArm));
+  const wrist = add(elbow, scale(normalize(v(side, 0, 0.12)), proportions.forearm));
+  const tip = add(wrist, scale(v(side, 0, 0), proportions.hand));
+  return { shoulder, elbow, wrist, tip };
+};
+
+/** A leg at rest, the knee a little bent forward. */
+const restLeg = (proportions: Proportions, side: 1 | -1) => {
+  const hip = v((side * proportions.hipWidth) / 2, 0, 0);
+  const knee = add(hip, scale(normalize(v(0, -1, 0.04)), proportions.thigh));
+  const ankle = add(knee, scale(normalize(v(0, -1, -0.04)), proportions.shin));
+  const toe = add(ankle, scale(normalize(v(0, -0.25, 1)), proportions.foot));
+  return { hip, knee, ankle, toe };
 };
 
 /** A frame for a bone pointing along `along`, twisted by `side`: re-exported so callers needn't reach into vec.ts. */

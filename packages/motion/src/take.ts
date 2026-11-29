@@ -159,28 +159,25 @@ const unpack = (values: readonly number[]): Landmark =>
     ? { x: nth(values, 0), y: nth(values, 1), z: nth(values, 2), visibility: nth(values, 3) }
     : { x: nth(values, 0), y: nth(values, 1), z: nth(values, 2) };
 
+/** Image landmarks to a hundred-thousandth of the image, world ones to a tenth of a millimeter. */
+const packLandmarks = (seen: { image: readonly Landmark[]; world: readonly Landmark[] }) => ({
+  image: seen.image.map((landmark) => pack(landmark, 5)),
+  world: seen.world.map((landmark) => pack(landmark, 4)),
+});
+
+const packFrame = (frame: Frame) => ({
+  t: round(frame.t, 1),
+  ...(frame.pose ? { pose: packLandmarks(frame.pose) } : {}),
+  hands: frame.hands.map((hand) => ({
+    side: hand.side,
+    score: round(hand.score, 3),
+    ...packLandmarks(hand),
+  })),
+});
+
 /** A take as JSON text, its landmarks as short arrays rounded to a tenth of a millimeter or a hundred-thousandth of the image. */
 export const saveTake = (take: Take): string =>
-  JSON.stringify({
-    ...take,
-    frames: take.frames.map((frame) => ({
-      t: round(frame.t, 1),
-      ...(frame.pose
-        ? {
-            pose: {
-              image: frame.pose.image.map((landmark) => pack(landmark, 5)),
-              world: frame.pose.world.map((landmark) => pack(landmark, 4)),
-            },
-          }
-        : {}),
-      hands: frame.hands.map((h) => ({
-        side: h.side,
-        score: round(h.score, 3),
-        image: h.image.map((landmark) => pack(landmark, 5)),
-        world: h.world.map((landmark) => pack(landmark, 4)),
-      })),
-    })),
-  });
+  JSON.stringify({ ...take, frames: take.frames.map(packFrame) });
 
 /** Reads a take saved by `saveTake`. Throws on anything that isn't one. */
 export const loadTake = (text: string): Take => {
