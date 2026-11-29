@@ -1,21 +1,36 @@
 # mannequin.glb
 
-The v9 plain human mannequin, generated for this project and refined in Blender. This is the neutral, unanimated
-GLB used by the motion bench; the bench's existing scripts supply its poses.
+The v17 plain human mannequin, generated for this project and refined in Blender.
+The motion bench loads this neutral, unanimated GLB and supplies its poses.
 
-- 25,654 triangles and 60 bones, including the jaw, eyes, forearm twist bones and three bones per finger.
-- Corrected hip and knee centres and leg weights from the accepted v8 rig.
-- 51 facial morph targets on the skin and four tongue targets: `tongueOut`, `tongueUp`, `tongueLeft`, `tongueRight`.
-- Two dental arches with 14 crowns each, gums, a deeper mouth cavity, and revised lip/jaw deformation.
-- Up to six skin influences per vertex; consumers must retain the second set of joint indices and weights.
+- 24,786 triangles and 60 bones, including jaw, eyes, forearm twist bones and three bones per finger.
+- 51 facial morphs, four tongue morphs, dental arches, gums and mouth cavity.
+- Revised arm and leg proportions, hip transitions and local shoulder/thumb weights.
+- Nine body corrective morphs for hip flexion, seated support and abdominal compression.
+  The v17 hip shapes restore upper-thigh and gluteal fullness lost in v16 smoothing.
+- Linear skinning; retain both sets of joint indices and weights where present.
 
-Bone names and their hierarchy are retained. Rest joint positions and inverse bind matrices differ from the earlier
-asset: derive retargeting proportions and rest transforms from this file, rather than reusing measurements of the old
-model. glTF uses metres and Y up.
+Bone names and hierarchy are retained. Rest transforms and inverse bind matrices have changed
+from earlier assets: derive retargeting proportions from this file. glTF uses metres and Y up.
 
-The source is `assets/rigged_v9/mannequin.glb` in the mannequin project, SHA-256:
-`6fb352f69b147bcee9b1257c69a4f21354f62c844f0d8f51f643210ef04826e8`.
+Source: `assets/rigged_v17/mannequin.glb` in the mannequin project.
+SHA-256: `b2d0217d49baeea36338843f162a18472003ef82b0353316c8d7da2f82770b58`.
 
-Blender property drivers are not part of glTF. Facial and tongue morphs are available as targets; custom tongue controls,
-conditional lip closure and other driver relationships must be evaluated by a consumer or baked into an animation.
-Replacing the bench asset does not add live facial or tongue tracking. The existing body pose scripts are unchanged.
+## Corrective morphs and runtime limits
+
+Blender drivers do not execute in glTF. `mannequin.correctives.json` records the nine body
+morph expressions and their intermediate properties for consumer integration. Its angles use
+Blender LOCAL_SPACE delta Euler X in radians; engine rotations must first be converted to
+those rest-relative conventions. `seatedSupport` is a manual 0–1 control.
+
+The existing bench pose scripts are unchanged and do not evaluate these body drivers.
+Replacing the GLB alone therefore does not reproduce Blender's corrected extreme poses.
+Facial/tongue driver relationships likewise require consumer evaluation or baked animation.
+
+## Asset verification
+
+One active scene, 60 skin joints, no animation clips, and all nine documented body targets
+are present. Blender export/reimport checks measured maximum surface deviations below
+0.13 mm for neutral, deep hip flexion and curled poses with corrective weights baked.
+The Blender source retains 21 review scenes and 18 pose/stress positions; those review
+scenes and clips are not included in this neutral runtime asset.

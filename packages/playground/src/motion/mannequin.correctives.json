@@ -1,0 +1,333 @@
+{
+  "angles": "Blender LOCAL_SPACE delta Euler X, radians; convert engine joint conventions before evaluating",
+  "morphs": {
+    "hipFlexContour.L": {
+      "expression": "(min(1,max(0,(-x-0.6)/0.8)))**2*(3-2*(min(1,max(0,(-x-0.6)/0.8))))*(min(1,max(0,(2.65+x)/0.65)))**2*(3-2*(min(1,max(0,(2.65+x)/0.65))))",
+      "variables": [
+        {
+          "name": "x",
+          "type": "TRANSFORMS",
+          "targets": [
+            {
+              "bone": "thigh.L",
+              "property": "",
+              "transform": "ROT_X",
+              "space": "LOCAL_SPACE",
+              "rotation_mode": "XYZ"
+            }
+          ]
+        }
+      ]
+    },
+    "hipFlexContour.R": {
+      "expression": "(min(1,max(0,(-x-0.6)/0.8)))**2*(3-2*(min(1,max(0,(-x-0.6)/0.8))))*(min(1,max(0,(2.65+x)/0.65)))**2*(3-2*(min(1,max(0,(2.65+x)/0.65))))",
+      "variables": [
+        {
+          "name": "x",
+          "type": "TRANSFORMS",
+          "targets": [
+            {
+              "bone": "thigh.R",
+              "property": "",
+              "transform": "ROT_X",
+              "space": "LOCAL_SPACE",
+              "rotation_mode": "XYZ"
+            }
+          ]
+        }
+      ]
+    },
+    "seatedSupport": {
+      "expression": "min(1,max(0,seat))",
+      "variables": [
+        {
+          "name": "seat",
+          "type": "SINGLE_PROP",
+          "targets": [
+            {
+              "bone": "",
+              "property": "[\"seatedSupport\"]",
+              "transform": "LOC_X",
+              "space": "WORLD_SPACE",
+              "rotation_mode": "AUTO"
+            }
+          ]
+        }
+      ]
+    },
+    "hipDeepSmooth.L": {
+      "expression": "((min(1,max(0,(-x-1.658)/0.611)))**2*(3-2*(min(1,max(0,(-x-1.658)/0.611)))))*(1-m)",
+      "variables": [
+        {
+          "name": "x",
+          "type": "TRANSFORMS",
+          "targets": [
+            {
+              "bone": "thigh.L",
+              "property": "",
+              "transform": "ROT_X",
+              "space": "LOCAL_SPACE",
+              "rotation_mode": "XYZ"
+            }
+          ]
+        },
+        {
+          "name": "m",
+          "type": "SINGLE_PROP",
+          "targets": [
+            {
+              "bone": "",
+              "property": "[\"hipVeryDeepPSD.L\"]",
+              "transform": "LOC_X",
+              "space": "WORLD_SPACE",
+              "rotation_mode": "AUTO"
+            }
+          ]
+        }
+      ]
+    },
+    "hipDeepSmooth.R": {
+      "expression": "((min(1,max(0,(-x-1.658)/0.611)))**2*(3-2*(min(1,max(0,(-x-1.658)/0.611)))))*(1-m)",
+      "variables": [
+        {
+          "name": "x",
+          "type": "TRANSFORMS",
+          "targets": [
+            {
+              "bone": "thigh.R",
+              "property": "",
+              "transform": "ROT_X",
+              "space": "LOCAL_SPACE",
+              "rotation_mode": "XYZ"
+            }
+          ]
+        },
+        {
+          "name": "m",
+          "type": "SINGLE_PROP",
+          "targets": [
+            {
+              "bone": "",
+              "property": "[\"hipVeryDeepPSD.R\"]",
+              "transform": "LOC_X",
+              "space": "WORLD_SPACE",
+              "rotation_mode": "AUTO"
+            }
+          ]
+        }
+      ]
+    },
+    "abdomenBendSmooth": {
+      "expression": "f*f*(3-2*f)*(1-h*h*(3-2*h))",
+      "variables": [
+        {
+          "name": "f",
+          "type": "SINGLE_PROP",
+          "targets": [
+            {
+              "bone": "",
+              "property": "[\"torsoFlexPSD\"]",
+              "transform": "LOC_X",
+              "space": "WORLD_SPACE",
+              "rotation_mode": "AUTO"
+            }
+          ]
+        },
+        {
+          "name": "h",
+          "type": "SINGLE_PROP",
+          "targets": [
+            {
+              "bone": "",
+              "property": "[\"torsoTuckPSD\"]",
+              "transform": "LOC_X",
+              "space": "WORLD_SPACE",
+              "rotation_mode": "AUTO"
+            }
+          ]
+        }
+      ]
+    },
+    "abdomenTuckSmooth": {
+      "expression": "f*f*(3-2*f)*h*h*(3-2*h)",
+      "variables": [
+        {
+          "name": "f",
+          "type": "SINGLE_PROP",
+          "targets": [
+            {
+              "bone": "",
+              "property": "[\"torsoFlexPSD\"]",
+              "transform": "LOC_X",
+              "space": "WORLD_SPACE",
+              "rotation_mode": "AUTO"
+            }
+          ]
+        },
+        {
+          "name": "h",
+          "type": "SINGLE_PROP",
+          "targets": [
+            {
+              "bone": "",
+              "property": "[\"torsoTuckPSD\"]",
+              "transform": "LOC_X",
+              "space": "WORLD_SPACE",
+              "rotation_mode": "AUTO"
+            }
+          ]
+        }
+      ]
+    },
+    "hipMaxSmooth.L": {
+      "expression": "m",
+      "variables": [
+        {
+          "name": "m",
+          "type": "SINGLE_PROP",
+          "targets": [
+            {
+              "bone": "",
+              "property": "[\"hipVeryDeepPSD.L\"]",
+              "transform": "LOC_X",
+              "space": "WORLD_SPACE",
+              "rotation_mode": "AUTO"
+            }
+          ]
+        }
+      ]
+    },
+    "hipMaxSmooth.R": {
+      "expression": "m",
+      "variables": [
+        {
+          "name": "m",
+          "type": "SINGLE_PROP",
+          "targets": [
+            {
+              "bone": "",
+              "property": "[\"hipVeryDeepPSD.R\"]",
+              "transform": "LOC_X",
+              "space": "WORLD_SPACE",
+              "rotation_mode": "AUTO"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "intermediate_properties": {
+    "[\"torsoFlexPSD\"]": {
+      "expression": "min(1,max(0,(a+b+c-0.35)/0.5))",
+      "variables": [
+        {
+          "name": "a",
+          "type": "TRANSFORMS",
+          "targets": [
+            {
+              "bone": "spine",
+              "property": "",
+              "transform": "ROT_X",
+              "space": "LOCAL_SPACE",
+              "rotation_mode": "XYZ"
+            }
+          ]
+        },
+        {
+          "name": "b",
+          "type": "TRANSFORMS",
+          "targets": [
+            {
+              "bone": "chest",
+              "property": "",
+              "transform": "ROT_X",
+              "space": "LOCAL_SPACE",
+              "rotation_mode": "XYZ"
+            }
+          ]
+        },
+        {
+          "name": "c",
+          "type": "TRANSFORMS",
+          "targets": [
+            {
+              "bone": "upper_chest",
+              "property": "",
+              "transform": "ROT_X",
+              "space": "LOCAL_SPACE",
+              "rotation_mode": "XYZ"
+            }
+          ]
+        }
+      ]
+    },
+    "[\"torsoTuckPSD\"]": {
+      "expression": "min(1,max(0,(-(l+rr)*0.5-0.5)/0.8))",
+      "variables": [
+        {
+          "name": "l",
+          "type": "TRANSFORMS",
+          "targets": [
+            {
+              "bone": "thigh.L",
+              "property": "",
+              "transform": "ROT_X",
+              "space": "LOCAL_SPACE",
+              "rotation_mode": "XYZ"
+            }
+          ]
+        },
+        {
+          "name": "rr",
+          "type": "TRANSFORMS",
+          "targets": [
+            {
+              "bone": "thigh.R",
+              "property": "",
+              "transform": "ROT_X",
+              "space": "LOCAL_SPACE",
+              "rotation_mode": "XYZ"
+            }
+          ]
+        }
+      ]
+    },
+    "[\"hipVeryDeepPSD.L\"]": {
+      "expression": "(min(1,max(0,(-x-2.322)/0.38397)))**2*(3-2*(min(1,max(0,(-x-2.322)/0.38397))))",
+      "variables": [
+        {
+          "name": "x",
+          "type": "TRANSFORMS",
+          "targets": [
+            {
+              "bone": "thigh.L",
+              "property": "",
+              "transform": "ROT_X",
+              "space": "LOCAL_SPACE",
+              "rotation_mode": "XYZ"
+            }
+          ]
+        }
+      ]
+    },
+    "[\"hipVeryDeepPSD.R\"]": {
+      "expression": "(min(1,max(0,(-x-2.322)/0.38397)))**2*(3-2*(min(1,max(0,(-x-2.322)/0.38397))))",
+      "variables": [
+        {
+          "name": "x",
+          "type": "TRANSFORMS",
+          "targets": [
+            {
+              "bone": "thigh.R",
+              "property": "",
+              "transform": "ROT_X",
+              "space": "LOCAL_SPACE",
+              "rotation_mode": "XYZ"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "note": "Native drivers are present in Blender. glTF stores morph targets but does not execute these driver expressions."
+}
