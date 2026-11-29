@@ -135,7 +135,9 @@ test("solving scripted takes: a noiseless root comes out exact", () => {
     y: -landmark.y,
     z: -landmark.z,
   }));
-  const vec = present(placeRoot(present(frame.pose).image, body, take.camera, SETUPS[take.setup]));
+  const vec = present(
+    placeRoot({ image: present(frame.pose).image, body }, take.camera, SETUPS[take.setup]),
+  );
   expect(distance(vec, nth(truth, 20).root)).toBeLessThan(1e-6);
 });
 

@@ -1268,35 +1268,6 @@
       "count": 2
     }
   },
-  "packages/motion/src/solve.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 7
-    },
-    "max-depth": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 6
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/motion/src/vec.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 1
