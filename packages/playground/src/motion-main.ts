@@ -48,7 +48,8 @@ import type {
   TakeSync,
 } from "@canvas-ir/motion";
 import { Capture } from "./motion/capture";
-import { Character, ROBOT } from "./motion/character";
+import { Character, ROBOT, mannequinSpec } from "./motion/character";
+import mannequinUrl from "./motion/mannequin.glb" with { type: "file" };
 import { Mannequin } from "./motion/mannequin";
 import { Overlay, Timeline } from "./motion/views";
 import { RoomSync } from "./motion/room-sync";
@@ -178,15 +179,26 @@ const drawFrustum = (fov: number, aspect: number): void => {
 
 const mannequin = new Mannequin(scene, "a");
 
-// The robot, driven by the same body; it loads in a moment.
-let character: Character | null = null;
+// The project's mannequin and the robot, driven by the same body; they load in a moment.
+const characters: { mannequin: Character | null; robot: Character | null } = {
+  mannequin: null,
+  robot: null,
+};
 
-Character.load(scene, ROBOT).then(
-  (c) => (character = c),
-  (e) => console.error("the character didn't load", e),
-);
+for (const [name, spec] of [
+  ["mannequin", mannequinSpec(mannequinUrl)],
+  ["robot", ROBOT],
+] as const) {
+  Character.load(scene, spec).then(
+    (c) => {
+      characters[name] = c;
+      c.setEnabled(false);
+    },
+    (e) => console.error(`the ${name} didn't load`, e),
+  );
+}
 
-let showing = "robot" as "robot" | "rods" | "both";
+let showing = "mannequin" as "mannequin" | "robot" | "rods" | "both";
 
 const ghost = new Mannequin(scene, "b", { ghost: "#7c3aed" });
 
@@ -558,7 +570,9 @@ for (const id of ["setup", "smooth", "minCutoff", "beta", "hold", "height"]) {
 }
 
 // The views of the 3D scene.
-const viewButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".views button"));
+const viewButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>(".views button[data-view]"),
+);
 
 const aimViews = (): void => {
   const at = currentRoot();
@@ -834,8 +848,9 @@ engine.runRenderLoop(() => {
   }
   const body = currentBody();
   const root = currentRoot();
-  mannequin.show(showing === "robot" ? null : body, root);
-  character?.show(showing === "rods" ? null : body, root);
+  mannequin.show(showing === "rods" || showing === "both" ? body : null, root);
+  characters.mannequin?.show(showing === "mannequin" || showing === "both" ? body : null, root);
+  characters.robot?.show(showing === "robot" ? body : null, root);
   if (body) {
     const target = floorUnder(body, root);
     floorY = floorY === -1 ? target : floorY + (target - floorY) * Math.min(1, dt / 300);
@@ -890,5 +905,5 @@ drawFrustum(SETUPS.desk.fov, 9 / 16);
   resolve,
   select,
   mannequin,
-  character: () => character,
+  character: () => (showing === "robot" ? characters.robot : characters.mannequin),
 };
