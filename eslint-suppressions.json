@@ -1297,38 +1297,6 @@
       "count": 1
     }
   },
-  "packages/motion/src/synthetic.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 1
-    },
-    "@typescript-eslint/no-meaningless-void-operator": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 2
-    },
-    "max-depth": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    },
-    "max-params": {
-      "count": 3
-    },
-    "no-nested-ternary": {
-      "count": 4
-    }
-  },
   "packages/motion/src/vec.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 1

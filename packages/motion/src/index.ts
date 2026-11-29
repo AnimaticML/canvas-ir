@@ -8,7 +8,7 @@
 // - solve.ts: landmarks fitted to the skeleton at the person's own proportions, filtered, held through misses, placed
 //   in front of the camera.
 // - compare.ts: measures for judging a solve.
-// - synthetic.ts: scripted takes with a known truth, for tests and demos.
+// - synthetic.ts: scripted takes with a known truth, for tests and demos; scripts.ts: the scripts they play.
 export * from "./vec";
 
 export * from "./landmarks";
@@ -26,6 +26,8 @@ export * from "./solve";
 export * from "./compare";
 
 export * from "./synthetic";
+
+export * from "./scripts";
 
 export * from "./retarget";
 
