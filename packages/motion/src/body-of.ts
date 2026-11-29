@@ -24,7 +24,7 @@ const unbentOf = (dirs: Directions) => {
 };
 
 /** Each bone's rotation from its rest orientation, and its orientation relative to its parent. */
-const rotationsOf = (bones: Record<BoneName, Quat>) => {
+export const rotationsOf = (bones: Record<BoneName, Quat>) => {
   const rotations = {} as Record<BoneName, Quat>;
   const local = {} as Record<BoneName, Quat>;
   for (const bone of BONE_NAMES) {

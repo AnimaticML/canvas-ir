@@ -32,3 +32,5 @@ export * from "./scripts";
 export * from "./retarget";
 
 export * from "./correct";
+
+export * from "./fuse";

@@ -366,7 +366,8 @@ const openTake = (take: Take, videoBlob: Blob | null = null): void => {
 const capture = new Capture(video, ({ frame, ms }) => {
   state.inferMs = state.inferMs * 0.9 + ms * 0.1;
   state.liveFrame = frame;
-  state.liveBody = liveSolver.solve(frame, capture.camera());
+  // In a room, what is drawn is one body from every camera there.
+  state.liveBody = room.share(liveSolver.solve(frame, capture.camera()));
   if (state.recording) {
     state.recording.push(frame);
     timeline.setRecording(state.recording.length, frame.t);
@@ -905,5 +906,6 @@ drawFrustum(SETUPS.desk.fov, 9 / 16);
   resolve,
   select,
   mannequin,
+  room,
   character: () => (showing === "robot" ? characters.robot : characters.mannequin),
 };

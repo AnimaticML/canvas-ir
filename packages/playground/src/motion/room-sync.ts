@@ -4,7 +4,8 @@
 // (offsetBetween in packages/motion). On a site without rooms (GitHub Pages), `?rooms=<origin>` names one.
 import { RoomClient, roomUrl } from "@canvas-ir/rooms";
 import type { Peer } from "@canvas-ir/rooms";
-import type { TakeSync } from "@canvas-ir/motion";
+import type { Body, TakeSync } from "@canvas-ir/motion";
+import { RoomBodies } from "./room-bodies";
 
 /** How far ahead a start or stop is set, so it reaches every camera before it is due. */
 const LEAD_MS = 800;
@@ -38,6 +39,13 @@ export class RoomSync {
   private room = "";
 
   private peers: readonly Peer[] = [];
+
+  /** The poses the cameras in the room share. */
+  private readonly bodies = new RoomBodies((data) => {
+    this.client?.send(data);
+  });
+
+  private shown = 0;
 
   constructor(
     private readonly controls: RoomControls,
@@ -80,14 +88,17 @@ export class RoomSync {
     this.client = new RoomClient(roomUrl(room, { name, role: "camera" }, base), {
       peers: (peers) => {
         this.peers = peers;
+        this.bodies.keep(peers.map((peer) => peer.id));
         this.show();
       },
       clock: () => {
         this.show();
       },
-      message: (data) => {
+      message: (data, from) => {
         if (isOrder(data)) {
           this.schedule(data);
+        } else if (from && this.bodies.receive(from.id, data)) {
+          this.showNow();
         }
       },
       closed: () => {
@@ -124,9 +135,38 @@ export class RoomSync {
         ? "alone so far"
         : `with ${String(others)} other camera${others === 1 ? "" : "s"}`;
     const text = clock
-      ? `In room ${this.room} ${who}, clock ±${(clock.roundTrip / 2).toFixed(0)} ms`
+      ? `In room ${this.room} ${who}, clock ±${(clock.roundTrip / 2).toFixed(0)} ms${this.posesNote()}`
       : "";
     this.controls.status.textContent = note ?? text;
+  }
+
+  /** What is known of the other cameras' poses, for the status. */
+  private posesNote(): string {
+    const { incoming, aligned } = this.bodies.status;
+    if (incoming === 0) {
+      return "";
+    }
+    return aligned === incoming
+      ? "; showing one body from all cameras"
+      : "; lining up the cameras: stand so each one sees both your shoulders";
+  }
+
+  /** Refreshes the status at most once a second, as poses come in. */
+  private showNow(): void {
+    const now = performance.now();
+    if (now - this.shown > 1000) {
+      this.shown = now;
+      this.show();
+    }
+  }
+
+  /** Sends this camera's body to the room, and gives the body to draw: fused with the other cameras' when in a room. */
+  share(body: Body | null): Body | null {
+    if (!this.client) {
+      return body;
+    }
+    this.bodies.share(body);
+    return this.bodies.fuse(body);
   }
 
   /** Starts (or stops) every camera in the room at one moment a little ahead. */
