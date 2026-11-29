@@ -23,8 +23,9 @@ morph expressions and their intermediate properties for consumer integration. It
 Blender LOCAL_SPACE delta Euler X in radians; engine rotations must first be converted to
 those rest-relative conventions. `seatedSupport` is a manual 0–1 control.
 
-The existing bench pose scripts are unchanged and do not evaluate these body drivers.
-Replacing the GLB alone therefore does not reproduce Blender's corrected extreme poses.
+The bench evaluates these drivers each frame (`correctives.ts`, `corrective-shapes.ts`): it reads each
+bone's turn from rest as Blender's LOCAL_SPACE Euler X and sets the shapes' weights. `seatedSupport` stays 0
+unless a caller sets it.
 Facial/tongue driver relationships likewise require consumer evaluation or baked animation.
 
 ## Asset verification

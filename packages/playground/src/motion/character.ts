@@ -11,6 +11,9 @@ import type { Scene } from "@babylonjs/core/scene";
 import { Retarget, distance, normalize, sub } from "@canvas-ir/motion";
 import type { Body, JointName, Rig, RigMap, Vec3 } from "@canvas-ir/motion";
 import robotUrl from "./robot.glb" with { type: "file" };
+import { CorrectiveShapes } from "./corrective-shapes";
+import type { CorrectiveSpec } from "./correctives";
+import correctives from "./mannequin.correctives.json";
 
 export interface CharacterSpec {
   readonly url: string;
@@ -20,6 +23,8 @@ export interface CharacterSpec {
   readonly follow?: readonly (readonly [string, string])[];
   /** Nodes shrunk to bring a cartoon's proportions nearer a person's (a big head hides the arms in front of it). */
   readonly shrink?: Readonly<Record<string, number>>;
+  /** Shapes driven by the bones' turns, as Blender's drivers would drive them (glTF keeps the shapes, not the drivers). */
+  readonly correctives?: CorrectiveSpec;
 }
 
 const side = (s: "L" | "R") => {
@@ -103,6 +108,7 @@ export const ROBOT: CharacterSpec = {
  */
 export const mannequinSpec = (url: string): CharacterSpec => ({
   url,
+  correctives,
   map: () => {
     const sided = (s: "L" | "R", prefix: "left" | "right") => {
       const n = (x: string) => `${x}.${s}`;
@@ -155,6 +161,9 @@ export const mannequinSpec = (url: string): CharacterSpec => ({
 });
 
 export class Character {
+  /** The corrective shapes the bones drive, when the character has them. */
+  private shapes: CorrectiveShapes | null = null;
+
   private constructor(
     private readonly root: AbstractMesh,
     private readonly nodes: Map<string, TransformNode>,
@@ -223,7 +232,11 @@ export class Character {
       offset.rotateByQuaternionToRef(Quaternion.Inverse(a.absoluteRotationQuaternion), offset);
       return { node, after: a, offset };
     });
-    return new Character(root, nodes, order, retarget, follow, root.scaling.clone());
+    const character = new Character(root, nodes, order, retarget, follow, root.scaling.clone());
+    character.shapes = spec.correctives
+      ? CorrectiveShapes.of(spec.correctives, result.meshes, nodes)
+      : null;
+    return character;
   }
 
   /** Poses the character as the body, its hips at `at` (meters from the camera), at the person's size. */
@@ -241,6 +254,7 @@ export class Character {
         n.rotationQuaternion!.set(q.x, q.y, q.z, q.w);
       }
     }
+    this.shapes?.apply();
     // Rotations are relative to rig parents; a rig root's actual parent is the glTF root, which only scales and moves.
     this.root.computeWorldMatrix(true);
     for (const n of this.order) {
