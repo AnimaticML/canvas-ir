@@ -1,6 +1,7 @@
 // Frames around windows drawn straight on the board: `Windows` puts a frame (`windowFrame`: a title bar and a close
 // button) around what a window holds, and moves the frame and all it holds as one.
 import type { Components, Rect, Scene } from "canvas-ir";
+import { union } from "./rects";
 import { windowFrame } from "./window";
 
 /** A window to frame: its title, what it holds on the board, and what closing it does. */
@@ -9,19 +10,6 @@ export interface FramedWindow {
   readonly held: readonly string[];
   readonly close: () => void;
 }
-
-/** The smallest box around all the boxes given, or null when there are none. */
-const union = (boxes: readonly (Rect | null)[]): Rect | null => {
-  const there = boxes.filter((box): box is Rect => box !== null);
-  if (!there.length) {
-    return null;
-  }
-  const x = Math.min(...there.map((box) => box.x));
-  const y = Math.min(...there.map((box) => box.y));
-  const right = Math.max(...there.map((box) => box.x + box.width));
-  const bottom = Math.max(...there.map((box) => box.y + box.height));
-  return { x, y, width: right - x, height: bottom - y };
-};
 
 export interface WindowsOptions {
   /** The board the windows are on: its components (the frames) and its scene (what they hold). Read each time. */

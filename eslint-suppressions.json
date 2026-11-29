@@ -3539,44 +3539,6 @@
       "count": 3
     }
   },
-  "packages/toolkit/src/board.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/unified-signatures": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 10
-    },
-    "max-depth": {
-      "count": 4
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 6
-    },
-    "max-nested-callbacks": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
-    },
-    "no-empty": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
   "packages/vectorize/src/index.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 74
