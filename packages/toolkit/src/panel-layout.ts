@@ -175,7 +175,8 @@ export class PanelLayout {
 }
 
 const placeSection = (layout: PanelLayout, item: ItemOf<"section">): void => {
-  const state = section(layout.card, item.id, PAD, layout.y, layout.inner, item.title, item.hint);
+  const { id, title, hint } = item;
+  const state = section(layout.card, { id, x: PAD, y: layout.y, w: layout.inner, title, hint });
   layout.card.mount(state.spec);
   layout.skip(state.height + 8);
 };

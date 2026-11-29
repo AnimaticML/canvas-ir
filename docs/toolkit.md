@@ -178,7 +178,7 @@ Each module is its own entry, so an app can import only what it uses and its bun
 
 ### Text that fits its box
 
-`fitText(ctx, text, {width, height}, {font, weight, min, max, lineHeight, wrap})` finds the largest size at which text, wrapped to the box's width, fits the box, and gives its lines, font and line height, with `fits` false when even the smallest size overflows. `fillFitted(ctx, text, {x, y, width, height}, options)` draws it centred in the box (or from its top left), for a sticky note, a shape's label or a title that grows and shrinks with its box.
+`fitText(ctx, text, {width, height, font, weight, min, max, lineHeight, wrap})` finds the largest size at which text, wrapped to the box's width, fits the box, and gives its lines, font and line height, with `fits` false when even the smallest size overflows. `fillFitted(ctx, text, {x, y, width, height, align, ...options})` draws it centred in the box (or from its top left), for a sticky note, a shape's label or a title that grows and shrinks with its box.
 
 ### In the playground
 

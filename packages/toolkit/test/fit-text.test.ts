@@ -24,7 +24,7 @@ test("fitText: a short word grows to the box's height, a long one shrinks to its
   const context = ctx();
   // One line of "hi": 1.25 × size ≤ 100 → 80, but the default largest is 72.
   expect(fitText(context, "hi", { width: 400, height: 100 }).size).toBe(72);
-  expect(fitText(context, "hi", { width: 400, height: 100 }, { max: 200 }).size).toBe(80);
+  expect(fitText(context, "hi", { width: 400, height: 100, max: 200 }).size).toBe(80);
   // 10 characters across 120: size ≤ 20.
   const t = fitText(context, "abcdefghij", { width: 120, height: 400 });
   expect(t.size).toBe(20);
@@ -46,19 +46,14 @@ test("fitText: words wrap onto lines when that lets them be bigger", () => {
 test("fitText: text that does not fit at the smallest size says so; the font is left as it was", () => {
   const context = ctx();
   context.font = "13px serif";
-  const t = fitText(context, "a very long sentence indeed", { width: 20, height: 10 }, { min: 6 });
+  const t = fitText(context, "a very long sentence indeed", { width: 20, height: 10, min: 6 });
   expect(t.size).toBe(6);
   expect(t.fits).toBe(false);
   expect(context.font).toBe("13px serif");
 });
 
 test("fitText: without wrapping, lines stay as written", () => {
-  const t = fitText(
-    ctx(),
-    "one two\nthree",
-    { width: 300, height: 300 },
-    { wrap: false, max: 300 },
-  );
+  const t = fitText(ctx(), "one two\nthree", { width: 300, height: 300, wrap: false, max: 300 });
   expect(t.lines).toEqual(["one two", "three"]);
   // "one two" is 7 characters across 300: size ≤ 71.
   expect(t.size).toBe(71);
@@ -66,12 +61,14 @@ test("fitText: without wrapping, lines stay as written", () => {
 
 test("fitText: fillFitted draws each line, centred in the box, at the size it found", () => {
   const context = ctx();
-  const t = fillFitted(
-    context,
-    "one two three four",
-    { x: 10, y: 20, width: 200, height: 200 },
-    { font: "system-ui", weight: "600" },
-  );
+  const t = fillFitted(context, "one two three four", {
+    x: 10,
+    y: 20,
+    width: 200,
+    height: 200,
+    font: "system-ui",
+    weight: "600",
+  });
   const texts = context.getDocument().ops.filter((op) => op.kind === "text");
   expect(texts.map((op) => (op as { text: string }).text)).toEqual([...t.lines]);
   for (const op of texts) {
