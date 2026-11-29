@@ -69,6 +69,18 @@ export interface TakeMark {
   readonly color?: string;
 }
 
+/** Where a take sits on a room's shared clock (see packages/rooms), so takes from several cameras line up. */
+export interface TakeSync {
+  /** The room the cameras recorded in. */
+  readonly room: string;
+  /** This camera's name in the room. */
+  readonly peer: string;
+  /** The server's clock, in ms, at the take's t = 0. */
+  readonly start: number;
+  /** How far `start` may be off, in ms: half the quickest ping's round trip. */
+  readonly accuracy: number;
+}
+
 export interface Take {
   readonly version: 1;
   readonly name: string;
@@ -84,7 +96,13 @@ export interface Take {
   readonly images?: readonly TakeImage[];
   readonly labels?: readonly TakeLabel[];
   readonly marks?: readonly TakeMark[];
+  /** When it was recorded in a room with other cameras. */
+  readonly sync?: TakeSync;
 }
+
+/** What to add to a time in `other` for the same moment in `take`, when both were recorded in one room; else null. */
+export const offsetBetween = (take: Take, other: Take): number | null =>
+  take.sync && other.sync?.room === take.sync.room ? other.sync.start - take.sync.start : null;
 
 /** The labels in force at `t`. */
 export const labelsAt = (take: Take, t: number): TakeLabel[] => {

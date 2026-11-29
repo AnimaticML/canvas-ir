@@ -6,3 +6,7 @@ export type { Estimate, Sample } from "./clock";
 export { ROOM_NAME, parse } from "./protocol";
 
 export type { ClientMessage, Peer, ServerMessage } from "./protocol";
+
+export { RoomClient, roomUrl } from "./client";
+
+export type { RoomHandlers, RoomOptions, RoomSocket, SocketEvents } from "./client";

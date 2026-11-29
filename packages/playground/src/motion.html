@@ -243,6 +243,11 @@
         <select id="source"></select
       ></label>
       <button id="record" disabled>Record</button>
+      <label title="Cameras in one room record together, on one clock"
+        >Room <input id="room" size="8" placeholder="name"
+      /></label>
+      <button id="join" class="light">Join</button>
+      <span id="room-status" class="note"></span>
       <button id="save" class="light">Save take</button>
       <button id="open" class="light">Open take…</button>
       <input id="files" type="file" accept=".json,video/*" multiple hidden />

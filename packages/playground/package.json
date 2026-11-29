@@ -14,6 +14,7 @@
     "@canvas-ir/babylon": "workspace:*",
     "@canvas-ir/motion": "workspace:*",
     "@canvas-ir/physics": "workspace:*",
+    "@canvas-ir/rooms": "workspace:*",
     "@canvas-ir/text": "workspace:*",
     "@canvas-ir/three": "workspace:*",
     "@canvas-ir/toolkit": "workspace:*",

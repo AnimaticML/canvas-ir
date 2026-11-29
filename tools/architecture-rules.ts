@@ -14,7 +14,17 @@ const LAYERS: Readonly<Record<string, readonly string[]>> = {
   babylon: ["core"],
   toolkit: ["core"],
   pixel: ["core", "text", "vectorize"],
-  playground: ["core", "text", "vectorize", "physics", "three", "babylon", "toolkit", "motion"],
+  playground: [
+    "core",
+    "text",
+    "vectorize",
+    "physics",
+    "three",
+    "babylon",
+    "toolkit",
+    "motion",
+    "rooms",
+  ],
 };
 
 const PACKAGES = Object.keys(LAYERS);

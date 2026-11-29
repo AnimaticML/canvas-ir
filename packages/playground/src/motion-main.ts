@@ -45,11 +45,13 @@ import type {
   SolveOptions,
   Take,
   TakeLabel,
+  TakeSync,
 } from "@canvas-ir/motion";
 import { Capture } from "./motion/capture";
 import { Character, ROBOT } from "./motion/character";
 import { Mannequin } from "./motion/mannequin";
 import { Overlay, Timeline } from "./motion/views";
+import { RoomSync } from "./motion/room-sync";
 import { Playback } from "@canvas-ir/toolkit";
 // Imported as a file, so the page fetches it only when it is used; TypeScript types it as the JSON regardless.
 import correctionUrl from "./motion/correction.json" with { type: "file" };
@@ -209,6 +211,8 @@ const state = {
   liveFrame: null as Frame | null,
   /** Labels said while recording, before the take exists. */
   recLabels: [] as TakeLabel[],
+  /** Where the recording started on a room's shared clock, when recording with other cameras. */
+  recSync: undefined as TakeSync | undefined,
 };
 
 /** The learned correction, fetched the first time it's turned on. */
@@ -403,18 +407,22 @@ const startLive = async (facing: "user" | "environment"): Promise<void> => {
   aimViews();
 };
 
-recordButton.addEventListener("click", async () => {
-  if (!state.live) {
+const startRecording = (): void => {
+  if (!state.live || state.recording) {
     return;
   }
+  state.recording = [];
+  state.recLabels = [];
+  timeline.setLabels([]);
+  capture.record();
+  state.recSync = room.syncNow();
+  liveSolver = new Solver(options());
+  recordButton.textContent = "Stop";
+  recordButton.classList.add("on");
+};
+
+const stopRecording = async (): Promise<void> => {
   if (!state.recording) {
-    state.recording = [];
-    state.recLabels = [];
-    timeline.setLabels([]);
-    capture.record();
-    liveSolver = new Solver(options());
-    recordButton.textContent = "Stop";
-    recordButton.classList.add("on");
     return;
   }
   const frames = state.recording;
@@ -438,9 +446,27 @@ recordButton.addEventListener("click", async () => {
     frames,
     images,
     labels,
+    ...(state.recSync ? { sync: state.recSync } : {}),
   };
+  state.recSync = undefined;
   sourceSelect.value = "replay";
   openTake(take, blob);
+};
+
+// With other cameras in a room, Record and Stop reach all of them, due at one moment on the room's clock.
+const room = new RoomSync(
+  {
+    input: $<HTMLInputElement>("room"),
+    button: $<HTMLButtonElement>("join"),
+    status: $<HTMLElement>("room-status"),
+  },
+  { record: startRecording, stop: () => void stopRecording() },
+);
+
+recordButton.addEventListener("click", () => {
+  if (state.live) {
+    room.order(state.recording ? "stop" : "record");
+  }
 });
 
 const download = (blob: Blob, name: string): void => {
