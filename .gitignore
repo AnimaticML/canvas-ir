@@ -5,3 +5,6 @@ dist
 
 /packages/playground/.ar-cache/
 local-artifacts
+
+# Wrangler's local state
+.wrangler/

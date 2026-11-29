@@ -1,0 +1,16 @@
+// The site and its rooms on Cloudflare Workers: the built playground as static assets, and the worker for /rooms/<name>,
+// one Durable Object per room. Deployed by .github/workflows/cloudflare.yml.
+{
+  "name": "canvas-ir",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-15",
+  "assets": {
+    "directory": "../playground/dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/rooms/*"],
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+}

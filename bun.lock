@@ -98,6 +98,10 @@
         "playwright-core": "1.56.1",
       },
     },
+    "packages/rooms": {
+      "name": "@canvas-ir/rooms",
+      "version": "0.0.0",
+    },
     "packages/text": {
       "name": "@canvas-ir/text",
       "version": "0.0.0",
@@ -197,6 +201,8 @@
     "@canvas-ir/pixel": ["@canvas-ir/pixel@workspace:packages/pixel"],
 
     "@canvas-ir/playground": ["@canvas-ir/playground@workspace:packages/playground"],
+
+    "@canvas-ir/rooms": ["@canvas-ir/rooms@workspace:packages/rooms"],
 
     "@canvas-ir/text": ["@canvas-ir/text@workspace:packages/text"],
 
