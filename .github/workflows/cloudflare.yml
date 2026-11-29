@@ -46,4 +46,4 @@ jobs:
       - if: steps.secrets.outputs.ready == 'true'
         name: Check the deployed rooms
         working-directory: packages/rooms
-        run: bun scripts/smoke.ts "$(grep -o 'https://[^ ]*workers.dev' deploy.log | head -1)"
+        run: bun run scripts/smoke.ts "$(grep -o 'https://[^ ]*workers.dev' deploy.log | head -1)"
