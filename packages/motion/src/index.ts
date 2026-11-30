@@ -44,4 +44,12 @@ export * from "./epipolar";
 
 export * from "./two-view";
 
+export * from "./two-view-match";
+
+export * from "./rig-calibrator";
+
+export * from "./view-track";
+
+export * from "./two-view-take";
+
 export { projection } from "./place-root";

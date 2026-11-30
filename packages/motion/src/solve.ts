@@ -24,6 +24,7 @@ import { H, P } from "./landmarks";
 import type { Landmark } from "./landmarks";
 import { liftBody, plantFeet } from "./lift";
 import { limitDirections } from "./limits";
+import { twoViewTake } from "./two-view-take";
 import type { Placed, Refining } from "./lift";
 import { placeRoot, projection } from "./place-root";
 import { proportionsFor } from "./skeleton";
@@ -328,8 +329,14 @@ export class Solver {
   }
 }
 
-/** Every frame of a take through a fresh solver. */
-export const solveTake = (take: Take, options: Partial<SolveOptions> = {}): Body[] => {
+/** Every frame of a take through a fresh solver; a take with a second camera's views gets its depth from both. */
+export const solveTake = (
+  take: Take,
+  options: Partial<SolveOptions> & { twoView?: boolean } = {},
+): Body[] => {
   const solver = new Solver({ setup: take.setup, ...options });
-  return take.frames.map((frame) => solver.solve(frame, take.camera));
+  const both = options.twoView === false ? null : twoViewTake(take, { height: options.height });
+  const frames = both?.frames ?? take.frames;
+  const camera = both?.camera ?? take.camera;
+  return frames.map((frame) => solver.solve(frame, camera));
 };

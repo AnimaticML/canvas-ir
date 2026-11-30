@@ -46,11 +46,22 @@ In a room, each camera also sends what its tracker sees of the body (image point
 about every frame, stamped with the server's clock, and pairs its own frames with the other camera's view at the same
 moment, blended between the two views either side. The person calibrates the pair just by moving: the two trackers'
 3D guesses give a rough turn between the cameras, and from it the turn and the direction between them are fitted so
-that each pair of rays meets as nearly as it can (`calibrate` in `packages/motion/src/epipolar.ts`); the tracker's
-limb lengths give the distance in meters. The status counts the moments it has (40 to start), then says the cameras
-are giving depth together and how far apart they are. From then on each frame's body points are where the two
-cameras' rays meet (`triangulateFrame` in `packages/motion/src/two-view.ts`), so depth comes from both views instead
-of one tracker's guess. The fields of view are the setup's; a camera whose real one differs much skews the scale.
+that each pair of rays meets as nearly as it can (`calibrate` in `packages/motion/src/epipolar.ts`). The distance in
+meters comes from the person's height when it is given in Settings, and else from the tracker's limb lengths. The
+status counts the moments it has (40 to start), then says the cameras are giving depth together and how far apart
+they are. From then on each frame's body points are where the two cameras' rays meet (`triangulateFrame` in
+`packages/motion/src/two-view.ts`), so depth comes from both views instead of one tracker's guess, and each hand the
+two cameras both see is turned to how they see it (`two-view-hands.ts`).
+
+Each camera's field of view is fitted while calibrating (`CameraRigCalibrator` in `rig-calibrator.ts`): a wrong one
+bends the body seen from both, so its upper arms, forearms, thighs and shins stretch and shrink as the person moves,
+and the right one is where they keep their lengths best. This needs real movement (arms out and round, a squat, a
+turn); with too little the setup's field of view is kept. It is looked for on the first calibration and once more
+when 160 moments are in, then kept, also when a camera moves.
+
+While recording, each camera also keeps the other camera's frames, on its own take's clock, in the take's `other`.
+Replayed, such a take is calibrated again from all of its frames and solved from both views (`twoViewTake` in
+`two-view-take.ts`), so a take recorded before the live calibration settled still gets depth from both.
 
 Where to put the cameras: about 60° to 90° apart around the person, both at about chest height, two or three meters
 away, each seeing the whole body. The depth of a point is best known where its two rays cross near a right angle, so a

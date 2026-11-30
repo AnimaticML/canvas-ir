@@ -4,7 +4,7 @@
 // (offsetBetween in packages/motion). On a site without rooms (GitHub Pages), `?rooms=<origin>` names one.
 import { RoomClient, roomUrl } from "@canvas-ir/rooms";
 import type { Peer } from "@canvas-ir/rooms";
-import type { Body, Frame, Pinhole, TakeSync } from "@canvas-ir/motion";
+import type { Body, CameraInfo, Frame, Pinhole, TakeOther, TakeSync } from "@canvas-ir/motion";
 import { RoomBodies } from "./room-bodies";
 import { RoomViews } from "./room-views";
 
@@ -246,6 +246,23 @@ export class RoomSync {
     if (!client?.you || start === null || start === undefined || !clock) {
       return undefined;
     }
+    this.views.record(start);
     return { room: this.room, peer: client.you.name, start, accuracy: clock.roundTrip / 2 };
+  }
+
+  /** What the other camera saw while recording, for a take that started at `syncNow`. */
+  recorded(): TakeOther | undefined {
+    return this.views.recorded();
+  }
+
+  /** The camera with its field of view as calibrated with the other camera, once it is. */
+  camera(camera: CameraInfo, pinhole: Pinhole): CameraInfo {
+    const fov = this.views.fov(pinhole);
+    return fov === null ? camera : { ...camera, fov };
+  }
+
+  /** The person's height in meters, when given, for how far apart the cameras are. */
+  set height(meters: number | undefined) {
+    this.views.height = meters;
   }
 }

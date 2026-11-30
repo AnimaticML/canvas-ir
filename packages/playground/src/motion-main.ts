@@ -45,6 +45,7 @@ import type {
   SetupId,
   SolveOptions,
   Take,
+  TakeOther,
   TakeLabel,
   TakeSync,
 } from "@canvas-ir/motion";
@@ -383,9 +384,9 @@ const capture = new Capture(video, ({ frame, ms }) => {
     drawFrustum(SETUPS[setupId()].fov, capture.camera().height / capture.camera().width);
   }
   // In a room, two cameras give the body its depth together, and what is drawn is one body from every camera there.
-  const camera = capture.camera();
-  const seen = room.see(frame, projection(camera, SETUPS[setupId()]));
-  state.liveBody = room.share(liveSolver.solve(seen, camera));
+  const pinhole = projection(capture.camera(), SETUPS[setupId()]);
+  const seen = room.see(frame, pinhole);
+  state.liveBody = room.share(liveSolver.solve(seen, room.camera(capture.camera(), pinhole)));
   if (state.recording) {
     state.recording.push(frame);
     timeline.setRecording(state.recording.length, frame.t);
@@ -452,6 +453,9 @@ const startRecording = (): void => {
   recordButton.classList.add("on");
 };
 
+/** What a second camera in the room saw meanwhile, when there was one: replayed, the take is solved from both. */
+const withOther = (other: TakeOther | undefined): { other?: TakeOther } => (other ? { other } : {});
+
 const stopRecording = async (): Promise<void> => {
   if (!state.recording) {
     return;
@@ -478,6 +482,7 @@ const stopRecording = async (): Promise<void> => {
     images,
     labels,
     ...(state.recSync ? { sync: state.recSync } : {}),
+    ...withOther(room.recorded()),
   };
   state.recSync = undefined;
   sourceSelect.value = "replay";
@@ -493,6 +498,11 @@ const room = new RoomSync(
   },
   { record: startRecording, stop: () => void stopRecording() },
 );
+
+const heightInput = $<HTMLInputElement>("height");
+heightInput.addEventListener("input", () => {
+  room.height = Number(heightInput.value) > 0 ? Number(heightInput.value) : undefined;
+});
 
 recordButton.addEventListener("click", () => {
   if (state.live) {

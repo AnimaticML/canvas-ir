@@ -69,3 +69,18 @@ export const scaled = (pair: CameraPair, meters: number): CameraPair => ({
   rotation: pair.rotation,
   translation: scale(pair.translation, meters / (length(pair.translation) || 1)),
 });
+
+/** A point whose two rays miss each other by more than this share of its distance is not trusted. */
+const MISS = 0.04;
+
+/** Each match's point where its rays meet with the pair, when they come close enough and lie ahead of both cameras. */
+export const meet = (matches: ReadonlyMap<number, Match>, pair: CameraPair): Map<number, Vec3> => {
+  const out = new Map<number, Vec3>();
+  for (const [index, match] of matches) {
+    const hit = closest(match, pair);
+    if (hit && hit.depthA > 0 && hit.depthB > 0 && hit.gap < MISS * length(hit.point)) {
+      out.set(index, hit.point);
+    }
+  }
+  return out;
+};

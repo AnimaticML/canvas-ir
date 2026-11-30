@@ -98,6 +98,16 @@ export interface Take {
   readonly marks?: readonly TakeMark[];
   /** When it was recorded in a room with other cameras. */
   readonly sync?: TakeSync;
+  /** What a second camera in the room saw meanwhile, for depth from both (two-view-take.ts). */
+  readonly other?: TakeOther;
+}
+
+/** A second camera's frames, their times on this take's clock, and its pinhole (see triangulate.ts). */
+export interface TakeOther {
+  /** Its name in the room. */
+  readonly peer?: string;
+  readonly pinhole: { readonly focalX: number; readonly aspect: number };
+  readonly frames: readonly Frame[];
 }
 
 /** What to add to a time in `other` for the same moment in `take`, when both were recorded in one room; else null. */
@@ -183,7 +193,8 @@ const packLandmarks = (seen: { image: readonly Landmark[]; world: readonly Landm
   world: seen.world.map((landmark) => pack(landmark, 4)),
 });
 
-const packFrame = (frame: Frame) => ({
+/** A frame as short arrays of rounded numbers, as a take is saved and as cameras in a room share what they see. */
+export const packFrame = (frame: Frame) => ({
   t: round(frame.t, 1),
   ...(frame.pose ? { pose: packLandmarks(frame.pose) } : {}),
   hands: frame.hands.map((hand) => ({
@@ -195,7 +206,29 @@ const packFrame = (frame: Frame) => ({
 
 /** A take as JSON text, its landmarks as short arrays rounded to a tenth of a millimeter or a hundred-thousandth of the image. */
 export const saveTake = (take: Take): string =>
-  JSON.stringify({ ...take, frames: take.frames.map(packFrame) });
+  JSON.stringify({
+    ...take,
+    frames: take.frames.map(packFrame),
+    ...(take.other ? { other: { ...take.other, frames: take.other.frames.map(packFrame) } } : {}),
+  });
+
+type PackedFrame = ReturnType<typeof packFrame>;
+
+/** A frame from `packFrame`'s arrays; older takes may have no hands. */
+export const unpackFrame = (
+  frame: Omit<PackedFrame, "hands"> & { hands?: PackedFrame["hands"] },
+): Frame => ({
+  t: frame.t,
+  ...(frame.pose
+    ? { pose: { image: frame.pose.image.map(unpack), world: frame.pose.world.map(unpack) } }
+    : {}),
+  hands: (frame.hands ?? []).map((hand) => ({
+    side: hand.side,
+    score: hand.score,
+    image: hand.image.map(unpack),
+    world: hand.world.map(unpack),
+  })),
+});
 
 /** Reads a take saved by `saveTake`. Throws on anything that isn't one. */
 export const loadTake = (text: string): Take => {
@@ -206,27 +239,11 @@ export const loadTake = (text: string): Take => {
   if (raw.version !== 1 || !Array.isArray(raw.frames)) {
     throw new Error("not a motion take");
   }
-  type RawFrame = {
-    t: number;
-    pose?: { image: number[][]; world: number[][] };
-    hands?: {
-      side: "left" | "right" | null;
-      score: number;
-      image: number[][];
-      world: number[][];
-    }[];
+  const frames = (raw.frames as PackedFrame[]).map(unpackFrame);
+  const other = raw.other as (Omit<TakeOther, "frames"> & { frames: PackedFrame[] }) | undefined;
+  return {
+    ...(raw as unknown as Take),
+    frames,
+    ...(other ? { other: { ...other, frames: other.frames.map(unpackFrame) } } : {}),
   };
-  const frames = (raw.frames as RawFrame[]).map((frame): Frame => ({
-    t: frame.t,
-    ...(frame.pose
-      ? { pose: { image: frame.pose.image.map(unpack), world: frame.pose.world.map(unpack) } }
-      : {}),
-    hands: (frame.hands ?? []).map((h) => ({
-      side: h.side,
-      score: h.score,
-      image: h.image.map(unpack),
-      world: h.world.map(unpack),
-    })),
-  }));
-  return { ...(raw as unknown as Take), frames };
 };

@@ -1,21 +1,24 @@
-// Depth from two cameras in a room. Each camera sends what its tracker sees of the body in the image, stamped with
-// the room's clock; each pairs its own frames with the other camera's nearest one in time. Pairs taken over a while,
-// as the person moves, calibrate the two cameras (CameraRigCalibrator in packages/motion), and from then on each frame is
-// triangulated: its body points are where the two cameras' rays meet, in meters, so depth comes from both views.
-import { CameraRigCalibrator, matchesOf, residuals, triangulateFrame } from "@canvas-ir/motion";
-import type { CameraRig, Frame, Landmark, Pairing, Pinhole, View } from "@canvas-ir/motion";
+// Depth from two cameras in a room. Each camera sends what its trackers see, stamped with the room's clock; each pairs
+// its own frames with the other camera's view at the same moment (ViewTrack in packages/motion). Pairs taken over a
+// while, as the person moves, calibrate the two cameras and their fields of view (CameraRigCalibrator), and from then
+// on each frame is triangulated: its body points are where the two cameras' rays meet, in meters. While recording,
+// the other camera's frames are kept too, so the take can be solved from both again when replayed.
+import {
+  CameraRigCalibrator,
+  ViewTrack,
+  fovOf,
+  matchesOf,
+  packFrame,
+  residuals,
+  triangulateFrame,
+  unpackFrame,
+} from "@canvas-ir/motion";
+import type { CameraRig, Frame, Pairing, Pinhole, TakeOther, View } from "@canvas-ir/motion";
 
 /** At most this often a view is sent, in ms: about every frame. */
 const SEND_EVERY = 30;
 
-/**
- * The other camera's view at a moment is blended from its two views either side, when they are at most this far
- * apart, in ms; or is its nearest view, when that is within PAIR_WITHIN.
- */
-const BLEND_ACROSS = 250;
-
-const PAIR_WITHIN = 40;
-
+/** How long the other camera's views are kept, in ms. */
 const KEEP = 2000;
 
 /** A moment is kept for calibrating at most this often, so they spread over the person's movement. */
@@ -26,18 +29,25 @@ const FIRST = 40;
 
 const AGAIN = 40;
 
+/** With this many moments, the person has moved enough to look for the fields of view once more. */
+const LATE = 160;
+
 /** How far a point may be from fitting the calibration, in squared normalized image units, as calibrate takes it. */
 const TOLERANCE = 1.5e-4;
 
 /** Once the share of points that fit falls below this, over a few seconds, a camera has moved: calibrate again. */
 const MOVED = 0.45;
 
+/** The other camera's frames from a little before a take's start, so its first moments have a view either side. */
+const BEFORE_START = 300;
+
+type Packed = ReturnType<typeof packFrame>;
+
 interface Shared {
   readonly kind: "view";
   readonly at: number;
   readonly pinhole: Pinhole;
-  /** Each body point as x, y and visibility in the image, then x, y and z as the tracker places it, in meters. */
-  readonly points: readonly (readonly [number, number, number, number, number, number])[];
+  readonly frame: Packed;
 }
 
 const isView = (data: unknown): data is { kind: "view" } =>
@@ -45,34 +55,14 @@ const isView = (data: unknown): data is { kind: "view" } =>
 
 const isShared = (data: unknown): data is Shared =>
   isView(data) &&
-  "points" in data &&
-  Array.isArray(data.points) &&
+  "frame" in data &&
+  typeof data.frame === "object" &&
   "pinhole" in data &&
   "at" in data &&
   typeof data.at === "number";
 
-const round = (value: number): number => Math.round(value * 1e4) / 1e4;
-
-const viewOf = (shared: Shared): View => ({
-  pinhole: shared.pinhole,
-  image: shared.points.map(([x, y, visibility]): Landmark => ({ x, y, z: 0, visibility })),
-  world: shared.points.map(([, , visibility, x, y, z]): Landmark => ({ x, y, z, visibility })),
-});
-
-const mix = (from: readonly Landmark[], to: readonly Landmark[], share: number): Landmark[] =>
-  from.map((point, index) => {
-    const other = to[index] ?? point;
-    const lerp = (key: "x" | "y" | "z") => point[key] + (other[key] - point[key]) * share;
-    const sure = Math.min(point.visibility ?? 1, other.visibility ?? 1);
-    return { x: lerp("x"), y: lerp("y"), z: lerp("z"), visibility: sure };
-  });
-
-/** A view between two, `share` of the way from the first to the second. */
-const blend = (from: View, to: View, share: number): View => ({
-  pinhole: to.pinhole,
-  image: mix(from.image, to.image, share),
-  world: mix(from.world, to.world, share),
-});
+const viewOf = (frame: Frame, pinhole: Pinhole): View | null =>
+  frame.pose ? { ...frame.pose, pinhole, hands: frame.hands } : null;
 
 export interface ViewsStatus {
   /** Whether the other camera's views are coming in and pair with this one's. */
@@ -83,12 +73,23 @@ export interface ViewsStatus {
   readonly moved: boolean;
 }
 
+interface Recording {
+  readonly start: number;
+  readonly frames: Frame[];
+  pinhole: Pinhole | null;
+}
+
 export class RoomViews {
-  private readonly incoming: { at: number; view: View }[] = [];
+  private readonly track = new ViewTrack(KEEP);
 
   private calibrator = new CameraRigCalibrator();
 
   private rig: CameraRig | null = null;
+
+  /** The focal lengths found when the fields of view were looked for, kept for later calibrations. */
+  private focal: CameraRig["focal"] | null = null;
+
+  private searchedLate = false;
 
   private lastSent = -Infinity;
 
@@ -107,6 +108,11 @@ export class RoomViews {
   /** The camera paired with. */
   private other: string | null = null;
 
+  private recording: Recording | null = null;
+
+  /** The person's height in meters, when given: the cameras' distance apart comes from it. */
+  height: number | undefined;
+
   constructor(private readonly send: (data: unknown) => void) {}
 
   /** Sends what this camera sees, stamped with the room's clock. */
@@ -115,12 +121,7 @@ export class RoomViews {
       return;
     }
     this.lastSent = at;
-    const { image, world } = frame.pose;
-    const points = image.map((point, index) => {
-      const placed = world[index] ?? { x: 0, y: 0, z: 0 };
-      return [point.x, point.y, point.visibility ?? 1, placed.x, placed.y, placed.z].map(round);
-    });
-    this.send({ kind: "view", at, pinhole, points });
+    this.send({ kind: "view", at, pinhole, frame: packFrame(frame) });
   }
 
   /** Takes a message from a peer; true when it was a view. Only the first camera to send one is paired with. */
@@ -132,42 +133,63 @@ export class RoomViews {
     if (peer !== this.other) {
       return true;
     }
-    this.incoming.push({ at: data.at, view: viewOf(data) });
-    while ((this.incoming[0]?.at ?? data.at) < data.at - KEEP) {
-      this.incoming.shift();
+    const frame = unpackFrame(data.frame);
+    const view = viewOf(frame, data.pinhole);
+    if (view) {
+      this.track.add(data.at, view);
     }
+    this.keepRecorded(frame, data);
     return true;
   }
 
-  /** The other camera's view at `at`: blended from the views either side, or the nearest when one is close enough. */
-  private viewAt(at: number): View | null {
-    const after = this.incoming.findIndex((each) => each.at >= at);
-    const next = this.incoming[after];
-    const before = after > 0 ? this.incoming[after - 1] : this.incoming.at(-1);
-    if (before && next && before.at < at && next.at - before.at <= BLEND_ACROSS) {
-      return blend(before.view, next.view, (at - before.at) / (next.at - before.at));
+  private keepRecorded(frame: Frame, data: Shared): void {
+    const recording = this.recording;
+    if (recording && data.at >= recording.start - BEFORE_START) {
+      recording.frames.push({ ...frame, t: data.at - recording.start });
+      recording.pinhole = data.pinhole;
     }
-    const near = [before, next].find((each) => each && Math.abs(each.at - at) <= PAIR_WITHIN);
-    return near?.view ?? null;
+  }
+
+  /** Starts keeping the other camera's frames, for a take that starts at `start` on the room's clock. */
+  record(start: number): void {
+    this.recording = { start, frames: [], pinhole: null };
+  }
+
+  /** Stops keeping them, and gives what was kept, if anything. */
+  recorded(): TakeOther | undefined {
+    const recording = this.recording;
+    this.recording = null;
+    if (!recording?.pinhole || recording.frames.length === 0) {
+      return undefined;
+    }
+    return {
+      ...(this.other ? { peer: this.other } : {}),
+      pinhole: recording.pinhole,
+      frames: recording.frames,
+    };
   }
 
   /** This camera's frame with depth from both cameras once they are calibrated; as it was until then. */
   see(frame: Frame, pinhole: Pinhole, at: number): Frame {
-    const other = this.viewAt(at);
+    const other = this.track.at(at);
     if (!other) {
       return frame;
     }
     this.lastPaired = at;
     const pairing = { pinhole, other };
-    if (at - this.lastKept < KEEP_EVERY) {
-      return this.rig ? triangulateFrame(this.rig, frame, pairing) : frame;
-    }
-    this.lastKept = at;
-    this.watch(frame, pairing);
-    if (this.calibrator.add(frame, pairing)) {
-      this.recalibrate();
+    if (at - this.lastKept >= KEEP_EVERY) {
+      this.lastKept = at;
+      this.watch(frame, pairing);
+      if (this.calibrator.add(frame, pairing)) {
+        this.recalibrate();
+      }
     }
     return this.rig ? triangulateFrame(this.rig, frame, pairing) : frame;
+  }
+
+  /** This camera's field of view as calibrated with the other, in degrees; null before. */
+  fov(pinhole: Pinhole): number | null {
+    return this.rig ? fovOf(pinhole.focalX * this.rig.focal.a) : null;
   }
 
   /** Checks the calibration still fits what the cameras see; when it stops fitting, a camera has moved. */
@@ -175,9 +197,8 @@ export class RoomViews {
     if (!this.rig || !frame.pose) {
       return;
     }
-    const matches = [
-      ...matchesOf({ ...frame.pose, pinhole: pairing.pinhole }, pairing.other).values(),
-    ];
+    const own = { ...frame.pose, pinhole: pairing.pinhole };
+    const matches = [...matchesOf(own, pairing.other, this.rig.focal).values()];
     if (matches.length < 8) {
       return;
     }
@@ -195,11 +216,30 @@ export class RoomViews {
       return;
     }
     this.triedAt = moments;
-    const rig = this.calibrator.calibrate();
-    if (rig && (!this.rig || rig.inliers >= this.rig.inliers * 0.95)) {
+    const search = this.searching(moments);
+    const focal = search ? true : (this.focal ?? true);
+    const rig = this.calibrator.calibrate({ height: this.height, focal });
+    if (rig && (search || this.fitsBetter(rig))) {
       this.rig = rig;
+      this.focal = rig.focal;
       this.moved = false;
     }
+  }
+
+  private fitsBetter(rig: CameraRig): boolean {
+    return !this.rig || rig.inliers >= this.rig.inliers * 0.95;
+  }
+
+  /** Whether to look for the fields of view: first, and once more when the person has moved more; then they're kept. */
+  private searching(moments: number): boolean {
+    if (this.focal === null) {
+      return true;
+    }
+    if (this.searchedLate || moments < LATE) {
+      return false;
+    }
+    this.searchedLate = true;
+    return true;
   }
 
   /** Starts afresh when the camera paired with has left. */
@@ -209,13 +249,16 @@ export class RoomViews {
     }
   }
 
-  /** Starts calibrating afresh, as when a camera has moved. */
+  /** Starts calibrating afresh, fields of view and all, as with another camera. */
   reset(): void {
     this.other = null;
-    this.incoming.length = 0;
+    this.track.clear();
+    this.focal = null;
+    this.searchedLate = false;
     this.restart(false);
   }
 
+  /** Calibrates again, as when a camera has moved; the fields of view found are kept. */
   private restart(moved: boolean): void {
     this.calibrator = new CameraRigCalibrator();
     this.rig = null;
