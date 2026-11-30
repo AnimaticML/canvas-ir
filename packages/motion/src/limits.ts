@@ -94,10 +94,7 @@ const reachOf = (swing: Vec3, frame: { rest: Vec3; range: SwingRange }) => {
  * A direction kept within an elliptical cone of swings from a rest direction, in a body part's frame: the swing (the
  * rotation vector from rest) is shrunk until it lies inside the ellipse its four ranges make.
  */
-const limitSwing = (
-  dir: Vec3,
-  frame: { basis: Basis; rest: Vec3; range: SwingRange },
-): Vec3 => {
+const limitSwing = (dir: Vec3, frame: { basis: Basis; rest: Vec3; range: SwingRange }): Vec3 => {
   const local = normalize(toLocal(frame.basis, dir));
   const axis = cross(frame.rest, local);
   const angle = Math.atan2(length(axis), dot(frame.rest, local));
