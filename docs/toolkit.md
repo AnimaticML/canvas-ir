@@ -36,7 +36,7 @@ It came out in four steps:
 ### View, gestures, canvas host and actions
 
 - **`Viewport`** is a uniform zoom and a translation, with `matrix` for a router or the accessibility layer and `device(ratio)` for a renderer. It has `toWorld`/`toScreen`, `panBy`, `zoomAt(factor, anchor)`, `zoomTo`, `fit`, `setMatrix` for hosts that keep a matrix, and `onChange`. Zoom limits and a `clamp(view)` are applied on every change, which covers host-specific bounds, zoom limits and centering at the least zoom. It is pure, with no DOM.
-- **`wheelPixels(event, pageHeight)`** normalizes wheel deltas. **`WheelGesture`** chooses pan or zoom on the first event and keeps that choice until 100 ms of idle time or a Ctrl modifier change. Unknown input pans. Learned vertical notch multiples and Ctrl+wheel zoom through **`wheelZoom(dy)`**.
+- **`wheelPixels(event, pageHeight)`** normalizes wheel deltas to CSS pixels. **`WheelGesture`** chooses pan or zoom on the first event after 100 ms of idle time or a Ctrl modifier change. Unmodified vertical motion smaller than 50 pixels switches the burst to pan. Unknown input pans. Learned vertical notch multiples and Ctrl+wheel zoom through **`wheelZoom(dy)`**.
 - **`Gestures`** takes pointer down, move, up and cancel by id and reports `press`, `hover`, `dragStart`/`drag`/`dragEnd` (with `delta` and `total`), `tap`, `pinchStart`/`pinch`/`pinchEnd` (with `scale`, `center`, `pan`, and the fingers' `angle` and `twist`, the turn since the last event, taken the short way round with `wrapAngle`) and `cancel`. It enforces the rules each app wrote by hand:
   - a slop before a drag (6 px by default);
   - a second finger cancels the press and starts a pinch;

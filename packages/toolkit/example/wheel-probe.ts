@@ -38,7 +38,7 @@ const BURST = [
   [0, 240, 405, 0],
 ] as const;
 
-const BURST_ACTIONS = "pan pan pan zoom zoom zoom pan pan pan zoom zoom pan zoom";
+const BURST_ACTIONS = "pan pan pan zoom pan pan pan pan pan zoom zoom pan zoom";
 
 /** What the gesture makes of a run of mouse notches and trackpad deltas, as the engine reports them. */
 const burstActions = (): string => {

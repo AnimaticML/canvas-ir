@@ -55,7 +55,7 @@ export class BoardInput {
 
   private boardPress = false;
 
-  /** Whether a wheel burst on free board pans or zooms, chosen at its start and kept until it ends. */
+  /** Classifies wheel bursts on free board space. */
   private readonly wheelGesture = new WheelGesture();
 
   constructor(private readonly host: InputHost) {}

@@ -1,12 +1,19 @@
 import { nth } from "./nth";
 
-/** A wheel delta in a consistent unit throughout a gesture. */
+/** A wheel delta normalized to CSS pixels. */
 export interface WheelDelta {
   readonly deltaX: number;
   readonly deltaY: number;
 }
 
 export type WheelSource = "mouse" | "trackpad" | "ambiguous";
+
+const MIN_MOUSE_NOTCH_PX = 50;
+
+function isSmallVerticalDelta(delta: number): boolean {
+  const magnitude = Math.abs(delta);
+  return magnitude > 0 && magnitude < MIN_MOUSE_NOTCH_PX;
+}
 
 /**
  * Estimates the source of one vertical wheel gesture. Call with a batch of
@@ -16,8 +23,7 @@ export type WheelSource = "mouse" | "trackpad" | "ambiguous";
 export function classifyWheel(samples: readonly WheelDelta[]): WheelSource {
   const vertical: number[] = [];
   for (const { deltaX, deltaY } of samples) {
-    // A horizontal component is evidence for pan under the vertical-wheel model.
-    if (deltaX !== 0) {
+    if (deltaX !== 0 || isSmallVerticalDelta(deltaY)) {
       return "trackpad";
     }
     if (deltaY !== 0) {
@@ -42,6 +48,9 @@ function notchSize(vertical: readonly number[]): number | undefined {
   const smallest = Math.min(...vertical);
   for (let count = 1; count <= 4; count++) {
     const step = smallest / count;
+    if (step < MIN_MOUSE_NOTCH_PX) {
+      break;
+    }
     if (vertical.every((delta) => matchesNotch(delta, step))) {
       return step;
     }
@@ -55,7 +64,7 @@ export interface WheelSample extends WheelDelta {
 
 export type WheelAction = "pan" | "zoom";
 
-/** Chooses an action on the first event and keeps it until the burst ends. */
+/** Chooses an action at the start of a burst. Fine unmodified motion switches it to pan. */
 export class WheelGesture {
   private previous?: WheelSample;
 
@@ -65,7 +74,7 @@ export class WheelGesture {
 
   private vertical: number[] = [];
 
-  private horizontal = false;
+  private sawPan = false;
 
   private isolated: number[] = [];
 
@@ -101,16 +110,20 @@ export class WheelGesture {
       this.learn();
     }
     this.vertical = [];
-    this.horizontal = false;
+    this.sawPan = false;
     const knownNotch =
       sample.deltaX === 0 && this.notch !== undefined && matchesNotch(sample.deltaY, this.notch);
     this.action = sample.ctrlKey || knownNotch ? "zoom" : "pan";
   }
 
-  /** Keeps what the burst shows about the device: any sideways movement, and the first few vertical deltas. */
+  /** Keeps pan evidence and the first few vertical deltas. */
   private collect(sample: WheelSample): void {
-    if (sample.deltaX !== 0) {
-      this.horizontal = true;
+    const fine = isSmallVerticalDelta(sample.deltaY);
+    if (fine) {
+      this.action = "pan";
+    }
+    if (fine || sample.deltaX !== 0) {
+      this.sawPan = true;
     }
     if (sample.deltaY !== 0 && this.vertical.length < 12) {
       this.vertical.push(Math.abs(sample.deltaY));
@@ -118,7 +131,7 @@ export class WheelGesture {
   }
 
   private learn(): void {
-    if (this.horizontal) {
+    if (this.sawPan) {
       this.isolated = [];
     } else if (this.vertical.length === 1) {
       this.learnIsolated(nth(this.vertical, 0));

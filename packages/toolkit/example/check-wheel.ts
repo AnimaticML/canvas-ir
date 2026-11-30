@@ -37,10 +37,11 @@ const notches = (step: number): WheelCase[] => [
 ];
 
 const fixtures: WheelCase[] = [
-  ...[3, 53.25, 100, 120, 144, 240].flatMap(notches),
+  ...[53.25, 70, 99, 100, 120, 144, 240].flatMap(notches),
   { name: "single overlapping delta", samples: vertical([120]), source: "ambiguous" },
   { name: "two overlapping deltas", samples: vertical([120, 240]), source: "ambiguous" },
   { name: "zero deltas", samples: vertical([0, 0, 0]), source: "ambiguous" },
+  { name: "small vertical multiples", samples: vertical([2, 4, 6]), source: "trackpad" },
   { name: "horizontal pan", samples: [{ deltaX: 8, deltaY: 0 }], source: "trackpad" },
   {
     name: "slow vertical pan",
