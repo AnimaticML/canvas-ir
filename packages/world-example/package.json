@@ -1,0 +1,13 @@
+{
+  "name": "@canvas-ir/world-example",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@canvas-ir/observation": "workspace:*",
+    "@canvas-ir/physics": "workspace:*",
+    "@canvas-ir/runtime": "workspace:*",
+    "@canvas-ir/world-document": "workspace:*",
+    "canvas-ir": "workspace:*",
+    "ml-collab-codec": "file:../../.vendor/ml-collab-codec/dist-package"
+  }
+}

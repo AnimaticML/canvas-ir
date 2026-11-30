@@ -70,7 +70,7 @@ test("the lint command prints guidance through the formatter and fails on an err
   expect(out).toContain("Guidance: Reconsider responsibilities");
 });
 
-test("the lint command fails on a warning", () => {
+test("the lint command succeeds with warning rules enabled and no findings", () => {
   const { code, out } = lint("tools/fixtures/lint/clean.ts", [
     "--rule",
     "no-console: warn",
@@ -79,6 +79,9 @@ test("the lint command fails on a warning", () => {
   ]);
   expect(code).toBe(0);
   expect(out.trim()).toBe("");
+});
+
+test("the lint command fails on a warning", () => {
   const warned = lint("tools/fixtures/lint/complex.ts", ["--rule", "complexity: [warn, 8]"]);
   expect(warned.code).toBe(1);
   expect(warned.out).toContain("warning complexity");

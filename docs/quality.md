@@ -45,6 +45,9 @@ package, and imports across layers:
 | core                                              | nothing                                              |
 | motion, world-document                            | nothing                                              |
 | text, vectorize, physics, three, babylon, toolkit | core                                                 |
+| observation                                       | core                                                 |
+| runtime                                           | core and physics for the example                     |
+| world-example                                     | core, physics, runtime, observation, world-document  |
 | pixel                                             | core, text, vectorize                                |
 | playground                                        | every package but pixel (it is the composition root) |
 

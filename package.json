@@ -7,7 +7,7 @@
   ],
   "scripts": {
     "bootstrap:codec": "bash scripts/bootstrap-codec.sh",
-    "typecheck": "tsc -p packages/core && tsc -p packages/text && tsc -p packages/vectorize && tsc -p packages/pixel && tsc -p packages/physics && tsc -p packages/three && tsc -p packages/babylon && tsc -p packages/motion && tsc -p packages/rooms && tsc -p packages/toolkit && tsc -p packages/playground && tsc -p packages/world-document && tsc -p tsconfig.json",
+    "typecheck": "tsc -p packages/core && tsc -p packages/text && tsc -p packages/vectorize && tsc -p packages/pixel && tsc -p packages/physics && tsc -p packages/three && tsc -p packages/babylon && tsc -p packages/motion && tsc -p packages/rooms && tsc -p packages/toolkit && tsc -p packages/playground && tsc -p packages/world-document && tsc -p packages/runtime && tsc -p packages/observation && tsc -p packages/world-example && tsc -p tsconfig.json",
     "lint": "eslint . --max-warnings 0 --format ./tools/formatter.ts",
     "lint:baseline": "eslint . --suppress-all --format ./tools/formatter.ts",
     "lint:prune": "eslint . --prune-suppressions --format ./tools/formatter.ts",

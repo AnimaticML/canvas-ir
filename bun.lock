@@ -45,6 +45,13 @@
       "name": "@canvas-ir/motion",
       "version": "0.0.0",
     },
+    "packages/observation": {
+      "name": "@canvas-ir/observation",
+      "version": "0.0.0",
+      "dependencies": {
+        "canvas-ir": "workspace:*",
+      },
+    },
     "packages/physics": {
       "name": "@canvas-ir/physics",
       "version": "0.0.0",
@@ -103,6 +110,14 @@
       "name": "@canvas-ir/rooms",
       "version": "0.0.0",
     },
+    "packages/runtime": {
+      "name": "@canvas-ir/runtime",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@canvas-ir/physics": "workspace:*",
+        "canvas-ir": "workspace:*",
+      },
+    },
     "packages/text": {
       "name": "@canvas-ir/text",
       "version": "0.0.0",
@@ -160,6 +175,17 @@
         "ml-collab-codec": "file:../../.vendor/ml-collab-codec/dist-package",
       },
     },
+    "packages/world-example": {
+      "name": "@canvas-ir/world-example",
+      "dependencies": {
+        "@canvas-ir/observation": "workspace:*",
+        "@canvas-ir/physics": "workspace:*",
+        "@canvas-ir/runtime": "workspace:*",
+        "@canvas-ir/world-document": "workspace:*",
+        "canvas-ir": "workspace:*",
+        "ml-collab-codec": "file:../../.vendor/ml-collab-codec/dist-package",
+      },
+    },
   },
   "packages": {
     "@babel/code-frame": ["@babel/code-frame@7.29.7", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.7", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="],
@@ -204,6 +230,8 @@
 
     "@canvas-ir/motion": ["@canvas-ir/motion@workspace:packages/motion"],
 
+    "@canvas-ir/observation": ["@canvas-ir/observation@workspace:packages/observation"],
+
     "@canvas-ir/physics": ["@canvas-ir/physics@workspace:packages/physics"],
 
     "@canvas-ir/pixel": ["@canvas-ir/pixel@workspace:packages/pixel"],
@@ -211,6 +239,8 @@
     "@canvas-ir/playground": ["@canvas-ir/playground@workspace:packages/playground"],
 
     "@canvas-ir/rooms": ["@canvas-ir/rooms@workspace:packages/rooms"],
+
+    "@canvas-ir/runtime": ["@canvas-ir/runtime@workspace:packages/runtime"],
 
     "@canvas-ir/text": ["@canvas-ir/text@workspace:packages/text"],
 
@@ -221,6 +251,8 @@
     "@canvas-ir/vectorize": ["@canvas-ir/vectorize@workspace:packages/vectorize"],
 
     "@canvas-ir/world-document": ["@canvas-ir/world-document@workspace:packages/world-document"],
+
+    "@canvas-ir/world-example": ["@canvas-ir/world-example@workspace:packages/world-example"],
 
     "@cfworker/json-schema": ["@cfworker/json-schema@4.1.1", "", {}, "sha512-gAmrUZSGtKc3AiBL71iNWxDsyUC5uMaKKGdvzYsBoTW/xi42JQHl7eKV2OYzCUqvc+D2RCcf7EXY2iCyFIk6og=="],
 
@@ -977,6 +1009,8 @@
     "@babel/helper-compilation-targets/semver": ["semver@6.3.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
 
     "@canvas-ir/world-document/ml-collab-codec": ["ml-collab-codec@file:.vendor/ml-collab-codec/dist-package", { "dependencies": { "@cfworker/json-schema": "4.1.1" } }],
+
+    "@canvas-ir/world-example/ml-collab-codec": ["ml-collab-codec@file:.vendor/ml-collab-codec/dist-package", { "dependencies": { "@cfworker/json-schema": "4.1.1" } }],
 
     "@eslint-community/eslint-utils/eslint-visitor-keys": ["eslint-visitor-keys@3.4.3", "", {}, "sha512-wpc+LXeiyiisxPlEkUzU6svyS1frIO3Mgxj1fdy7Pm8Ygzguax2N3Fa/D/ag1WqbOprdI+uY6wMUl8/a2G+iag=="],
 

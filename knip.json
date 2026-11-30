@@ -41,6 +41,21 @@
       "project": ["src/**/*.ts", "example/**/*.ts", "test/**/*.ts"],
       "includeEntryExports": false
     },
+    "packages/runtime": {
+      "entry": ["example/*.ts", "test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "example/**/*.ts", "test/**/*.ts"],
+      "includeEntryExports": false
+    },
+    "packages/observation": {
+      "entry": ["example/*.ts", "test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "example/**/*.ts", "test/**/*.ts"],
+      "includeEntryExports": false
+    },
+    "packages/world-example": {
+      "entry": ["example/*.ts", "test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "example/**/*.ts", "test/**/*.ts"],
+      "includeEntryExports": false
+    },
     "packages/motion": {
       "entry": ["test/**/*.test.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts"],

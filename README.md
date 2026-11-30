@@ -21,7 +21,7 @@ What is enforced and the debt still recorded: [docs/quality.md](docs/quality.md)
 
 ## World documents and simulation
 
-[Build the editable world and simulation library](https://github.com/AnimaticML/canvas-ir/issues/8) tracks the execution library and worked examples. The [Codec-backed world document](docs/world-document.md) defines the authoring format.
+[Build the editable world and simulation library](https://github.com/AnimaticML/canvas-ir/issues/8) tracks the execution library and worked examples. The [Codec-backed world document](docs/world-document.md) defines the authoring format. The [world runtime guide](docs/world-runtime.md) covers the execution, observation and integration examples.
 
 - [World document schema and Codec integration](https://github.com/AnimaticML/canvas-ir/issues/4)
 - [Clocks, event delivery and simulation advancement](https://github.com/AnimaticML/canvas-ir/issues/5)

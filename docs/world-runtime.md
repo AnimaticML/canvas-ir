@@ -1,0 +1,119 @@
+# Running and observing a world
+
+The execution API provides a root simulation clock, independently mapped child
+clocks, fixed-step providers and scheduled events. The observation API can
+capture and query a Canvas IR Scene at an established state. The examples use
+these APIs together with Codec-backed world documents.
+
+## Run the examples
+
+From the repository root, with Bun and the workspace dependencies installed:
+
+```sh
+bun run bootstrap:codec
+bun install --frozen-lockfile
+bun run packages/runtime/example/physics.ts
+bun run packages/observation/example/scene.ts
+bun run packages/world-example/example/run.ts /tmp/canvas-ir-world-demo
+bun test packages/runtime packages/observation packages/world-document packages/world-example
+```
+
+The last example prints observation metadata and writes SVGs to the supplied
+directory. The interview uses the authoring fixture with a front-elevation
+projection and simple shapes. The two shots reuse the scene at overlapping
+source times. They have individual camera crops and another crop for temporary
+inspection. The cinema uses a Planck-driven visitor and a procedural color reel
+as the sampled media provider.
+
+## Execution contract
+
+- Use seconds for clock values, intervals and provider steps. Each execution
+  has a caller-supplied instance ID, a root clock starting at zero and its own
+  providers. Register providers on an instance when the host has finished
+  initializing them.
+- `advanceTo(t)` executes all fixed steps and events through the inclusive
+  endpoint `t`. The next step time is registration time plus the tick index
+  divided by the provider frequency. Callers can advance at render time or
+  advance headlessly to the same absolute endpoint. Comparisons use ordinary
+  JavaScript numbers. Use a common calculated timestamp when an event must
+  coincide exactly with a particular tick.
+- At a shared timestamp, simulation steps run in registration order before
+  events. Events at that timestamp run in insertion order. A callback can
+  enqueue more work at the current time, behind events already queued for that
+  time. A request earlier than the current time returns the current clock and
+  a late status. The host decides how to reconcile late input.
+- Cancel a queued event with its handle. Disposal clears pending events and
+  releases registered providers. Failure in a step or event stops the instance
+  because its providers may have advanced partially. The implementation also
+  stops after 10,000 event deliveries in one advance to bound recursive
+  scheduling. Cleanup is still available after either failure.
+- `advanceRealtime(elapsed, limit)` advances at most the supplied limit,
+  defaulting to 0.1 seconds, and returns the discarded wall time. For offline
+  playback use `advanceTo`, which processes every step through the target.
+- A child clock uses an anchored rate relative to its parent. Pause freezes its
+  current reading, seek moves its anchor, and resume continues from the new
+  reading. Running descendants follow their parents. Scheduling and fixed
+  steps use the root clock. Sample providers can use any clock, report pending
+  with a reason, and sample explicitly requested times without changing clocks
+  or delivering events. Sample functions must be side-effect free.
+- A placement has a half-open parent range and a source start and rate.
+  `sourceTime` maps a parent instant to a source instant before sampling.
+  A repeated placement can map to the same source instant and will yield the
+  same sample from a deterministic provider. Rewind of a live simulation is
+  unsupported. Reset by creating a new instance. Replaying a previous run
+  requires matching initial state or a checkpoint, inputs, and compatible
+  provider and resource versions.
+
+### Design decisions
+
+OpenTimelineIO expresses a clip's source range in source coordinates and uses
+the parent coordinate system for placement. The runtime adopts that separation
+through `SourceRange`. The first API uses seconds and positive, constant rates.
+Frame and sample conversion belongs to the provider. [OpenTimelineIO time ranges](https://opentimelineio.readthedocs.io/en/latest/tutorials/time-ranges.html)
+
+The paused child clock follows the local-time and hold-time idea in Web
+Animations. Harmonica's `PracticeTransport` anchors wall time to musical beat
+position and converts elapsed milliseconds using its tempo. Its playback engine
+also schedules against a separate audio clock. The runtime supplies local
+seconds, while each music provider owns the beat, tempo and audio clock mapping.
+[Web Animations timing model](https://www.w3.org/TR/web-animations-1/#timing-model) · [Harmonica transport](https://github.com/alexandr-panchenko/harmonica/blob/8ef45d73f3a113a70092153f1a659abc6f50f5dd/src/practice/PracticeTransport.ts#L48-L119) · [Harmonica audio playback](https://github.com/alexandr-panchenko/harmonica/blob/8ef45d73f3a113a70092153f1a659abc6f50f5dd/src/audio/PlaybackEngine.ts#L166-L221)
+
+Godot separates physics ticks from rendered frames. This API uses the same
+separation and leaves interpolation to the renderer. Canvas IR's `Player.seek`
+is a useful precedent for seeking without running scripts. The Planck example
+calls the existing adapter once per scheduled tick. The current Havok machine
+continues to configure its engine's own substeps. [Godot physics interpolation](https://docs.godotengine.org/en/stable/tutorials/physics/interpolation/physics_interpolation_introduction.html) · [Canvas IR Player](../packages/core/src/timeline.ts) · [Planck adapter](../packages/physics/src/index.ts) · [Havok machine](../packages/playground/src/machine.ts)
+
+## Observation contract
+
+Register the scene's source identities when it is built. The observer resolves a
+picked operation to its authored source, including through its parent groups.
+An unmapped operation has an explicit programmatic source. The result includes
+the instance, occurrence, coordinate space, clock readings and state token.
+
+`sceneObservationCapabilities` lists the supported queries and their inputs.
+A pick uses a point local to a temporary crop and Canvas IR's existing hit
+rules. Bounds use a runtime ID and are returned in scene coordinates. Temporary
+cropping translates a detached drawing, so it can use the existing SVG renderer
+without interacting with any active camera, document or simulation.
+
+The observer checks the host context and scene revision before and after
+capture. Advance the host revision for state changes the Scene does not emit,
+such as replacing an authored document. A changed revision or clock produces
+a stale result. A host without an established state yields pending. Asking for
+a different state token or an isolated probe reports the capability as
+unsupported. The built-in capture covers the Canvas IR SVG representation and
+marks documents with embedded content or non-default compositing as partial.
+External assets need to be available to the SVG viewer. The Three and Babylon
+picking APIs inform the separation of runtime identity from local coordinates.
+The runnable observer uses Canvas IR's 2D Scene and has no 3D capture adapter.
+[Canvas IR scene queries](../packages/core/src/geometry/scene.ts) · [Three picking](../packages/three/src/index.ts) · [Babylon picking](../packages/babylon/src/index.ts)
+
+## Package boundaries
+
+`@canvas-ir/runtime` has no production dependencies. The physics package is a
+development dependency for its runnable provider example. `@canvas-ir/observation`
+depends on the Canvas IR geometry and SVG renderer. `@canvas-ir/world-document`
+owns the Codec schema and authored operations. The integrated example uses a
+small authoring adapter for Codec changes and undo, and registers its physics and
+media providers in the host.
