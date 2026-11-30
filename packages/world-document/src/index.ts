@@ -1,0 +1,106 @@
+import {
+  applyChanges,
+  createAllocator,
+  decodeDocumentJson,
+  DiagnosticError,
+  fromTable,
+  parseDocument,
+  serializeDocument,
+  toTable,
+  validateDocument,
+} from "ml-collab-codec";
+import type { Change, ChangeBuilder, DocumentModel, Result, Table } from "ml-collab-codec";
+import { projectValidatedTable } from "./projection";
+import type { WorldPosition, WorldSnapshot } from "./projection";
+import { worldSchema } from "./schema";
+
+export { worldSchema };
+
+export type {
+  WorldCamera,
+  WorldEntity,
+  WorldPosition,
+  WorldSnapshot,
+  WorldView,
+} from "./projection";
+
+function open(parsed: Result<DocumentModel>): Result<Table> {
+  if (!parsed.ok) {
+    return parsed;
+  }
+  const table = toTable(parsed.value, createAllocator());
+  const projected = projectValidatedTable(table);
+  return projected.ok ? { ok: true, value: table, diagnostics: [] } : projected;
+}
+
+export function openWorldSource(source: string): Result<Table> {
+  return open(parseDocument(source, worldSchema));
+}
+
+export function openWorldJson(json: unknown): Result<Table> {
+  return open(decodeDocumentJson(json, worldSchema));
+}
+
+export function worldToJson(table: Table): DocumentModel {
+  return fromTable(table, worldSchema.id, worldSchema.version);
+}
+
+export function worldToSource(table: Table): string {
+  return serializeDocument(worldToJson(table), worldSchema);
+}
+
+export function projectWorld(table: Table): Result<WorldSnapshot> {
+  try {
+    const diagnostics = validateDocument(worldToJson(table).root, worldSchema);
+    return diagnostics.length ? { ok: false, diagnostics } : projectValidatedTable(table);
+  } catch (error) {
+    if (error instanceof DiagnosticError) {
+      return { ok: false, diagnostics: error.diagnostics };
+    }
+    throw error;
+  }
+}
+
+/** Codec authority validator for world references and placement, used alongside the schema. */
+export function validateWorldCandidate(candidate: Table): string | null {
+  const result = projectWorld(candidate);
+  return result.ok ? null : new DiagnosticError(result.diagnostics).message;
+}
+
+/** Applies a local transaction or its inverse and validates the entire candidate. */
+export function applyWorldChanges(table: Table, changes: readonly Change[]): Table {
+  const candidate = applyChanges(table, changes);
+  const result = projectWorld(candidate);
+  if (!result.ok) {
+    throw new DiagnosticError(result.diagnostics);
+  }
+  return candidate;
+}
+
+/** Set a movable entity's position in its authored coordinate space. */
+export function moveEntity(
+  builder: ChangeBuilder,
+  entityId: string,
+  position: WorldPosition,
+): void {
+  requireTag(builder, entityId, "entity");
+  const { x, y, z } = position;
+  builder.set(entityId, "position", { x, y, ...(z === undefined ? {} : { z }) });
+}
+
+/** Change one occurrence's camera, or clear its override to use the world default. */
+export function setViewCamera(builder: ChangeBuilder, viewId: string, cameraId?: string): void {
+  requireTag(builder, viewId, "view");
+  if (cameraId !== undefined) {
+    requireTag(builder, cameraId, "camera");
+  }
+  builder.set(viewId, "camera", cameraId);
+}
+
+function requireTag(builder: ChangeBuilder, id: string, tag: string): void {
+  if (builder.read(id)?.tag !== tag) {
+    throw new DiagnosticError([
+      { code: "danglingReference", path: id, message: `Expected a ${tag} with id "${id}"` },
+    ]);
+  }
+}

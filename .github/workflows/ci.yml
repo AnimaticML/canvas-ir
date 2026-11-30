@@ -31,6 +31,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: bun run bootstrap:codec
       - run: bun install --frozen-lockfile
       - run: bun run --cwd packages/pixel install-browser
       - run: bun run check

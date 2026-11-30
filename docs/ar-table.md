@@ -146,6 +146,7 @@ GPU или до 12/с на CPU. Это ограничения частоты, н
 ## Проверки
 
 ```sh
+bun run bootstrap:codec
 bun install --frozen-lockfile
 bun run typecheck
 bun test

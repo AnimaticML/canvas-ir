@@ -37,6 +37,8 @@ jobs:
         with:
           bun-version-file: .bun-version
       - if: steps.secrets.outputs.ready == 'true'
+        run: bun run bootstrap:codec
+      - if: steps.secrets.outputs.ready == 'true'
         run: bun install --frozen-lockfile
       - if: steps.secrets.outputs.ready == 'true'
         run: bun run --cwd packages/playground build

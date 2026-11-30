@@ -43,7 +43,7 @@ package, and imports across layers:
 | Package                                           | May import                                           |
 | ------------------------------------------------- | ---------------------------------------------------- |
 | core                                              | nothing                                              |
-| motion                                            | nothing                                              |
+| motion, world-document                            | nothing                                              |
 | text, vectorize, physics, three, babylon, toolkit | core                                                 |
 | pixel                                             | core, text, vectorize                                |
 | playground                                        | every package but pixel (it is the composition root) |

@@ -8,3 +8,5 @@ local-artifacts
 
 # Wrangler's local state
 .wrangler/
+
+/.vendor/

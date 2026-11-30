@@ -36,6 +36,11 @@
       "project": ["src/**/*.ts", "test/**/*.ts"],
       "includeEntryExports": false
     },
+    "packages/world-document": {
+      "entry": ["example/*.ts", "test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "example/**/*.ts", "test/**/*.ts"],
+      "includeEntryExports": false
+    },
     "packages/motion": {
       "entry": ["test/**/*.test.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts"],

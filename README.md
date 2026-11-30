@@ -12,7 +12,7 @@ Experimental **[AR mode of the original Babylon demo](docs/ar-table.md)** (`ar.h
 
 ## Development
 
-Bun 1.4.4 (`.bun-version`) and Node 22. `bun install --frozen-lockfile`, then:
+Bun 1.4.4 (`.bun-version`) and Node 22. `bun run bootstrap:codec` and `bun install --frozen-lockfile`, then:
 
 - `bun run check`: the full gate (types, lint, architecture, unused code, formatting, tests, browser checks, build), with a report in `local-artifacts/check-report.json`; `bun run check:core` skips the browser stage.
 - `bun test` while working; `bun run lint`, `bun run format`, `bun run typecheck` one at a time.
@@ -21,7 +21,7 @@ What is enforced and the debt still recorded: [docs/quality.md](docs/quality.md)
 
 ## World documents and simulation
 
-[Build the editable world and simulation library](https://github.com/AnimaticML/canvas-ir/issues/8) tracks the planned authoring format, execution library and worked examples.
+[Build the editable world and simulation library](https://github.com/AnimaticML/canvas-ir/issues/8) tracks the execution library and worked examples. The [Codec-backed world document](docs/world-document.md) defines the authoring format.
 
 - [World document schema and Codec integration](https://github.com/AnimaticML/canvas-ir/issues/4)
 - [Clocks, event delivery and simulation advancement](https://github.com/AnimaticML/canvas-ir/issues/5)
@@ -410,7 +410,8 @@ selectionRects(live.layout!, p!, other); // one rect per line, bidi-aware
 ## Develop
 
 ```sh
-bun install
+bun run bootstrap:codec
+bun install --frozen-lockfile
 bun test
 bun run typecheck
 bun run bench

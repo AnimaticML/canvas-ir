@@ -88,6 +88,7 @@ export default defineConfig(
     ignores: [
       "**/node_modules/**",
       "**/dist/**",
+      ".vendor/**",
       "**/.ar-cache/**",
       "tools/fixtures/**",
       "packages/pixel/corpus/**",

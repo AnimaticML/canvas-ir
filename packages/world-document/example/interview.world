@@ -1,0 +1,12 @@
+<world id="interview" version="1" space="3d" default-camera="camera-a">
+  <view id="shot" />
+  <view id="reverse-shot" camera="camera-b" />
+  <camera id="camera-a" target="guest" position.x="-2" position.y="1.6" position.z="2" />
+  <camera id="camera-b" target="host" position.x="2" position.y="1.6" position.z="2" />
+  <entity id="table" kind="table" resource="table-model" position.x="0" position.y="0">
+    <entity id="host" kind="person" resource="person-model" position.x="-1" position.y="1.2" />
+    <entity id="guest" kind="person" resource="person-model" position.x="1" position.y="1.2" />
+  </entity>
+  <resource id="table-model" uri="assets/table.glb" />
+  <resource id="person-model" uri="assets/person.glb" />
+</world>

@@ -26,6 +26,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
+      - run: bun run bootstrap:codec
       - run: bun install --frozen-lockfile
       - run: bun run --cwd packages/playground build
       - uses: actions/configure-pages@v5

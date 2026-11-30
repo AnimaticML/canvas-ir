@@ -9,3 +9,4 @@ packages/playground/src/motion/correction.json
 packages/playground/bench/budgets.json
 packages/pixel/corpus
 tools/fixtures
+.vendor
