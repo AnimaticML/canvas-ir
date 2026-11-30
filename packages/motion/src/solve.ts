@@ -23,6 +23,7 @@ import type { FilterOptions } from "./filter";
 import { H, P } from "./landmarks";
 import type { Landmark } from "./landmarks";
 import { liftBody, plantFeet } from "./lift";
+import { limitDirections } from "./limits";
 import type { Placed, Refining } from "./lift";
 import { placeRoot, projection } from "./place-root";
 import { proportionsFor } from "./skeleton";
@@ -72,6 +73,11 @@ export interface SolveOptions {
   readonly floor?: boolean;
   /** A learned correction of the tracker's 3D points, applied before anything else (see correct.ts). */
   readonly correction?: Correction;
+  /**
+   * Whether each joint is kept within what a body can do (limits.ts): knees bend only backward, elbows and knees
+   * don't fold through themselves, arms reach only so far behind the back, and so on. Default true.
+   */
+  readonly limits?: boolean;
 }
 
 /** The measurements calibration learns. */
@@ -111,6 +117,7 @@ const settingsOf = (options: SolveOptions, setup: Setup) => ({
   lift: options.lift ?? true,
   floor: floorOf(options, setup),
   filter: filterOf(options),
+  limits: options.limits ?? true,
 });
 
 /** Fits each frame's landmarks to the skeleton, frame after frame, keeping what it learns about the person. */
@@ -302,7 +309,12 @@ export class Solver {
       this.settings.lift && root && frame.pose
         ? liftBody(refining, this.placed(frame, at.camera, root))
         : forwardJoints(refining.dirs, refining.proportions, refining.across);
-    return this.settings.floor ? plantFeet(refining, at.sight, lifted) : lifted;
+    const planted = this.settings.floor ? plantFeet(refining, at.sight, lifted) : lifted;
+    if (!this.settings.limits) {
+      return planted;
+    }
+    limitDirections(refining.dirs, refining.across);
+    return forwardJoints(refining.dirs, refining.proportions, refining.across);
   }
 
   /** Where the body was placed, the image's points filtered, and the camera's rays through them. */
