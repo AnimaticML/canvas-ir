@@ -2,8 +2,8 @@
 // the room's clock; each pairs its own frames with the other camera's nearest one in time. Pairs taken over a while,
 // as the person moves, calibrate the two cameras (CameraRigCalibrator in packages/motion), and from then on each frame is
 // triangulated: its body points are where the two cameras' rays meet, in meters, so depth comes from both views.
-import { CameraRigCalibrator, triangulateFrame } from "@canvas-ir/motion";
-import type { Frame, Landmark, Pinhole, CameraRig, View } from "@canvas-ir/motion";
+import { CameraRigCalibrator, matchesOf, residuals, triangulateFrame } from "@canvas-ir/motion";
+import type { CameraRig, Frame, Landmark, Pairing, Pinhole, View } from "@canvas-ir/motion";
 
 /** At most this often a view is sent, in ms: about every frame. */
 const SEND_EVERY = 30;
@@ -25,6 +25,12 @@ const KEEP_EVERY = 150;
 const FIRST = 40;
 
 const AGAIN = 40;
+
+/** How far a point may be from fitting the calibration, in squared normalized image units, as calibrate takes it. */
+const TOLERANCE = 1.5e-4;
+
+/** Once the share of points that fit falls below this, over a few seconds, a camera has moved: calibrate again. */
+const MOVED = 0.45;
 
 interface Shared {
   readonly kind: "view";
@@ -73,6 +79,8 @@ export interface ViewsStatus {
   readonly pairing: boolean;
   readonly moments: number;
   readonly rig: CameraRig | null;
+  /** Whether it is calibrating again because a camera moved. */
+  readonly moved: boolean;
 }
 
 export class RoomViews {
@@ -89,6 +97,12 @@ export class RoomViews {
   private triedAt = 0;
 
   private lastPaired = -Infinity;
+
+  /** The running share of points that fit the calibration. */
+  private fit = 1;
+
+  /** Whether the calibration was dropped because a camera moved. */
+  private moved = false;
 
   /** The camera paired with. */
   private other: string | null = null;
@@ -145,11 +159,33 @@ export class RoomViews {
     }
     this.lastPaired = at;
     const pairing = { pinhole, other };
-    if (at - this.lastKept >= KEEP_EVERY && this.calibrator.add(frame, pairing)) {
-      this.lastKept = at;
+    if (at - this.lastKept < KEEP_EVERY) {
+      return this.rig ? triangulateFrame(this.rig, frame, pairing) : frame;
+    }
+    this.lastKept = at;
+    this.watch(frame, pairing);
+    if (this.calibrator.add(frame, pairing)) {
       this.recalibrate();
     }
     return this.rig ? triangulateFrame(this.rig, frame, pairing) : frame;
+  }
+
+  /** Checks the calibration still fits what the cameras see; when it stops fitting, a camera has moved. */
+  private watch(frame: Frame, pairing: Pairing): void {
+    if (!this.rig || !frame.pose) {
+      return;
+    }
+    const matches = [
+      ...matchesOf({ ...frame.pose, pinhole: pairing.pinhole }, pairing.other).values(),
+    ];
+    if (matches.length < 8) {
+      return;
+    }
+    const fitting = residuals(this.rig.pair, matches).filter((error) => error * error < TOLERANCE);
+    this.fit = 0.9 * this.fit + (0.1 * fitting.length) / matches.length;
+    if (this.fit < MOVED) {
+      this.restart(true);
+    }
   }
 
   /** Calibrates once enough moments are kept, and again as more come in, keeping the better fit. */
@@ -162,6 +198,7 @@ export class RoomViews {
     const rig = this.calibrator.calibrate();
     if (rig && (!this.rig || rig.inliers >= this.rig.inliers * 0.95)) {
       this.rig = rig;
+      this.moved = false;
     }
   }
 
@@ -175,10 +212,16 @@ export class RoomViews {
   /** Starts calibrating afresh, as when a camera has moved. */
   reset(): void {
     this.other = null;
+    this.incoming.length = 0;
+    this.restart(false);
+  }
+
+  private restart(moved: boolean): void {
     this.calibrator = new CameraRigCalibrator();
     this.rig = null;
     this.triedAt = 0;
-    this.incoming.length = 0;
+    this.fit = 1;
+    this.moved = moved;
   }
 
   status(now: number): ViewsStatus {
@@ -186,6 +229,7 @@ export class RoomViews {
       pairing: now - this.lastPaired < 1000,
       moments: this.calibrator.moments,
       rig: this.rig,
+      moved: this.moved,
     };
   }
 }

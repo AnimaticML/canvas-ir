@@ -2563,7 +2563,7 @@
       "count": 39
     },
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 7
+      "count": 6
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 3

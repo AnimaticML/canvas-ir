@@ -51,3 +51,10 @@ limb lengths give the distance in meters. The status counts the moments it has (
 are giving depth together and how far apart they are. From then on each frame's body points are where the two
 cameras' rays meet (`triangulateFrame` in `packages/motion/src/two-view.ts`), so depth comes from both views instead
 of one tracker's guess. The fields of view are the setup's; a camera whose real one differs much skews the scale.
+
+Where to put the cameras: about 60° to 90° apart around the person, both at about chest height, two or three meters
+away, each seeing the whole body. The depth of a point is best known where its two rays cross near a right angle, so a
+camera straight behind the first one adds little depth (its rays run nearly along the first one's), and the tracker
+often mixes up left and right on a person seen from behind. A camera can be moved: when the calibration stops
+fitting what the cameras see for a second or so, it is dropped and made again from the next moments, and the status
+says so. Don't move one while recording.

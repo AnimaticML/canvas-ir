@@ -11,22 +11,23 @@
       html,
       body {
         margin: 0;
-        height: 100%;
         background: #e2e8f0;
         color: #0f172a;
         font:
-          13px/1.4 system-ui,
+          14px/1.4 system-ui,
           sans-serif;
       }
       body {
-        display: grid;
-        grid-template-rows: auto 1fr auto;
+        display: flex;
+        flex-direction: column;
         height: 100vh;
+        height: 100dvh;
       }
       header {
+        position: relative;
         display: flex;
         flex-wrap: wrap;
-        gap: 8px 14px;
+        gap: 8px;
         align-items: center;
         padding: 8px 12px;
         background: #fff;
@@ -34,42 +35,29 @@
       }
       header h1 {
         font-size: 15px;
-        margin: 0 6px 0 0;
+        margin: 0 4px 0 0;
       }
-      header label {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-      header select,
-      header input[type="number"] {
+      select,
+      input[type="number"],
+      input.text {
         font: inherit;
-        padding: 3px 6px;
+        padding: 6px 8px;
         border: 1px solid #cbd5e1;
-        border-radius: 6px;
+        border-radius: 8px;
         background: #fff;
-      }
-      header input[type="number"] {
-        width: 64px;
-      }
-      header input[type="range"] {
-        width: 90px;
-      }
-      header output {
-        min-width: 2.6em;
-        font-variant-numeric: tabular-nums;
-        color: #475569;
+        min-width: 0;
       }
       button {
         font:
-          600 13px/1 system-ui,
+          600 14px/1 system-ui,
           sans-serif;
         border: 0;
         border-radius: 999px;
-        padding: 8px 14px;
+        padding: 9px 14px;
         background: #0f172a;
         color: #fff;
         cursor: pointer;
+        white-space: nowrap;
       }
       button.light {
         background: #e2e8f0;
@@ -82,22 +70,103 @@
       button#record.on {
         background: #dc2626;
       }
-      .group {
+      button[aria-pressed="true"],
+      button[aria-expanded="true"] {
+        background: #2563eb;
+        color: #fff;
+      }
+      .room {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      #room {
+        width: 7em;
+      }
+      .end {
+        margin-left: auto;
+        display: flex;
+        gap: 6px;
+      }
+      /* Settings: a panel that drops over the page when asked for, so nothing in it takes room from the camera. */
+      #settings {
+        position: absolute;
+        z-index: 10;
+        top: 100%;
+        right: 8px;
+        width: min(380px, calc(100vw - 16px));
+        max-height: 75dvh;
+        overflow: auto;
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        border-radius: 12px;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+        padding: 12px 14px;
+      }
+      #settings[hidden] {
+        display: none;
+      }
+      #settings h2 {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        margin: 14px 0 6px;
+      }
+      #settings h2:first-child {
+        margin-top: 0;
+      }
+      #settings label {
         display: flex;
         align-items: center;
+        gap: 8px;
+        margin: 6px 0;
+      }
+      #settings label > select,
+      #settings label > input[type="range"] {
+        flex: 1;
+      }
+      #settings .row {
+        display: flex;
+        flex-wrap: wrap;
         gap: 6px;
-        padding-left: 12px;
-        border-left: 1px solid #e2e8f0;
+      }
+      #settings output {
+        min-width: 2.6em;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        color: #475569;
+      }
+      #settings p {
+        margin: 4px 0;
+        color: #64748b;
+        font-size: 12px;
+      }
+      #room-status {
+        margin: 0;
+        padding: 4px 12px;
+        background: #f1f5f9;
+        border-bottom: 1px solid #cbd5e1;
+        font-size: 12px;
+        color: #334155;
+      }
+      #room-status:empty {
+        display: none;
       }
       main {
+        flex: 1;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 300px;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
         min-height: 0;
+      }
+      body.details main {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 300px;
       }
       .camera {
         position: relative;
         background: #0f172a;
         min-height: 0;
+        overflow: hidden;
       }
       .camera video,
       .camera canvas,
@@ -113,9 +182,13 @@
       .camera.mirrored img {
         transform: scaleX(-1);
       }
+      .camera img[hidden] {
+        display: none;
+      }
       .view {
         position: relative;
         min-height: 0;
+        overflow: hidden;
       }
       #scene {
         width: 100%;
@@ -129,45 +202,44 @@
         top: 8px;
         left: 8px;
         display: flex;
-        gap: 6px;
+        gap: 4px;
       }
       .view .views button {
         padding: 6px 10px;
-        background: rgba(255, 255, 255, 0.9);
+        font-size: 13px;
+        background: rgba(255, 255, 255, 0.85);
         color: #0f172a;
       }
       .view .views button[aria-pressed="true"] {
         background: #2563eb;
         color: #fff;
       }
-      .view .figures {
-        top: 44px;
+      .start {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        gap: 10px;
+        text-align: center;
+        color: #cbd5e1;
+        padding: 16px;
       }
-      .camera img[hidden] {
+      .start[hidden] {
         display: none;
       }
-      input.label {
-        position: absolute;
-        left: 8px;
-        right: 8px;
-        bottom: 8px;
-        font:
-          13px system-ui,
-          sans-serif;
-        padding: 8px 12px;
-        border: 1px solid #cbd5e1;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.95);
-      }
-      #info button.x {
-        padding: 2px 7px;
-        font-size: 12px;
-      }
       #info {
+        display: none;
         overflow: auto;
         background: #fff;
         border-left: 1px solid #cbd5e1;
         padding: 10px 12px;
+        font-size: 12px;
+      }
+      body.details #info {
+        display: block;
+      }
+      #info button.x {
+        padding: 2px 7px;
         font-size: 12px;
       }
       #info h2 {
@@ -201,35 +273,54 @@
         margin: 4px 0;
         color: #475569;
       }
+      /* The timeline and labels: only with a take, being recorded or replayed. */
       footer {
-        height: 170px;
+        display: none;
         background: #fff;
         border-top: 1px solid #cbd5e1;
       }
+      body.take footer {
+        display: block;
+      }
       #timeline {
         width: 100%;
-        height: 100%;
+        height: 170px;
         display: block;
         touch-action: none;
       }
-      .note {
-        position: absolute;
-        left: 12px;
-        bottom: 12px;
-        right: 12px;
-        color: #e2e8f0;
-        font-size: 12px;
-        pointer-events: none;
+      input.label {
+        display: block;
+        width: calc(100% - 16px);
+        margin: 8px;
+        font: inherit;
+        padding: 8px 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 999px;
       }
       @media (max-width: 900px) {
-        main {
-          grid-template-columns: 1fr;
-          grid-template-rows: 40vh 50vh auto;
-          overflow: auto;
+        body {
+          height: auto;
+          min-height: 100dvh;
         }
-        #info {
+        header h1 {
+          display: none;
+        }
+        #source {
+          flex: 1;
+        }
+        main,
+        body.details main {
+          flex: none;
+          grid-template-columns: 1fr;
+          grid-template-rows: 42dvh 46dvh auto;
+        }
+        #info,
+        body.details #info {
           border-left: 0;
           border-top: 1px solid #cbd5e1;
+        }
+        #timeline {
+          height: 150px;
         }
       }
     </style>
@@ -237,29 +328,41 @@
   <body>
     <header>
       <h1>Motion lab</h1>
-      <label
-        >Source
-        <select id="source"></select
-      ></label>
+      <select id="source" aria-label="Camera"></select>
       <button id="record" disabled>Record</button>
-      <label title="Cameras in one room record together, on one clock"
-        >Room <input id="room" size="8" placeholder="name"
-      /></label>
-      <button id="join" class="light">Join</button>
-      <span id="room-status" class="note"></span>
-      <button id="save" class="light">Save take</button>
-      <button id="open" class="light">Open take…</button>
-      <input id="files" type="file" accept=".json,video/*" multiple hidden />
-      <label
-        >Compare
-        <select id="compare">
-          <option value="">nothing</option>
-          <option value="raw">this take, unsmoothed</option>
-          <option value="file">a take from a file…</option>
-        </select></label
-      >
-      <input id="filesB" type="file" accept=".json" hidden />
-      <span class="group">
+      <span class="room" title="Cameras in one room record together and give depth together">
+        <input id="room" class="text" placeholder="Room" aria-label="Room" />
+        <button id="join" class="light">Join</button>
+      </span>
+      <span class="end">
+        <button id="details-toggle" class="light" aria-expanded="false">Details</button>
+        <button id="settings-toggle" class="light" aria-expanded="false">Settings</button>
+      </span>
+      <div id="settings" hidden>
+        <h2>Takes</h2>
+        <div class="row">
+          <button id="save" class="light">Save take</button>
+          <button id="open" class="light">Open take…</button>
+        </div>
+        <input id="files" type="file" accept=".json,video/*" multiple hidden />
+        <label
+          >Compare with
+          <select id="compare">
+            <option value="">nothing</option>
+            <option value="raw">this take, unsmoothed</option>
+            <option value="file">a take from a file…</option>
+          </select></label
+        >
+        <input id="filesB" type="file" accept=".json" hidden />
+        <h2>Figure</h2>
+        <div class="row figures">
+          <button data-figure="mannequin" class="light" aria-pressed="true">Mannequin</button>
+          <button data-figure="robot" class="light">Robot</button>
+          <button data-figure="rods" class="light">Rods</button>
+          <button data-figure="both" class="light">Both</button>
+        </div>
+        <h2>Camera and body</h2>
+        <p>Automatic picks the setup from the camera and from how much of you it sees.</p>
         <label
           >Setup
           <select id="setup"></select
@@ -269,8 +372,7 @@
           <input id="height" type="number" min="1" max="2.3" step="0.01" placeholder="auto" />
           m</label
         >
-      </span>
-      <span class="group">
+        <h2>Smoothing</h2>
         <label><input id="smooth" type="checkbox" checked /> Smooth</label>
         <label
           >still
@@ -292,14 +394,18 @@
           title="A correction of MediaPipe's 3D points learned on the bench's mannequin: the torso, neck and upper arms"
           ><input id="correct" type="checkbox" /> Learned correction</label
         >
-      </span>
-      <a href="./index.html" style="margin-left: auto; color: #475569">playground</a>
+        <p><a href="./index.html">Back to the playground</a></p>
+      </div>
     </header>
+    <p id="room-status"></p>
     <main>
       <div class="camera" id="camera">
         <video id="video" playsinline muted></video>
         <img id="still" alt="" hidden />
         <canvas id="overlay"></canvas>
+        <div class="start" id="start-note">
+          <div>Pick a camera above to start.</div>
+        </div>
       </div>
       <div class="view">
         <canvas id="scene"></canvas>
@@ -307,23 +413,19 @@
           <button data-view="orbit" aria-pressed="true">Orbit</button>
           <button data-view="behind">Behind</button>
           <button data-view="side">Side</button>
-          <button data-view="camera">As the camera sees</button>
+          <button data-view="camera">Camera</button>
         </div>
-        <div class="views figures">
-          <button data-figure="mannequin" aria-pressed="true">Mannequin</button>
-          <button data-figure="robot">Robot</button>
-          <button data-figure="rods">Rods</button>
-          <button data-figure="both">Both</button>
-        </div>
-        <input
-          id="label"
-          class="label"
-          placeholder="What are you doing now? Enter adds it at this moment"
-        />
       </div>
       <aside id="info"></aside>
     </main>
-    <footer><canvas id="timeline"></canvas></footer>
+    <footer>
+      <input
+        id="label"
+        class="label"
+        placeholder="What are you doing now? Enter adds it at this moment"
+      />
+      <canvas id="timeline"></canvas>
+    </footer>
     <script type="module" src="./motion-main.ts"></script>
   </body>
 </html>

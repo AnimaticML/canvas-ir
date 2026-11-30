@@ -54,6 +54,7 @@ import mannequinUrl from "./motion/mannequin.glb" with { type: "file" };
 import { Mannequin } from "./motion/mannequin";
 import { Overlay, Timeline } from "./motion/views";
 import { RoomSync } from "./motion/room-sync";
+import { AutoSetup } from "./motion/auto-setup";
 import { Playback } from "@canvas-ir/toolkit";
 // Imported as a file, so the page fetches it only when it is used; TypeScript types it as the JSON regardless.
 import correctionUrl from "./motion/correction.json" with { type: "file" };
@@ -65,9 +66,18 @@ const sourceSelect = $<HTMLSelectElement>("source");
 const setupSelect = $<HTMLSelectElement>("setup");
 
 // Filled now: the live solver is made from the chosen setup before the rest of the page is.
+setupSelect.add(new Option("Automatic", "auto"));
+
 for (const s of Object.values(SETUPS)) {
   setupSelect.add(new Option(s.label, s.id));
 }
+
+/** Picks the live camera's setup when the setup is left on Automatic. */
+let autoSetup = new AutoSetup("user");
+
+/** The setup in use: the one chosen, or the one picked for the camera. */
+const setupId = (): SetupId =>
+  setupSelect.value === "auto" ? autoSetup.setup : (setupSelect.value as SetupId);
 
 const compareSelect = $<HTMLSelectElement>("compare");
 
@@ -239,7 +249,7 @@ $("correct").addEventListener("input", async () => {
 const options = (): SolveOptions => {
   const height = Number($<HTMLInputElement>("height").value);
   return {
-    setup: setupSelect.value as SetupId,
+    setup: setupId(),
     ...(height > 0 ? { height } : {}),
     filter: $<HTMLInputElement>("smooth").checked
       ? {
@@ -367,9 +377,13 @@ const openTake = (take: Take, videoBlob: Blob | null = null): void => {
 const capture = new Capture(video, ({ frame, ms }) => {
   state.inferMs = state.inferMs * 0.9 + ms * 0.1;
   state.liveFrame = frame;
+  if (setupSelect.value === "auto" && autoSetup.see(frame)) {
+    liveSolver = new Solver(options());
+    drawFrustum(SETUPS[setupId()].fov, capture.camera().height / capture.camera().width);
+  }
   // In a room, two cameras give the body its depth together, and what is drawn is one body from every camera there.
   const camera = capture.camera();
-  const seen = room.see(frame, projection(camera, SETUPS[setupSelect.value as SetupId]));
+  const seen = room.see(frame, projection(camera, SETUPS[setupId()]));
   state.liveBody = room.share(liveSolver.solve(seen, camera));
   if (state.recording) {
     state.recording.push(frame);
@@ -396,7 +410,7 @@ const startLive = async (facing: "user" | "environment"): Promise<void> => {
   }
   state.videoUrl = null;
   video.removeAttribute("src");
-  setupSelect.value = facing === "user" ? "desk" : "rear-person";
+  autoSetup = new AutoSetup(facing);
   resolve();
   timeline.setTake([], 0);
   try {
@@ -418,7 +432,7 @@ const startLive = async (facing: "user" | "environment"): Promise<void> => {
     marks: [],
     mirrored: !!cam.mirrored,
   });
-  drawFrustum(SETUPS[setupSelect.value as SetupId].fov, cam.height / cam.width);
+  drawFrustum(SETUPS[setupId()].fov, cam.height / cam.width);
   recordButton.disabled = false;
   aimViews();
 };
@@ -455,8 +469,8 @@ const stopRecording = async (): Promise<void> => {
   const take: Take = {
     version: 1,
     name,
-    setup: setupSelect.value as SetupId,
-    camera: { ...capture.camera(), fov: SETUPS[setupSelect.value as SetupId].fov },
+    setup: setupId(),
+    camera: { ...capture.camera(), fov: SETUPS[setupId()].fov },
     created,
     ...(blob ? { video: `${name}.webm` } : {}),
     frames,
@@ -553,7 +567,7 @@ filesB.addEventListener("change", async () => {
 });
 
 // The sources: the scripted takes, the cameras, and the take being replayed.
-sourceSelect.add(new Option("Choose…", ""));
+sourceSelect.add(new Option("Start a camera…", ""));
 
 if (navigator.mediaDevices && "getUserMedia" in navigator.mediaDevices) {
   sourceSelect.add(new Option("Camera, front", "camera:user"));
@@ -584,7 +598,7 @@ const aimViews = (): void => {
   const view = state.view;
   if (view === "camera") {
     const take = state.take;
-    seeing.fov = ((take?.camera.fov ?? SETUPS[setupSelect.value as SetupId].fov) * Math.PI) / 180;
+    seeing.fov = ((take?.camera.fov ?? SETUPS[setupId()].fov) * Math.PI) / 180;
     scene.activeCamera = seeing;
   } else {
     scene.activeCamera = orbit;
@@ -626,7 +640,7 @@ scene.onPointerObservable.add((p) => {
 /** Where the body is shown: where the camera put it, or straight ahead at the setup's distance. */
 const currentRoot = (): { x: number; y: number; z: number } => {
   const body = currentBody();
-  return body?.root ?? v(0, -0.3, -SETUPS[setupSelect.value as SetupId].distance);
+  return body?.root ?? v(0, -0.3, -SETUPS[setupId()].distance);
 };
 
 const currentBody = (): Body | null => {
@@ -657,9 +671,7 @@ const floorUnder = (body: Body, root: { y: number }): number => {
     return root.y + Math.min(...feet.map((j) => body.joints[j].p.y)) - 0.03;
   }
   const p = body.proportions;
-  return SETUPS[setupSelect.value as SetupId].stance === "seated"
-    ? root.y - 0.5
-    : root.y - p.thigh - p.shin - 0.08;
+  return SETUPS[setupId()].stance === "seated" ? root.y - 0.5 : root.y - p.thigh - p.shin - 0.08;
 };
 
 // Stats over the whole take, computed once per solve.
@@ -878,11 +890,47 @@ engine.runRenderLoop(() => {
     labels: state.recording ? state.recLabels.slice(-1) : take ? labelsAt(take, clock.t) : [],
     marks,
   });
+  document.body.classList.toggle("take", !!state.recording || (!!state.take && !state.live));
+  startNote.hidden = state.live || !!state.take;
   showInfo(body);
   scene.render();
 });
 
-window.addEventListener("resize", () => engine.resize());
+new ResizeObserver(() => {
+  engine.resize();
+}).observe(canvas);
+
+// Settings drop over the page; Details opens the panel of what the solver knows.
+const settingsPanel = $<HTMLElement>("settings");
+
+const settingsToggle = $<HTMLButtonElement>("settings-toggle");
+
+const detailsToggle = $<HTMLButtonElement>("details-toggle");
+
+const showSettings = (open: boolean): void => {
+  settingsPanel.hidden = !open;
+  settingsToggle.setAttribute("aria-expanded", String(open));
+};
+
+settingsToggle.addEventListener("click", () => {
+  showSettings(settingsPanel.hidden);
+});
+
+document.addEventListener("pointerdown", (event) => {
+  const target = event.target;
+  const inside =
+    target instanceof Node && (settingsPanel.contains(target) || settingsToggle.contains(target));
+  if (!inside) {
+    showSettings(false);
+  }
+});
+
+detailsToggle.addEventListener("click", () => {
+  const open = document.body.classList.toggle("details");
+  detailsToggle.setAttribute("aria-expanded", String(open));
+});
+
+const startNote = $<HTMLElement>("start-note");
 
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {

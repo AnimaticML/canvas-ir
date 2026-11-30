@@ -165,7 +165,8 @@ export class RoomSync {
       return `; depth from both cameras, ${views.rig.baseline.toFixed(2)} m apart`;
     }
     if (views.pairing) {
-      return `; calibrating the cameras, ${String(Math.min(views.moments, 40))} of 40: move about with your arms out`;
+      const why = views.moved ? "a camera moved, calibrating again" : "calibrating the cameras";
+      return `; ${why}, ${String(Math.min(views.moments, 40))} of 40: move about with your arms out`;
     }
     const { incoming, aligned } = this.bodies.status;
     if (incoming === 0) {
