@@ -1,77 +1,77 @@
 {
   "Wave / desk": {
     "found": 1,
-    "overall": 27.3,
-    "seen": 29.4
+    "overall": 30.6,
+    "seen": 30.8
   },
   "Wave / phone-stand": {
     "found": 1,
-    "overall": 20.1,
-    "seen": 20.1
+    "overall": 19.4,
+    "seen": 19.4
   },
   "Wave / selfie": {
     "found": 1,
-    "overall": 19.6,
-    "seen": 61.5
+    "overall": 23,
+    "seen": 69.9
   },
   "Reach and pinch / desk": {
     "found": 1,
-    "overall": 10.8,
-    "seen": 16.8
+    "overall": 11.4,
+    "seen": 17.6
   },
   "Reach and pinch / phone-stand": {
     "found": 1,
-    "overall": 14.3,
-    "seen": 14.3
+    "overall": 14.9,
+    "seen": 14.9
   },
   "Reach and pinch / selfie": {
     "found": 1,
-    "overall": 19.3,
-    "seen": 18.1
+    "overall": 32.7,
+    "seen": 28.3
   },
   "Joust / desk": {
     "found": 1,
-    "overall": 16.1,
+    "overall": 16.2,
     "seen": 20.3
   },
   "Joust / phone-stand": {
-    "found": 1,
-    "overall": 17,
+    "found": 0.88,
+    "overall": 19.8,
     "seen": 17
   },
   "Joust / selfie": {
     "found": 1,
-    "overall": 24.2,
-    "seen": 19.5
+    "overall": 27.8,
+    "seen": 25.5
   },
   "Squat / desk": {
     "found": 1,
-    "overall": 36.8,
-    "seen": 44
+    "overall": 34.8,
+    "seen": 40.8
   },
   "Squat / phone-stand": {
     "found": 1,
-    "overall": 31.1,
-    "seen": 31.1
+    "overall": 29,
+    "seen": 29
   },
   "Squat / selfie": {
     "found": 0.62,
-    "overall": 43.5,
-    "seen": 51.8
+    "overall": 45.4,
+    "seen": 59
   },
   "Out of frame / desk": {
     "found": 1,
-    "overall": 12.7,
-    "seen": 19.7
+    "overall": 10.6,
+    "seen": 16.4
   },
   "Out of frame / phone-stand": {
     "found": 1,
-    "overall": 19.6,
-    "seen": 19.6
+    "overall": 19.9,
+    "seen": 19.9
   },
   "Out of frame / selfie": {
     "found": 1,
-    "overall": 33.5,
-    "seen": 38.6
+    "overall": 43.1,
+    "seen": 39.1
   }
 }
