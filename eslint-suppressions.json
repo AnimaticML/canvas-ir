@@ -2548,16 +2548,13 @@
   },
   "packages/playground/src/motion-main.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 39
+      "count": 36
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 3
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3

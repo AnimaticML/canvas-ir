@@ -4,7 +4,16 @@
 // (offsetBetween in packages/motion). On a site without rooms (GitHub Pages), `?rooms=<origin>` names one.
 import { RoomClient, roomUrl } from "@canvas-ir/rooms";
 import type { Peer } from "@canvas-ir/rooms";
-import type { Body, CameraInfo, Frame, Pinhole, TakeOther, TakeSync } from "@canvas-ir/motion";
+import { placedCameras } from "@canvas-ir/motion";
+import type {
+  Body,
+  CameraInfo,
+  Frame,
+  Pinhole,
+  PlacedCamera,
+  TakeOther,
+  TakeSync,
+} from "@canvas-ir/motion";
 import { RoomBodies } from "./room-bodies";
 import { RoomViews } from "./room-views";
 import type { ViewsStatus } from "./room-views";
@@ -285,6 +294,16 @@ export class RoomSync {
   camera(camera: CameraInfo, pinhole: Pinhole): CameraInfo {
     const fov = this.views.fov(pinhole);
     return fov === null ? camera : { ...camera, fov };
+  }
+
+  /** This camera and every other calibrated with it, as the 3D view draws them. */
+  placed(pinhole: Pinhole): PlacedCamera[] {
+    return placedCameras(this.views.placed, pinhole);
+  }
+
+  /** Puts a camera where it was dragged to in the 3D view. */
+  correct(edit: PlacedCamera, pinhole: Pinhole): void {
+    this.views.correct(edit, pinhole);
   }
 
   /** The person's height in meters, when given, for how far apart the cameras are. */

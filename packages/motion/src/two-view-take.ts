@@ -1,5 +1,7 @@
 // A take recorded with other cameras in the room keeps what they saw (Take.other, Take.others); replayed, this camera
 // is calibrated with each of them from the whole take at once and each frame gets its depth from all of them, as live.
+import { fovOf } from "./camera-place";
+import type { RigPeer } from "./camera-place";
 import { projection } from "./place-root";
 import { CameraRigCalibrator } from "./rig-calibrator";
 import type { CalibrateOptions } from "./rig-calibrator";
@@ -20,29 +22,40 @@ export interface TwoViewTake {
   readonly offset: number;
   /** How many cameras were calibrated together, this one with them. */
   readonly cameras: number;
+  /** Each other camera calibrated with this one: its name, its rig, and its pinhole as given. */
+  readonly peers: readonly RigPeer[];
 }
 
-/** The field of view across, in degrees, of a pinhole with focal length `focalX` in widths of the image. */
-export const fovOf = (focalX: number): number => (2 * Math.atan(0.5 / focalX) * 180) / Math.PI;
+export interface TwoViewOptions {
+  readonly height?: number | undefined;
+  /** Rigs to use in place of the ones found, by the other camera's name: as corrected by hand. */
+  readonly rigs?: ReadonlyMap<string, CameraRig> | undefined;
+}
 
 /** Each take's calibration, by the height it was made with, so a take solved again isn't calibrated again. */
 const made = new WeakMap<Take, Map<number | undefined, TwoViewTake | null>>();
 
-/** The take's frames with depth from both cameras, and its camera's field of view as calibrated; null without both. */
-export const twoViewTake = (
-  take: Take,
-  options: { height?: number | undefined } = {},
-): TwoViewTake | null => {
+/**
+ * The take's frames with depth from every camera, and its camera's field of view as calibrated; null without another.
+ * With rigs corrected by hand, the frames are met again with them.
+ */
+export const twoViewTake = (take: Take, options: TwoViewOptions = {}): TwoViewTake | null => {
+  const found = foundFor(take, options.height);
+  return found && options.rigs?.size ? corrected(take, found, options.rigs) : found;
+};
+
+/** The take's calibration with the height given, made the first time it is asked for. */
+const foundFor = (take: Take, height: number | undefined): TwoViewTake | null => {
   if (!take.other) {
     return null;
   }
   const others = [take.other, ...(take.others ?? [])];
   const byHeight = made.get(take) ?? new Map<number | undefined, TwoViewTake | null>();
   made.set(take, byHeight);
-  if (!byHeight.has(options.height)) {
-    byHeight.set(options.height, calibrated(take, others, options));
+  if (!byHeight.has(height)) {
+    byHeight.set(height, calibrated(take, others, { height }));
   }
-  return byHeight.get(options.height) ?? null;
+  return byHeight.get(height) ?? null;
 };
 
 /** Camera B's views over the take, on its clock. */
@@ -84,8 +97,7 @@ const rigFrom = (paired: readonly Paired[], options: CalibrateOptions): CameraRi
 };
 
 /** One other camera, calibrated with this one, its offset found, and its views over the take. */
-interface Calibrated {
-  readonly rig: CameraRig;
+interface Calibrated extends RigPeer {
   readonly offset: number;
   readonly track: ViewTrack;
 }
@@ -113,16 +125,12 @@ const calibratedWith = (
     offset === 0
       ? null
       : rigFrom(pairedAt(take.frames, search, offset), { ...options, focal: first.focal });
-  return { rig: again ?? first, offset, track: search.track };
+  const rig = again ?? first;
+  return { peer: other.peer ?? "", rig, pinhole: other.pinhole, offset, track: search.track };
 };
 
-/** The take calibrated with every other camera that calibrates, each frame from all of them that see it. */
-const calibrated = (
-  take: Take,
-  others: readonly TakeOther[],
-  options: { height?: number | undefined },
-): TwoViewTake | null => {
-  const peers = others.flatMap((other) => calibratedWith(take, other, options) ?? []);
+/** Each of the take's frames from every camera that sees it, and the camera's field of view from the first rig. */
+const met = (take: Take, peers: readonly Calibrated[]): TwoViewTake | null => {
   const first = peers[0];
   if (!first) {
     return null;
@@ -136,5 +144,46 @@ const calibrated = (
     return triangulateMany(frame, pinhole, seen);
   });
   const camera = { ...take.camera, fov: fovOf(pinhole.focalX * first.rig.focal.a) };
-  return { frames, camera, rig: first.rig, offset: first.offset, cameras: peers.length + 1 };
+  return {
+    frames,
+    camera,
+    rig: first.rig,
+    offset: first.offset,
+    cameras: peers.length + 1,
+    peers: peers.map(({ peer, rig, pinhole: own }) => ({ peer, rig, pinhole: own })),
+  };
+};
+
+/** The tracks each calibration was found with, so frames can be met again with rigs corrected by hand. */
+const tracks = new WeakMap<TwoViewTake, readonly Calibrated[]>();
+
+/** The take calibrated with every other camera that calibrates, each frame from all of them that see it. */
+const calibrated = (
+  take: Take,
+  others: readonly TakeOther[],
+  options: TwoViewOptions,
+): TwoViewTake | null => {
+  const named = others.map((other, i) => ({
+    ...other,
+    peer: other.peer ?? `camera ${String(i + 2)}`,
+  }));
+  const peers = named.flatMap((other) => calibratedWith(take, other, options) ?? []);
+  const found = met(take, peers);
+  if (found) {
+    tracks.set(found, peers);
+  }
+  return found;
+};
+
+/** The take met again with some of its rigs corrected. */
+const corrected = (
+  take: Take,
+  found: TwoViewTake,
+  rigs: ReadonlyMap<string, CameraRig>,
+): TwoViewTake | null => {
+  const peers = (tracks.get(found) ?? []).map((peer) => ({
+    ...peer,
+    rig: rigs.get(peer.peer) ?? peer.rig,
+  }));
+  return met(take, peers);
 };

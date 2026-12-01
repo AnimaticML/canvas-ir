@@ -59,7 +59,7 @@ It is built in layers, each usable on its own, and it depends on no engine. The 
 - **Left: what the tracker found.** The camera, or the replayed take's video (or its pictures, when there is no video), with the landmarks drawn over it in CanvasIR, and the take's labels and marks in force. Points the tracker was unsure of are drawn faint red, and the hands are drawn in their side's color.
 - **Middle: the character.** A rigged robot (RobotExpressive, CC0, by Quaternius) driven by the solved body through retargeting, scaled to the person, its head shrunk so it doesn't hide the arms.
   - **Rods** shows the solved body itself as plain rods and balls instead, and **Both** shows the two together. Blue is the left side, red the right. A rod is solid where seen, amber where held, and faint grey where assumed.
-  - It stands where the solver placed it relative to the camera, which is drawn as a small frustum. The floor is under its feet, or where its stance says.
+  - It stands where the solver placed it relative to the camera, which is drawn as a small frustum of its field of view, with any other cameras in a room where they were calibrated to stand (they can be dragged to correct them; see `docs/rooms.md`). The floor is under its feet, or where its stance says.
   - The views are **Orbit**, **Behind**, **Side** and **As the camera sees**. The last uses the camera's own field of view, so the mannequin should lie over the image.
   - A compared take is drawn as a violet ghost.
 - **Right: what the solver knows.**

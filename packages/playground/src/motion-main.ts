@@ -9,10 +9,9 @@ import "@babylonjs/core/Culling/ray";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
-import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
-import { CreateLines } from "@babylonjs/core/Meshes/Builders/linesBuilder";
 import { PointerEventTypes } from "@babylonjs/core/Events/pointerEvents";
 import { Scene } from "@babylonjs/core/scene";
 import { Surface } from "@canvas-ir/babylon";
@@ -36,6 +35,10 @@ import {
   projection,
   saveTake,
   solveTake,
+  correctedRigs,
+  focalOf,
+  placedCameras,
+  twoViewTake,
   toBvh,
   toGltf,
   v,
@@ -43,6 +46,10 @@ import {
 import type {
   Body,
   BoneName,
+  CameraRig,
+  Pinhole,
+  PlacedCamera,
+  RigPeer,
   Frame,
   JointName,
   SetupId,
@@ -52,6 +59,7 @@ import type {
   TakeLabel,
   TakeSync,
 } from "@canvas-ir/motion";
+import { CameraMarks } from "./motion/camera-marks";
 import { Capture } from "./motion/capture";
 import { Character, ROBOT, mannequinSpec } from "./motion/character";
 import mannequinUrl from "./motion/mannequin.glb" with { type: "file" };
@@ -169,29 +177,6 @@ new Components(floorSurface.scene, new EventRouter(floorSurface.scene), {
 
 floorSurface.draw();
 
-let frustum = CreateLines("camera", { points: [] }, scene);
-
-const drawFrustum = (fov: number, aspect: number): void => {
-  frustum.dispose();
-  const d = 0.25;
-  const w = d * Math.tan((fov * Math.PI) / 360);
-  const h = w * aspect;
-  const o = new Vector3(0, 0, 0);
-  const c = [
-    new Vector3(-w, h, -d),
-    new Vector3(w, h, -d),
-    new Vector3(w, -h, -d),
-    new Vector3(-w, -h, -d),
-  ];
-  frustum = CreateLines(
-    "camera",
-    { points: [o, c[0]!, c[1]!, o, c[2]!, c[3]!, o, c[0]!, c[3]!, c[2]!, c[1]!] },
-    scene,
-  );
-  frustum.color = new Color3(0.1, 0.1, 0.2);
-  frustum.isPickable = false;
-};
-
 const mannequin = new Mannequin(scene, "a");
 
 // The project's mannequin and the robot, driven by the same body; they load in a moment.
@@ -240,6 +225,9 @@ const state = {
   recLabels: [] as TakeLabel[],
   /** Where the recording started on a room's shared clock, when recording with other cameras. */
   recSync: undefined as TakeSync | undefined,
+  /** The other cameras the take replayed was calibrated with, as drawn, and their rigs as corrected by hand. */
+  peers: [] as RigPeer[],
+  rigs: new Map<string, CameraRig>(),
 };
 
 /** The learned correction, fetched the first time it's turned on. */
@@ -277,7 +265,8 @@ const resolve = (): void => {
   }
   liveSolver = new Solver(options());
   if (state.take) {
-    state.bodies = solveTake(state.take, options());
+    state.bodies = solveTake(state.take, { ...options(), rigs: state.rigs });
+    state.peers = peersOf(state.take);
     timeline.setTake(state.bodies, duration(state.take), state.take.labels ?? []);
   }
   const compare = compareSelect.value;
@@ -293,6 +282,37 @@ const resolve = (): void => {
   ghost.setEnabled(!!state.takeB);
   stats = null;
 };
+
+/** The other cameras the take was calibrated with, with the rigs as corrected by hand. */
+const peersOf = (take: Take): RigPeer[] =>
+  (twoViewTake(take, { height: options().height })?.peers ?? []).map((peer) => ({
+    ...peer,
+    rig: state.rigs.get(peer.peer) ?? peer.rig,
+  }));
+
+// Each camera, where the calibration thinks it stands; dragged in the 3D view, depth is met again from where it was put.
+const livePinhole = (): Pinhole => projection(capture.camera(), SETUPS[setupId()]);
+
+const takePinhole = (): Pinhole => {
+  const take = state.take;
+  return take
+    ? projection(take.camera, SETUPS[take.setup])
+    : { focalX: focalOf(SETUPS[setupId()].fov), aspect: 9 / 16 };
+};
+
+const cameraMarks = new CameraMarks(scene, (edit) => {
+  if (state.live) {
+    room.correct(edit, livePinhole());
+  } else if (state.take) {
+    state.rigs = correctedRigs(state.peers, takePinhole(), edit);
+    resolve();
+  }
+});
+
+const camerasNow = (): PlacedCamera[] =>
+  state.live
+    ? room.placed(livePinhole())
+    : placedCameras(state.take ? state.peers : [], takePinhole());
 
 // The 2D views.
 const overlay = new Overlay($<HTMLCanvasElement>("overlay"), (joint) => select(joint));
@@ -346,6 +366,7 @@ const select = (joint: JointName | null): void => {
 const openTake = (take: Take, videoBlob: Blob | null = null): void => {
   stopLive();
   state.take = take;
+  state.rigs = new Map();
   if (state.videoUrl) {
     URL.revokeObjectURL(state.videoUrl);
   }
@@ -373,7 +394,6 @@ const openTake = (take: Take, videoBlob: Blob | null = null): void => {
     visible: 0.5,
     mirrored: !!take.camera.mirrored,
   });
-  drawFrustum(take.camera.fov ?? SETUPS[take.setup].fov, take.camera.height / take.camera.width);
   resolve();
   aimViews();
 };
@@ -384,7 +404,6 @@ const capture = new Capture(video, ({ frame, ms }) => {
   state.liveFrame = frame;
   if (setupSelect.value === "auto" && autoSetup.see(frame)) {
     liveSolver = new Solver(options());
-    drawFrustum(SETUPS[setupId()].fov, capture.camera().height / capture.camera().width);
   }
   // In a room, two cameras give the body its depth together, and what is drawn is one body from every camera there.
   const pinhole = projection(capture.camera(), SETUPS[setupId()]);
@@ -437,7 +456,6 @@ const startLive = async (facing: "user" | "environment"): Promise<void> => {
     marks: [],
     mirrored: !!cam.mirrored,
   });
-  drawFrustum(SETUPS[setupId()].fov, cam.height / cam.width);
   recordButton.disabled = false;
   aimViews();
 };
@@ -930,6 +948,7 @@ engine.runRenderLoop(() => {
   document.body.classList.toggle("take", !!state.recording || (!!state.take && !state.live));
   startNote.hidden = state.live || !!state.take;
   showInfo(body);
+  cameraMarks.show(camerasNow());
   scene.render();
 });
 
@@ -983,8 +1002,6 @@ window.addEventListener("keydown", (e) => {
 });
 
 sourceSelect.value = "";
-
-drawFrustum(SETUPS.desk.fov, 9 / 16);
 
 (window as unknown as { canvasIrMotion: unknown }).canvasIrMotion = {
   state,

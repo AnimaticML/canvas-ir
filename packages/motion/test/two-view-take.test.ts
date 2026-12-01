@@ -7,6 +7,7 @@ import { SCRIPTS } from "../src/scripts";
 import { synthesize } from "../src/synthetic";
 import { loadTake, saveTake } from "../src/take";
 import type { Frame, HandObservation, Take } from "../src/take";
+import { placeOf, rigAt } from "../src/camera-place";
 import { twoViewTake } from "../src/two-view-take";
 import { swappedSides } from "../src/two-view-sides";
 import { ViewTrack } from "../src/view-track";
@@ -284,3 +285,19 @@ test("three cameras: each frame's body comes from every camera calibrated with t
   };
   expect(length(sub(wristOf(three), wristOf(two)))).toBeLessThan(0.03);
 }, 30_000);
+
+test("two cameras: the other camera is drawn where it stands, and a rig corrected by hand is used replayed", () => {
+  const { take } = twoCameraTake();
+  const both = twoViewTake(take, { height: 1.72 });
+  const peer = both?.peers[0];
+  if (!both || !peer) {
+    throw new Error("not calibrated");
+  }
+  const place = placeOf(peer.rig, peer.pinhole);
+  const truth = v(CENTRE_B.x, -CENTRE_B.y, -CENTRE_B.z);
+  expect(length(sub(place.position, truth)) / length(truth)).toBeLessThan(0.08);
+  const further = rigAt(peer.rig, { ...place, position: scale(place.position, 1.2) }, peer.pinhole);
+  const corrected = twoViewTake(take, { height: 1.72, rigs: new Map([[peer.peer, further]]) });
+  expect(corrected?.rig.baseline).toBeCloseTo(both.rig.baseline * 1.2, 6);
+  expect(twoViewTake(take, { height: 1.72 })).toBe(both);
+});

@@ -96,3 +96,11 @@ camera straight behind the first one adds little depth (its rays run nearly alon
 round than side-on works, its left and right put right (above). A camera can be moved: when the calibration stops
 fitting what the cameras see for a second or so, it is dropped and made again from the next moments, and the status
 says so. Don't move one while recording.
+
+The 3D view draws each camera where the calibration thinks it stands, as a frustum of its field of view: this one at
+the origin, each other calibrated one where its rig puts it (`placeOf` in `packages/motion/src/camera-place.ts`), on a
+replayed take as well as live. When the guess looks wrong, tap a camera to correct it: handles move and turn another
+camera, and the orange knob on a frustum's edge widens or narrows its field of view (this camera's too). When the drag
+ends, depth is met again from where it was put (`rigAt`, `correctedRigs`): live, the camera keeps the corrected rig
+while calibrating goes on, until a camera moves or calibrating starts afresh; replayed, the take is solved again with
+it, until another take is opened. Tap the camera again to put the handles away.

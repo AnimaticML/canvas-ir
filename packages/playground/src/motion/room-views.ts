@@ -2,8 +2,16 @@
 // is calibrated with each other camera on its own (peer-views.ts); each frame then gets its body points from every
 // calibrated camera that sees them, where all their rays pass nearest (triangulateMany in packages/motion). With two
 // cameras that is where the two rays meet; a third sees what the second can't and steadies what both see.
-import { packFrame, triangulateMany, unpackFrame } from "@canvas-ir/motion";
-import type { CameraRig, Frame, Movement, Pinhole, TakeOther } from "@canvas-ir/motion";
+import { correctedRigs, packFrame, triangulateMany, unpackFrame } from "@canvas-ir/motion";
+import type {
+  CameraRig,
+  Frame,
+  Movement,
+  Pinhole,
+  PlacedCamera,
+  RigPeer,
+  TakeOther,
+} from "@canvas-ir/motion";
 import { PeerViews } from "./peer-views";
 import type { PeerStatus, SharedView } from "./peer-views";
 import { RigWorker } from "./rig-worker";
@@ -129,6 +137,21 @@ export class RoomViews {
       undefined,
     );
     return all.find((peer) => peer.status(0).rig) ?? furthest;
+  }
+
+  /** Every other camera calibrated with this one, the first first, to draw. */
+  get placed(): RigPeer[] {
+    const first = this.first();
+    const rest = [...this.peers.values()].filter((peer) => peer !== first);
+    return [first, ...rest].flatMap((peer) => peer?.placed ?? []);
+  }
+
+  /** Puts a camera where it was dragged to in the 3D view: this one (id "") widened, or another moved or turned. */
+  correct(edit: PlacedCamera, pinhole: Pinhole): void {
+    const rigs = correctedRigs(this.placed, pinhole, edit);
+    for (const [name, rig] of rigs) {
+      this.peers.get(name)?.correct(rig);
+    }
   }
 
   /** Starts keeping the other cameras' frames, for a take that starts at `start` on the room's clock. */

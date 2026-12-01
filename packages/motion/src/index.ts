@@ -65,3 +65,5 @@ export * from "./calibration-guide";
 export * from "./two-view-offset";
 
 export * from "./two-view-sides";
+
+export * from "./camera-place";

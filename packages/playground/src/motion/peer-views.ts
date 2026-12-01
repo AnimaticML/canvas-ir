@@ -19,6 +19,7 @@ import type {
   Pairing,
   Peer,
   Pinhole,
+  RigPeer,
   TakeOther,
   View,
 } from "@canvas-ir/motion";
@@ -101,6 +102,9 @@ export class PeerViews {
   private focal: CameraRig["focal"] | null = null;
 
   private searchedLate = false;
+
+  /** Whether the rig was corrected by hand, so a calibration found later doesn't replace it. */
+  private corrected = false;
 
   private lastKept = -Infinity;
 
@@ -189,6 +193,24 @@ export class PeerViews {
     return this.rig ? fovOf(pinhole.focalX * this.rig.focal.a) : null;
   }
 
+  /** The other camera with its rig and its pinhole, to draw; null until it is calibrated. */
+  get placed(): RigPeer | null {
+    const pinhole = this.track.at(this.track.latest)?.pinhole;
+    return this.rig && pinhole ? { peer: this.peer, rig: this.rig, pinhole } : null;
+  }
+
+  /**
+   * Uses a rig corrected by hand from now on: calibrating goes on, but keeps it until a camera moves or the
+   * calibration starts afresh; later ones keep its fields of view.
+   */
+  correct(rig: CameraRig): void {
+    this.rig = rig;
+    this.focal = rig.focal;
+    this.searchedLate = true;
+    this.corrected = true;
+    this.fit = 1;
+  }
+
   /** Checks the calibration still fits what the cameras see; when it stops fitting, a camera has moved. */
   private watch(frame: Frame, pairing: Pairing): void {
     if (!this.rig || !frame.pose) {
@@ -229,7 +251,7 @@ export class PeerViews {
   }
 
   private take(rig: CameraRig | null, search: boolean): void {
-    if (rig && (search || this.fitsBetter(rig))) {
+    if (rig && !this.corrected && (search || this.fitsBetter(rig))) {
       this.rig = rig;
       this.focal = rig.focal;
       this.moved = false;
@@ -267,6 +289,7 @@ export class PeerViews {
     this.generation += 1;
     this.guide.clear();
     this.rig = null;
+    this.corrected = false;
     this.triedAt = 0;
     this.fit = 1;
     this.moved = moved;
