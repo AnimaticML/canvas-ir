@@ -16,6 +16,8 @@ export * from "./landmarks";
 
 export * from "./take";
 
+export * from "./people";
+
 export * from "./setups";
 
 export * from "./skeleton";

@@ -1,0 +1,87 @@
+// Everyone in the camera's view but the first person: each solved on their own and drawn as their own mannequin, in a
+// colour of their own, beside the first. They are seen live only; a take records the first person (people.ts).
+import type { Scene } from "@babylonjs/core/scene";
+import { Solver } from "@canvas-ir/motion";
+import type { Body, CameraInfo, PersonFrame, SolveOptions } from "@canvas-ir/motion";
+import { Character } from "./character";
+import type { CharacterSpec } from "./character";
+
+/** Each other person's colour, in turn. */
+const COLOURS = [
+  [0.25, 0.6, 0.95],
+  [0.95, 0.55, 0.2],
+  [0.3, 0.75, 0.4],
+  [0.85, 0.35, 0.65],
+] as const;
+
+interface Someone {
+  readonly solver: Solver;
+  body: Body | null;
+  figure: Character | null;
+  gone: boolean;
+}
+
+export class Crowd {
+  private readonly people = new Map<number, Someone>();
+
+  private made = 0;
+
+  constructor(
+    private readonly scene: Scene,
+    private readonly spec: CharacterSpec,
+  ) {}
+
+  /** Solves each other person in this frame, and drops those no longer in it. */
+  solve(seen: readonly PersonFrame[], camera: CameraInfo, options: () => SolveOptions): void {
+    for (const [id, someone] of this.people) {
+      if (!seen.some((person) => person.id === id)) {
+        this.drop(id, someone);
+      }
+    }
+    for (const { id, frame } of seen) {
+      const someone = this.people.get(id) ?? this.added(id, options());
+      someone.body = someone.solver.solve(frame, camera);
+    }
+  }
+
+  /** Draws everyone solved, or no one. */
+  show(shown: boolean): void {
+    for (const { body, figure } of this.people.values()) {
+      const root = body?.seen ? body.root : null;
+      figure?.show(shown && root ? body : null, root ?? { x: 0, y: 0, z: 0 });
+    }
+  }
+
+  /** Forgets everyone. */
+  clear(): void {
+    for (const [id, someone] of this.people) {
+      this.drop(id, someone);
+    }
+  }
+
+  private added(id: number, options: SolveOptions): Someone {
+    const someone: Someone = { solver: new Solver(options), body: null, figure: null, gone: false };
+    const [red, green, blue] = COLOURS[this.made++ % COLOURS.length] ?? COLOURS[0];
+    Character.load(this.scene, this.spec).then(
+      (figure) => {
+        figure.tint(red, green, blue);
+        if (someone.gone) {
+          figure.dispose();
+        } else {
+          someone.figure = figure;
+        }
+      },
+      (error: unknown) => {
+        console.error("another person's mannequin didn't load", error);
+      },
+    );
+    this.people.set(id, someone);
+    return someone;
+  }
+
+  private drop(id: number, someone: Someone): void {
+    someone.gone = true;
+    someone.figure?.dispose();
+    this.people.delete(id);
+  }
+}

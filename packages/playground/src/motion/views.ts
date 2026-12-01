@@ -5,7 +5,7 @@ import type { RecordingContext } from "canvas-ir";
 import { playButton, scrubber } from "@canvas-ir/toolkit";
 import type { Playback } from "@canvas-ir/toolkit";
 import { HAND_LINES, P, POSE_LINES } from "@canvas-ir/motion";
-import type { Body, Frame, JointName, TakeLabel, TakeMark } from "@canvas-ir/motion";
+import type { Body, Frame, JointName, Landmark, TakeLabel, TakeMark } from "@canvas-ir/motion";
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 
@@ -125,6 +125,23 @@ interface OverlayState {
 }
 
 /** The landmarks drawn over the image: the body's stick figure, faint where the tracker was unsure, and the hands. */
+/** A body's lines, from each landmark to the next, placed on the canvas by `place`. */
+const strokeLines = (
+  ctx: RecordingContext,
+  points: readonly Landmark[],
+  place: (point: Landmark) => { x: number; y: number },
+): void => {
+  for (const [from, to] of POSE_LINES) {
+    const [start, end] = [points[from], points[to]];
+    if (start && end) {
+      ctx.beginPath();
+      ctx.moveTo(place(start).x, place(start).y);
+      ctx.lineTo(place(end).x, place(end).y);
+      ctx.stroke();
+    }
+  }
+};
+
 export class Overlay {
   private readonly c: Canvas2D;
 
@@ -300,6 +317,12 @@ export class Overlay {
         ctx.endGroup();
         ctx.restore();
       });
+    }
+    // Everyone else in view, plainer.
+    ctx.strokeStyle = "rgba(147, 197, 253, 0.9)";
+    ctx.lineWidth = 2;
+    for (const other of f.others ?? []) {
+      strokeLines(ctx, other.image, (point) => ({ x: X(point), y: Y(point) }));
     }
     for (const h of f.hands) {
       ctx.strokeStyle = h.side === "left" ? "#93c5fd" : h.side === "right" ? "#fca5a5" : "#e2e8f0";

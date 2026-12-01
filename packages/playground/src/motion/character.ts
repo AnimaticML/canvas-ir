@@ -353,4 +353,9 @@ export class Character {
   setEnabled(on: boolean): void {
     this.root.setEnabled(on);
   }
+
+  /** Takes the character out of the scene, with its materials. */
+  dispose(): void {
+    this.root.dispose(false, true);
+  }
 }

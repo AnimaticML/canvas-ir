@@ -24,30 +24,36 @@ export class Trackers {
   private constructor(
     private readonly pose: PoseLandmarker,
     private readonly hands: HandLandmarker,
+    /** How many people the pose tracker looks for. */
+    private readonly people: number,
   ) {}
 
   private clock = -Infinity;
 
-  /** `pose` names the pose model: "full" (the default, served with the page) or "heavy" (slower, if it is served too). */
-  static async load(gpu = true, pose: "full" | "heavy" = "full"): Promise<Trackers> {
+  /**
+   * `pose` names the pose model: "full" (the default, served with the page) or "heavy" (slower, if it is served too).
+   * Looking for more than one person, each frame gives the rest of them as its `others`.
+   */
+  static async load(gpu = true, pose: "full" | "heavy" = "full", people = 1): Promise<Trackers> {
     const files = await FilesetResolver.forVisionTasks("./ar-vendor/mediapipe");
     const model = `./ar-vendor/pose_landmarker_${pose}.task`;
     const poseTask = (delegate: "GPU" | "CPU") =>
       PoseLandmarker.createFromOptions(files, {
         baseOptions: { modelAssetPath: model, delegate },
         runningMode: "VIDEO",
-        numPoses: 1,
+        numPoses: people,
       });
     const hands = (delegate: "GPU" | "CPU") =>
       HandLandmarker.createFromOptions(files, {
         baseOptions: { modelAssetPath: "./ar-vendor/hand_landmarker.task", delegate },
         runningMode: "VIDEO",
-        numHands: 2,
+        numHands: 2 * people,
       });
     const d = gpu ? "GPU" : "CPU";
     return new Trackers(
       await poseTask(d).catch(() => poseTask("CPU")),
       await hands(d).catch(() => hands("CPU")),
+      people,
     );
   }
 
@@ -75,11 +81,11 @@ export class Trackers {
         world: toLandmarks(h.worldLandmarks[i] ?? []),
       };
     });
-    const pose =
-      p.landmarks[0] && p.worldLandmarks[0]
-        ? { image: toLandmarks(p.landmarks[0]), world: toLandmarks(p.worldLandmarks[0]) }
-        : undefined;
-    return { t, ...(pose ? { pose } : {}), hands };
+    const [pose, ...others] = p.landmarks.map((image, i) => ({
+      image: toLandmarks(image),
+      world: toLandmarks(p.worldLandmarks[i] ?? []),
+    }));
+    return { t, ...(pose ? { pose } : {}), hands, ...(this.people > 1 ? { others } : {}) };
   }
 }
 
@@ -114,6 +120,9 @@ export class Capture {
   imageWidth = 320;
 
   facing: "user" | "environment" = "user";
+
+  /** How many people the trackers look for. */
+  private people = 1;
 
   constructor(
     video: HTMLVideoElement,
@@ -151,7 +160,7 @@ export class Capture {
     });
     this.video.srcObject = this.stream;
     await this.video.play();
-    this.trackers ??= await Trackers.load();
+    this.trackers ??= await Trackers.load(true, "full", this.people);
     this.running = true;
     this.start = performance.now();
     const loop = (): void => {
@@ -166,6 +175,26 @@ export class Capture {
       }
     };
     loop();
+  }
+
+  /** Looks for up to this many people from now on, loading the trackers again for it. */
+  lookFor(people: number): void {
+    if (people === this.people) {
+      return;
+    }
+    this.people = people;
+    const old = this.trackers;
+    this.trackers = null;
+    old?.close();
+    if (this.running) {
+      void Trackers.load(true, "full", people).then((trackers) => {
+        if (this.people === people) {
+          this.trackers = trackers;
+        } else {
+          trackers.close();
+        }
+      });
+    }
   }
 
   /** Restarts the clock: frames from now on are timed from zero, as a new take's are. */

@@ -23,6 +23,18 @@ export interface Frame {
     readonly world: readonly Landmark[];
   };
   readonly hands: readonly HandObservation[];
+  /**
+   * Everyone else the pose tracker found in the image, in no lasting order, when it looks for more than one person;
+   * absent when it looks for one. `People` (people.ts) sorts them into people kept from frame to frame.
+   */
+  readonly others?: readonly SeenPose[];
+}
+
+/** One person's body as the pose tracker reports it. */
+export interface SeenPose {
+  readonly image: readonly Landmark[];
+  /** In meters, around the middle of the hips, axes as the image's (x right, y down, z away from the camera). */
+  readonly world: readonly Landmark[];
 }
 
 export interface CameraInfo {

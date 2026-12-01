@@ -21,6 +21,7 @@ import {
   BONE_NAMES,
   Correction,
   SETUPS,
+  People,
   Solver,
   boneDifference,
   coverage,
@@ -72,6 +73,7 @@ import { CameraMarks } from "./motion/camera-marks";
 import { depthNote } from "./motion/depth-note";
 import { Capture } from "./motion/capture";
 import { Character, ROBOT, mannequinSpec } from "./motion/character";
+import { Crowd } from "./motion/crowd";
 import mannequinUrl from "./motion/mannequin.glb" with { type: "file" };
 import { Mannequin } from "./motion/mannequin";
 import { Overlay, Timeline } from "./motion/views";
@@ -207,6 +209,10 @@ for (const [name, spec] of [
     (e) => console.error(`the ${name} didn't load`, e),
   );
 }
+
+const people = new People();
+
+const crowd = new Crowd(scene, mannequinSpec(mannequinUrl));
 
 let showing = "mannequin" as "mannequin" | "robot" | "rods" | "both";
 
@@ -458,9 +464,14 @@ const openTake = (take: Take, videoBlob: Blob | null = null): void => {
 };
 
 // The camera.
-const capture = new Capture(video, ({ frame, ms }) => {
+const capture = new Capture(video, ({ frame: found, ms }) => {
   state.inferMs = state.inferMs * 0.9 + ms * 0.1;
-  state.liveFrame = frame;
+  // The first person in view is the one recorded and shared; anyone else is solved and drawn beside them.
+  const [first, ...rest] = people.split(found);
+  const frame = first?.frame ?? found;
+  crowd.solve(rest, capture.camera(), options);
+  // Drawn over the camera: the first person, and everyone else as they were found.
+  state.liveFrame = { ...frame, others: rest.flatMap((person) => person.frame.pose ?? []) };
   if (setupSelect.value === "auto" && autoSetup.see(frame)) {
     liveSolver = new Solver(options());
   }
@@ -481,6 +492,8 @@ const stopLive = (): void => {
   }
   state.live = false;
   capture.close();
+  people.reset();
+  crowd.clear();
   recordButton.disabled = true;
 };
 
@@ -582,6 +595,12 @@ const room = new RoomSync(
   },
   { record: startRecording, stop: () => void stopRecording() },
 );
+
+$<HTMLSelectElement>("people").addEventListener("change", (event) => {
+  capture.lookFor(Number((event.target as HTMLSelectElement).value));
+  people.reset();
+  crowd.clear();
+});
 
 const heightInput = $<HTMLInputElement>("height");
 heightInput.addEventListener("input", () => {
@@ -990,6 +1009,7 @@ engine.runRenderLoop(() => {
   mannequin.show(showing === "rods" || showing === "both" ? body : null, root);
   characters.mannequin?.show(showing === "mannequin" || showing === "both" ? body : null, root);
   characters.robot?.show(showing === "robot" ? body : null, root);
+  crowd.show(state.live);
   if (body) {
     const target = floorUnder(body, root);
     floorY = floorY === -1 ? target : floorY + (target - floorY) * Math.min(1, dt / 300);
