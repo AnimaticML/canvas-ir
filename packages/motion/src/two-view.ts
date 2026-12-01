@@ -7,6 +7,7 @@ import type { Landmark } from "./landmarks";
 import type { Frame } from "./take";
 import { meet } from "./triangulate";
 import { handsFromBoth } from "./two-view-hands";
+import { atLengths } from "./two-view-lengths";
 import { matchesOf } from "./two-view-match";
 import type { CameraRig, Pairing } from "./two-view-match";
 import { mid } from "./vec";
@@ -18,7 +19,9 @@ export const triangulateFrame = (rig: CameraRig, frame: Frame, pairing: Pairing)
   }
   const { image, world } = frame.pose;
   const own = { image, world, pinhole: pairing.pinhole };
-  const points = meet(matchesOf(own, pairing.other, rig.focal), rig.pair);
+  const matches = matchesOf(own, pairing.other, rig.focal);
+  const met = meet(matches, rig.pair);
+  const points = rig.lengths ? atLengths(met, { matches, pair: rig.pair }, rig.lengths) : met;
   const left = points.get(P.leftHip);
   const right = points.get(P.rightHip);
   if (!left || !right) {
@@ -26,8 +29,8 @@ export const triangulateFrame = (rig: CameraRig, frame: Frame, pairing: Pairing)
   }
   const hips = mid(left, right);
   const both = world.map((point: Landmark, index) => {
-    const met = points.get(index);
-    return met ? { ...point, x: met.x - hips.x, y: met.y - hips.y, z: met.z - hips.z } : point;
+    const at = points.get(index);
+    return at ? { ...point, x: at.x - hips.x, y: at.y - hips.y, z: at.z - hips.z } : point;
   });
   return {
     ...frame,

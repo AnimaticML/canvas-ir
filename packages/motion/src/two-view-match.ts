@@ -2,6 +2,7 @@
 // each point both are sure of as its two rays. Calibrating (rig-calibrator.ts), triangulating (two-view.ts) and the
 // hands (two-view-hands.ts) all start from these.
 import type { Landmark } from "./landmarks";
+import type { Proportions } from "./skeleton";
 import type { HandObservation } from "./take";
 import { rayOf } from "./triangulate";
 import type { CameraPair, Match, Pinhole } from "./triangulate";
@@ -31,6 +32,8 @@ export interface CameraRig {
   readonly focal: { readonly a: number; readonly b: number };
   /** How much the limbs stretch and shrink as seen with it, over their lengths: 0.03 is 3%, steady. */
   readonly stretch: number;
+  /** The person's limb lengths, in meters, once known: each joint down a limb is then put at them (two-view-lengths.ts). */
+  readonly lengths?: Proportions;
 }
 
 /** How sure the tracker must be of a point, in both views, to use it. */

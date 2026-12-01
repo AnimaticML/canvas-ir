@@ -146,6 +146,31 @@ const ratioOf = (
   return met > 1e-6 && known > 0 ? [known / met] : [];
 };
 
+/**
+ * The person's limb lengths in meters: from their height when given, else as both cameras saw them, each limb's
+ * median over the moments, left and right together; the rest of the body as for a person of average height.
+ */
+const lengthsOf = (
+  met: readonly ReadonlyMap<number, Vec3>[],
+  meters: number,
+  height: number | undefined,
+) => {
+  const base = proportionsFor(height);
+  if (height) {
+    return base;
+  }
+  const seen = limbLengths(met);
+  const parts = new Map<keyof Proportions, number[]>();
+  LIMBS.forEach(([, , part], index) => {
+    parts.set(part, [...(parts.get(part) ?? []), ...(seen[index] ?? [])]);
+  });
+  const learned = { ...base };
+  for (const [part, lengths] of parts) {
+    learned[part] = lengths.length >= 10 ? median(lengths) * meters : base[part];
+  }
+  return learned;
+};
+
 /** Learns a CameraRig from moments both cameras saw. */
 export class CameraRigCalibrator {
   private readonly kept: CalibrationMoment[] = [];
@@ -239,6 +264,7 @@ export class CameraRigCalibrator {
       inliers: fitted.unit.inliers,
       focal,
       stretch: fitted.stretch,
+      lengths: lengthsOf(fitted.met, baseline, options.height),
     };
   }
 
