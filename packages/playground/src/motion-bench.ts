@@ -24,9 +24,11 @@ import {
   randomScript,
   boneFrames,
   coverage,
+  projection,
   saveTake,
   solveTake,
   synthesize,
+  twoViewTake,
 } from "@canvas-ir/motion";
 import type {
   Body,
@@ -38,6 +40,7 @@ import type {
   TakeImage,
   Joints,
   Quat,
+  Vec3,
 } from "@canvas-ir/motion";
 import { Character, mannequinSpec } from "./motion/character";
 import { Trackers } from "./motion/capture";
@@ -113,6 +116,41 @@ camera.minZ = 0.02;
 
 let character: Character | null = null;
 
+/**
+ * Where a second camera stands for a two-camera run: this many degrees round the person from the first, at the same
+ * height and distance, looking at them as the first does; null for one camera.
+ */
+let secondAngle: number | null = null;
+
+/** The second camera's place and aim: the first's, turned round the vertical through where the person starts. */
+const secondPlace = (pivot: Vec3, degrees: number): { at: Vector3; target: Vector3 } => {
+  const angle = (degrees * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const turned = (x: number, z: number) =>
+    new Vector3(
+      pivot.x + (x - pivot.x) * cos + (z - pivot.z) * sin,
+      0,
+      pivot.z - (x - pivot.x) * sin + (z - pivot.z) * cos,
+    );
+  // The first camera stands at the origin and aims straight ahead, at the person's depth.
+  return { at: turned(0, 0), target: turned(0, pivot.z) };
+};
+
+/** Renders the moment again from the second camera and tracks it, then puts the first camera back. */
+const seenSecond = (
+  place: { at: Vector3; target: Vector3 },
+  second: Trackers,
+  at: { t: number; clock: number },
+) => {
+  camera.position.copyFrom(place.at);
+  camera.setTarget(place.target);
+  scene.render();
+  const frame = second.detect(canvas, at.t, at.clock + at.t);
+  camera.position.set(0, 0, 0);
+  camera.setTarget(new Vector3(0, 0, -1));
+  return frame;
+};
+
 let trackers: Trackers | null = null;
 
 let last: { take: Take; summary: Summary } | null = null;
@@ -152,6 +190,16 @@ export interface Summary {
   /** The same over every frame, held and assumed parts included. */
   readonly overall: number;
   readonly overallSeen: number;
+  /** With a second camera, the overall error the first camera alone gets, for comparison. */
+  readonly single?: number;
+  /** With a second camera, how the two were calibrated: none when they weren't. */
+  readonly pair?: {
+    inliers: number;
+    baseline: number;
+    fov: number;
+    offset: number;
+    stretch: number;
+  } | null;
   /** How far the posed character was from the script's bones: the bench's own error, which should be small. */
   readonly posing: number;
 }
@@ -389,6 +437,17 @@ const run = async (
     !params.has("cpu"),
     params.get("pose") === "heavy" ? "heavy" : "full",
   );
+  const second =
+    secondAngle === null
+      ? null
+      : {
+          trackers: await Trackers.load(
+            !params.has("cpu"),
+            params.get("pose") === "heavy" ? "heavy" : "full",
+          ),
+          place: secondPlace(synth.truth[0]?.root ?? { x: 0, y: 0, z: -3 }, secondAngle),
+          frames: [] as Frame[],
+        };
   const clock = performance.now();
   // The truth is what was rendered: the character's own joints, measured the way the solver measures a body. How far
   // that is from the script's bones says how faithfully the character was posed.
@@ -434,6 +493,7 @@ const run = async (
       still.getContext("2d")!.drawImage(canvas, 0, 0, still.width, still.height);
       images.push({ t, src: still.toDataURL("image/jpeg", 0.7) });
     }
+    second?.frames.push(seenSecond(second.place, second.trackers, { t, clock }));
     if (i % 3 === 0) {
       drawLandmarks(frame);
       info.innerHTML = `<p>${script.name}, ${setup.label}: frame ${i + 1} of ${synth.truth.length}</p>`;
@@ -456,7 +516,20 @@ const run = async (
     frames,
     images,
     labels: [{ t0: 0, text: script.name, by: "watcher" }],
+    ...(second
+      ? {
+          other: {
+            peer: "second",
+            pinhole: projection(
+              { width: canvas.width, height: canvas.height, facing: setup.facing, fov: setup.fov },
+              setup,
+            ),
+            frames: second.frames,
+          },
+        }
+      : {}),
   };
+  second?.trackers.close();
   const corrected = await correction;
   const bodies = solveTake(take, corrected ? { correction: corrected } : {});
   const seenAt = (bone: BoneName, i: number) =>
@@ -488,8 +561,20 @@ const run = async (
     overall: avg(all),
     overallSeen: avg(seen),
     posing: avg(posing),
+    ...(second
+      ? {
+          pair: pairOf(take),
+          single: avg(
+            boneDifference(
+              solveTake(take, { ...(corrected ? { correction: corrected } : {}), twoView: false }),
+              rendered,
+            ),
+          ),
+        }
+      : {}),
   };
   last = { take, summary };
+  lastRendered = rendered;
   saveButton.disabled = false;
   startReplay({ frames, pictures, bodies, truth: truthBodies, rendered }, fps);
   return { ...last, bodies, rendered };
@@ -561,4 +646,43 @@ $<HTMLInputElement>("model").addEventListener("change", (e) => {
 // The mannequin by default; another model by ?model=, or opened from a file, if its bones are named the same way.
 void loadModel(params.get("model") ?? mannequinUrl);
 
-(window as unknown as { bench: unknown }).bench = { run, runAll, loadModel, scene };
+/** How the take's two cameras were calibrated, for the summary. */
+const pairOf = (take: Take): NonNullable<Summary["pair"]> | null => {
+  const both = twoViewTake(take, {});
+  return both
+    ? {
+        inliers: both.rig.inliers,
+        baseline: both.rig.baseline,
+        fov: both.camera.fov ?? 0,
+        offset: both.offset,
+        stretch: both.rig.stretch,
+      }
+    : null;
+};
+
+/** A movement seen by two cameras `angle` degrees apart round the person, both as the phone stand has it. */
+const runTwo = async (scriptName: string, angle: number, fps = 15): ReturnType<typeof run> => {
+  secondAngle = angle;
+  try {
+    return await run(scriptName, "phone-stand", fps);
+  } finally {
+    secondAngle = null;
+  }
+};
+
+/** The last run's take, as a saved take's text, and the bones that were rendered, to score it again elsewhere. */
+const lastTake = (): string | null => (last ? saveTake(last.take) : null);
+
+let lastRendered: readonly { bones: Record<BoneName, Quat> }[] = [];
+
+const lastBones = (): string => JSON.stringify(lastRendered);
+
+(window as unknown as { bench: unknown }).bench = {
+  run,
+  runTwo,
+  runAll,
+  loadModel,
+  scene,
+  lastTake,
+  lastBones,
+};

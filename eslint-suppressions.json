@@ -1586,24 +1586,12 @@
   },
   "packages/playground/bench/run.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 11
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
+      "count": 9
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-call": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {

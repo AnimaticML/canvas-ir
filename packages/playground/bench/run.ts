@@ -6,7 +6,12 @@
 //   bun run --cwd packages/playground build && bun run --cwd packages/playground bench
 //   bun run --cwd packages/playground bench --update     writes the results as the new budgets
 //   bun run --cwd packages/playground bench Joust desk   runs one movement under one setup
+//   bun run --cwd packages/playground bench "two cameras"   runs every movement seen by two cameras
+//
+// "two cameras" is the phone stand's camera with a second one 70° round the person, both tracked, the take solved
+// from both (two-view-take.ts in packages/motion); it runs at 15 frames a second, as calibrating them needs.
 import { chromium } from "playwright-core";
+import type { Page } from "playwright-core";
 
 interface Summary {
   script: string;
@@ -16,6 +21,7 @@ interface Summary {
   overall: number;
   overallSeen: number;
   posing: number;
+  single?: number;
   bones: Record<string, { mean: number; max: number; seen: number }>;
 }
 
@@ -28,6 +34,9 @@ interface Budget {
 }
 
 const FPS = 5;
+
+/** The second camera's place round the person, in degrees, and the frame rate two-camera runs are made at. */
+const TWO = { angle: 70, fps: 15 };
 
 /** Slack over a measured result before it fails, in degrees, and in share of frames found. */
 const SLACK = { degrees: 2, found: 0.05 };
@@ -59,6 +68,27 @@ const browser = await chromium.launch({
   args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
 });
 
+/** The bench page's own functions, as motion-bench.ts gives them. */
+interface BenchPage {
+  readonly bench: {
+    run(script: string, setup: string, fps: number): Promise<{ summary: Summary }>;
+    runTwo(script: string, angle: number, fps: number): Promise<{ summary: Summary }>;
+  };
+}
+
+/** Runs one movement under one setup, or seen by two cameras, in the page. */
+const summaryOf = (page: Page, script: string, setup: string): Promise<Summary> =>
+  page.evaluate(
+    async ([name, setupName, rate, two]) => {
+      const { bench } = window as unknown as BenchPage;
+      if (setupName !== "two cameras") {
+        return (await bench.run(name, setupName, rate)).summary;
+      }
+      return { ...(await bench.runTwo(name, two.angle, two.fps)).summary, setup: setupName };
+    },
+    [script, setup, FPS, TWO] as const,
+  );
+
 const results: Summary[] = [];
 
 let failed = 0;
@@ -86,17 +116,15 @@ try {
       ),
     )
   ).filter((s) => !s.startsWith("Random"));
-  const setups = ["desk", "phone-stand", "selfie"];
+  const setups = ["desk", "phone-stand", "selfie", "two cameras"];
   for (const script of scripts) {
     for (const setup of setups) {
-      if (only.length && !(only.includes(script) && (only.length < 2 || only.includes(setup)))) {
+      // Each name given must be the movement's or the setup's.
+      if (!only.every((name) => name === script || name === setup)) {
         continue;
       }
       const t0 = performance.now();
-      const s: Summary = await page.evaluate(
-        async ([s, u, fps]) => (await (window as any).bench.run(s, u, fps)).summary,
-        [script, setup, FPS] as const,
-      );
+      const s: Summary = await summaryOf(page, script, setup);
       results.push(s);
       const key = `${script} / ${setup}`;
       const found = s.found / s.frames;
@@ -127,7 +155,7 @@ try {
         b && !update && s.overall < b.overall - 2 * SLACK.degrees
           ? `  (better than its budget of ${b.overall.toFixed(1)}°: tighten it with --update)`
           : "";
-      const line = `${key.padEnd(30)} found ${(found * 100).toFixed(0).padStart(3)}%  seen ${s.overallSeen.toFixed(1).padStart(5)}°  overall ${s.overall.toFixed(1).padStart(5)}°  posing ${s.posing.toFixed(1)}°  ${((performance.now() - t0) / 1000).toFixed(0)} s`;
+      const line = `${key.padEnd(30)} found ${(found * 100).toFixed(0).padStart(3)}%  seen ${s.overallSeen.toFixed(1).padStart(5)}°  overall ${s.overall.toFixed(1).padStart(5)}°  posing ${s.posing.toFixed(1)}°${s.single === undefined ? "" : `  one camera ${s.single.toFixed(1)}°`}  ${((performance.now() - t0) / 1000).toFixed(0)} s`;
       if (problems.length) {
         failed++;
         console.log(`✗ ${line}\n    ${problems.join("\n    ")}`);

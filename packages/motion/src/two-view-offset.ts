@@ -40,6 +40,9 @@ export const missAt = (rig: CameraRig, search: OffsetSearch, offset: number): nu
   return misses.length >= 50 ? median(misses) : Infinity;
 };
 
+/** The rays must meet clearly better at an offset than at none, by this share of the misses, for it to be taken. */
+const CLEAR = 0.85;
+
 /** Around the best offset, how far either way the misses are fitted with a parabola, in ms. */
 const AROUND = 70;
 
@@ -77,6 +80,11 @@ export const offsetOf = (rig: CameraRig, search: OffsetSearch): number => {
   }
   const best = tried.reduce((low, each) => (each.miss < low.miss ? each : low));
   if (!Number.isFinite(best.miss)) {
+    return 0;
+  }
+  // Where the misses hardly change with the offset, as when the movement is slow, it can't be told: none is taken.
+  const atZero = tried.find((each) => each.offset === 0)?.miss ?? Infinity;
+  if (best.miss > CLEAR * atZero) {
     return 0;
   }
   const near = tried.filter(

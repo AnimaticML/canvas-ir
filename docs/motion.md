@@ -100,6 +100,14 @@ the Khronos validator finds no errors or warnings in it. The fingers aren't expo
 - `?pose=heavy` runs MediaPipe's heavy pose model instead of the full one, if `pose_landmarker_heavy.task` is served beside the page (it isn't on the site: 30 MB). On the bench it did worse than the full model in 12 of 15 runs (Wave at a desk, 27° to 50°), so the full model stays.
 - Budgets hold for the whole run in its fixed order; a single movement run alone can come out a little differently.
 - **In CI**, `bun run --cwd packages/playground bench` runs every movement under the desk, phone and selfie cameras at 5 frames a second, with the trackers on the CPU and fresh for each run so results repeat exactly. Each run is held to its budget in `bench/budgets.json` (with 2° of slack): worse fails, clearly better says to tighten the budget with `--update`. All fifteen take about a minute.
+- **Two cameras**: each movement is also seen by the phone stand's camera and a second one 70° round the person, both
+  tracked, and the take solved from both (`bench "two cameras"`, at 15 frames a second, as calibrating needs). Each
+  line gives the one-camera error beside it. On the current solver two cameras do better in four of five movements
+  (Squat 28.5° to 23.4°, Reach and pinch 15.1° to 11.8°, Out of frame 19.7° to 16.8°, Joust 19.4° to 18.8°); Wave
+  moves only the arms, too little to calibrate from, so it stays at one camera's 19.1°. Most of what is left is the
+  arms' twist, which two cameras don't see better. The bench also shows the fields of view fitted narrower than the
+  rendered camera's (about 48° for 65°), while scoring better than with the true one: a bias of the tracker's points
+  on the mannequin not yet understood.
 
 ### The learned correction
 

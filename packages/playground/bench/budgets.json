@@ -73,5 +73,30 @@
     "found": 1,
     "overall": 43.1,
     "seen": 39.1
+  },
+  "Wave / two cameras": {
+    "found": 1,
+    "overall": 19.1,
+    "seen": 19.1
+  },
+  "Reach and pinch / two cameras": {
+    "found": 1,
+    "overall": 11.8,
+    "seen": 11.8
+  },
+  "Joust / two cameras": {
+    "found": 0.91,
+    "overall": 18.8,
+    "seen": 16.5
+  },
+  "Squat / two cameras": {
+    "found": 1,
+    "overall": 23.4,
+    "seen": 23.4
+  },
+  "Out of frame / two cameras": {
+    "found": 1,
+    "overall": 16.8,
+    "seen": 16.8
   }
 }
