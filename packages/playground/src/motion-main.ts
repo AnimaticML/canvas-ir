@@ -37,6 +37,8 @@ import {
   solveTake,
   correctedRigs,
   focalOf,
+  metCoverage,
+  metShare,
   placedCameras,
   refinedRig,
   twoViewTake,
@@ -48,6 +50,7 @@ import type {
   Body,
   BoneName,
   CameraRig,
+  DepthPart,
   Pinhole,
   PlacedCamera,
   RigPeer,
@@ -61,6 +64,7 @@ import type {
   TakeSync,
 } from "@canvas-ir/motion";
 import { CameraMarks } from "./motion/camera-marks";
+import { depthNote } from "./motion/depth-note";
 import { Capture } from "./motion/capture";
 import { Character, ROBOT, mannequinSpec } from "./motion/character";
 import mannequinUrl from "./motion/mannequin.glb" with { type: "file" };
@@ -229,6 +233,8 @@ const state = {
   /** The other cameras the take replayed was calibrated with, as drawn, and their rigs as corrected by hand. */
   peers: [] as RigPeer[],
   rigs: new Map<string, CameraRig>(),
+  /** How much of each part of the body more than one camera met: live for the frame, replayed over the take. */
+  depth: null as Record<DepthPart, number> | null,
 };
 
 /** The learned correction, fetched the first time it's turned on. */
@@ -268,6 +274,7 @@ const resolve = (): void => {
   if (state.take) {
     state.bodies = solveTake(state.take, { ...options(), rigs: state.rigs });
     state.peers = peersOf(state.take);
+    state.depth = depthOver(state.take);
     timeline.setTake(state.bodies, duration(state.take), state.take.labels ?? []);
   }
   const compare = compareSelect.value;
@@ -290,6 +297,14 @@ const peersOf = (take: Take): RigPeer[] =>
     ...peer,
     rig: state.rigs.get(peer.peer) ?? peer.rig,
   }));
+
+/** How much of each part of the body more than one camera met over the take; null with one camera. */
+const depthOver = (take: Take): Record<DepthPart, number> | null => {
+  const both = state.peers.length
+    ? twoViewTake(take, { height: options().height, rigs: state.rigs })
+    : null;
+  return both ? metCoverage(take.frames, both.frames) : null;
+};
 
 // Each camera, where the calibration thinks it stands; dragged in the 3D view, depth is met again from where it was put.
 const livePinhole = (): Pinhole => projection(capture.camera(), SETUPS[setupId()]);
@@ -442,6 +457,7 @@ const capture = new Capture(video, ({ frame, ms }) => {
   // In a room, two cameras give the body its depth together, and what is drawn is one body from every camera there.
   const pinhole = projection(capture.camera(), SETUPS[setupId()]);
   const seen = room.see(frame, pinhole);
+  state.depth = seen === frame ? null : metShare(frame, seen);
   state.liveBody = room.share(liveSolver.solve(seen, room.camera(capture.camera(), pinhole)));
   if (state.recording) {
     state.recording.push(frame);
@@ -850,6 +866,9 @@ const showInfo = (body: Body | null): void => {
           "</p>",
       );
     }
+  }
+  if (state.depth) {
+    parts.push(depthNote(state.depth, state.live ? null : (state.peers[0]?.rig.stretch ?? null)));
   }
   const st = !state.live ? takeStats() : null;
   if (st) {

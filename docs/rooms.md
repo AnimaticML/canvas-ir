@@ -115,3 +115,7 @@ it, until another take is opened. **Fit from here** then fits the picked camera 
 its field of view kept (`refinedRig` in `two-view-take.ts`, `from` in `CalibrateOptions`), so a rough correction is made
 exact; with this camera picked, every other camera is fitted again. On a simulated take a camera put 40 cm off and
 turned 12° is fitted back to within 5 cm. Tap the camera again to put the handles away.
+
+Details shows how much of each part of the body (head, arms, legs, feet) got its depth from more than one camera, for
+the frame live and over the take replayed (`metShare`, `metCoverage` in `two-view-coverage.ts`); the rest is one
+camera's guess. On the bench's two-camera Squat it is the head 100%, arms 73%, legs 68% and feet 37%.
