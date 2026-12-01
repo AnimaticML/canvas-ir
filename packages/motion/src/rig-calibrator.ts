@@ -13,6 +13,7 @@ import type { Frame } from "./take";
 import { meet, scaled } from "./triangulate";
 import type { Match } from "./triangulate";
 import { matchesOf } from "./two-view-match";
+import { bestSides, swappedSides } from "./two-view-sides";
 import type { CameraRig, Pairing, View } from "./two-view-match";
 import { length, median, sub, v } from "./vec";
 import type { Vec3 } from "./vec";
@@ -30,6 +31,13 @@ const LIMBS: readonly (readonly [number, number, keyof Proportions])[] = [
 ];
 
 const asVec = (point: Landmark): Vec3 => v(point.x, point.y, point.z);
+
+/** A moment with the other camera's view replaced. */
+const withOther = (moment: { own: View }, other: View): CalibrationMoment => ({
+  own: moment.own,
+  other,
+  placed: placedOf({ own: moment.own, other }),
+});
 
 /** A moment kept for calibrating, as `snapshot` gives it and `CameraRigCalibrator.from` takes it back. */
 export interface CalibrationMoment {
@@ -211,14 +219,14 @@ export class CameraRigCalibrator {
   }
 
   /** The calibration with both cameras' focal lengths scaled so, and how much the body seen with it stretches. */
-  private fit(focal: CameraRig["focal"], tolerance: number | undefined): Fit | null {
-    const matches = this.kept.map((moment) => matchesOf(moment.own, moment.other, focal));
+  private fit(
+    focal: CameraRig["focal"],
+    tolerance: number | undefined,
+    moments: readonly CalibrationMoment[] = this.kept,
+  ): Fit | null {
+    const matches = moments.map((moment) => matchesOf(moment.own, moment.other, focal));
     const all = matches.flatMap((each) => [...each.values()]);
-    const unit = calibrate(
-      all,
-      turnBetween(this.kept.flatMap((moment) => moment.placed)),
-      tolerance,
-    );
+    const unit = calibrate(all, turnBetween(moments.flatMap((moment) => moment.placed)), tolerance);
     if (!unit || unit.inliers < 0.35) {
       return null;
     }
@@ -247,8 +255,29 @@ export class CameraRigCalibrator {
       : options.focal;
   }
 
+  /**
+   * Each moment's other view with its left and right as they meet this camera's best (two-view-sides.ts): first all
+   * of them one way or the other, whichever fits more of the points, then each moment on its own with that fit.
+   */
+  private orient(tolerance: number | undefined): void {
+    const unit = { a: 1, b: 1 };
+    const swapped = this.kept.map((moment) => withOther(moment, swappedSides(moment.other)));
+    const [named, other] = [this.fit(unit, tolerance), this.fit(unit, tolerance, swapped)];
+    const flip = (other?.unit.inliers ?? 0) > (named?.unit.inliers ?? 0);
+    const rough = flip ? other : named;
+    if (!rough) {
+      return;
+    }
+    const rig = { pair: rough.unit.pair, focal: unit };
+    const sided = (flip ? swapped : this.kept).map((moment) =>
+      withOther(moment, bestSides(moment.own, moment.other, rig)),
+    );
+    this.kept.splice(0, this.kept.length, ...sided);
+  }
+
   /** The rig from what is kept, or null when it has too little or nothing fits. */
   calibrate(options: CalibrateOptions = {}): CameraRig | null {
+    this.orient(options.tolerance);
     const focal = this.focalFor(options);
     const fitted = this.fit(focal, options.tolerance);
     if (!fitted) {

@@ -63,3 +63,5 @@ export * from "./gltf";
 export * from "./calibration-guide";
 
 export * from "./two-view-offset";
+
+export * from "./two-view-sides";

@@ -8,6 +8,7 @@ import { synthesize } from "../src/synthetic";
 import { loadTake, saveTake } from "../src/take";
 import type { Frame, HandObservation, Take } from "../src/take";
 import { twoViewTake } from "../src/two-view-take";
+import { swappedSides } from "../src/two-view-sides";
 import { ViewTrack } from "../src/view-track";
 import { add, axisAngle, cross, dot, length, normalize, rotate, scale, sub, v } from "../src/vec";
 import type { Vec3 } from "../src/vec";
@@ -230,4 +231,34 @@ test("two cameras: how much later the other camera stamps the same moment is fou
   // The take's second camera stamps each moment 40 ms after the first.
   const { take } = twoCameraTake();
   expect(Math.abs((twoViewTake(take, { height: 1.72 })?.offset ?? 0) - 40)).toBeLessThan(8);
+});
+
+/** The second camera's frames as a tracker gives them for a person it sees from behind: left and right swapped. */
+const withSidesSwapped = (take: Take): Take => ({
+  ...take,
+  other: take.other && {
+    ...take.other,
+    frames: take.other.frames.map((frame) => {
+      const pose = frame.pose;
+      return pose
+        ? {
+            ...frame,
+            pose: { image: swappedSides({ ...pose, pinhole: PINHOLE }).image, world: pose.world },
+          }
+        : frame;
+    }),
+  },
+});
+
+const PINHOLE = { focalX: 1, aspect: 0.75 };
+
+test("two cameras: a camera whose tracker swaps left and right is read the right way round", () => {
+  const { take } = twoCameraTake();
+  const right = twoViewTake(take, { height: 1.72 });
+  const swapped = twoViewTake(withSidesSwapped(take), { height: 1.72 });
+  const wristOf = (both: typeof right) => {
+    const wrist = both?.frames[20]?.pose?.world[P.leftWrist];
+    return wrist ? v(wrist.x, wrist.y, wrist.z) : v(Number.NaN, 0, 0);
+  };
+  expect(length(sub(wristOf(swapped), wristOf(right)))).toBeLessThan(0.02);
 });

@@ -4,6 +4,7 @@
 // on each frame is triangulated: its body points are where the two cameras' rays meet, in meters. While recording,
 // the other camera's frames are kept too, so the take can be solved from both again when replayed.
 import {
+  bestSides,
   CalibrationGuide,
   CameraRigCalibrator,
   ViewTrack,
@@ -233,7 +234,8 @@ export class RoomViews {
       return;
     }
     const own = { ...frame.pose, pinhole: pairing.pinhole };
-    const matches = [...matchesOf(own, pairing.other, this.rig.focal).values()];
+    const other = bestSides(own, pairing.other, this.rig);
+    const matches = [...matchesOf(own, other, this.rig.focal).values()];
     if (matches.length < 8) {
       return;
     }

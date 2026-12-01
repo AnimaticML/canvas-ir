@@ -8,6 +8,7 @@ import type { Frame } from "./take";
 import { meet } from "./triangulate";
 import { handsFromBoth } from "./two-view-hands";
 import { atLengths } from "./two-view-lengths";
+import { bestSides } from "./two-view-sides";
 import { matchesOf } from "./two-view-match";
 import type { CameraRig, Pairing } from "./two-view-match";
 import { mid } from "./vec";
@@ -19,7 +20,8 @@ export const triangulateFrame = (rig: CameraRig, frame: Frame, pairing: Pairing)
   }
   const { image, world } = frame.pose;
   const own = { image, world, pinhole: pairing.pinhole };
-  const matches = matchesOf(own, pairing.other, rig.focal);
+  const sided = { ...pairing, other: bestSides(own, pairing.other, rig) };
+  const matches = matchesOf(own, sided.other, rig.focal);
   const met = meet(matches, rig.pair);
   const points = rig.lengths ? atLengths(met, { matches, pair: rig.pair }, rig.lengths) : met;
   const left = points.get(P.leftHip);
@@ -35,6 +37,6 @@ export const triangulateFrame = (rig: CameraRig, frame: Frame, pairing: Pairing)
   return {
     ...frame,
     pose: { image, world: both },
-    hands: handsFromBoth(rig, frame, pairing),
+    hands: handsFromBoth(rig, frame, sided),
   };
 };

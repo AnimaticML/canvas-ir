@@ -67,6 +67,12 @@ percent is good) and whether the fields of view were fitted. The calibrating run
 for the fields of view; where the worker can't load, as under the dev server, it runs on the page. It is looked for on the first calibration and once more
 when 160 moments are in, then kept, also when a camera moves.
 
+A tracker takes the person to face it, so a camera that sees them from behind, or turned more than side-on, often
+swaps their left and right. While calibrating, the other camera's views are tried both ways round, all of them and
+then each moment on its own, and once calibrated each view is, keeping the way whose rays meet best
+(`two-view-sides.ts`). On a simulated take whose second camera swaps every frame, the limbs' error falls from 12° to
+2°, and with the second camera 130° round, from 16° to 4°.
+
 Phones take different times to capture and track a frame, often 50 to 150 ms, so the other camera's view stamped at
 the same moment is of a slightly different moment. Once calibrated, each camera looks every few seconds for the offset
 at which the two cameras' rays meet best (`offsetOf` in `two-view-offset.ts`) and pairs its frames with the other's
@@ -80,7 +86,7 @@ Replayed, such a take is calibrated again from all of its frames and solved from
 
 Where to put the cameras: about 60° to 90° apart around the person, both at about chest height, two or three meters
 away, each seeing the whole body. The depth of a point is best known where its two rays cross near a right angle, so a
-camera straight behind the first one adds little depth (its rays run nearly along the first one's), and the tracker
-often mixes up left and right on a person seen from behind. A camera can be moved: when the calibration stops
+camera straight behind the first one adds little depth (its rays run nearly along the first one's); a camera further
+round than side-on works, its left and right put right (above). A camera can be moved: when the calibration stops
 fitting what the cameras see for a second or so, it is dropped and made again from the next moments, and the status
 says so. Don't move one while recording.
