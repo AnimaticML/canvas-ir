@@ -4,6 +4,7 @@
 // on each frame is triangulated: its body points are where the two cameras' rays meet, in meters. While recording,
 // the other camera's frames are kept too, so the take can be solved from both again when replayed.
 import {
+  CalibrationGuide,
   CameraRigCalibrator,
   ViewTrack,
   fovOf,
@@ -13,7 +14,15 @@ import {
   triangulateFrame,
   unpackFrame,
 } from "@canvas-ir/motion";
-import type { CameraRig, Frame, Pairing, Pinhole, TakeOther, View } from "@canvas-ir/motion";
+import type {
+  CameraRig,
+  Frame,
+  Movement,
+  Pairing,
+  Pinhole,
+  TakeOther,
+  View,
+} from "@canvas-ir/motion";
 
 /** At most this often a view is sent, in ms: about every frame. */
 const SEND_EVERY = 30;
@@ -71,6 +80,10 @@ export interface ViewsStatus {
   readonly rig: CameraRig | null;
   /** Whether it is calibrating again because a camera moved. */
   readonly moved: boolean;
+  /** What to ask the person to do next for the calibration, until every movement it needs has been seen. */
+  readonly next: Movement | null;
+  /** Whether the fields of view were fitted, rather than the setup's kept. */
+  readonly fitted: boolean;
 }
 
 interface Recording {
@@ -83,6 +96,8 @@ export class RoomViews {
   private readonly track = new ViewTrack(KEEP);
 
   private calibrator = new CameraRigCalibrator();
+
+  private readonly guide = new CalibrationGuide();
 
   private rig: CameraRig | null = null;
 
@@ -181,6 +196,7 @@ export class RoomViews {
       this.lastKept = at;
       this.watch(frame, pairing);
       if (this.calibrator.add(frame, pairing)) {
+        this.guide.add(frame);
         this.recalibrate();
       }
     }
@@ -261,6 +277,7 @@ export class RoomViews {
   /** Calibrates again, as when a camera has moved; the fields of view found are kept. */
   private restart(moved: boolean): void {
     this.calibrator = new CameraRigCalibrator();
+    this.guide.clear();
     this.rig = null;
     this.triedAt = 0;
     this.fit = 1;
@@ -273,6 +290,8 @@ export class RoomViews {
       moments: this.calibrator.moments,
       rig: this.rig,
       moved: this.moved,
+      next: this.guide.next(),
+      fitted: !!this.focal && (this.focal.a !== 1 || this.focal.b !== 1),
     };
   }
 }

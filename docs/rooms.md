@@ -56,7 +56,10 @@ two cameras both see is turned to how they see it (`two-view-hands.ts`).
 Each camera's field of view is fitted while calibrating (`CameraRigCalibrator` in `rig-calibrator.ts`): a wrong one
 bends the body seen from both, so its upper arms, forearms, thighs and shins stretch and shrink as the person moves,
 and the right one is where they keep their lengths best. This needs real movement (arms out and round, a squat, a
-turn); with too little the setup's field of view is kept. It is looked for on the first calibration and once more
+turn); with too little the setup's field of view is kept. While calibrating, the status asks for these one at a time
+(`CalibrationGuide` in `calibration-guide.ts`): arms out to the sides, arms overhead, a turn to one side and back,
+a squat, each until the moments kept show enough of it. Once calibrated it says how steady the limbs stay (a few
+percent is good) and whether the fields of view were fitted. It is looked for on the first calibration and once more
 when 160 moments are in, then kept, also when a camera moves.
 
 While recording, each camera also keeps the other camera's frames, on its own take's clock, in the take's `other`.

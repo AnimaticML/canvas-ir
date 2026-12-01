@@ -7,6 +7,7 @@ import type { Peer } from "@canvas-ir/rooms";
 import type { Body, CameraInfo, Frame, Pinhole, TakeOther, TakeSync } from "@canvas-ir/motion";
 import { RoomBodies } from "./room-bodies";
 import { RoomViews } from "./room-views";
+import type { ViewsStatus } from "./room-views";
 
 /** How far ahead a start or stop is set, so it reaches every camera before it is due. */
 const LEAD_MS = 800;
@@ -31,6 +32,27 @@ const isOrder = (data: unknown): data is Order =>
   (data.kind === "record" || data.kind === "stop") &&
   "at" in data &&
   typeof data.at === "number";
+
+/** The status once the cameras give depth together: how far apart, how steady the body, and the fields of view. */
+const depthNote = (views: ViewsStatus): string => {
+  const rig = views.rig;
+  if (!rig) {
+    return "";
+  }
+  const steady = `limbs steady to ${(rig.stretch * 100).toFixed(0)}%`;
+  const apart = `; depth from both cameras, ${rig.baseline.toFixed(2)} m apart, ${steady}`;
+  if (views.fitted) {
+    return `${apart}, fields of view fitted`;
+  }
+  return views.next ? `${apart}; to fit the fields of view, ${views.next.text}` : apart;
+};
+
+/** The status while the cameras calibrate: how far along, and what to do next. */
+const calibratingNote = (views: ViewsStatus): string => {
+  const why = views.moved ? "a camera moved, calibrating again" : "calibrating the cameras";
+  const count = `${String(Math.min(views.moments, 40))} of 40`;
+  return `; ${why}, ${count}: ${views.next ? `now ${views.next.text}` : "keep moving"}`;
+};
 
 const localClock = (): number => performance.timeOrigin + performance.now();
 
@@ -162,11 +184,10 @@ export class RoomSync {
   private posesNote(): string {
     const views = this.views.status(this.client?.serverNow() ?? 0);
     if (views.rig) {
-      return `; depth from both cameras, ${views.rig.baseline.toFixed(2)} m apart`;
+      return depthNote(views);
     }
     if (views.pairing) {
-      const why = views.moved ? "a camera moved, calibrating again" : "calibrating the cameras";
-      return `; ${why}, ${String(Math.min(views.moments, 40))} of 40: move about with your arms out`;
+      return calibratingNote(views);
     }
     const { incoming, aligned } = this.bodies.status;
     if (incoming === 0) {

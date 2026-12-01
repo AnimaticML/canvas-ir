@@ -29,6 +29,8 @@ export interface CameraRig {
   readonly inliers: number;
   /** Each camera's focal length as found, over the one its pinhole was given with: above 1, a narrower view. */
   readonly focal: { readonly a: number; readonly b: number };
+  /** How much the limbs stretch and shrink as seen with it, over their lengths: 0.03 is 3%, steady. */
+  readonly stretch: number;
 }
 
 /** How sure the tracker must be of a point, in both views, to use it. */

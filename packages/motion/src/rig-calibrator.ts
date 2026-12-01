@@ -225,6 +225,7 @@ export class CameraRigCalibrator {
       baseline,
       inliers: fitted.unit.inliers,
       focal,
+      stretch: fitted.stretch,
     };
   }
 

@@ -59,3 +59,5 @@ export * from "./clip";
 export * from "./bvh";
 
 export * from "./gltf";
+
+export * from "./calibration-guide";
