@@ -7,6 +7,7 @@ import { CameraRigCalibrator } from "./rig-calibrator";
 import type { CalibrateOptions } from "./rig-calibrator";
 import { SETUPS } from "./setups";
 import type { CameraInfo, Frame, Take, TakeOther } from "./take";
+import { namedCameras } from "./people-take";
 import { triangulateMany } from "./two-view";
 import type { Pinhole } from "./triangulate";
 import { offsetOf } from "./two-view-offset";
@@ -49,11 +50,10 @@ const foundFor = (take: Take, height: number | undefined): TwoViewTake | null =>
   if (!take.other) {
     return null;
   }
-  const others = [take.other, ...(take.others ?? [])];
   const byHeight = made.get(take) ?? new Map<number | undefined, TwoViewTake | null>();
   made.set(take, byHeight);
   if (!byHeight.has(height)) {
-    byHeight.set(height, calibrated(take, others, { height }));
+    byHeight.set(height, calibrated(take, { height }));
   }
   return byHeight.get(height) ?? null;
 };
@@ -159,16 +159,8 @@ const met = (take: Take, peers: readonly Calibrated[]): TwoViewTake | null => {
 const tracks = new WeakMap<TwoViewTake, readonly Calibrated[]>();
 
 /** The take calibrated with every other camera that calibrates, each frame from all of them that see it. */
-const calibrated = (
-  take: Take,
-  others: readonly TakeOther[],
-  options: TwoViewOptions,
-): TwoViewTake | null => {
-  const named = others.map((other, i) => ({
-    ...other,
-    peer: other.peer ?? `camera ${String(i + 2)}`,
-  }));
-  const peers = named.flatMap((other) => calibratedWith(take, other, options) ?? []);
+const calibrated = (take: Take, options: TwoViewOptions): TwoViewTake | null => {
+  const peers = namedCameras(take).flatMap((other) => calibratedWith(take, other, options) ?? []);
   const found = met(take, peers);
   if (found) {
     tracks.set(found, peers);
@@ -186,6 +178,36 @@ const corrected = (
     ...peer,
     rig: rigs.get(peer.peer) ?? peer.rig,
   }));
+  const again = met(take, peers);
+  if (again) {
+    tracks.set(again, peers);
+  }
+  return again;
+};
+
+/** Each other camera as calibrated: its name, rig and pinhole, and what is added to this camera's times for its own. */
+export const calibrationOf = (found: TwoViewTake): readonly (RigPeer & { offset: number })[] =>
+  tracks.get(found) ?? [];
+
+/** A rig without the limb lengths of the person it was calibrated with. */
+const withoutLengths = (rig: CameraRig): CameraRig => ({
+  pair: rig.pair,
+  baseline: rig.baseline,
+  inliers: rig.inliers,
+  focal: rig.focal,
+  stretch: rig.stretch,
+});
+
+/**
+ * A take of someone else in view (people-take.ts) met with the cameras as calibrated for the take's own person, so it
+ * isn't calibrated again; without that person's limb lengths.
+ */
+export const twoViewWith = (take: Take, found: TwoViewTake): TwoViewTake | null => {
+  const cameras = namedCameras(take);
+  const peers = (tracks.get(found) ?? []).flatMap((peer) => {
+    const other = cameras.find((camera) => camera.peer === peer.peer);
+    return other ? [{ ...peer, rig: withoutLengths(peer.rig), track: trackOf(other) }] : [];
+  });
   return met(take, peers);
 };
 

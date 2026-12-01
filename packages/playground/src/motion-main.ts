@@ -48,7 +48,9 @@ import {
   turnedPlace,
   twoViewTake,
   toBvh,
-  toGltf,
+  toGltfCast,
+  solvePeople,
+  withPeople,
   v,
 } from "@canvas-ir/motion";
 import type {
@@ -284,6 +286,7 @@ const resolve = (): void => {
   liveSolver = new Solver(options());
   if (state.take) {
     state.bodies = solveTake(state.take, { ...options(), rigs: state.rigs });
+    crowd.replay(solvePeople(state.take, { ...options(), rigs: state.rigs }));
     state.peers = peersOf(state.take);
     state.depth = depthOver(state.take);
     timeline.setTake(state.bodies, duration(state.take), state.take.labels ?? []);
@@ -468,10 +471,9 @@ const capture = new Capture(video, ({ frame: found, ms }) => {
   state.inferMs = state.inferMs * 0.9 + ms * 0.1;
   // The first person in view is the one recorded and shared; anyone else is solved and drawn beside them.
   const [first, ...rest] = people.split(found);
-  const frame = first?.frame ?? found;
+  const frame = withPeople(first?.frame ?? found, rest);
   crowd.solve(rest, capture.camera(), options);
-  // Drawn over the camera: the first person, and everyone else as they were found.
-  state.liveFrame = { ...frame, others: rest.flatMap((person) => person.frame.pose ?? []) };
+  state.liveFrame = frame;
   if (setupSelect.value === "auto" && autoSetup.see(frame)) {
     liveSolver = new Solver(options());
   }
@@ -500,6 +502,7 @@ const stopLive = (): void => {
 const startLive = async (facing: "user" | "environment"): Promise<void> => {
   state.live = true;
   state.take = null;
+  crowd.clear();
   clock.pause();
   clock.load(0);
   if (state.videoUrl) {
@@ -639,11 +642,21 @@ const exportAs = (format: "bvh" | "gltf"): void => {
   if (!state.take || !state.bodies.length) {
     return;
   }
-  const clip = clipOf(state.bodies);
   const name = state.take.name.replace(/[^\w.-]+/g, "-");
-  const text = format === "bvh" ? toBvh(clip) : toGltf(clip, name);
-  const type = format === "bvh" ? "text/plain" : "model/gltf+json";
-  download(new Blob([text], { type }), `${name}.${format}`);
+  // Everyone in the take, from the same origin: the take's own person, then each other person seen.
+  const people = [state.bodies, ...crowd.takeBodies()];
+  const from = state.bodies.find((body) => body.root)?.root ?? undefined;
+  const clips = people.map((bodies, i) => ({
+    clip: clipOf(bodies, 30, from),
+    name: i === 0 ? name : `${name}-person-${String(i + 1)}`,
+  }));
+  if (format === "gltf") {
+    download(new Blob([toGltfCast(clips, name)], { type: "model/gltf+json" }), `${name}.gltf`);
+    return;
+  }
+  for (const { clip, name: each } of clips) {
+    download(new Blob([toBvh(clip)], { type: "text/plain" }), `${each}.bvh`);
+  }
 };
 
 $<HTMLButtonElement>("export-bvh").addEventListener("click", () => {
@@ -1009,7 +1022,10 @@ engine.runRenderLoop(() => {
   mannequin.show(showing === "rods" || showing === "both" ? body : null, root);
   characters.mannequin?.show(showing === "mannequin" || showing === "both" ? body : null, root);
   characters.robot?.show(showing === "robot" ? body : null, root);
-  crowd.show(state.live);
+  if (!state.live && state.take) {
+    crowd.at(frameIndexAt(state.take, clock.t));
+  }
+  crowd.show(state.live || !!state.take);
   if (body) {
     const target = floorUnder(body, root);
     floorY = floorY === -1 ? target : floorY + (target - floorY) * Math.min(1, dt / 300);

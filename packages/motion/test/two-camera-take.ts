@@ -51,9 +51,9 @@ const TARGET = v(0, 0.2, 3.2);
 
 export const CENTRE_B = v(3.2 * Math.sin(70 * DEG), -0.4, 3.2 - 3.2 * Math.cos(70 * DEG));
 
-const inA = (point: Vec3): Vec3 => point;
+export const inA = (point: Vec3): Vec3 => point;
 
-const inB = cameraAt(CENTRE_B, TARGET);
+export const inB = cameraAt(CENTRE_B, TARGET);
 
 /** Camera C, for three: 60° round the other way, a little higher than A. */
 const inC = cameraAt(v(-3.2 * Math.sin(60 * DEG), -0.2, 3.2 - 3.2 * Math.cos(60 * DEG)), TARGET);
@@ -96,7 +96,7 @@ const handOf = (points: readonly Vec3[], camera: (point: Vec3) => Vec3): HandObs
 };
 
 /** One moment as each camera's trackers report it. */
-const seenBy = (
+export const seenBy = (
   camera: (point: Vec3) => Vec3,
   moment: { joints: Record<string, Vec3>; hand: readonly Vec3[] },
 ) => {
@@ -112,11 +112,17 @@ const seenBy = (
 };
 
 /** A take of several movements seen by camera A, a field of view of 68° assumed, with camera B's frames beside it. */
-export const twoCameraTake = (): { take: Take; hands: Vec3[][]; third: Frame[] } => {
+export const twoCameraTake = (): {
+  take: Take;
+  hands: Vec3[][];
+  third: Frame[];
+  joints: Record<string, Vec3>[];
+} => {
   const frames: Frame[] = [];
   const others: Frame[] = [];
   const third: Frame[] = [];
   const hands: Vec3[][] = [];
+  const bodies: Record<string, Vec3>[] = [];
   const toCamera = (point: Vec3, root: Vec3) =>
     v(point.x + root.x, -(point.y + root.y), -(point.z + root.z));
   for (const name of ["Wave", "Joust", "Squat", "Reach and pinch"]) {
@@ -128,6 +134,7 @@ export const twoCameraTake = (): { take: Take; hands: Vec3[][]; third: Frame[] }
       );
       const hand = truth.hands.left.map((point) => toCamera(point, truth.root));
       hands.push(hand);
+      bodies.push(joints);
       frames.push({ t, ...seenBy(inA, { joints, hand }) });
       others.push({ t: t + 40, ...seenBy(inB, { joints, hand }) });
       third.push({ t: t + 20, ...seenBy(inC, { joints, hand }) });
@@ -143,7 +150,7 @@ export const twoCameraTake = (): { take: Take; hands: Vec3[][]; third: Frame[] }
     frames,
     other: { peer: "b", pinhole, frames: others },
   };
-  return { take, hands, third };
+  return { take, hands, third, joints: bodies };
 };
 
 const centreOf = (points: readonly Vec3[]): Vec3 =>

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { loadTake, offsetBetween, saveTake } from "../src/take";
+import { offsetBetween } from "../src/take";
+import { loadTake, saveTake } from "../src/take-save";
 import type { Take } from "../src/take";
 
 const take = (sync?: Take["sync"]): Take => ({

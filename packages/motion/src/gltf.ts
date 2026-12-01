@@ -1,6 +1,6 @@
 // A clip (clip.ts) as glTF 2.0, one self-contained .gltf file: a skeleton of nodes, one per joint and one at the end of
 // each last bone, a skin over them so tools build an armature from it (Blender, three.js, Babylon, Unity, Godot), and
-// one animation turning each joint and moving the hips. Meters, y up, the person facing +z, as glTF has it.
+// one animation turning each joint and moving the hips; with several people, a skeleton each in one animation. Meters, y up, the person facing +z, as glTF has it.
 import type { Clip } from "./clip";
 import { add, v } from "./vec";
 import type { Vec3 } from "./vec";
@@ -110,7 +110,8 @@ const restPlaces = (nodes: readonly { translation: number[]; children?: number[]
 const inverseBinds = (places: readonly Vec3[]): number[] =>
   places.flatMap((place) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -place.x, -place.y, -place.z, 1]);
 
-const animationOf = (clip: Clip, data: Data) => {
+/** One clip's samplers and channels, its nodes from `first` on and its samplers from `sampled` on. */
+const animationOf = (clip: Clip, data: Data, from: { first: number; sampled: number }) => {
   const times = clip.frames.map((_each, k) => k / clip.fps);
   const input = data.add(times, "SCALAR", { min: [0], max: [times.at(-1) ?? 0] });
   const rotations = clip.joints.map((_each, joint) =>
@@ -132,29 +133,65 @@ const animationOf = (clip: Clip, data: Data) => {
     interpolation: "LINEAR",
   }));
   const channels = [
-    ...rotations.map((_each, node) => ({ sampler: node, target: { node, path: "rotation" } })),
-    { sampler: rotations.length, target: { node: 0, path: "translation" } },
+    ...rotations.map((_each, node) => ({
+      sampler: from.sampled + node,
+      target: { node: from.first + node, path: "rotation" },
+    })),
+    { sampler: from.sampled + rotations.length, target: { node: from.first, path: "translation" } },
   ];
-  return { name: "take", samplers, channels };
+  return { samplers, channels };
 };
 
-/** The clip as the text of a .gltf file. */
-export const toGltf = (clip: Clip, name = "take"): string => {
+/** A person's clip and name, for a file of several. */
+export interface NamedClip {
+  readonly clip: Clip;
+  readonly name: string;
+}
+
+/** One person's nodes, from `first` on: their skeleton, then a node over it named for them. */
+const rigOf = (person: NamedClip, data: Data, first: number) => {
+  const own = nodesOf(person.clip);
+  const binds = data.add(inverseBinds(restPlaces(own)), "MAT4");
+  const nodes = own.map((node) =>
+    node.children ? { ...node, children: node.children.map((child) => child + first) } : node,
+  );
+  const joints = nodes.map((_each, k) => first + k);
+  return {
+    nodes: [...nodes, { name: person.name, children: [first] }],
+    skin: { name: person.name, joints, skeleton: first, inverseBindMatrices: binds },
+  };
+};
+
+/** Several people's clips as the text of one .gltf file: a skeleton each, all moving in one animation. */
+export const toGltfCast = (people: readonly NamedClip[], name = "take"): string => {
   const data = new Data();
-  const nodes = nodesOf(clip);
-  const joints = nodes.map((_each, k) => k);
-  const binds = data.add(inverseBinds(restPlaces(nodes)), "MAT4");
-  const animation = { ...animationOf(clip, data), name };
-  const rig = nodes.length;
+  const nodes: object[] = [];
+  const skins: object[] = [];
+  const samplers: object[] = [];
+  const channels: object[] = [];
+  const tops: number[] = [];
+  for (const person of people) {
+    const first = nodes.length;
+    const rig = rigOf(person, data, first);
+    const moving = animationOf(person.clip, data, { first, sampled: samplers.length });
+    nodes.push(...rig.nodes);
+    tops.push(nodes.length - 1);
+    skins.push(rig.skin);
+    samplers.push(...moving.samplers);
+    channels.push(...moving.channels);
+  }
   return JSON.stringify({
     asset: { version: "2.0", generator: "canvas-ir motion" },
     scene: 0,
-    scenes: [{ name, nodes: [rig] }],
-    nodes: [...nodes, { name, children: [0] }],
-    skins: [{ name, joints, skeleton: 0, inverseBindMatrices: binds }],
-    animations: [animation],
+    scenes: [{ name, nodes: tops }],
+    nodes,
+    skins,
+    animations: [{ name, samplers, channels }],
     buffers: [data.uri()],
     bufferViews: data.views,
     accessors: data.accessors,
   });
 };
+
+/** The clip as the text of a .gltf file. */
+export const toGltf = (clip: Clip, name = "take"): string => toGltfCast([{ clip, name }], name);

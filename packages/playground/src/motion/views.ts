@@ -321,8 +321,8 @@ export class Overlay {
     // Everyone else in view, plainer.
     ctx.strokeStyle = "rgba(147, 197, 253, 0.9)";
     ctx.lineWidth = 2;
-    for (const other of f.others ?? []) {
-      strokeLines(ctx, other.image, (point) => ({ x: X(point), y: Y(point) }));
+    for (const other of f.people ?? []) {
+      strokeLines(ctx, other.pose?.image ?? [], (point) => ({ x: X(point), y: Y(point) }));
     }
     for (const h of f.hands) {
       ctx.strokeStyle = h.side === "left" ? "#93c5fd" : h.side === "right" ? "#fca5a5" : "#e2e8f0";

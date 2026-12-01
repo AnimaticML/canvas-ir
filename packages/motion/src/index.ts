@@ -16,7 +16,15 @@ export * from "./landmarks";
 
 export * from "./take";
 
+export * from "./take-save";
+
 export * from "./people";
+
+export * from "./people-take";
+
+export * from "./two-view-people";
+
+export * from "./solve-people";
 
 export * from "./setups";
 

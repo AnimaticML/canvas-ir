@@ -111,3 +111,16 @@ export class People {
     return track;
   }
 }
+
+/** The first person's frame with everyone else in view kept beside them, as a take records it. */
+export const withPeople = (first: Frame, rest: readonly PersonFrame[]): Frame =>
+  rest.length
+    ? {
+        ...first,
+        people: rest.map(({ id, frame }) => ({
+          id,
+          ...(frame.pose ? { pose: frame.pose } : {}),
+          hands: frame.hands,
+        })),
+      }
+    : first;

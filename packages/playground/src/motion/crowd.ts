@@ -1,5 +1,5 @@
-// Everyone in the camera's view but the first person: each solved on their own and drawn as their own mannequin, in a
-// colour of their own, beside the first. They are seen live only; a take records the first person (people.ts).
+// Everyone in the camera's view but the first person: each drawn as their own mannequin, in a colour of their own,
+// beside the first. Live, each is solved on their own as they are seen; replayed, from the take (solve-people.ts).
 import type { Scene } from "@babylonjs/core/scene";
 import { Solver } from "@canvas-ir/motion";
 import type { Body, CameraInfo, PersonFrame, SolveOptions } from "@canvas-ir/motion";
@@ -15,7 +15,7 @@ const COLOURS = [
 ] as const;
 
 interface Someone {
-  readonly solver: Solver;
+  readonly solver: Solver | null;
   body: Body | null;
   figure: Character | null;
   gone: boolean;
@@ -25,6 +25,9 @@ export class Crowd {
   private readonly people = new Map<number, Someone>();
 
   private made = 0;
+
+  /** Each person's bodies over the take being replayed, by id. */
+  private replayed = new Map<number, readonly Body[]>();
 
   constructor(
     private readonly scene: Scene,
@@ -39,8 +42,8 @@ export class Crowd {
       }
     }
     for (const { id, frame } of seen) {
-      const someone = this.people.get(id) ?? this.added(id, options());
-      someone.body = someone.solver.solve(frame, camera);
+      const someone = this.people.get(id) ?? this.added(id, new Solver(options()));
+      someone.body = someone.solver?.solve(frame, camera) ?? null;
     }
   }
 
@@ -52,15 +55,39 @@ export class Crowd {
     }
   }
 
+  /** Forgets everyone, and holds these people's bodies over a take to replay. */
+  replay(bodies: ReadonlyMap<number, readonly Body[]>): void {
+    this.clear();
+    this.replayed = new Map(bodies);
+    for (const id of bodies.keys()) {
+      this.added(id, null);
+    }
+  }
+
+  /** Puts each replayed person as they were at frame `index` of the take. */
+  at(index: number): void {
+    for (const [id, someone] of this.people) {
+      someone.body = this.replayed.get(id)?.[index] ?? null;
+    }
+  }
+
+  /** The replayed people's bodies over the take, in the order first seen. */
+  takeBodies(): (readonly Body[])[] {
+    return [...this.replayed.entries()]
+      .sort(([first], [second]) => first - second)
+      .map(([, bodies]) => bodies);
+  }
+
   /** Forgets everyone. */
   clear(): void {
+    this.replayed = new Map();
     for (const [id, someone] of this.people) {
       this.drop(id, someone);
     }
   }
 
-  private added(id: number, options: SolveOptions): Someone {
-    const someone: Someone = { solver: new Solver(options), body: null, figure: null, gone: false };
+  private added(id: number, solver: Solver | null): Someone {
+    const someone: Someone = { solver, body: null, figure: null, gone: false };
     const [red, green, blue] = COLOURS[this.made++ % COLOURS.length] ?? COLOURS[0];
     Character.load(this.scene, this.spec).then(
       (figure) => {

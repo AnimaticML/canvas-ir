@@ -60,9 +60,12 @@ const localRotations = (body: Body): Quat[] =>
     return parent ? qmul(conjugate(body.rotations[parent]), own) : own;
   });
 
-/** Where the hips are in each body: from the first seen root, held over frames without one, at standing height. */
-const rootsOf = (bodies: readonly Body[]): Vec3[] => {
-  const first = bodies.find((body) => body.root)?.root ?? v(0, 0, 0);
+/**
+ * Where the hips are in each body: from `from` (the first seen root, by default), held over frames without one, at
+ * standing height.
+ */
+const rootsOf = (bodies: readonly Body[], from?: Vec3): Vec3[] => {
+  const first = from ?? bodies.find((body) => body.root)?.root ?? v(0, 0, 0);
   const rest = restPose(bodies[0]?.proportions);
   const standing = rest.hips.y - Math.min(rest.leftToe.y, rest.leftAnkle.y);
   let last = first;
@@ -81,10 +84,13 @@ const indexAt = (bodies: readonly Body[], t: number, from: number): number => {
   return index;
 };
 
-/** The solved bodies as a clip at `fps`, each frame blended between the bodies either side of it. */
-export const clipOf = (bodies: readonly Body[], fps = 30): Clip => {
+/**
+ * The solved bodies as a clip at `fps`, each frame blended between the bodies either side of it; its hips from where
+ * they first were, or from `from`, so several people's clips share one floor and one origin.
+ */
+export const clipOf = (bodies: readonly Body[], fps = 30, from?: Vec3): Clip => {
   const joints = jointsFor(bodies);
-  const roots = rootsOf(bodies);
+  const roots = rootsOf(bodies, from);
   const locals = bodies.map(localRotations);
   const start = bodies[0]?.t ?? 0;
   const end = bodies.at(-1)?.t ?? start;
