@@ -211,6 +211,22 @@ export class PeerViews {
     this.fit = 1;
   }
 
+  /** Fits the rig again from where it was put by hand, its fields of view kept; true once it is used. */
+  async refine(): Promise<boolean> {
+    const start = this.rig;
+    if (!start || this.calibrator.moments < FIRST) {
+      return false;
+    }
+    const generation = this.generation;
+    const options = { height: this.height, focal: start.focal, from: start.pair };
+    const rig = await this.worker.calibrate(this.calibrator.snapshot, options);
+    if (!rig || generation !== this.generation) {
+      return false;
+    }
+    this.correct(rig);
+    return true;
+  }
+
   /** Checks the calibration still fits what the cameras see; when it stops fitting, a camera has moved. */
   private watch(frame: Frame, pairing: Pairing): void {
     if (!this.rig || !frame.pose) {

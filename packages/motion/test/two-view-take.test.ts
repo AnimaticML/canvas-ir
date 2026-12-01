@@ -8,7 +8,7 @@ import { synthesize } from "../src/synthetic";
 import { loadTake, saveTake } from "../src/take";
 import type { Frame, HandObservation, Take } from "../src/take";
 import { placeOf, rigAt } from "../src/camera-place";
-import { twoViewTake } from "../src/two-view-take";
+import { refinedRig, twoViewTake } from "../src/two-view-take";
 import { swappedSides } from "../src/two-view-sides";
 import { ViewTrack } from "../src/view-track";
 import { add, axisAngle, cross, dot, length, normalize, rotate, scale, sub, v } from "../src/vec";
@@ -324,4 +324,29 @@ test("hands: one this camera doesn't see is taken from the others, at the body's
   const others = [{ peer: "c", pinhole, frames: third }];
   const three = twoViewTake({ ...unseen, others }, { height: 1.72 });
   expect(handTurn(three?.frames[20], hands[20] ?? [])).toBeLessThan(8);
+}, 30_000);
+
+test("two cameras: a camera put roughly by hand is fitted again from there", () => {
+  const { take } = twoCameraTake();
+  const peer = twoViewTake(take, { height: 1.72 })?.peers[0];
+  if (!peer) {
+    throw new Error("not calibrated");
+  }
+  const place = placeOf(peer.rig, peer.pinhole);
+  const [across, upward, back] = place.axes;
+  const turn = axisAngle(upward, 12 * DEG);
+  const rough = rigAt(
+    peer.rig,
+    {
+      ...place,
+      position: add(place.position, v(0.3, 0.1, -0.25)),
+      axes: [rotate(turn, across), upward, rotate(turn, back)],
+    },
+    peer.pinhole,
+  );
+  const refined = refinedRig(take, { height: 1.72 }, { ...peer, rig: rough });
+  const where = (rig: typeof refined) =>
+    rig ? placeOf(rig, peer.pinhole).position : v(Number.NaN, 0, 0);
+  expect(length(sub(where(rough), place.position))).toBeGreaterThan(0.35);
+  expect(length(sub(where(refined), place.position))).toBeLessThan(0.05);
 }, 30_000);

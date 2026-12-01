@@ -154,6 +154,13 @@ export class RoomViews {
     }
   }
 
+  /** Fits a camera again from where it was put by hand (this one, id "": every other camera); true once one is used. */
+  async refine(id: string): Promise<boolean> {
+    const peers = [...this.peers.values()].filter((peer) => id === "" || peer.peer === id);
+    const done = await Promise.all(peers.map((peer) => peer.refine()));
+    return done.some(Boolean);
+  }
+
   /** Starts keeping the other cameras' frames, for a take that starts at `start` on the room's clock. */
   record(start: number): void {
     this.recordingFrom = start;

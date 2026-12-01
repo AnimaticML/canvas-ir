@@ -186,3 +186,22 @@ const corrected = (
   }));
   return met(take, peers);
 };
+
+/**
+ * A take's rig with one other camera fitted again from where it was put by hand: its fields of view kept, and its
+ * place and turn fitted from there, so a rough correction is made exact; null when it doesn't fit.
+ */
+export const refinedRig = (
+  take: Take,
+  options: TwoViewOptions,
+  start: RigPeer,
+): CameraRig | null => {
+  const found = foundFor(take, options.height);
+  const peer = found && tracks.get(found)?.find((each) => each.peer === start.peer);
+  if (!peer) {
+    return null;
+  }
+  const search = { pinhole: projection(take.camera, SETUPS[take.setup]), track: peer.track };
+  const paired = pairedAt(take.frames, search, peer.offset);
+  return rigFrom(paired, { height: options.height, focal: start.rig.focal, from: start.rig.pair });
+};

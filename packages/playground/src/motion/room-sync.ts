@@ -306,6 +306,11 @@ export class RoomSync {
     this.views.correct(edit, pinhole);
   }
 
+  /** Fits a camera again from where it was put by hand in the 3D view. */
+  refine(id: string): Promise<boolean> {
+    return this.views.refine(id);
+  }
+
   /** The person's height in meters, when given, for how far apart the cameras are. */
   set height(meters: number | undefined) {
     this.views.height = meters;

@@ -146,12 +146,13 @@ export interface Calibration {
 const POOL = 1500;
 
 /**
- * Calibrates two cameras from matched rays, starting from a rough turn (turnBetween). `tolerance` is how far, in
- * squared normalized image units, a match may be from the fit and still count as fitting it.
+ * Calibrates two cameras from matched rays, starting from a rough turn (turnBetween), or from a pair as it was put by
+ * hand. `tolerance` is how far, in squared normalized image units, a match may be from the fit and still count as
+ * fitting it.
  */
 export const calibrate = (
   matches: readonly Match[],
-  roughTurn: Matrix,
+  rough: Matrix | CameraPair,
   tolerance = 1.5e-4,
 ): Calibration | null => {
   if (matches.length < 16) {
@@ -159,7 +160,10 @@ export const calibrate = (
   }
   const step = Math.max(1, Math.floor(matches.length / POOL));
   const pool = matches.filter((_match, i) => i % step === 0);
-  const start = { rotation: roughTurn, translation: directionFor(roughTurn, pool) };
+  const start =
+    "rotation" in rough
+      ? { rotation: rough.rotation, translation: normalize(rough.translation) }
+      : { rotation: rough, translation: directionFor(rough, pool) };
   const fitted = refine(start, pool, tolerance);
   const flipped = { rotation: fitted.rotation, translation: scale(fitted.translation, -1) };
   const pair = ahead(flipped, pool) > ahead(fitted, pool) ? flipped : fitted;

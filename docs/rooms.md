@@ -92,7 +92,8 @@ take a third camera 60° round the other way takes the limbs' error from 2.1° t
 130° round, from 3.8° to 2.0°.
 
 Where to put the cameras: about 60° to 90° apart around the person, both at about chest height, two or three meters
-away, each seeing the whole body. The depth of a point is best known where its two rays cross near a right angle, so a
+away, each seeing the whole body and the face: the tracker finds a person by their face, so a camera whose view of the face
+is hidden (by a raised arm, say, as in the bench's Wave seen from 70° round) finds no one until it sees it again. The depth of a point is best known where its two rays cross near a right angle, so a
 camera straight behind the first one adds little depth (its rays run nearly along the first one's); a camera further
 round than side-on works, its left and right put right (above). A camera can be moved: when the calibration stops
 fitting what the cameras see for a second or so, it is dropped and made again from the next moments, and the status
@@ -104,4 +105,7 @@ replayed take as well as live. When the guess looks wrong, tap a camera to corre
 camera, and the orange knob on a frustum's edge widens or narrows its field of view (this camera's too). When the drag
 ends, depth is met again from where it was put (`rigAt`, `correctedRigs`): live, the camera keeps the corrected rig
 while calibrating goes on, until a camera moves or calibrating starts afresh; replayed, the take is solved again with
-it, until another take is opened. Tap the camera again to put the handles away.
+it, until another take is opened. **Fit from here** then fits the picked camera again starting from where it was put,
+its field of view kept (`refinedRig` in `two-view-take.ts`, `from` in `CalibrateOptions`), so a rough correction is made
+exact; with this camera picked, every other camera is fitted again. On a simulated take a camera put 40 cm off and
+turned 12° is fitted back to within 5 cm. Tap the camera again to put the handles away.

@@ -38,6 +38,7 @@ import {
   correctedRigs,
   focalOf,
   placedCameras,
+  refinedRig,
   twoViewTake,
   toBvh,
   toGltf,
@@ -300,13 +301,46 @@ const takePinhole = (): Pinhole => {
     : { focalX: focalOf(SETUPS[setupId()].fov), aspect: 9 / 16 };
 };
 
-const cameraMarks = new CameraMarks(scene, (edit) => {
-  if (state.live) {
-    room.correct(edit, livePinhole());
-  } else if (state.take) {
-    state.rigs = correctedRigs(state.peers, takePinhole(), edit);
-    resolve();
+/** Fits the picked camera again from where it was put, live or on the take replayed. */
+const refineButton = $<HTMLButtonElement>("refine-camera");
+
+let pickedCamera: string | null = null;
+
+const refineTake = (take: Take, id: string): void => {
+  const height = options().height;
+  const fitted = state.peers.flatMap((peer) => {
+    const rig = id === "" || peer.peer === id ? refinedRig(take, { height }, peer) : null;
+    return rig ? [[peer.peer, rig] as const] : [];
+  });
+  state.rigs = new Map([...state.peers.map((peer) => [peer.peer, peer.rig] as const), ...fitted]);
+  resolve();
+};
+
+refineButton.addEventListener("click", () => {
+  const [id, take] = [pickedCamera, state.take];
+  if (id === null) {
+    return;
   }
+  if (state.live) {
+    void room.refine(id);
+  } else if (take) {
+    refineTake(take, id);
+  }
+});
+
+const cameraMarks = new CameraMarks(scene, {
+  moved: (edit) => {
+    if (state.live) {
+      room.correct(edit, livePinhole());
+    } else if (state.take) {
+      state.rigs = correctedRigs(state.peers, takePinhole(), edit);
+      resolve();
+    }
+  },
+  picked: (id) => {
+    pickedCamera = id;
+    refineButton.hidden = id === null;
+  },
 });
 
 const camerasNow = (): PlacedCamera[] =>

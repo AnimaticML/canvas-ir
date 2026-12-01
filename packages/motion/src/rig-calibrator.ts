@@ -11,7 +11,7 @@ import { proportionsFor } from "./skeleton";
 import type { Proportions } from "./skeleton";
 import type { Frame } from "./take";
 import { meet, scaled } from "./triangulate";
-import type { Match } from "./triangulate";
+import type { CameraPair, Match } from "./triangulate";
 import { matchesOf } from "./two-view-match";
 import { bestSides, swappedSides } from "./two-view-sides";
 import type { CameraRig, Pairing, View } from "./two-view-match";
@@ -123,6 +123,8 @@ export interface CalibrateOptions {
    * lengths found before, as a rig's `focal`.
    */
   readonly focal?: boolean | CameraRig["focal"];
+  /** Where to start from instead of the trackers' rough turn: a pair as it was put by hand, to fit from there. */
+  readonly from?: CameraPair | undefined;
 }
 
 /** How long a limb is known to be, from the person's proportions or else as the tracker placed it. */
@@ -183,6 +185,9 @@ const lengthsOf = (
 export class CameraRigCalibrator {
   private readonly kept: CalibrationMoment[] = [];
 
+  /** Where calibrating starts from, when it was given one. */
+  private start: CameraPair | null = null;
+
   constructor(private readonly limit = 240) {}
 
   /** Keeps one moment, A's frame and B's view of it; false when they don't share enough sure points. */
@@ -226,7 +231,11 @@ export class CameraRigCalibrator {
   ): Fit | null {
     const matches = moments.map((moment) => matchesOf(moment.own, moment.other, focal));
     const all = matches.flatMap((each) => [...each.values()]);
-    const unit = calibrate(all, turnBetween(moments.flatMap((moment) => moment.placed)), tolerance);
+    const unit = calibrate(
+      all,
+      this.start ?? turnBetween(moments.flatMap((moment) => moment.placed)),
+      tolerance,
+    );
     if (!unit || unit.inliers < 0.35) {
       return null;
     }
@@ -277,6 +286,7 @@ export class CameraRigCalibrator {
 
   /** The rig from what is kept, or null when it has too little or nothing fits. */
   calibrate(options: CalibrateOptions = {}): CameraRig | null {
+    this.start = options.from ?? null;
     this.orient(options.tolerance);
     const focal = this.focalFor(options);
     const fitted = this.fit(focal, options.tolerance);

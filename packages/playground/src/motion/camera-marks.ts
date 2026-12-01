@@ -164,7 +164,12 @@ export class CameraMarks {
 
   constructor(
     private readonly scene: Scene,
-    private readonly onMoved: (edit: PlacedCamera) => void,
+    private readonly on: {
+      /** A camera was dragged: where to. */
+      readonly moved: (edit: PlacedCamera) => void;
+      /** A camera was picked to correct, by its id; null when none is. */
+      readonly picked: (id: string | null) => void;
+    },
   ) {
     this.layer = new UtilityLayerRenderer(scene);
     this.move = new PositionGizmo(this.layer);
@@ -267,6 +272,7 @@ export class CameraMarks {
     const other = mark && mark.id !== "" ? mark.node : null;
     this.move.attachedNode = other;
     this.turn.attachedNode = other;
+    this.on.picked(mark?.id ?? null);
   }
 
   /** Hands on where the picked camera was dragged to. */
@@ -274,7 +280,7 @@ export class CameraMarks {
     this.dragging = false;
     const place = this.picked?.read();
     if (this.picked && place) {
-      this.onMoved({ id: this.picked.id, place });
+      this.on.moved({ id: this.picked.id, place });
     }
   }
 }
