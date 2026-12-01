@@ -78,6 +78,17 @@ It is built in layers, each usable on its own, and it depends on no engine. The 
 
 MediaPipe's pose (full) and hand models run in the browser. The build fetches them once, checks their checksums and serves them beside the page, so the camera page needs only its own origin.
 
+## Exporting
+
+A solved take exports as an animation (Settings, Export BVH or Export glTF), for Blender, Maya, MotionBuilder, Unity,
+Unreal or Godot. `clipOf` in `packages/motion/src/clip.ts` turns the solved bodies into a clip at a steady 30 frames a
+second: one joint per bone of the skeleton, its offsets from the person's rest pose (standing, facing +z, arms out to
+the sides), each joint's rotation relative to its parent, and the hips' place, x and z from where the take began and y
+their height over the floor. `toBvh` (`bvh.ts`) writes it as BVH, in centimeters, each joint turning Z, then X, then
+Y; three.js's BVH loader plays it back to the clip's own joint places within a hundredth of a millimeter. `toGltf`
+(`gltf.ts`) writes one self-contained .gltf, in meters, with a skin over the joints so tools build an armature from it;
+the Khronos validator finds no errors or warnings in it. The fingers aren't exported yet.
+
 ## The bench
 
 `motion-bench.html` tests the whole chain against a known truth. A rigged human model (the mannequin in `playground/src/motion`, or another opened from a file) is posed by each scripted movement through retargeting, rendered through the camera of a setup (desk webcam, phone on a stand, selfie), and every rendered frame goes through MediaPipe and the solver.

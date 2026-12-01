@@ -25,6 +25,7 @@ import {
   Solver,
   boneDifference,
   coverage,
+  clipOf,
   duration,
   frameIndexAt,
   imageAt,
@@ -35,6 +36,8 @@ import {
   projection,
   saveTake,
   solveTake,
+  toBvh,
+  toGltf,
   v,
 } from "@canvas-ir/motion";
 import type {
@@ -529,6 +532,26 @@ $<HTMLButtonElement>("save").addEventListener("click", () => {
   if (state.videoBlob && state.take.video) {
     download(state.videoBlob, state.take.video);
   }
+});
+
+// The solved take as an animation, for Blender, Maya, Unity, Unreal and the like: BVH, or glTF with a skeleton.
+const exportAs = (format: "bvh" | "gltf"): void => {
+  if (!state.take || !state.bodies.length) {
+    return;
+  }
+  const clip = clipOf(state.bodies);
+  const name = state.take.name.replace(/[^\w.-]+/g, "-");
+  const text = format === "bvh" ? toBvh(clip) : toGltf(clip, name);
+  const type = format === "bvh" ? "text/plain" : "model/gltf+json";
+  download(new Blob([text], { type }), `${name}.${format}`);
+};
+
+$<HTMLButtonElement>("export-bvh").addEventListener("click", () => {
+  exportAs("bvh");
+});
+
+$<HTMLButtonElement>("export-gltf").addEventListener("click", () => {
+  exportAs("gltf");
 });
 
 const files = $<HTMLInputElement>("files");
