@@ -65,6 +65,8 @@ export interface PeerStatus {
   readonly fitted: boolean;
   /** How much later the other camera's views of a moment are stamped than this one's, in ms. */
   readonly offset: number;
+  /** Whether the calibration is one kept from an earlier visit to the room. */
+  readonly restored: boolean;
 }
 
 interface Recording {
@@ -122,6 +124,12 @@ export class PeerViews {
 
   /** The person's height in meters, when given: the cameras' distance apart comes from it. */
   height: number | undefined;
+
+  /** Whether the rig is one kept from an earlier visit, not yet calibrated again. */
+  private restored = false;
+
+  /** Called with each rig taken, to keep it; with null when it is dropped. */
+  onRig: ((rig: CameraRig | null) => void) | undefined;
 
   constructor(
     readonly peer: string,
@@ -204,6 +212,7 @@ export class PeerViews {
    * calibration starts afresh; later ones keep its fields of view.
    */
   correct(rig: CameraRig): void {
+    this.onRig?.(rig);
     this.rig = rig;
     this.focal = rig.focal;
     this.searchedLate = true;
@@ -225,6 +234,15 @@ export class PeerViews {
     }
     this.correct(rig);
     return true;
+  }
+
+  /** Uses a rig kept from an earlier visit until calibrating again finds one; a camera moved since drops it. */
+  restore(rig: CameraRig): void {
+    this.rig = rig;
+    this.focal = rig.focal;
+    this.searchedLate = true;
+    this.restored = true;
+    this.fit = 1;
   }
 
   /** Checks the calibration still fits what the cameras see; when it stops fitting, a camera has moved. */
@@ -267,7 +285,9 @@ export class PeerViews {
   }
 
   private take(rig: CameraRig | null, search: boolean): void {
-    if (rig && !this.corrected && (search || this.fitsBetter(rig))) {
+    if (rig && !this.corrected && (search || this.restored || this.fitsBetter(rig))) {
+      this.onRig?.(rig);
+      this.restored = false;
       this.rig = rig;
       this.focal = rig.focal;
       this.moved = false;
@@ -304,8 +324,12 @@ export class PeerViews {
     this.calibrator = new CameraRigCalibrator();
     this.generation += 1;
     this.guide.clear();
+    if (this.rig) {
+      this.onRig?.(null);
+    }
     this.rig = null;
     this.corrected = false;
+    this.restored = false;
     this.triedAt = 0;
     this.fit = 1;
     this.moved = moved;
@@ -320,6 +344,7 @@ export class PeerViews {
       next: this.guide.next(),
       fitted: !!this.focal && (this.focal.a !== 1 || this.focal.b !== 1),
       offset: this.offsets.offset,
+      restored: this.restored,
     };
   }
 }

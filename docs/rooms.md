@@ -99,6 +99,12 @@ round than side-on works, its left and right put right (above). A camera can be 
 fitting what the cameras see for a second or so, it is dropped and made again from the next moments, and the status
 says so. Don't move one while recording.
 
+Each device keeps its camera's name in rooms and each calibration it made with another camera, in its own storage
+(`rig-store.ts`), by room and by the other camera's name. Joining the same room again, with the same cameras, gives
+depth at once from the calibration kept, and the status says so; calibrating goes on meanwhile and its first result
+replaces it. If a camera moved since, the kept calibration stops fitting what the cameras see and is dropped, as when a
+camera moves (above).
+
 The 3D view draws each camera where the calibration thinks it stands, as a frustum of its field of view: this one at
 the origin, each other calibrated one where its rig puts it (`placeOf` in `packages/motion/src/camera-place.ts`), on a
 replayed take as well as live. When the guess looks wrong, tap a camera to correct it: handles move and turn another

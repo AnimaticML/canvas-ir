@@ -15,6 +15,7 @@ import type {
 import { PeerViews } from "./peer-views";
 import type { PeerStatus, SharedView } from "./peer-views";
 import { RigWorker } from "./rig-worker";
+import { saveRig, savedRig } from "./rig-store";
 
 /** At most this often a view is sent, in ms: about every frame. */
 const SEND_EVERY = 30;
@@ -50,6 +51,8 @@ export interface ViewsStatus {
   readonly offset: number;
   /** How many cameras give depth together, this one with them. */
   readonly cameras: number;
+  /** Whether the calibration is one kept from an earlier visit to the room. */
+  readonly restored: boolean;
 }
 
 /** The status with no other camera. */
@@ -61,6 +64,7 @@ const IDLE: PeerStatus = {
   next: null,
   fitted: false,
   offset: 0,
+  restored: false,
 };
 
 export class RoomViews {
@@ -73,6 +77,9 @@ export class RoomViews {
   private recordingFrom: number | null = null;
 
   private meters: number | undefined;
+
+  /** The room the cameras are in, whose calibrations are kept on this device; null outside one. */
+  room: string | null = null;
 
   constructor(private readonly send: (data: unknown) => void) {}
 
@@ -110,6 +117,16 @@ export class RoomViews {
     }
     const peer = new PeerViews(name, this.worker);
     peer.height = this.meters;
+    const room = this.room;
+    const saved = room === null ? null : savedRig(room, name);
+    if (saved) {
+      peer.restore(saved);
+    }
+    peer.onRig = (rig) => {
+      if (room !== null) {
+        saveRig(room, name, rig);
+      }
+    };
     if (this.recordingFrom !== null) {
       peer.record(this.recordingFrom);
     }

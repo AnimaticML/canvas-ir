@@ -15,6 +15,7 @@ import type {
   TakeSync,
 } from "@canvas-ir/motion";
 import { RoomBodies } from "./room-bodies";
+import { cameraName } from "./rig-store";
 import { RoomViews } from "./room-views";
 import type { ViewsStatus } from "./room-views";
 
@@ -54,7 +55,8 @@ const depthNote = (views: ViewsStatus): string => {
       ? `, ${String(Math.round(views.offset))} ms between their frames`
       : "";
   const which = views.cameras > 2 ? `${String(views.cameras)} cameras` : "both cameras";
-  const apart = `; depth from ${which}, ${rig.baseline.toFixed(2)} m apart${delay}, ${steady}`;
+  const kept = views.restored ? " (as calibrated last time)" : "";
+  const apart = `; depth from ${which}${kept}, ${rig.baseline.toFixed(2)} m apart${delay}, ${steady}`;
   if (views.fitted) {
     return `${apart}, fields of view fitted`;
   }
@@ -125,8 +127,9 @@ export class RoomSync {
       return;
     }
     const base = new URLSearchParams(location.search).get("rooms") ?? location.href;
-    const name = `camera-${Math.random().toString(36).slice(2, 6)}`;
+    const name = cameraName();
     this.room = room;
+    this.views.room = room;
     this.client = new RoomClient(roomUrl(room, { name, role: "camera" }, base), {
       peers: (peers) => {
         this.meet(peers);
@@ -157,7 +160,7 @@ export class RoomSync {
   private meet(peers: readonly Peer[]): void {
     this.peers = peers;
     this.bodies.keep(peers.map((peer) => peer.id));
-    this.views.keep(peers.map((peer) => peer.id));
+    this.views.keep(peers.map((peer) => peer.name));
     this.show();
   }
 
@@ -165,7 +168,10 @@ export class RoomSync {
   private hear(data: unknown, from: Peer | undefined): void {
     if (isOrder(data)) {
       this.schedule(data);
-    } else if (from && (this.views.receive(from.id, data) || this.bodies.receive(from.id, data))) {
+    } else if (
+      from &&
+      (this.views.receive(from.name, data) || this.bodies.receive(from.id, data))
+    ) {
       this.showNow();
     }
   }
