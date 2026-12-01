@@ -72,7 +72,7 @@ including resolved entity and camera positions, by stable ID. Forward references
 are resolved after the whole document is available. Errors identify the schema
 version, invalid field, missing or mistyped target, or placement cycle.
 
-Call `moveEntity` and `setViewCamera` with a Codec `ChangeBuilder` to produce
+Call `moveEntity`, `moveCamera` or `setViewCamera` with a Codec `ChangeBuilder` to produce
 reversible operations. For local editing, apply them with `applyWorldChanges`
 and use Codec's `invertChanges` to undo on the resulting table. For collaborative
 editing, use Codec's transaction and undo APIs. Register `worldSchema` and

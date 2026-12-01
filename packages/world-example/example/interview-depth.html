@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Interview camera depth</title>
+    <style>
+      body {
+        max-width: 52rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        background: #f6f5f1;
+        color: #252822;
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+      }
+      .views {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+        gap: 1rem;
+      }
+      figure {
+        margin: 0;
+      }
+      svg {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        height: auto;
+        border: 1px solid #b6b8af;
+      }
+      figcaption {
+        margin-top: 0.4rem;
+      }
+    </style>
+    <script type="module" src="/interview-depth.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Interview camera depth</h1>
+      <section>
+        <h2>Authored camera positions</h2>
+        <div id="before" class="views"></div>
+      </section>
+      <section>
+        <h2>Camera A moved toward its target</h2>
+        <div id="after" class="views"></div>
+      </section>
+    </main>
+  </body>
+</html>

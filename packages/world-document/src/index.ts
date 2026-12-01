@@ -84,8 +84,22 @@ export function moveEntity(
   position: WorldPosition,
 ): void {
   requireTag(builder, entityId, "entity");
+  setPosition(builder, entityId, position);
+}
+
+/** Set a virtual camera's position in its authored coordinate space. */
+export function moveCamera(
+  builder: ChangeBuilder,
+  cameraId: string,
+  position: WorldPosition,
+): void {
+  requireTag(builder, cameraId, "camera");
+  setPosition(builder, cameraId, position);
+}
+
+function setPosition(builder: ChangeBuilder, id: string, position: WorldPosition): void {
   const { x, y, z } = position;
-  builder.set(entityId, "position", { x, y, ...(z === undefined ? {} : { z }) });
+  builder.set(id, "position", { x, y, ...(z === undefined ? {} : { z }) });
 }
 
 /** Change one occurrence's camera, or clear its override to use the world default. */

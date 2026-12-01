@@ -25,6 +25,27 @@ source times. They have individual camera crops and another crop for temporary
 inspection. The cinema uses a Planck-driven visitor and a procedural color reel
 as the sampled media provider.
 
+### Interview cameras in 3D
+
+```sh
+bun run packages/world-example/example/serve-interview-depth.ts
+bun test packages/world-example/test/interview-depth.test.ts
+```
+
+Open the local URL printed by the example. It loads the same v1 interview
+fixture and renders one Three.js scene of simple meshes through the two
+authored camera poses. Each viewport displays the authored ID returned by
+the Three adapter's center ray pick and the projected subject size in pixels.
+The second row moves camera A a quarter of the way toward its target. Camera
+B keeps its framing. The headless check covers both picks, the projected
+bounds and the unchanged document revision, execution clock and fixed-step
+count during capture.
+
+Both interview examples map parent time to source time over half-open
+placement ranges. At capture, they accept rounding differences on the scale
+of the mapping's floating-point operands. They use the established clock
+reading in the result. Other source instants require historical state.
+
 ## Execution contract
 
 - Use seconds for clock values, intervals and provider steps. Each execution
@@ -108,7 +129,8 @@ unsupported. The built-in capture covers the Canvas IR SVG representation and
 marks documents with embedded content or non-default compositing as partial.
 External assets need to be available to the SVG viewer. The Three and Babylon
 picking APIs inform the separation of runtime identity from local coordinates.
-The runnable observer uses Canvas IR's 2D Scene and has no 3D capture adapter.
+The runnable observer uses Canvas IR's 2D Scene. The optional interview
+example has its own Three.js capture and picking code.
 [Canvas IR scene queries](../packages/core/src/geometry/scene.ts) · [Three picking](../packages/three/src/index.ts) · [Babylon picking](../packages/babylon/src/index.ts)
 
 ## Package boundaries
@@ -118,4 +140,5 @@ development dependency for its runnable provider example. `@canvas-ir/observatio
 depends on the Canvas IR geometry and SVG renderer. `@canvas-ir/world-document`
 owns the Codec schema and authored operations. The integrated example uses a
 small authoring adapter for Codec changes and undo, and registers its physics and
-media providers in the host.
+media providers in the host. The optional depth view depends on the Three adapter
+only in the example package.

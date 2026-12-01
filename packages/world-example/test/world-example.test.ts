@@ -74,6 +74,35 @@ test("two placements observe the same authored character at the same world insta
   interview.execution.dispose();
 });
 
+test("fractional parent times can capture the same established source instant", async () => {
+  const interview = createInterview(interviewSource);
+  interview.execution.advanceTo(0.6);
+  const before = interview.execution.readClock();
+  const [left, right] = await Promise.all([
+    interview.capture({ ...shot, parentSeconds: 0.6 }),
+    interview.capture({ ...reverse, parentSeconds: 5.1 }),
+  ]);
+  for (const result of [captured(left), captured(right)]) {
+    expect(result.state.clocks).toEqual([before]);
+    expect(result.answers[0]?.object?.source).toEqual({
+      kind: "authored",
+      documentId: "interview",
+      objectId: "guest",
+    });
+  }
+  expect(await interview.capture({ ...reverse, parentSeconds: 5.11 })).toEqual({
+    status: "unsupported",
+    capability: "historical-state",
+  });
+  expect(interview.execution.readClock()).toEqual(before);
+  interview.execution.advanceTo(2);
+  expect(await interview.capture({ ...shot, parentSeconds: 2 })).toEqual({
+    status: "unsupported",
+    capability: "historical-state",
+  });
+  interview.execution.dispose();
+});
+
 test("the screen clock pauses and seeks while the visitor advances, and cuts sample without replay", async () => {
   const cinema = createCinema(cinemaSource);
   const original = cinema.save();

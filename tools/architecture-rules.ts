@@ -9,7 +9,7 @@ const LAYERS: Readonly<Record<string, readonly string[]>> = {
   "world-document": [],
   runtime: ["core", "physics"],
   observation: ["core"],
-  "world-example": ["core", "physics", "runtime", "observation", "world-document"],
+  "world-example": ["core", "physics", "runtime", "observation", "world-document", "three"],
   rooms: [],
   text: ["core"],
   vectorize: ["core"],

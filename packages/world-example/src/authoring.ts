@@ -1,5 +1,6 @@
 import {
   applyWorldChanges,
+  moveCamera,
   moveEntity,
   openWorldJson,
   openWorldSource,
@@ -54,6 +55,12 @@ export class AuthoringDocument {
   move(entityId: string, position: WorldPosition): void {
     this.edit((builder) => {
       moveEntity(builder, entityId, position);
+    });
+  }
+
+  moveCamera(cameraId: string, position: WorldPosition): void {
+    this.edit((builder) => {
+      moveCamera(builder, cameraId, position);
     });
   }
 

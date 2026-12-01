@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { SceneObserver } from "@canvas-ir/observation";
 import type { Observation, ObservationRequest, TemporaryView } from "@canvas-ir/observation";
-import { Execution, sourceTime } from "@canvas-ir/runtime";
-import type { SourceRange } from "@canvas-ir/runtime";
+import { Execution } from "@canvas-ir/runtime";
 import type { WorldPosition, WorldSnapshot } from "@canvas-ir/world-document";
 import { RecordingContext, Scene } from "canvas-ir";
 import type { Point } from "canvas-ir";
 import { AuthoringDocument } from "./authoring";
+import { isInterviewInstant } from "./interview-time";
 import { sources } from "./sources";
 
 const point = ({ x, y }: WorldPosition): Point => ({ x: 180 + x * 50, y: 175 - y * 50 });
@@ -32,11 +32,6 @@ function interviewScene(world: WorldSnapshot): Scene {
   }
   return new Scene(draw.getDocument());
 }
-
-const shotRanges: Readonly<Record<string, SourceRange>> = {
-  shot: { parentStart: 0, sourceStart: 0, duration: 2 },
-  "reverse-shot": { parentStart: 5, sourceStart: 0.5, duration: 2 },
-};
 
 interface ShotRequest {
   readonly occurrenceId: string;
@@ -86,11 +81,9 @@ class Interview {
   }
 
   async capture(shot: ShotRequest): Promise<Observation> {
-    const range = shotRanges[shot.occurrenceId];
-    if (!range) {
-      throw new Error(`Unknown occurrence "${shot.occurrenceId}"`);
-    }
-    if (sourceTime(range, shot.parentSeconds) !== this.execution.readClock().seconds) {
+    if (
+      !isInterviewInstant(shot.occurrenceId, shot.parentSeconds, this.execution.readClock().seconds)
+    ) {
       return { status: "unsupported", capability: "historical-state" };
     }
     const observer = this.observer(shot.occurrenceId);

@@ -40,16 +40,16 @@ cycles, unresolved imports, imports a `package.json` does not declare, shipped `
 benches, scripts or `tools/` (the pixel harness excepted, which is a test package), relative imports that leave their
 package, and imports across layers:
 
-| Package                                           | May import                                           |
-| ------------------------------------------------- | ---------------------------------------------------- |
-| core                                              | nothing                                              |
-| motion, world-document                            | nothing                                              |
-| text, vectorize, physics, three, babylon, toolkit | core                                                 |
-| observation                                       | core                                                 |
-| runtime                                           | core and physics for the example                     |
-| world-example                                     | core, physics, runtime, observation, world-document  |
-| pixel                                             | core, text, vectorize                                |
-| playground                                        | every package but pixel (it is the composition root) |
+| Package                                           | May import                                                 |
+| ------------------------------------------------- | ---------------------------------------------------------- |
+| core                                              | nothing                                                    |
+| motion, world-document                            | nothing                                                    |
+| text, vectorize, physics, three, babylon, toolkit | core                                                       |
+| observation                                       | core                                                       |
+| runtime                                           | core and physics for the example                           |
+| world-example                                     | core, physics, runtime, observation, world-document, three |
+| pixel                                             | core, text, vectorize                                      |
+| playground                                        | every package but pixel (it is the composition root)       |
 
 A new package gets a row in `tools/architecture-rules.ts` (`LAYERS`); an unlisted package is unconstrained there, so
 the row comes with the package.

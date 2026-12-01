@@ -6,8 +6,13 @@
     "@canvas-ir/observation": "workspace:*",
     "@canvas-ir/physics": "workspace:*",
     "@canvas-ir/runtime": "workspace:*",
+    "@canvas-ir/three": "workspace:*",
     "@canvas-ir/world-document": "workspace:*",
     "canvas-ir": "workspace:*",
-    "ml-collab-codec": "file:../../.vendor/ml-collab-codec/dist-package"
+    "ml-collab-codec": "file:../../.vendor/ml-collab-codec/dist-package",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.170.0"
   }
 }
