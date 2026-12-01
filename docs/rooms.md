@@ -59,7 +59,9 @@ and the right one is where they keep their lengths best. This needs real movemen
 turn); with too little the setup's field of view is kept. While calibrating, the status asks for these one at a time
 (`CalibrationGuide` in `calibration-guide.ts`): arms out to the sides, arms overhead, a turn to one side and back,
 a squat, each until the moments kept show enough of it. Once calibrated it says how steady the limbs stay (a few
-percent is good) and whether the fields of view were fitted. It is looked for on the first calibration and once more
+percent is good) and whether the fields of view were fitted. The calibrating runs in a worker
+(`rig-worker.ts`, built beside the page as `motion-calibrate.js`), so the camera view doesn't freeze while it looks
+for the fields of view; where the worker can't load, as under the dev server, it runs on the page. It is looked for on the first calibration and once more
 when 160 moments are in, then kept, also when a camera moves.
 
 While recording, each camera also keeps the other camera's frames, on its own take's clock, in the take's `other`.

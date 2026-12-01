@@ -81,6 +81,22 @@ await page(
   '<script type="module" src="./motion-bench.ts"></script>',
 );
 
+// The motion lab's calibration worker, a file beside its page (see src/motion/rig-worker.ts).
+const calibrateWorker = await Bun.build({
+  entrypoints: [new URL("./src/motion/calibrate-worker.ts", import.meta.url).pathname],
+  target: "browser",
+  minify: process.env.NO_MINIFY ? false : true,
+});
+if (!calibrateWorker.success) {
+  for (const log of calibrateWorker.logs) {
+    console.error(log);
+  }
+  process.exit(1);
+}
+for (const output of calibrateWorker.outputs) {
+  await Bun.write(new URL("./dist/motion-calibrate.js", import.meta.url), output);
+}
+
 // Keep large vision runtimes outside the inline application bundle, at stable
 // relative URLs so GitHub Pages works under any repository base path.
 await Bun.write(

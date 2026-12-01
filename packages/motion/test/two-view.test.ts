@@ -119,4 +119,7 @@ test("learns how far apart the cameras are and gives each point its depth from b
     rig.baseline / length(CENTRE_B),
   );
   expect(distance(v(elbow.x, elbow.y, elbow.z), truth)).toBeLessThan(0.03);
+  // Its moments, copied as a worker gets them, calibrate the same rig elsewhere.
+  const copied = CameraRigCalibrator.from(structuredClone(calibrator.snapshot)).calibrate();
+  expect(copied?.baseline).toBeCloseTo(rig.baseline, 6);
 });

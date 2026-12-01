@@ -31,7 +31,8 @@ const LIMBS: readonly (readonly [number, number, keyof Proportions])[] = [
 
 const asVec = (point: Landmark): Vec3 => v(point.x, point.y, point.z);
 
-interface Kept {
+/** A moment kept for calibrating, as `snapshot` gives it and `CameraRigCalibrator.from` takes it back. */
+export interface CalibrationMoment {
   readonly own: View;
   readonly other: View;
   /** The same points as each camera's tracker places them, for a first guess at the turn between the cameras. */
@@ -147,7 +148,7 @@ const ratioOf = (
 
 /** Learns a CameraRig from moments both cameras saw. */
 export class CameraRigCalibrator {
-  private readonly kept: Kept[] = [];
+  private readonly kept: CalibrationMoment[] = [];
 
   constructor(private readonly limit = 240) {}
 
@@ -170,6 +171,18 @@ export class CameraRigCalibrator {
 
   get moments(): number {
     return this.kept.length;
+  }
+
+  /** The moments kept, as plain data: to calibrate from elsewhere, as a worker does. */
+  get snapshot(): readonly CalibrationMoment[] {
+    return [...this.kept];
+  }
+
+  /** A calibrator holding these moments. */
+  static from(moments: readonly CalibrationMoment[]): CameraRigCalibrator {
+    const calibrator = new CameraRigCalibrator(Math.max(moments.length, 1));
+    calibrator.kept.push(...moments);
+    return calibrator;
   }
 
   /** The calibration with both cameras' focal lengths scaled so, and how much the body seen with it stretches. */

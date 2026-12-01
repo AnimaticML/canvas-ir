@@ -23,6 +23,7 @@ import type {
   TakeOther,
   View,
 } from "@canvas-ir/motion";
+import { RigWorker } from "./rig-worker";
 
 /** At most this often a view is sent, in ms: about every frame. */
 const SEND_EVERY = 30;
@@ -98,6 +99,14 @@ export class RoomViews {
   private calibrator = new CameraRigCalibrator();
 
   private readonly guide = new CalibrationGuide();
+
+  private readonly worker = new RigWorker();
+
+  /** Counts each fresh start, so a calibration that comes back after one is dropped. */
+  private generation = 0;
+
+  /** Whether a calibration is being worked out. */
+  private calibrating = false;
 
   private rig: CameraRig | null = null;
 
@@ -225,16 +234,28 @@ export class RoomViews {
     }
   }
 
-  /** Calibrates once enough moments are kept, and again as more come in, keeping the better fit. */
+  /** Calibrates once enough moments are kept, and again as more come in, keeping the better fit; in the worker. */
   private recalibrate(): void {
     const moments = this.calibrator.moments;
-    if (moments < FIRST || moments - this.triedAt < AGAIN) {
+    if (this.calibrating || moments < FIRST || moments - this.triedAt < AGAIN) {
       return;
     }
     this.triedAt = moments;
     const search = this.searching(moments);
     const focal = search ? true : (this.focal ?? true);
-    const rig = this.calibrator.calibrate({ height: this.height, focal });
+    const generation = this.generation;
+    this.calibrating = true;
+    void this.worker
+      .calibrate(this.calibrator.snapshot, { height: this.height, focal })
+      .then((rig) => {
+        this.calibrating = false;
+        if (generation === this.generation) {
+          this.take(rig, search);
+        }
+      });
+  }
+
+  private take(rig: CameraRig | null, search: boolean): void {
     if (rig && (search || this.fitsBetter(rig))) {
       this.rig = rig;
       this.focal = rig.focal;
@@ -277,6 +298,7 @@ export class RoomViews {
   /** Calibrates again, as when a camera has moved; the fields of view found are kept. */
   private restart(moved: boolean): void {
     this.calibrator = new CameraRigCalibrator();
+    this.generation += 1;
     this.guide.clear();
     this.rig = null;
     this.triedAt = 0;
