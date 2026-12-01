@@ -301,3 +301,27 @@ test("two cameras: the other camera is drawn where it stands, and a rig correcte
   expect(corrected?.rig.baseline).toBeCloseTo(both.rig.baseline * 1.2, 6);
   expect(twoViewTake(take, { height: 1.72 })).toBe(both);
 });
+
+/** How far apart a hand's wrist and the body's are in the image. */
+const wristGap = (frame: Frame | undefined): number => {
+  const [hand, body] = [frame?.hands[0]?.image[0], frame?.pose?.image[P.leftWrist]];
+  return hand && body ? Math.hypot(hand.x - body.x, hand.y - body.y) : Number.NaN;
+};
+
+const handTurn = (frame: Frame | undefined, truth: readonly Vec3[]): number =>
+  turnedBy(
+    (frame?.hands[0]?.world ?? []).map((point) => v(point.x, point.y, point.z)),
+    truth,
+  );
+
+test("hands: one this camera doesn't see is taken from the others, at the body's wrist, turned as they see it", () => {
+  const { take, hands, third } = twoCameraTake();
+  const unseen = { ...take, frames: take.frames.map((frame) => ({ ...frame, hands: [] })) };
+  const pinhole = take.other?.pinhole ?? PINHOLE;
+  const two = twoViewTake(unseen, { height: 1.72 })?.frames[20];
+  expect(two?.hands[0]?.side).toBe("left");
+  expect(wristGap(two)).toBeLessThan(0.02);
+  const others = [{ peer: "c", pinhole, frames: third }];
+  const three = twoViewTake({ ...unseen, others }, { height: 1.72 });
+  expect(handTurn(three?.frames[20], hands[20] ?? [])).toBeLessThan(8);
+}, 30_000);

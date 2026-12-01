@@ -7,7 +7,7 @@ import type { Landmark } from "./landmarks";
 import type { Frame } from "./take";
 import { meet, meetLines, raysOf } from "./triangulate";
 import type { Line, Pinhole } from "./triangulate";
-import { handsFromBoth } from "./two-view-hands";
+import { handsFromAll } from "./two-view-hands";
 import { atLengths } from "./two-view-lengths";
 import { bestSides } from "./two-view-sides";
 import { matchesOf } from "./two-view-match";
@@ -41,17 +41,14 @@ const linesByPoint = (own: View, peers: readonly Peer[]): Map<number, Line[]> =>
   return lines;
 };
 
-/**
- * This camera's frame with its body from every calibrated camera that sees it, where the hips are seen by two; else as
- * it was. Each point is where its rays pass nearest (meetLines); its hands come from the first peer.
- */
-export const triangulateMany = (frame: Frame, pinhole: Pinhole, peers: readonly Peer[]): Frame => {
+/** Each body point where the rays of every camera that sees it pass nearest, in this camera's frame; at the limbs'
+ * lengths once they are known. With the peers, their left and right put right. */
+const meetAll = (frame: Frame, pinhole: Pinhole, peers: readonly Peer[]) => {
   const first = peers[0];
   if (!frame.pose || !first) {
-    return frame;
+    return null;
   }
-  const { image, world } = frame.pose;
-  const own = { image, world, pinhole };
+  const own = { image: frame.pose.image, world: frame.pose.world, pinhole };
   const sided = peers.map((peer) => ({ ...peer, other: bestSides(own, peer.other, peer.rig) }));
   const lines = linesByPoint(own, sided);
   const met = new Map(
@@ -61,18 +58,30 @@ export const triangulateMany = (frame: Frame, pinhole: Pinhole, peers: readonly 
     }),
   );
   const lengths = first.rig.lengths;
-  const points = lengths ? atLengths(met, lines, lengths) : met;
+  return { points: lengths ? atLengths(met, lines, lengths) : met, sided };
+};
+
+/**
+ * This camera's frame with its body from every calibrated camera that sees it, where the hips are seen by two; else as
+ * it was. Each point is where its rays pass nearest (meetLines); its hands too, from every camera (two-view-hands.ts).
+ */
+export const triangulateMany = (frame: Frame, pinhole: Pinhole, peers: readonly Peer[]): Frame => {
+  const all = meetAll(frame, pinhole, peers);
+  if (!all || !frame.pose) {
+    return frame;
+  }
+  const { points, sided } = all;
   const [left, right] = [points.get(P.leftHip), points.get(P.rightHip)];
   if (!left || !right) {
     return frame;
   }
   const hips = mid(left, right);
-  const placed = world.map((point: Landmark, index) => {
+  const placed = frame.pose.world.map((point: Landmark, index) => {
     const at = points.get(index);
     return at ? { ...point, x: at.x - hips.x, y: at.y - hips.y, z: at.z - hips.z } : point;
   });
-  const hands = handsFromBoth(first.rig, frame, { pinhole, other: sided[0]?.other ?? first.other });
-  return { ...frame, pose: { image, world: placed }, hands };
+  const hands = handsFromAll(frame, points, { pinhole, peers: sided });
+  return { ...frame, pose: { image: frame.pose.image, world: placed }, hands };
 };
 
 /** A's frame with its body from both views, where the hips are seen by both; else as it was. */
