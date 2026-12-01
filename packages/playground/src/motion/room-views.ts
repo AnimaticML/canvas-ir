@@ -6,6 +6,7 @@ import { correctedRigs, packFrame, triangulateMany, unpackFrame } from "@canvas-
 import type {
   CameraRig,
   Frame,
+  OwnCamera,
   Movement,
   Pinhole,
   PlacedCamera,
@@ -135,9 +136,10 @@ export class RoomViews {
   }
 
   /** This camera's frame with depth from every camera calibrated with it; as it was until one is. */
-  see(frame: Frame, pinhole: Pinhole, at: number): Frame {
+  see(frame: Frame, camera: OwnCamera, at: number): Frame {
+    const { pinhole } = camera;
     const seen = [...this.peers.values()].flatMap((peer) => peer.see(frame, pinhole, at) ?? []);
-    return triangulateMany(frame, pinhole, seen);
+    return triangulateMany(frame, camera, seen);
   }
 
   /** This camera's field of view as calibrated with the first other camera, in degrees; null before. */

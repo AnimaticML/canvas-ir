@@ -35,6 +35,8 @@ export interface CameraInfo {
   readonly fov?: number;
   /** Whether the image was shown mirrored, as a selfie view is. The landmarks are always of the image as captured. */
   readonly mirrored?: boolean;
+  /** Which way is up, in the camera's frame (x right, y down, z ahead), when the device's motion sensor says (level.ts). */
+  readonly up?: { readonly x: number; readonly y: number; readonly z: number };
 }
 
 /** A small picture of what the camera saw, kept in the take so the movement can be seen without the video. */

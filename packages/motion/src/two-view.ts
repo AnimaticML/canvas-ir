@@ -13,6 +13,8 @@ import { bestSides } from "./two-view-sides";
 import { matchesOf } from "./two-view-match";
 import type { CameraRig, Pairing, View } from "./two-view-match";
 import { mid } from "./vec";
+import type { Vec3 } from "./vec";
+import { levelTurn, turnedLandmark } from "./level";
 
 /** Another camera, calibrated with this one, and its view of the moment. */
 export interface Peer {
@@ -61,11 +63,19 @@ const meetAll = (frame: Frame, pinhole: Pinhole, peers: readonly Peer[]) => {
   return { points: lengths ? atLengths(met, lines, lengths) : met, sided };
 };
 
+/** This camera: its pinhole, and which way is up in its frame when its motion sensor says (level.ts). */
+export interface OwnCamera {
+  readonly pinhole: Pinhole;
+  readonly up?: Vec3 | undefined;
+}
+
 /**
  * This camera's frame with its body from every calibrated camera that sees it, where the hips are seen by two; else as
- * it was. Each point is where its rays pass nearest (meetLines); its hands too, from every camera (two-view-hands.ts).
+ * it was. Each point is where its rays pass nearest (meetLines), turned level as the tracker's own points are; its
+ * hands too, from every camera (two-view-hands.ts).
  */
-export const triangulateMany = (frame: Frame, pinhole: Pinhole, peers: readonly Peer[]): Frame => {
+export const triangulateMany = (frame: Frame, camera: OwnCamera, peers: readonly Peer[]): Frame => {
+  const { pinhole } = camera;
   const all = meetAll(frame, pinhole, peers);
   if (!all || !frame.pose) {
     return frame;
@@ -76,9 +86,11 @@ export const triangulateMany = (frame: Frame, pinhole: Pinhole, peers: readonly 
     return frame;
   }
   const hips = mid(left, right);
+  const turn = levelTurn(camera.up);
   const placed = frame.pose.world.map((point: Landmark, index) => {
     const at = points.get(index);
-    return at ? { ...point, x: at.x - hips.x, y: at.y - hips.y, z: at.z - hips.z } : point;
+    const about = at && { ...point, x: at.x - hips.x, y: at.y - hips.y, z: at.z - hips.z };
+    return about ? turnedLandmark(about, turn) : point;
   });
   const hands = handsFromAll(frame, points, { pinhole, peers: sided });
   return { ...frame, pose: { image: frame.pose.image, world: placed }, hands };
@@ -86,4 +98,4 @@ export const triangulateMany = (frame: Frame, pinhole: Pinhole, peers: readonly 
 
 /** A's frame with its body from both views, where the hips are seen by both; else as it was. */
 export const triangulateFrame = (rig: CameraRig, frame: Frame, pairing: Pairing): Frame =>
-  triangulateMany(frame, pairing.pinhole, [{ rig, other: pairing.other }]);
+  triangulateMany(frame, { pinhole: pairing.pinhole }, [{ rig, other: pairing.other }]);

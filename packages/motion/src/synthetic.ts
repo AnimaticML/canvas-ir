@@ -11,11 +11,14 @@ import type { Setup, SetupId } from "./setups";
 import { boneFrames } from "./solve";
 import type { Frame, HandObservation, Take } from "./take";
 import { add, axisAngle, cross, normalize, rotate, scale, sub, v } from "./vec";
-import type { Quat, Vec3 } from "./vec";
+import type { Vec3 } from "./vec";
 import { nth } from "./nth";
 import { random } from "./seeded";
 import type { Seeded } from "./seeded";
 import { handPoints } from "./synth-hand";
+import { tiltOf } from "./synth-tilt";
+import { truthOf } from "./synth-truth";
+import type { Hands, Posed, Truth } from "./synth-truth";
 
 export { handPoints };
 
@@ -54,18 +57,14 @@ export interface SynthOptions {
   readonly camera?: { readonly width: number; readonly height: number; readonly fov?: number };
   /** Plays the script under another setup than its own: its camera's field of view and distance. */
   readonly setup?: SetupId;
+  /** How far the camera is tilted down, in degrees; the take's camera then says which way is up, as a phone's would. */
+  readonly tilt?: number;
 }
 
 export interface Synth {
   readonly take: Take;
   /** The body as it really was, frame by frame: its joints in body space and its bones' frames. */
-  readonly truth: readonly {
-    readonly joints: Joints;
-    readonly bones: Record<BoneName, Quat>;
-    readonly root: Vec3;
-    /** Each hand's 21 points in body space. */
-    readonly hands: { readonly left: readonly Vec3[]; readonly right: readonly Vec3[] };
-  }[];
+  readonly truth: readonly Truth[];
   readonly proportions: Proportions;
 }
 
@@ -117,8 +116,6 @@ const FACE: readonly [number, readonly [number, number, number]][] = [
   [P.mouthLeft, [0.085, -0.05, 0.025]],
   [P.mouthRight, [0.085, -0.05, -0.025]],
 ];
-
-type Hands = { left: Vec3[]; right: Vec3[] };
 
 /** One side's arm and leg landmarks. */
 const sideLandmarks = (out: Vec3[], j: Joints, hands: Hands) => (side: "left" | "right") => {
@@ -268,13 +265,6 @@ const SEAT: Partial<Record<BoneName, Vec3>> = {
   rightShin: v(0, -1, 0),
 };
 
-/** The body at one moment of a script: its joints, hands and where it is. */
-interface Posed {
-  readonly joints: Joints;
-  readonly hands: Hands;
-  readonly root: Vec3;
-}
-
 const poseAt = (
   scriptPose: ScriptPose,
   proportions: Proportions,
@@ -294,18 +284,6 @@ const poseAt = (
     hands: { left: hand("left"), right: hand("right") },
     root: rootOf(scriptPose.root, setups),
   };
-};
-
-/** The truth of a moment: the joints, the bones' frames with the head and palms turned as they really are, the hands. */
-const truthOf = (pose: Posed): Synth["truth"][number] => {
-  const { joints, hands } = pose;
-  const across = (side: "left" | "right") =>
-    normalize(sub(nth(hands[side], H.indexMcp), nth(hands[side], H.pinkyMcp)));
-  const bones = boneFrames(joints, {
-    headLeft: normalize(sub(joints.leftShoulder, joints.rightShoulder)),
-    palmAcross: { left: across("left"), right: across("right") },
-  });
-  return { joints, bones, root: pose.root, hands };
 };
 
 /** What the trackers report of a body at one moment. */
@@ -333,16 +311,19 @@ export const synthesize = (script: Script, options: SynthOptions = {}): Synth =>
   const setupId = options.setup ?? script.setup;
   const setups = { own: SETUPS[script.setup], setup: SETUPS[setupId] };
   const fps = options.fps ?? 30;
-  const { seeing, camera } = seeingOf(options, setups.setup);
+  const { seeing, camera: level } = seeingOf(options, setups.setup);
+  const tilt = tiltOf(options.tilt ?? 0);
+  const camera = tilt.camera(level);
   const proportions = proportionsFor(options.height ?? 1.72);
   const frames: Frame[] = [];
-  const truth: Synth["truth"][number][] = [];
+  const truth: Truth[] = [];
   for (let i = 0; i <= script.seconds * fps; i++) {
     const t = (i / fps) * 1000;
     const scriptPose = script.at(t / 1000);
     const pose = poseAt(scriptPose, proportions, setups);
     truth.push(truthOf(pose));
-    frames.push({ t, ...observe(seeing, pose, new Set(scriptPose.hidden ?? [])) });
+    const seen = observe(seeing, tilt.seen(pose), new Set(scriptPose.hidden ?? []));
+    frames.push({ t, ...tilt.upright(seen) });
   }
   const take: Take = {
     version: 1,

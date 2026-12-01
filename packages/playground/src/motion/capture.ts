@@ -2,6 +2,7 @@
 // motion package's frames; and the video recorded beside them while a take is being recorded.
 import { FilesetResolver, HandLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
 import type { CameraInfo, Frame, HandObservation, Landmark, TakeImage } from "@canvas-ir/motion";
+import { Tilt } from "./tilt";
 
 export interface Captured {
   readonly frame: Frame;
@@ -87,6 +88,9 @@ export class Capture {
 
   private stream: MediaStream | null = null;
 
+  /** Which way is up for the camera, from the phone's motion sensor. */
+  private readonly tilt = new Tilt();
+
   private trackers: Trackers | null = null;
 
   private running = false;
@@ -126,11 +130,13 @@ export class Capture {
 
   /** What is known of the camera: its image size, which way it faces and whether it is shown mirrored. */
   camera(): CameraInfo {
+    const upward = this.tilt.up;
     return {
       width: this.video.videoWidth || 640,
       height: this.video.videoHeight || 480,
       facing: this.facing,
       mirrored: this.facing === "user",
+      ...(upward ? { up: upward } : {}),
     };
   }
 
@@ -138,6 +144,7 @@ export class Capture {
   async open(facing: "user" | "environment"): Promise<void> {
     this.close();
     this.facing = facing;
+    this.tilt.start(facing);
     this.stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false,

@@ -52,7 +52,7 @@ status counts the moments it has (40 to start), then says the cameras are giving
 they are. From then on each frame's body points are where the two cameras' rays meet (`triangulateFrame` in
 `packages/motion/src/two-view.ts`), so depth comes from both views instead of one tracker's guess, and each hand two or
 more cameras see is turned to how they all see it (`two-view-hands.ts`); a hand this camera doesn't see but another
-does is taken from that one, turned into this camera's axes and put at the body's wrist. Once calibrated, the person's limb lengths are known (from
+does is taken from that one, turned into this camera's axes and put at the body's wrist. The points met so are in this camera's frame, so where its phone's motion sensor says it is tilted they are turned level, like the tracker's own (`level.ts`), and the 3D view draws the cameras turned to match. Once calibrated, the person's limb lengths are known (from
 their height, or as both cameras saw them), and each elbow, wrist, knee and ankle is put at its bone's length from the
 joint above it, at the point nearest both cameras' rays (`two-view-lengths.ts`). On simulated takes this takes a few
 percent off the limbs' error; the solver already keeps its bones' lengths, so the gain is in their direction.

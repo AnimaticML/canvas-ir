@@ -141,7 +141,9 @@ const met = (take: Take, peers: readonly Calibrated[]): TwoViewTake | null => {
       const other = track.at(frame.t + offset);
       return other ? [{ rig, other }] : [];
     });
-  const frames = take.frames.map((frame) => triangulateMany(frame, pinhole, seenAt(frame)));
+  const frames = take.frames.map((frame) =>
+    triangulateMany(frame, { pinhole, up: take.camera.up }, seenAt(frame)),
+  );
   const camera = { ...take.camera, fov: fovOf(pinhole.focalX * first.rig.focal.a) };
   return {
     frames,

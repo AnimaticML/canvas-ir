@@ -41,6 +41,10 @@ import {
   metShare,
   placedCameras,
   refinedRig,
+  conjugate,
+  levelTurn,
+  rotate,
+  turnedPlace,
   twoViewTake,
   toBvh,
   toGltf,
@@ -53,6 +57,7 @@ import type {
   DepthPart,
   Pinhole,
   PlacedCamera,
+  Quat,
   RigPeer,
   Frame,
   JointName,
@@ -344,7 +349,9 @@ refineButton.addEventListener("click", () => {
 });
 
 const cameraMarks = new CameraMarks(scene, {
-  moved: (edit) => {
+  moved: (dragged) => {
+    // Dragged in the level view; the rigs are in the camera's own axes.
+    const edit = { id: dragged.id, place: turnedPlace(dragged.place, conjugate(turnNow())) };
     if (state.live) {
       room.correct(edit, livePinhole());
     } else if (state.take) {
@@ -358,10 +365,13 @@ const cameraMarks = new CameraMarks(scene, {
   },
 });
 
+/** The turn that levels the body with the floor, from which way the camera said up was (level.ts). */
+const turnNow = (): Quat => levelTurn(state.live ? capture.camera().up : state.take?.camera.up);
+
 const camerasNow = (): PlacedCamera[] =>
   state.live
-    ? room.placed(livePinhole())
-    : placedCameras(state.take ? state.peers : [], takePinhole());
+    ? room.placed(livePinhole(), turnNow())
+    : placedCameras(state.take ? state.peers : [], takePinhole(), turnNow());
 
 // The 2D views.
 const overlay = new Overlay($<HTMLCanvasElement>("overlay"), (joint) => select(joint));
@@ -456,7 +466,7 @@ const capture = new Capture(video, ({ frame, ms }) => {
   }
   // In a room, two cameras give the body its depth together, and what is drawn is one body from every camera there.
   const pinhole = projection(capture.camera(), SETUPS[setupId()]);
-  const seen = room.see(frame, pinhole);
+  const seen = room.see(frame, { pinhole, up: capture.camera().up });
   state.depth = seen === frame ? null : metShare(frame, seen);
   state.liveBody = room.share(liveSolver.solve(seen, room.camera(capture.camera(), pinhole)));
   if (state.recording) {
@@ -704,6 +714,11 @@ const aimViews = (): void => {
   if (view === "camera") {
     const take = state.take;
     seeing.fov = ((take?.camera.fov ?? SETUPS[setupId()].fov) * Math.PI) / 180;
+    // Tilted as the camera is, so the level body lies over the image.
+    const turn = turnNow();
+    const [ahead, upward] = [rotate(turn, v(0, 0, -1)), rotate(turn, v(0, 1, 0))];
+    seeing.upVector = new Vector3(upward.x, upward.y, upward.z);
+    seeing.setTarget(new Vector3(ahead.x, ahead.y, ahead.z));
     scene.activeCamera = seeing;
   } else {
     scene.activeCamera = orbit;

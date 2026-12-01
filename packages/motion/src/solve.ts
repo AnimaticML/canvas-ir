@@ -35,8 +35,9 @@ import type { Setup, SetupId } from "./setups";
 import { hangHands, matchHands, toBody } from "./solve-hands";
 import type { Matched } from "./solve-hands";
 import type { CameraInfo, Frame, Take } from "./take";
-import { distance, median, v } from "./vec";
-import type { Vec3 } from "./vec";
+import { IDENTITY, distance, median, rotate, v } from "./vec";
+import type { Quat, Vec3 } from "./vec";
+import { levelTurn, unlevel } from "./level";
 import { nth } from "./nth";
 
 export type { Body, HandState, JointSource, JointState } from "./body";
@@ -140,6 +141,9 @@ export class Solver {
 
   private readonly rootFilter: PointsFilter | null;
 
+  /** The turn that levels this frame with the floor, from the camera's up (level.ts). */
+  private turn: Quat = IDENTITY;
+
   private readonly handFilters: { left: PointsFilter | null; right: PointsFilter | null };
 
   /** Each bone's last direction and when it was last seen, and the last lines across the body. */
@@ -178,6 +182,7 @@ export class Solver {
 
   /** The body in one frame. Frames are expected in order of time. */
   solve(frame: Frame, camera: CameraInfo): Body {
+    this.turn = levelTurn(camera.up);
     const { sight, tracked } = this.sightOf(frame, camera);
     const matched = matchHands(frame);
     this.calibrate(sight, matched);
@@ -291,13 +296,15 @@ export class Solver {
     if (!seen.world || !frame.pose) {
       return null;
     }
+    // Placed from the image, in the camera's own axes; then turned level with the body.
     const sight = {
       image: frame.pose.image,
-      body: seen.world,
+      body: seen.world.map((point) => unlevel(point, this.turn)),
       visible: this.settings.visible,
       raw: seen.tracked,
     };
-    const root = placeRoot(sight, camera, this.setup);
+    const placed = placeRoot(sight, camera, this.setup);
+    const root = placed && rotate(this.turn, placed);
     return root && this.rootFilter ? nth(this.rootFilter.next([root], frame.t), 0) : root;
   }
 
@@ -324,8 +331,9 @@ export class Solver {
     const { focalX, aspect } = projection(camera, this.setup);
     const raw = (frame.pose?.image ?? []).map((landmark) => v(landmark.x, landmark.y, 0));
     const image = this.imageFilter ? this.imageFilter.next(raw, frame.t) : raw;
+    const turn = this.turn;
     const ray = (vec: Vec3): Vec3 =>
-      v((vec.x - 0.5) / focalX, (-(vec.y - 0.5) * aspect) / focalX, -1);
+      rotate(turn, v((vec.x - 0.5) / focalX, (-(vec.y - 0.5) * aspect) / focalX, -1));
     return { root, ray, image };
   }
 }

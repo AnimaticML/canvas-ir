@@ -33,6 +33,7 @@ import {
 import type {
   Body,
   BoneName,
+  CameraInfo,
   Frame,
   JointName,
   SetupId,
@@ -122,6 +123,9 @@ let character: Character | null = null;
  */
 let secondAngle: number | null = null;
 
+/** How far the camera is tilted up for a tilted run, in degrees, its take saying which way is up; null for level. */
+let cameraTilt: number | null = null;
+
 /** The second camera's place and aim: the first's, turned round the vertical through where the person starts. */
 const secondPlace = (pivot: Vec3, degrees: number): { at: Vector3; target: Vector3 } => {
   const angle = (degrees * Math.PI) / 180;
@@ -190,6 +194,8 @@ export interface Summary {
   /** The same over every frame, held and assumed parts included. */
   readonly overall: number;
   readonly overallSeen: number;
+  /** With the camera tilted, the overall error when the take doesn't say which way is up, for comparison. */
+  readonly level?: number;
   /** With a second camera, the overall error the first camera alone gets, for comparison. */
   readonly single?: number;
   /** With a second camera, how the two were calibrated: none when they weren't. */
@@ -425,6 +431,10 @@ const run = async (
   });
   const setup = SETUPS[synth.take.setup];
   camera.fov = (setup.fov * Math.PI) / 180;
+  const tilt = ((cameraTilt ?? 0) * Math.PI) / 180;
+  camera.setTarget(new Vector3(0, Math.sin(tilt), -Math.cos(tilt)));
+  // Up in the camera's frame (y down, z ahead), as a phone's motion sensor would say.
+  const upward = cameraTilt === null ? {} : { up: { x: 0, y: -Math.cos(tilt), z: Math.sin(tilt) } };
   const frames: Frame[] = [];
   const images: TakeImage[] = [];
   const still = document.createElement("canvas");
@@ -510,6 +520,7 @@ const run = async (
       facing: setup.facing,
       mirrored: false,
       fov: setup.fov,
+      ...upward,
     },
     created: new Date().toISOString(),
     notes: `Rendered mannequin: ${script.notes}`,
@@ -530,6 +541,7 @@ const run = async (
       : {}),
   };
   second?.trackers.close();
+  camera.setTarget(new Vector3(0, 0, -1));
   const corrected = await correction;
   const bodies = solveTake(take, corrected ? { correction: corrected } : {});
   const seenAt = (bone: BoneName, i: number) =>
@@ -561,6 +573,19 @@ const run = async (
     overall: avg(all),
     overallSeen: avg(seen),
     posing: avg(posing),
+    ...(cameraTilt === null
+      ? {}
+      : {
+          level: avg(
+            boneDifference(
+              solveTake(
+                { ...take, camera: withoutUp(take.camera) },
+                corrected ? { correction: corrected } : {},
+              ),
+              rendered,
+            ),
+          ),
+        }),
     ...(second
       ? {
           pair: pairOf(take),
@@ -670,6 +695,19 @@ const runTwo = async (scriptName: string, angle: number, fps = 15): ReturnType<t
   }
 };
 
+/** The camera as if its take didn't say which way is up: taken as level. */
+const withoutUp = (camera: CameraInfo): CameraInfo => ({ ...camera, up: { x: 0, y: -1, z: 0 } });
+
+/** A movement seen by the phone stand's camera tilted up `degrees`, its take saying which way is up. */
+const runTilted = async (scriptName: string, degrees: number, fps = 15): ReturnType<typeof run> => {
+  cameraTilt = degrees;
+  try {
+    return await run(scriptName, "phone-stand", fps);
+  } finally {
+    cameraTilt = null;
+  }
+};
+
 /** The last run's take, as a saved take's text, and the bones that were rendered, to score it again elsewhere. */
 const lastTake = (): string | null => (last ? saveTake(last.take) : null);
 
@@ -680,6 +718,7 @@ const lastBones = (): string => JSON.stringify(lastRendered);
 (window as unknown as { bench: unknown }).bench = {
   run,
   runTwo,
+  runTilted,
   runAll,
   loadModel,
   scene,

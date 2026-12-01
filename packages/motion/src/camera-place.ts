@@ -5,8 +5,8 @@ import { apply, transpose } from "./linalg";
 import type { Matrix } from "./linalg";
 import type { Pinhole } from "./triangulate";
 import type { CameraRig } from "./two-view-match";
-import { dot, length, scale, v } from "./vec";
-import type { Vec3 } from "./vec";
+import { IDENTITY, dot, length, rotate, scale, v } from "./vec";
+import type { Quat, Vec3 } from "./vec";
 
 /** A camera in the 3D view. */
 export interface CameraPlace {
@@ -90,10 +90,31 @@ export const withOwnFov = (rig: CameraRig, fov: number, pinhole: Pinhole): Camer
 });
 
 /** This camera and every other calibrated with it, as the view draws them. */
-export const placedCameras = (peers: readonly RigPeer[], pinhole: Pinhole): PlacedCamera[] => [
-  { id: "", place: ownPlace(pinhole, peers[0]?.rig) },
-  ...peers.map(({ peer, rig, pinhole: theirs }) => ({ id: peer, place: placeOf(rig, theirs) })),
-];
+export const placedCameras = (
+  peers: readonly RigPeer[],
+  pinhole: Pinhole,
+  turn: Quat = IDENTITY,
+): PlacedCamera[] =>
+  [
+    { id: "", place: ownPlace(pinhole, peers[0]?.rig) },
+    ...peers.map(({ peer, rig, pinhole: theirs }) => ({ id: peer, place: placeOf(rig, theirs) })),
+  ].map(({ id, place }) => ({ id, place: turnedPlace(place, turn) }));
+
+/**
+ * A camera turned as one about this camera: as the view draws it once the body is level (level.ts), and with the
+ * turn undone, as dragged there, to make its rig from.
+ */
+export const turnedPlace = (place: CameraPlace, turn: Quat): CameraPlace => {
+  if (turn === IDENTITY) {
+    return place;
+  }
+  const [across, upward, back] = place.axes;
+  return {
+    ...place,
+    position: rotate(turn, place.position),
+    axes: [rotate(turn, across), rotate(turn, upward), rotate(turn, back)],
+  };
+};
 
 /**
  * Every rig, by the other camera's name, with one camera put where it was dragged to: another one moved, turned or

@@ -98,5 +98,30 @@
     "found": 1,
     "overall": 16.8,
     "seen": 16.8
+  },
+  "Wave / tilted": {
+    "found": 1,
+    "overall": 18.6,
+    "seen": 20.4
+  },
+  "Reach and pinch / tilted": {
+    "found": 0.86,
+    "overall": 18.7,
+    "seen": 15
+  },
+  "Joust / tilted": {
+    "found": 0.96,
+    "overall": 18.4,
+    "seen": 17.5
+  },
+  "Squat / tilted": {
+    "found": 0.95,
+    "overall": 23.9,
+    "seen": 26.4
+  },
+  "Out of frame / tilted": {
+    "found": 1,
+    "overall": 21.4,
+    "seen": 21.4
   }
 }

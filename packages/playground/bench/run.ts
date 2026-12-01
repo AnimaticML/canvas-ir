@@ -22,6 +22,7 @@ interface Summary {
   overallSeen: number;
   posing: number;
   single?: number;
+  level?: number;
   bones: Record<string, { mean: number; max: number; seen: number }>;
 }
 
@@ -73,21 +74,28 @@ interface BenchPage {
   readonly bench: {
     run(script: string, setup: string, fps: number): Promise<{ summary: Summary }>;
     runTwo(script: string, angle: number, fps: number): Promise<{ summary: Summary }>;
+    runTilted(script: string, degrees: number, fps: number): Promise<{ summary: Summary }>;
   };
 }
 
 /** Runs one movement under one setup, or seen by two cameras, in the page. */
 const summaryOf = (page: Page, script: string, setup: string): Promise<Summary> =>
   page.evaluate(
-    async ([name, setupName, rate, two]) => {
+    async ([name, setupName, rate, two, tilt]) => {
       const { bench } = window as unknown as BenchPage;
+      if (setupName === "tilted") {
+        return { ...(await bench.runTilted(name, tilt, rate)).summary, setup: setupName };
+      }
       if (setupName !== "two cameras") {
         return (await bench.run(name, setupName, rate)).summary;
       }
       return { ...(await bench.runTwo(name, two.angle, two.fps)).summary, setup: setupName };
     },
-    [script, setup, FPS, TWO] as const,
+    [script, setup, FPS, TWO, TILT] as const,
   );
+
+/** The tilted camera: the phone stand's, tilted up so, its take saying which way is up as a phone's sensor would. */
+const TILT = 12;
 
 const results: Summary[] = [];
 
@@ -116,7 +124,7 @@ try {
       ),
     )
   ).filter((s) => !s.startsWith("Random"));
-  const setups = ["desk", "phone-stand", "selfie", "two cameras"];
+  const setups = ["desk", "phone-stand", "selfie", "two cameras", "tilted"];
   for (const script of scripts) {
     for (const setup of setups) {
       // Each name given must be the movement's or the setup's.
@@ -155,7 +163,7 @@ try {
         b && !update && s.overall < b.overall - 2 * SLACK.degrees
           ? `  (better than its budget of ${b.overall.toFixed(1)}°: tighten it with --update)`
           : "";
-      const line = `${key.padEnd(30)} found ${(found * 100).toFixed(0).padStart(3)}%  seen ${s.overallSeen.toFixed(1).padStart(5)}°  overall ${s.overall.toFixed(1).padStart(5)}°  posing ${s.posing.toFixed(1)}°${s.single === undefined ? "" : `  one camera ${s.single.toFixed(1)}°`}  ${((performance.now() - t0) / 1000).toFixed(0)} s`;
+      const line = `${key.padEnd(30)} found ${(found * 100).toFixed(0).padStart(3)}%  seen ${s.overallSeen.toFixed(1).padStart(5)}°  overall ${s.overall.toFixed(1).padStart(5)}°  posing ${s.posing.toFixed(1)}°${s.single === undefined ? "" : `  one camera ${s.single.toFixed(1)}°`}${s.level === undefined ? "" : `  without the sensor ${s.level.toFixed(1)}°`}  ${((performance.now() - t0) / 1000).toFixed(0)} s`;
       if (problems.length) {
         failed++;
         console.log(`✗ ${line}\n    ${problems.join("\n    ")}`);

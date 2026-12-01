@@ -268,3 +268,19 @@ test("random movements: a standing foot on the floor lies flat, and a lifted one
   expect(planted).toBeGreaterThan(400);
   expect(lifted).toBeGreaterThan(8);
 });
+
+test("solving scripted takes: a camera tilted on its stand, saying which way is up, places the body on the floor", () => {
+  // The tracker's own points stay upright however the camera leans, so the body's pose is right either way; where it
+  // stands, from the image, is only right once the camera's tilt is known.
+  const { take, truth } = synthesize(script("Squat"), { tilt: -15 });
+  const misplaced = (bodies: readonly Body[]): number => {
+    const off = bodies.flatMap((body, i) => {
+      const [root, real] = [body.root, truth[i]?.root];
+      return root && real ? [distance(root, real)] : [];
+    });
+    return off.reduce((sum, each) => sum + each, 0) / off.length;
+  };
+  const level = { ...take, camera: { ...take.camera, up: { x: 0, y: -1, z: 0 } } };
+  expect(misplaced(solveTake(take))).toBeLessThan(0.05);
+  expect(misplaced(solveTake(level))).toBeGreaterThan(0.3);
+});

@@ -9,8 +9,10 @@ import type {
   Body,
   CameraInfo,
   Frame,
+  OwnCamera,
   Pinhole,
   PlacedCamera,
+  Quat,
   TakeOther,
   TakeSync,
 } from "@canvas-ir/motion";
@@ -228,13 +230,13 @@ export class RoomSync {
   }
 
   /** The frame to solve: sent to the room, and with its depth from both cameras once the two are calibrated. */
-  see(frame: Frame, pinhole: Pinhole): Frame {
+  see(frame: Frame, camera: OwnCamera): Frame {
     const at = this.client?.serverNow();
     if (at === null || at === undefined) {
       return frame;
     }
-    this.views.share(frame, pinhole, at);
-    return this.views.see(frame, pinhole, at);
+    this.views.share(frame, camera.pinhole, at);
+    return this.views.see(frame, camera, at);
   }
 
   /**
@@ -303,8 +305,8 @@ export class RoomSync {
   }
 
   /** This camera and every other calibrated with it, as the 3D view draws them. */
-  placed(pinhole: Pinhole): PlacedCamera[] {
-    return placedCameras(this.views.placed, pinhole);
+  placed(pinhole: Pinhole, turn: Quat): PlacedCamera[] {
+    return placedCameras(this.views.placed, pinhole, turn);
   }
 
   /** Puts a camera where it was dragged to in the 3D view. */

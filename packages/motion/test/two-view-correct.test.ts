@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { placeOf, rigAt } from "../src/camera-place";
 import { P } from "../src/landmarks";
+import { levelTurn } from "../src/level";
 import type { Frame } from "../src/take";
 import { metCoverage, metShare } from "../src/two-view-coverage";
 import { refinedRig, twoViewTake } from "../src/two-view-take";
@@ -83,4 +84,22 @@ test("two cameras: how much of each part of the body got its depth from both is 
   expect(covered.legs).toBeGreaterThan(0.9);
   const frame = take.frames[3];
   expect(frame && metShare(frame, frame).arms).toBe(0);
+});
+
+test("two cameras: depth met from a camera tilted on its stand is turned level, as its motion sensor says", () => {
+  const { take } = twoCameraTake();
+  const upward = rotate(axisAngle(v(1, 0, 0), 10 * DEG), v(0, -1, 0));
+  const tilted = { ...take, camera: { ...take.camera, up: upward } };
+  const [level, turned] = [
+    twoViewTake(take, { height: 1.72 }),
+    twoViewTake(tilted, { height: 1.72 }),
+  ];
+  const wrist = (frame: Frame | undefined): Vec3 => {
+    const point = frame?.pose?.world[P.leftWrist];
+    return point ? v(point.x, -point.y, -point.z) : v(0, 0, 0);
+  };
+  const turn = levelTurn(upward);
+  const [before, after] = [wrist(level?.frames[5]), wrist(turned?.frames[5])];
+  expect(length(sub(after, rotate(turn, before)))).toBeLessThan(1e-9);
+  expect(length(sub(after, before))).toBeGreaterThan(0.01);
 });
