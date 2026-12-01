@@ -456,8 +456,11 @@ const startRecording = (): void => {
   recordButton.classList.add("on");
 };
 
-/** What a second camera in the room saw meanwhile, when there was one: replayed, the take is solved from both. */
-const withOther = (other: TakeOther | undefined): { other?: TakeOther } => (other ? { other } : {});
+/** What the other cameras in the room saw meanwhile, when there were any: replayed, the take is solved from them all. */
+const withOthers = (seen: readonly TakeOther[]): { other?: TakeOther; others?: TakeOther[] } => {
+  const [other, ...others] = seen;
+  return other ? { other, ...(others.length ? { others } : {}) } : {};
+};
 
 const stopRecording = async (): Promise<void> => {
   if (!state.recording) {
@@ -485,7 +488,7 @@ const stopRecording = async (): Promise<void> => {
     images,
     labels,
     ...(state.recSync ? { sync: state.recSync } : {}),
-    ...withOther(room.recorded()),
+    ...withOthers(room.recorded()),
   };
   state.recSync = undefined;
   sourceSelect.value = "replay";

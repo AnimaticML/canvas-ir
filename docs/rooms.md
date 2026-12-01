@@ -84,6 +84,12 @@ While recording, each camera also keeps the other camera's frames, on its own ta
 Replayed, such a take is calibrated again from all of its frames and solved from both views (`twoViewTake` in
 `two-view-take.ts`), so a take recorded before the live calibration settled still gets depth from both.
 
+With three or more cameras, each is calibrated with every other on its own (`peer-views.ts`), and each frame's body
+points are where the rays of all the cameras that see them pass nearest (`triangulateMany` in `two-view.ts`); a take
+recorded with them keeps each one's frames (`Take.others`) and is solved from all of them replayed. On a simulated
+take a third camera 60° round the other way takes the limbs' error from 2.1° to 1.9°, and with the second camera
+130° round, from 3.8° to 2.0°.
+
 Where to put the cameras: about 60° to 90° apart around the person, both at about chest height, two or three meters
 away, each seeing the whole body. The depth of a point is best known where its two rays cross near a right angle, so a
 camera straight behind the first one adds little depth (its rays run nearly along the first one's); a camera further

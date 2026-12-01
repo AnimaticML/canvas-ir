@@ -1,10 +1,10 @@
 // Depth from two cameras. Each sees the same body points at the same moment; through a pinhole of known field of
 // view each point is a ray from its camera, and once it is known how the cameras stand (epipolar.ts), each point is
 // where its two rays pass closest, in camera A's frame: real depth instead of one camera's guess.
-import { apply, transpose } from "./linalg";
+import { apply, solve, transpose } from "./linalg";
 import type { Matrix } from "./linalg";
 import type { Landmark } from "./landmarks";
-import { add, dot, length, scale, sub, v } from "./vec";
+import { add, dot, length, normalize, scale, sub, v } from "./vec";
 import type { Vec3 } from "./vec";
 
 /** How B's frame sits in A's: a point x in A's camera frame is R x + t in B's. */
@@ -69,6 +69,52 @@ export const scaled = (pair: CameraPair, meters: number): CameraPair => ({
   rotation: pair.rotation,
   translation: scale(pair.translation, meters / (length(pair.translation) || 1)),
 });
+
+/** A line: a point on it and its direction, of length 1. */
+export interface Line {
+  readonly from: Vec3;
+  readonly along: Vec3;
+}
+
+/** A match's two rays as lines in A's frame: from A's centre, and from B's. */
+export const raysOf = (match: Match, pair: CameraPair): [Line, Line] => {
+  const back = transpose(pair.rotation);
+  return [
+    { from: v(0, 0, 0), along: normalize(match.a) },
+    { from: scale(apply(back, pair.translation), -1), along: normalize(apply(back, match.b)) },
+  ];
+};
+
+const AXES: readonly number[] = [0, 1, 2];
+
+const component = (vec: Vec3, axis: number): number => [vec.x, vec.y, vec.z][axis] ?? 0;
+
+/** One entry of the projection square to a line: what of axis j is left across the line along axis i. */
+const across = (line: Line, i: number, j: number): number =>
+  (i === j ? 1 : 0) - component(line.along, i) * component(line.along, j);
+
+const normalEntry = (lines: readonly Line[], i: number, j: number): number =>
+  lines.reduce((sum, line) => sum + across(line, i, j), 0);
+
+const rightEntry = (lines: readonly Line[], i: number): number =>
+  lines.reduce(
+    (sum, line) =>
+      sum + AXES.reduce((part, j) => part + across(line, i, j) * component(line.from, j), 0),
+    0,
+  );
+
+/** The point nearest all these lines, by least squares: for two, halfway between where they pass closest. */
+export const meetLines = (lines: readonly Line[]): Vec3 | null => {
+  if (lines.length < 2) {
+    return null;
+  }
+  const normal = AXES.map((i) => AXES.map((j) => normalEntry(lines, i, j)));
+  const [x = 0, y = 0, z = 0] = solve(
+    normal,
+    AXES.map((i) => rightEntry(lines, i)),
+  );
+  return Number.isFinite(x + y + z) ? v(x, y, z) : null;
+};
 
 /** A point whose two rays miss each other by more than this share of its distance is not trusted. */
 const MISS = 0.04;

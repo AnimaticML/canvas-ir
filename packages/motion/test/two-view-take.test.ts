@@ -58,6 +58,9 @@ const inA = (point: Vec3): Vec3 => point;
 
 const inB = cameraAt(CENTRE_B, TARGET);
 
+/** Camera C, for three: 60° round the other way, a little higher than A. */
+const inC = cameraAt(v(-3.2 * Math.sin(60 * DEG), -0.2, 3.2 - 3.2 * Math.cos(60 * DEG)), TARGET);
+
 const rng = random(3);
 
 const project = (point: Vec3): Landmark => ({
@@ -112,9 +115,10 @@ const seenBy = (
 };
 
 /** A take of several movements seen by camera A, a field of view of 68° assumed, with camera B's frames beside it. */
-const twoCameraTake = (): { take: Take; hands: Vec3[][] } => {
+const twoCameraTake = (): { take: Take; hands: Vec3[][]; third: Frame[] } => {
   const frames: Frame[] = [];
   const others: Frame[] = [];
+  const third: Frame[] = [];
   const hands: Vec3[][] = [];
   const toCamera = (point: Vec3, root: Vec3) =>
     v(point.x + root.x, -(point.y + root.y), -(point.z + root.z));
@@ -129,6 +133,7 @@ const twoCameraTake = (): { take: Take; hands: Vec3[][] } => {
       hands.push(hand);
       frames.push({ t, ...seenBy(inA, { joints, hand }) });
       others.push({ t: t + 40, ...seenBy(inB, { joints, hand }) });
+      third.push({ t: t + 20, ...seenBy(inC, { joints, hand }) });
     }
   }
   const pinhole = { focalX: focalOf(68), aspect: 0.75 };
@@ -141,7 +146,7 @@ const twoCameraTake = (): { take: Take; hands: Vec3[][] } => {
     frames,
     other: { peer: "b", pinhole, frames: others },
   };
-  return { take, hands };
+  return { take, hands, third };
 };
 
 /** The left wrist across the image in a frame of a camera's frames. */
@@ -233,22 +238,23 @@ test("two cameras: how much later the other camera stamps the same moment is fou
   expect(Math.abs((twoViewTake(take, { height: 1.72 })?.offset ?? 0) - 40)).toBeLessThan(8);
 });
 
-/** The second camera's frames as a tracker gives them for a person it sees from behind: left and right swapped. */
-const withSidesSwapped = (take: Take): Take => ({
-  ...take,
-  other: take.other && {
-    ...take.other,
-    frames: take.other.frames.map((frame) => {
-      const pose = frame.pose;
-      return pose
-        ? {
-            ...frame,
-            pose: { image: swappedSides({ ...pose, pinhole: PINHOLE }).image, world: pose.world },
-          }
-        : frame;
-    }),
-  },
-});
+/** A frame as a tracker gives it for a person it sees from behind: left and right swapped in the image. */
+const sidesSwapped = (frame: Frame): Frame =>
+  frame.pose
+    ? {
+        ...frame,
+        pose: {
+          image: swappedSides({ ...frame.pose, pinhole: PINHOLE }).image,
+          world: frame.pose.world,
+        },
+      }
+    : frame;
+
+/** The take with its second camera's tracker swapping left and right in every frame. */
+const withSidesSwapped = (take: Take): Take =>
+  take.other
+    ? { ...take, other: { ...take.other, frames: take.other.frames.map(sidesSwapped) } }
+    : take;
 
 const PINHOLE = { focalX: 1, aspect: 0.75 };
 
@@ -262,3 +268,19 @@ test("two cameras: a camera whose tracker swaps left and right is read the right
   };
   expect(length(sub(wristOf(swapped), wristOf(right)))).toBeLessThan(0.02);
 });
+
+test("three cameras: each frame's body comes from every camera calibrated with this one", () => {
+  const { take, third } = twoCameraTake();
+  const pinhole = take.other?.pinhole ?? PINHOLE;
+  const three = twoViewTake(
+    { ...take, others: [{ peer: "c", pinhole, frames: third }] },
+    { height: 1.72 },
+  );
+  const two = twoViewTake(take, { height: 1.72 });
+  expect(three?.cameras).toBe(3);
+  const wristOf = (both: typeof two) => {
+    const wrist = both?.frames[30]?.pose?.world[P.leftWrist];
+    return wrist ? v(wrist.x, wrist.y, wrist.z) : v(Number.NaN, 0, 0);
+  };
+  expect(length(sub(wristOf(three), wristOf(two)))).toBeLessThan(0.03);
+}, 30_000);

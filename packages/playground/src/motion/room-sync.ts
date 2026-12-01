@@ -44,7 +44,8 @@ const depthNote = (views: ViewsStatus): string => {
     Math.abs(views.offset) >= 10
       ? `, ${String(Math.round(views.offset))} ms between their frames`
       : "";
-  const apart = `; depth from both cameras, ${rig.baseline.toFixed(2)} m apart${delay}, ${steady}`;
+  const which = views.cameras > 2 ? `${String(views.cameras)} cameras` : "both cameras";
+  const apart = `; depth from ${which}, ${rig.baseline.toFixed(2)} m apart${delay}, ${steady}`;
   if (views.fitted) {
     return `${apart}, fields of view fitted`;
   }
@@ -275,8 +276,8 @@ export class RoomSync {
     return { room: this.room, peer: client.you.name, start, accuracy: clock.roundTrip / 2 };
   }
 
-  /** What the other camera saw while recording, for a take that started at `syncNow`. */
-  recorded(): TakeOther | undefined {
+  /** What each other camera saw while recording, for a take that started at `syncNow`. */
+  recorded(): TakeOther[] {
     return this.views.recorded();
   }
 

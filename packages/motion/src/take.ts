@@ -100,6 +100,8 @@ export interface Take {
   readonly sync?: TakeSync;
   /** What a second camera in the room saw meanwhile, for depth from both (two-view-take.ts). */
   readonly other?: TakeOther;
+  /** What any further cameras in the room saw, with three or more. */
+  readonly others?: readonly TakeOther[];
 }
 
 /** A second camera's frames, their times on this take's clock, and its pinhole (see triangulate.ts). */
@@ -204,12 +206,15 @@ export const packFrame = (frame: Frame) => ({
   })),
 });
 
+const packOther = (other: TakeOther) => ({ ...other, frames: other.frames.map(packFrame) });
+
 /** A take as JSON text, its landmarks as short arrays rounded to a tenth of a millimeter or a hundred-thousandth of the image. */
 export const saveTake = (take: Take): string =>
   JSON.stringify({
     ...take,
     frames: take.frames.map(packFrame),
-    ...(take.other ? { other: { ...take.other, frames: take.other.frames.map(packFrame) } } : {}),
+    ...(take.other ? { other: packOther(take.other) } : {}),
+    ...(take.others ? { others: take.others.map(packOther) } : {}),
   });
 
 type PackedFrame = ReturnType<typeof packFrame>;
@@ -230,6 +235,13 @@ export const unpackFrame = (
   })),
 });
 
+type PackedOther = Omit<TakeOther, "frames"> & { frames: PackedFrame[] };
+
+const unpackOther = (other: PackedOther): TakeOther => ({
+  ...other,
+  frames: other.frames.map(unpackFrame),
+});
+
 /** Reads a take saved by `saveTake`. Throws on anything that isn't one. */
 export const loadTake = (text: string): Take => {
   const raw = JSON.parse(text) as { version?: number; frames?: unknown[] } & Record<
@@ -240,10 +252,12 @@ export const loadTake = (text: string): Take => {
     throw new Error("not a motion take");
   }
   const frames = (raw.frames as PackedFrame[]).map(unpackFrame);
-  const other = raw.other as (Omit<TakeOther, "frames"> & { frames: PackedFrame[] }) | undefined;
+  const other = raw.other as PackedOther | undefined;
+  const others = raw.others as PackedOther[] | undefined;
   return {
     ...(raw as unknown as Take),
     frames,
-    ...(other ? { other: { ...other, frames: other.frames.map(unpackFrame) } } : {}),
+    ...(other ? { other: unpackOther(other) } : {}),
+    ...(others ? { others: others.map(unpackOther) } : {}),
   };
 };
