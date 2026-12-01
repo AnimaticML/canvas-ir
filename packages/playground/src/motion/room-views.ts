@@ -24,12 +24,13 @@ import type {
   View,
 } from "@canvas-ir/motion";
 import { RigWorker } from "./rig-worker";
+import { RoomOffset } from "./room-offset";
 
 /** At most this often a view is sent, in ms: about every frame. */
 const SEND_EVERY = 30;
 
 /** How long the other camera's views are kept, in ms. */
-const KEEP = 2000;
+const KEEP = 4000;
 
 /** A moment is kept for calibrating at most this often, so they spread over the person's movement. */
 const KEEP_EVERY = 150;
@@ -85,6 +86,8 @@ export interface ViewsStatus {
   readonly next: Movement | null;
   /** Whether the fields of view were fitted, rather than the setup's kept. */
   readonly fitted: boolean;
+  /** How much later the other camera's views of a moment are stamped than this one's, in ms. */
+  readonly offset: number;
 }
 
 interface Recording {
@@ -95,6 +98,9 @@ interface Recording {
 
 export class RoomViews {
   private readonly track = new ViewTrack(KEEP);
+
+  /** How far apart the two cameras' clocks are for what they see. */
+  private readonly offsets = new RoomOffset();
 
   private calibrator = new CameraRigCalibrator();
 
@@ -195,7 +201,11 @@ export class RoomViews {
 
   /** This camera's frame with depth from both cameras once they are calibrated; as it was until then. */
   see(frame: Frame, pinhole: Pinhole, at: number): Frame {
-    const other = this.track.at(at);
+    this.offsets.note(frame, at);
+    if (this.rig) {
+      this.offsets.update(this.rig, { pinhole, track: this.track }, at);
+    }
+    const other = this.track.at(this.offsets.timeFor(at, this.track));
     if (!other) {
       return frame;
     }
@@ -290,6 +300,7 @@ export class RoomViews {
   reset(): void {
     this.other = null;
     this.track.clear();
+    this.offsets.clear();
     this.focal = null;
     this.searchedLate = false;
     this.restart(false);
@@ -314,6 +325,7 @@ export class RoomViews {
       moved: this.moved,
       next: this.guide.next(),
       fitted: !!this.focal && (this.focal.a !== 1 || this.focal.b !== 1),
+      offset: this.offsets.offset,
     };
   }
 }

@@ -46,6 +46,11 @@ export class ViewTrack {
     return this.views.length;
   }
 
+  /** The time of the latest view, or -Infinity before any. */
+  get latest(): number {
+    return this.views.at(-1)?.t ?? -Infinity;
+  }
+
   /** The view at `t`: blended from the views either side, or the nearest when one is close enough; else null. */
   at(t: number): View | null {
     const after = this.firstFrom(t);

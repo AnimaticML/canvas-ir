@@ -225,3 +225,9 @@ test("two cameras: once the limb lengths are known, each joint down a limb is pu
     3,
   );
 });
+
+test("two cameras: how much later the other camera stamps the same moment is found", () => {
+  // The take's second camera stamps each moment 40 ms after the first.
+  const { take } = twoCameraTake();
+  expect(Math.abs((twoViewTake(take, { height: 1.72 })?.offset ?? 0) - 40)).toBeLessThan(8);
+});

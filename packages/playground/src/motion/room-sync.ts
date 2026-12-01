@@ -40,7 +40,11 @@ const depthNote = (views: ViewsStatus): string => {
     return "";
   }
   const steady = `limbs steady to ${(rig.stretch * 100).toFixed(0)}%`;
-  const apart = `; depth from both cameras, ${rig.baseline.toFixed(2)} m apart, ${steady}`;
+  const delay =
+    Math.abs(views.offset) >= 10
+      ? `, ${String(Math.round(views.offset))} ms between their frames`
+      : "";
+  const apart = `; depth from both cameras, ${rig.baseline.toFixed(2)} m apart${delay}, ${steady}`;
   if (views.fitted) {
     return `${apart}, fields of view fitted`;
   }
