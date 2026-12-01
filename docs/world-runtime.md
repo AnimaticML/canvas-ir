@@ -44,9 +44,11 @@ as the sampled media provider.
   a late status. The host decides how to reconcile late input.
 - Cancel a queued event with its handle. Disposal clears pending events and
   releases registered providers. Failure in a step or event stops the instance
-  because its providers may have advanced partially. The implementation also
-  stops after 10,000 event deliveries in one advance to bound recursive
-  scheduling. Cleanup is still available after either failure.
+  because its providers may have advanced partially. To bound recursive
+  scheduling, attempting to deliver more than 10,000 events at the same root
+  timestamp stops the instance with `Event delivery limit exceeded`. The count
+  carries across advance calls and resets when the root clock moves forward.
+  Cleanup is still available after either failure.
 - `advanceRealtime(elapsed, limit)` advances at most the supplied limit,
   defaulting to 0.1 seconds, and returns the discarded wall time. For offline
   playback use `advanceTo`, which processes every step through the target.

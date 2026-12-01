@@ -65,6 +65,8 @@ export type ScheduleResult =
 export class Execution {
   private seconds = 0;
 
+  private deliveriesAtTime = 0;
+
   private disposed = false;
 
   private advancing = false;
@@ -262,8 +264,15 @@ export class Execution {
     return step;
   }
 
+  private moveClock(seconds: number): void {
+    if (seconds !== this.seconds) {
+      this.seconds = seconds;
+      this.deliveriesAtTime = 0;
+    }
+  }
+
   private step(simulation: Simulation, time: number): void {
-    this.seconds = time;
+    this.moveClock(time);
     simulation.tick += 1;
     if (simulation.start + simulation.tick / simulation.hz <= time) {
       throw new Error("Fixed step exceeds the clock's numeric resolution");
@@ -272,7 +281,6 @@ export class Execution {
   }
 
   private runUntil(limit: number): void {
-    let delivered = 0;
     while (!this.disposed) {
       const event = this.nextEvent(limit);
       const step = this.nextStep(event?.seconds ?? limit);
@@ -281,16 +289,20 @@ export class Execution {
         continue;
       }
       if (!event) {
-        this.seconds = limit;
+        this.moveClock(limit);
         return;
       }
-      if (++delivered > 10_000) {
-        throw new Error("Event delivery limit exceeded");
-      }
-      this.seconds = event.seconds;
-      this.events.delete(event);
-      event.deliver(this.readClock());
+      this.deliver(event);
     }
+  }
+
+  private deliver(event: ScheduledEvent): void {
+    this.moveClock(event.seconds);
+    if (++this.deliveriesAtTime > 10_000) {
+      throw new Error("Event delivery limit exceeded");
+    }
+    this.events.delete(event);
+    event.deliver(this.readClock());
   }
 
   /** Process a bounded amount of elapsed wall time and report the discarded remainder. */

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { Execution, sourceTime } from "@canvas-ir/runtime";
+import type { ClockReading } from "@canvas-ir/runtime";
 import { fallingBox } from "../example/physics";
 
 test("offline stepping is independent of render cadence with the existing Planck provider", () => {
@@ -42,6 +43,58 @@ test("advances steps before tied events, queues same-time callbacks FIFO, and ca
   expect(() => {
     execution.advanceTo(1);
   }).toThrow("disposed");
+});
+
+function runEventChain(advances: readonly number[]) {
+  const execution = new Execution("event-chain");
+  const timestamps: number[] = [];
+  const deliver = ({ seconds }: ClockReading): void => {
+    timestamps.push(seconds);
+    if (seconds < 10_001) {
+      execution.schedule(seconds + 1, deliver);
+    }
+  };
+
+  execution.schedule(1, deliver);
+  for (const target of advances) {
+    execution.advanceTo(target);
+  }
+  const finalTime = execution.readClock();
+  const continued = execution.schedule(10_002, deliver);
+  execution.advanceTo(10_002);
+  const nextTime = execution.readClock();
+  execution.dispose();
+  return { timestamps, finalTime, continued: continued.status, nextTime };
+}
+
+test("time-progressing event chains are independent of offline advance boundaries", () => {
+  const split = runEventChain([5_000, 10_001]);
+  expect(runEventChain([10_001])).toEqual(split);
+  expect(split.timestamps).toEqual(Array.from({ length: 10_002 }, (_entry, i) => i + 1));
+  expect(split.finalTime.seconds).toBe(10_001);
+  expect(split.continued).toBe("scheduled");
+  expect(split.nextTime.seconds).toBe(10_002);
+});
+
+test("same-time rescheduling exhausts the delivery limit even across advance boundaries", () => {
+  const execution = new Execution("stalled-events");
+  let deliveries = 0;
+  execution.schedule(1, () => {
+    deliveries += 1;
+  });
+  execution.advanceTo(1);
+
+  const repeat = ({ seconds }: ClockReading): void => {
+    deliveries += 1;
+    execution.schedule(seconds, repeat);
+  };
+  execution.schedule(1, repeat);
+  expect(() => {
+    execution.advanceTo(2);
+  }).toThrow("Event delivery limit exceeded");
+  expect(deliveries).toBe(10_000);
+  expect(() => execution.readClock()).toThrow("Execution stopped after a provider or event failed");
+  execution.dispose();
 });
 
 test("sampling a repeated range leaves events untouched and each child clock can pause and seek", () => {
