@@ -95,6 +95,21 @@
       button:disabled {
         opacity: 0.5;
       }
+      dialog {
+        width: min(28rem, 90vw);
+        padding: 1.25rem;
+        border: 1px solid var(--border);
+        border-radius: 0.65rem;
+        color: inherit;
+        background: var(--panel);
+      }
+      dialog::backdrop {
+        background: rgb(20 43 42 / 55%);
+      }
+      dialog p {
+        margin: 0.4rem 0 1rem;
+        overflow-wrap: anywhere;
+      }
       :focus-visible {
         outline: 2px solid #1760c3;
         outline-offset: 2px;
@@ -246,6 +261,19 @@
         </section>
       </div>
     </main>
+    <dialog
+      id="replace-world"
+      aria-labelledby="replace-world-title"
+      aria-describedby="replace-world-message"
+    >
+      <h2 id="replace-world-title">Unsaved changes</h2>
+      <p id="replace-world-message"></p>
+      <form id="replace-world-form" class="actions" method="dialog">
+        <button type="submit" value="cancel" autofocus>Cancel</button>
+        <button type="submit" value="discard">Discard changes</button>
+        <button type="submit" value="save" class="primary">Save and open</button>
+      </form>
+    </dialog>
     <script type="module" src="./world-main.ts"></script>
   </body>
 </html>

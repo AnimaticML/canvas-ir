@@ -30,6 +30,9 @@ fits the supported geometry and works for documents without authored views.
 **Undo** reverts the last applied position or camera assignment. **Save .world**
 downloads tagged source that you can reopen to continue editing. If a file
 fails validation, the editor shows the diagnostic and keeps the current scene.
+When a valid file or the interview template would replace unsaved edits,
+**Save and open** downloads the current world before switching. **Discard
+changes** switches immediately. **Cancel** keeps both the edits and undo history.
 
 The preview renders `person` and `table` with simple geometry. 3D views use
 authored camera positions and targets. 2D views use a fixed orthographic frame

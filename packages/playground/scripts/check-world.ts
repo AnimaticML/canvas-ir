@@ -64,21 +64,45 @@ async function editFixture(page: Page): Promise<void> {
 async function checkInvalidFile(page: Page): Promise<void> {
   await upload(page, "bad.world", fixture.replace('target="visitor"', 'target="missing"'));
   await page.getByText(/entry-lens.target: Expected an? entity with id "missing"/).waitFor();
+  assert(await page.getByRole("dialog").isHidden());
   assert.equal(await page.getByLabel("Virtual view").inputValue(), "return");
   assert.equal(await page.getByLabel("Camera", { exact: true }).inputValue(), "entry-lens");
   assert.equal(await page.getByRole("spinbutton", { name: "X", exact: true }).inputValue(), "0.5");
 }
 
-async function downloadSource(page: Page): Promise<string> {
+async function cancelReplacement(page: Page): Promise<void> {
+  const dialog = page.getByRole("dialog", { name: "Unsaved changes" });
+  await page.getByRole("button", { name: "Interview template" }).click();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await upload(page, "another.world", fixture.replace('id="atrium"', 'id="another"'));
+  await dialog.waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await page.getByText("atrium · 3D · atrium-source.world").waitFor();
+  const x = page.getByRole("spinbutton", { name: "X", exact: true });
+  const camera = page.getByLabel("Camera", { exact: true });
+  assert.equal(await x.inputValue(), "0.5");
+  assert.equal(await camera.inputValue(), "entry-lens");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await undo.click();
+  assert.equal(await camera.inputValue(), "side-lens");
+  await undo.click();
+  assert.equal(await x.inputValue(), "0");
+  await x.fill("0.5");
+  await page.getByRole("button", { name: "Apply position" }).click();
+  await camera.selectOption("entry-lens");
+}
+
+async function downloadSource(page: Page, action = "Save .world"): Promise<string> {
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Save .world" }).click(),
+    page.getByRole("button", { name: action, exact: true }).click(),
   ]);
   assert.equal(download.suggestedFilename(), "atrium.world");
   return Bun.file(await download.path()).text();
 }
 
-function checkSavedSource(source: string): void {
+function checkSavedSource(source: string, x: number): void {
   const opened = openWorldSource(source);
   assert(opened.ok);
   const projected = projectWorld(opened.value);
@@ -88,7 +112,7 @@ function checkSavedSource(source: string): void {
   assert.deepEqual([...world.entities.keys()].sort(), ["bench", "music", "visitor"]);
   assert.deepEqual([...world.cameras.keys()].sort(), ["entry-lens", "side-lens"]);
   assert.deepEqual([...world.views.keys()].sort(), ["arrival", "return"]);
-  assert.deepEqual(world.entities.get("visitor")?.position, { x: 0.5, y: 1.2 });
+  assert.deepEqual(world.entities.get("visitor")?.position, { x, y: 1.2 });
   assert.equal(world.entities.get("visitor")?.parentId, "bench");
   assert.equal(world.views.get("arrival")?.cameraId, "entry-lens");
   assert.equal(world.views.get("arrival")?.cameraOverrideId, undefined);
@@ -100,7 +124,7 @@ function checkSavedSource(source: string): void {
 
 async function reopenExport(page: Page): Promise<void> {
   const source = await downloadSource(page);
-  checkSavedSource(source);
+  checkSavedSource(source, 0.5);
   await upload(page, "atrium.world", source);
   await page.getByText("atrium · 3D · atrium.world").waitFor();
   await page.getByLabel("Entity").selectOption("visitor");
@@ -110,11 +134,25 @@ async function reopenExport(page: Page): Promise<void> {
   assert(await page.getByRole("button", { name: "Undo", exact: true }).isDisabled());
 }
 
+async function saveBeforeOpeningTemplate(page: Page): Promise<void> {
+  await page.getByRole("spinbutton", { name: "X", exact: true }).fill("0.75");
+  await page.getByRole("button", { name: "Apply position" }).click();
+  await page.getByRole("button", { name: "Interview template" }).click();
+  const saved = await downloadSource(page, "Save and open");
+  checkSavedSource(saved, 0.75);
+  await page.getByText("interview · 3D · Interview template").waitFor();
+}
+
 async function openFlatWorld(page: Page): Promise<void> {
   const flat = `<world id="floorplan" version="1" space="2d">
     <entity id="seat" kind="person" position.x="0" position.y="0" />
   </world>`;
+  await page.getByLabel("Entity").selectOption("guest");
+  await page.getByRole("spinbutton", { name: "X", exact: true }).fill("1.5");
+  await page.getByRole("button", { name: "Apply position" }).click();
   await upload(page, "floorplan.world", flat);
+  const dialog = page.getByRole("dialog", { name: "Unsaved changes" });
+  await dialog.getByRole("button", { name: "Discard changes" }).click();
   await page.getByText("floorplan · 2D · floorplan.world").waitFor();
   await page.getByLabel("Entity").selectOption("seat");
   assert(await page.getByLabel("Camera", { exact: true }).isDisabled());
@@ -122,13 +160,24 @@ async function openFlatWorld(page: Page): Promise<void> {
   await page.locator("#scene svg path").first().waitFor();
 }
 
+async function openAfterUndoToSavedState(page: Page): Promise<void> {
+  await page.getByRole("spinbutton", { name: "X", exact: true }).fill("2");
+  await page.getByRole("button", { name: "Apply position" }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByRole("button", { name: "Interview template" }).click();
+  await page.getByText("interview · 3D · Interview template").waitFor();
+}
+
 export async function checkWorldEditor(page: Page): Promise<void> {
   await page.getByText("interview · 3D · Interview template").waitFor();
   await openFixture(page);
   await editFixture(page);
   await checkInvalidFile(page);
+  await cancelReplacement(page);
   await reopenExport(page);
+  await saveBeforeOpeningTemplate(page);
   await openFlatWorld(page);
+  await openAfterUndoToSavedState(page);
 }
 
 async function runLocalCheck(url: URL): Promise<void> {
@@ -143,7 +192,7 @@ async function runLocalCheck(url: URL): Promise<void> {
     await checkWorldEditor(page);
     assert.deepEqual(errors, []);
     console.log(
-      "World editor: open, pick, move, undo, change camera, save, reopen, and reject invalid input",
+      "World editor: edit and reopen files, preserve invalid imports, and save, discard, or cancel replacements",
     );
   } finally {
     await browser.close();

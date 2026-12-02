@@ -4,10 +4,14 @@ import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
 import { PlacementForm, element, options } from "./controls";
 import { saveWorldFile } from "./files";
 
-function openWorld(source: string, name: string) {
-  const authoring = new AuthoringDocument(source);
+interface OpenedWorld {
+  readonly authoring: AuthoringDocument;
+  readonly name: string;
+}
+
+function openWorld({ authoring, name }: OpenedWorld) {
   const preview = new WorldPreview(authoring.world);
-  return { authoring, preview, name };
+  return { authoring, preview, name, savedSource: authoring.exportSource() };
 }
 
 function previewNotice({ authoring, preview }: ReturnType<typeof openWorld>): string {
@@ -34,6 +38,10 @@ export class WorldEditor {
 
   private openRequest = 0;
 
+  private pending: OpenedWorld | undefined;
+
+  private readonly replacement = element("replace-world", HTMLDialogElement);
+
   private readonly renderer = new SVGRenderer();
 
   private readonly viewport = element("scene", HTMLDivElement);
@@ -59,7 +67,10 @@ export class WorldEditor {
   private frame: ReturnType<WorldPreview["frame"]> | undefined;
 
   constructor(private readonly template: string) {
-    this.current = openWorld(template, "Interview template");
+    this.current = openWorld({
+      authoring: new AuthoringDocument(template),
+      name: "Interview template",
+    });
     this.renderer.setSize(worldViewport.width, worldViewport.height);
     this.viewport.append(this.renderer.domElement);
     this.wireFiles();
@@ -77,14 +88,20 @@ export class WorldEditor {
     element("template", HTMLButtonElement).addEventListener("click", () => {
       this.openRequest += 1;
       this.attempt(() => {
-        this.replaceWorld(this.template, "Interview template");
+        this.requestReplacement(this.template, "Interview template");
       });
     });
     element("save", HTMLButtonElement).addEventListener("click", () => {
       this.attempt(() => {
-        const { authoring } = this.current;
-        saveWorldFile(authoring.world.id, authoring.exportSource());
+        this.save();
       });
+    });
+    this.replacement.addEventListener("cancel", () => {
+      this.pending = undefined;
+    });
+    element("replace-world-form", HTMLFormElement).addEventListener("submit", (event) => {
+      event.preventDefault();
+      this.confirmReplacement(event.submitter);
     });
   }
 
@@ -127,7 +144,7 @@ export class WorldEditor {
     try {
       const source = await file.text();
       if (request === this.openRequest) {
-        this.replaceWorld(source, file.name);
+        this.requestReplacement(source, file.name);
       }
     } catch (error) {
       if (request === this.openRequest) {
@@ -136,8 +153,45 @@ export class WorldEditor {
     }
   }
 
-  private replaceWorld(source: string, name: string): void {
-    const next = openWorld(source, name);
+  private save(): void {
+    const { authoring } = this.current;
+    const source = authoring.exportSource();
+    saveWorldFile(authoring.world.id, source);
+    this.current.savedSource = source;
+  }
+
+  private requestReplacement(source: string, name: string): void {
+    const next = { authoring: new AuthoringDocument(source), name };
+    if (this.current.authoring.exportSource() === this.current.savedSource) {
+      this.replaceWorld(next);
+      return;
+    }
+    this.pending = next;
+    element("replace-world-message", HTMLParagraphElement).textContent =
+      `Save your current changes before opening ${name}?`;
+    if (!this.replacement.open) {
+      this.replacement.showModal();
+    }
+  }
+
+  private confirmReplacement(submitter: HTMLElement | null): void {
+    const next = this.pending;
+    this.pending = undefined;
+    this.replacement.close();
+    const choice = submitter instanceof HTMLButtonElement ? submitter.value : "";
+    if (!next || (choice !== "save" && choice !== "discard")) {
+      return;
+    }
+    this.attempt(() => {
+      if (choice === "save") {
+        this.save();
+      }
+      this.replaceWorld(next);
+    });
+  }
+
+  private replaceWorld(file: OpenedWorld): void {
+    const next = openWorld(file);
     this.current.preview.dispose();
     this.current = next;
     this.showDocument();
