@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
+import { checkWorldEditor } from "./check-world";
+
+async function reportHas(page: Page, value: string): Promise<void> {
+  await page.waitForFunction(
+    (expected) => document.querySelector("#review-result")?.textContent?.includes(expected),
+    value,
+  );
+}
+
+async function checkDepth(page: Page): Promise<void> {
+  await reportHas(page, '"seconds": 0.6');
+  const sizes = page.locator("figcaption");
+  assert.match(await sizes.first().innerText(), /camera-a · guest · 32\.9/);
+  const other = await page.locator("figure svg").last().innerHTML();
+  await page.getByRole("button", { name: "Move camera A closer" }).click();
+  await page.getByText(/camera-a · guest · 44\.0/).waitFor();
+  assert.equal(await page.locator("figure svg").last().innerHTML(), other);
+  await page.getByRole("button", { name: "Undo camera move" }).click();
+  await page.getByText(/camera-a · guest · 32\.9/).waitFor();
+}
+
+async function checkDocument(page: Page): Promise<void> {
+  await reportHas(page, '"reverse-shot": "camera-b"');
+  const first = page.locator("figure img").first();
+  const original = await first.getAttribute("src");
+  await page.getByRole("button", { name: "Move table" }).click();
+  await reportHas(page, '"x": 0.3');
+  assert.notEqual(await first.getAttribute("src"), original);
+  await page.getByRole("button", { name: "Use camera A for reverse shot" }).click();
+  await reportHas(page, '"reverse-shot": "camera-a"');
+  await page.getByRole("button", { name: "Undo edit" }).click();
+  await reportHas(page, '"reverse-shot": "camera-b"');
+  await page.getByRole("button", { name: "Save and reopen" }).click();
+  await reportHas(page, "Saved JSON reopened with identical authored data");
+  await reportHas(page, '"x": 0.3');
+}
+
+async function checkCinema(page: Page): Promise<void> {
+  await reportHas(page, '"steps": 15');
+  await page.getByRole("button", { name: "Pause screen" }).click();
+  await reportHas(page, '"screenPaused": true');
+  const advance = page.getByRole("button", { name: "Advance world 0.1 s" });
+  await advance.click();
+  await reportHas(page, '"steps": 21');
+  await reportHas(page, '"seconds": 0.25');
+  const first = page.locator("figure img").first();
+  const initial = await first.getAttribute("src");
+  await page.getByRole("button", { name: "Seek screen" }).click();
+  await reportHas(page, '"seconds": 2.1875');
+  await reportHas(page, '"index": 52');
+  assert.notEqual(await first.getAttribute("src"), initial);
+  await advance.click();
+  await reportHas(page, '"steps": 27');
+  await reportHas(page, '"seconds": 2.1875');
+  await page.getByRole("button", { name: "Repeat cut" }).click();
+  await reportHas(page, '"eventsBefore": 1');
+  await reportHas(page, '"eventsAfter": 1');
+}
+
+async function checkObservation(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Inspect both views" }).click();
+  await reportHas(page, '"instanceId": "programmatic-demo"');
+  await reportHas(page, '"stateToken"');
+  assert.equal(await page.locator("figure img").count(), 2);
+  const reported = await page.locator("#review-result").innerText();
+  const objectIds = [...reported.matchAll(/"objectId": "([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(objectIds.length, 2);
+  assert.equal(objectIds[0], objectIds[1]);
+}
+
+const routes = [
+  { title: "3D interview", path: "world-demos/interview-3d.html", exercise: checkDepth },
+  { title: "World document", path: "world-demos/document.html", exercise: checkDocument },
+  { title: "Cinema", path: "world-demos/cinema.html", exercise: checkCinema },
+  { title: "Observation", path: "world-demos/observation.html", exercise: checkObservation },
+  { title: "World editor", path: "world/", exercise: checkWorldEditor },
+];
+
+async function checkIndex(page: Page): Promise<void> {
+  for (const { title, path } of routes) {
+    const href = await page.getByRole("link", { name: title, exact: true }).getAttribute("href");
+    assert(href);
+    assert.equal(new URL(href, page.url()).pathname, new URL(`../${path}`, page.url()).pathname);
+  }
+}
+
+type DemoCheck = (page: Page) => Promise<void>;
+
+async function checkPage(browser: Browser, url: URL, exercise: DemoCheck): Promise<void> {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(12000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("response", (response) => {
+    if (response.status() >= 400) {
+      errors.push(`${String(response.status())} ${response.url()}`);
+    }
+  });
+  try {
+    const response = await page.goto(url.href);
+    assert(response?.ok());
+    assert.equal(page.url(), url.href);
+    await exercise(page);
+    assert.deepEqual(errors, []);
+    console.log(`Verified ${url.href}`);
+  } catch (error) {
+    const alerts = await page.getByRole("alert").allTextContents();
+    throw new Error(`Review failed for ${url.href}: ${[...errors, ...alerts].join(" | ")}`, {
+      cause: error,
+    });
+  } finally {
+    await page.close();
+  }
+}
+
+function serveBuild() {
+  const files = [
+    "world-demos/index.html",
+    "world-demos/review.css",
+    "world-demos/review.js",
+    ...routes.map(({ path }) => (path.endsWith("/") ? `${path}index.html` : path)),
+  ];
+  const assets = new Map(
+    files.map((file) => [
+      `/canvas-ir/${file.replace(/index\.html$/, "")}`,
+      Bun.file(new URL(`../dist/${file}`, import.meta.url)),
+    ]),
+  );
+  return Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      const asset = assets.get(new URL(request.url).pathname);
+      return asset ? new Response(asset) : new Response(null, { status: 404 });
+    },
+  });
+}
+
+const publicBase = Bun.argv[2];
+
+const server = publicBase ? undefined : serveBuild();
+
+const base = publicBase ? new URL(publicBase) : new URL("canvas-ir/", server?.url);
+
+async function checkSite(baseUrl: URL): Promise<void> {
+  const executablePath = process.env.CHROMIUM_PATH;
+  const browser = await chromium.launch(executablePath ? { executablePath } : {});
+  try {
+    await checkPage(browser, new URL("world-demos/", baseUrl), checkIndex);
+    for (const { path, exercise } of routes) {
+      await checkPage(browser, new URL(path, baseUrl), exercise);
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+try {
+  await checkSite(base);
+} finally {
+  await server?.stop(true);
+}

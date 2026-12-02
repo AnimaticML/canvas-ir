@@ -3,7 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./authoring": "./src/authoring.ts",
+    "./cinema.world": "./fixtures/cinema.world",
+    "./depth": "./src/interview-depth.ts",
     "./preview": "./src/world-preview.ts"
   },
   "dependencies": {

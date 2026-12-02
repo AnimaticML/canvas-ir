@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Observation · Canvas IR</title>
+    <link rel="stylesheet" href="./review.css" />
+    <script type="module" src="./review.js"></script>
+  </head>
+  <body data-scenario="observation">
+    <header>
+      <nav aria-label="Playground"><a href="./">World demos</a></nav>
+    </header>
+    <main>
+      <h1>Observation</h1>
+      <p>Pick the same programmatic object from two temporary views of one state.</p>
+      <fieldset id="review-actions" aria-label="Demo controls">
+        <button id="inspect-views" type="button">Inspect both views</button>
+      </fieldset>
+      <p id="review-error" role="alert" hidden></p>
+      <div class="layout">
+        <div id="review-views" aria-label="Captured views"></div>
+        <section aria-labelledby="details">
+          <h2 id="details">Reported state</h2>
+          <pre id="review-result" aria-live="polite"></pre>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

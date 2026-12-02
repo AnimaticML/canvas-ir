@@ -5,6 +5,20 @@ clocks, fixed-step providers and scheduled events. The observation API can
 capture and query a Canvas IR Scene at an established state. The examples use
 these APIs together with Codec-backed world documents.
 
+## Open the browser demos
+
+[World demos](https://animaticml.github.io/canvas-ir/world-demos/) includes
+[3D interview](https://animaticml.github.io/canvas-ir/world-demos/interview-3d.html),
+[World document](https://animaticml.github.io/canvas-ir/world-demos/document.html),
+[Cinema](https://animaticml.github.io/canvas-ir/world-demos/cinema.html),
+[Observation](https://animaticml.github.io/canvas-ir/world-demos/observation.html),
+and the [World editor](https://animaticml.github.io/canvas-ir/world/).
+
+After building the Playground, run
+`bun run --cwd packages/playground scripts/check-world-review.ts` to test the
+production files under `/canvas-ir/` locally. Pass an HTTPS base URL to run the
+same browser checks against a deployment.
+
 ## Run the examples
 
 From the repository root, with Bun and the workspace dependencies installed:

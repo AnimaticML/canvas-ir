@@ -13,6 +13,7 @@
     "@babylonjs/loaders": "9.31.3",
     "@canvas-ir/babylon": "workspace:*",
     "@canvas-ir/motion": "workspace:*",
+    "@canvas-ir/observation": "workspace:*",
     "@canvas-ir/physics": "workspace:*",
     "@canvas-ir/rooms": "workspace:*",
     "@canvas-ir/text": "workspace:*",

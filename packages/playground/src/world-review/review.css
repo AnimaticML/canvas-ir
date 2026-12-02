@@ -1,0 +1,143 @@
+:root {
+  color-scheme: light;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+  color: #1d2d2b;
+  background: #eef3f0;
+  --border: #d4e1db;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+header {
+  background: #142b2a;
+  color: #eef7f3;
+  padding: 0.8rem 0;
+}
+header a {
+  color: inherit;
+}
+main,
+nav {
+  width: min(94vw, 74rem);
+  margin: 0 auto;
+}
+main {
+  padding: 1.5rem 0 2.5rem;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  letter-spacing: -0.04em;
+}
+h2 {
+  font-size: 1rem;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 0.9rem;
+  list-style: none;
+  padding: 0;
+}
+.cards li,
+figure,
+section {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+}
+.cards li,
+section {
+  padding: 0.9rem;
+}
+.cards a {
+  font-weight: 700;
+  color: #145a4e;
+}
+.cards p {
+  margin-top: 0.25rem;
+}
+fieldset {
+  border: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.9rem 0;
+  padding: 0;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  padding: 0.4rem 0.6rem;
+}
+button {
+  cursor: pointer;
+}
+button:not(:disabled):hover,
+button:not(:disabled):focus-visible,
+input:focus-visible {
+  border-color: #145a4e;
+}
+input {
+  width: 7rem;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: 0.9rem;
+  align-items: start;
+}
+#review-views {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 0.75rem;
+}
+figure {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-align: center;
+}
+figure img,
+figure svg {
+  width: 100%;
+  height: auto;
+  max-height: 24rem;
+  display: block;
+  background: #f5f8f6;
+}
+figcaption {
+  padding: 0.45rem;
+  border-top: 1px solid var(--border);
+}
+pre {
+  max-height: 32rem;
+  overflow: auto;
+  margin-bottom: 0;
+  font-size: 0.82rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#review-error {
+  color: #a02727;
+  padding-bottom: 0.6rem;
+}
+@media (max-width: 690px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

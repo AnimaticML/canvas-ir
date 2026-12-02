@@ -1,3 +1,5 @@
+import { buildWorldReview } from "./scripts/build-world-review";
+
 // Builds the playground, the game and the 3D page into self-contained files, dist/index.html, dist/game.html, dist/space.html and dist/babylon.html, with the
 // files they fetch beside them (the world map's data, dist/world.bin; the novel, dist/war-and-peace.txt; the declaration, dist/udhr.txt).
 const page = async (entry: string, html: string, out: string, tag: string): Promise<void> => {
@@ -87,6 +89,8 @@ await page(
   "world/index.html",
   '<script type="module" src="./world-main.ts"></script>',
 );
+
+await buildWorldReview();
 
 // The motion lab's calibration worker, a file beside its page (see src/motion/rig-worker.ts).
 const calibrateWorker = await Bun.build({

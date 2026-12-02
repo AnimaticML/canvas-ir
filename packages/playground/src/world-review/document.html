@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>World document · Canvas IR</title>
+    <link rel="stylesheet" href="./review.css" />
+    <script type="module" src="./review.js"></script>
+  </head>
+  <body data-scenario="document">
+    <header>
+      <nav aria-label="Playground"><a href="./">World demos</a></nav>
+    </header>
+    <main>
+      <h1>World document</h1>
+      <p>
+        Move the shared table, assign a camera to the reverse shot, or reopen the saved document.
+      </p>
+      <fieldset id="review-actions" aria-label="Demo controls">
+        <button id="move-table" type="button">Move table</button>
+        <button id="assign-camera" type="button">Use camera A for reverse shot</button>
+        <button id="undo-edit" type="button">Undo edit</button>
+        <button id="reopen-document" type="button">Save and reopen</button>
+      </fieldset>
+      <p id="review-error" role="alert" hidden></p>
+      <div class="layout">
+        <div id="review-views" aria-label="Captured views"></div>
+        <section aria-labelledby="details">
+          <h2 id="details">Reported state</h2>
+          <pre id="review-result" aria-live="polite"></pre>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

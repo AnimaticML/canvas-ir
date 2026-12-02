@@ -1,4 +1,3 @@
-import assert from "node:assert/strict";
 import { SceneObserver } from "@canvas-ir/observation";
 import type { Observation, ObservationRequest, TemporaryView } from "@canvas-ir/observation";
 import { Execution } from "@canvas-ir/runtime";
@@ -44,9 +43,10 @@ function viewRequest(world: WorldSnapshot, shot: ShotRequest): ObservationReques
   const occurrence = world.views.get(shot.occurrenceId);
   const camera = occurrence && world.cameras.get(occurrence.cameraId);
   const character = world.entities.get(shot.entityId);
-  assert(camera && character);
-  const cameraTarget = world.entities.get(camera.targetId);
-  assert(cameraTarget);
+  const cameraTarget = camera && world.entities.get(camera.targetId);
+  if (!camera || !character || !cameraTarget) {
+    throw new Error(`Missing camera, subject, or target for "${shot.occurrenceId}"`);
+  }
   const target = point(cameraTarget.worldPosition);
   const cameraPosition = point(camera.worldPosition);
   const rect = {
@@ -114,6 +114,10 @@ class Interview {
 
   save() {
     return this.document.save();
+  }
+
+  get world() {
+    return this.document.world;
   }
 
   reopen(saved: unknown): void {

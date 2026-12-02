@@ -5,7 +5,7 @@ import type { Observation } from "@canvas-ir/observation";
 
 const [interviewSource, cinemaSource] = await Promise.all([
   Bun.file(new URL("../../world-document/fixtures/interview.world", import.meta.url)).text(),
-  Bun.file(new URL("./cinema.world", import.meta.url)).text(),
+  Bun.file(new URL("../fixtures/cinema.world", import.meta.url)).text(),
 ]);
 
 const output = Bun.argv[2];

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cinema · Canvas IR</title>
+    <link rel="stylesheet" href="./review.css" />
+    <script type="module" src="./review.js"></script>
+  </head>
+  <body data-scenario="cinema">
+    <header>
+      <nav aria-label="Playground"><a href="./">World demos</a></nav>
+    </header>
+    <main>
+      <h1>Cinema</h1>
+      <p>Advance world physics while controlling the screen clock independently.</p>
+      <fieldset id="review-actions" aria-label="Demo controls">
+        <button id="advance-world" type="button">Advance world 0.1 s</button>
+        <button id="pause-screen" type="button">Pause screen</button>
+        <label for="screen-time">Screen time (s)</label>
+        <input id="screen-time" type="number" min="0" step="any" value="2.1875" required />
+        <button id="seek-screen" type="button">Seek screen</button>
+        <button id="repeat-cut" type="button">Repeat cut</button>
+      </fieldset>
+      <p id="review-error" role="alert" hidden></p>
+      <div class="layout">
+        <div id="review-views" aria-label="Captured views"></div>
+        <section aria-labelledby="details">
+          <h2 id="details">Reported state</h2>
+          <pre id="review-result" aria-live="polite"></pre>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

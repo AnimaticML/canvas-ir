@@ -8,6 +8,10 @@ resource loading, component behavior, and simulation. The drawing IR in
 
 ## Edit a local world in the Playground
 
+Open the [World editor](https://animaticml.github.io/canvas-ir/world/) or try
+the scripted [World document demo](https://animaticml.github.io/canvas-ir/world-demos/document.html).
+The other scenarios are on the [World demos index](https://animaticml.github.io/canvas-ir/world-demos/).
+
 ```sh
 bun run bootstrap:codec
 bun install --frozen-lockfile

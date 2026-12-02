@@ -83,3 +83,8 @@ the enforcement: the lint config on valid and invalid fixtures for every limit a
 its API and the real CLI, the spacing rule, the architecture rules on a clean and a broken tree, and the gate's
 short-circuit, exit codes, spawn failures and report. During development, `bun test` (or one file) and the affected
 browser check are enough; the full gate runs before pushing to main and in CI.
+
+For review of browser demos, provide a direct public HTTPS URL for each new
+scenario and link it from the relevant guide. Check the deployed route in
+Chromium, including assets under the project base path and the controls that
+change the result. Record the deployed revision with the review links.

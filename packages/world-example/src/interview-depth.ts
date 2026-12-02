@@ -71,6 +71,10 @@ export class DepthInterview {
     this.document.moveCamera(cameraId, position);
   }
 
+  undo(): void {
+    this.document.undo();
+  }
+
   capture(shot: DepthShot, render?: RenderView) {
     const clock = this.execution.readClock();
     if (!isInterviewInstant(shot.occurrenceId, shot.parentSeconds, clock.seconds)) {

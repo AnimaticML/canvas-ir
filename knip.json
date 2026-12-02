@@ -84,6 +84,7 @@
     "packages/playground": {
       "entry": [
         "src/{main,ar-main,babylon-main,game-main,space-main,motion-main,motion-bench,world-main}.ts",
+        "src/world-review/main.ts",
         "bench/*.ts",
         "scripts/*.ts",
         "test/**/*.test.ts"

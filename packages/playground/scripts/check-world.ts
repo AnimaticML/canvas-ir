@@ -122,41 +122,25 @@ async function openFlatWorld(page: Page): Promise<void> {
   await page.locator("#scene svg path").first().waitFor();
 }
 
-const bundle = await Bun.build({
-  entrypoints: [new URL("../src/world.html", import.meta.url).pathname],
-});
-
-if (!bundle.success) {
-  throw new AggregateError(bundle.logs, "World editor build failed");
+export async function checkWorldEditor(page: Page): Promise<void> {
+  await page.getByText("interview · 3D · Interview template").waitFor();
+  await openFixture(page);
+  await editFixture(page);
+  await checkInvalidFile(page);
+  await reopenExport(page);
+  await openFlatWorld(page);
 }
 
-const assets = new Map(bundle.outputs.map((file) => [`/${basename(file.path)}`, file]));
-
-const server = Bun.serve({
-  hostname: "127.0.0.1",
-  port: 0,
-  fetch(request) {
-    const asset = assets.get(new URL(request.url).pathname);
-    return asset ? new Response(asset) : new Response(null, { status: 404 });
-  },
-});
-
-const executablePath = process.env.CHROMIUM_PATH;
-
-try {
+async function runLocalCheck(url: URL): Promise<void> {
+  const executablePath = process.env.CHROMIUM_PATH;
   const browser = await chromium.launch(executablePath ? { executablePath } : {});
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(10000);
     const errors: Error[] = [];
     page.on("pageerror", (error) => errors.push(error));
-    await page.goto(new URL("world.html", server.url).href);
-    await page.getByText("interview · 3D · Interview template").waitFor();
-    await openFixture(page);
-    await editFixture(page);
-    await checkInvalidFile(page);
-    await reopenExport(page);
-    await openFlatWorld(page);
+    await page.goto(url.href);
+    await checkWorldEditor(page);
     assert.deepEqual(errors, []);
     console.log(
       "World editor: open, pick, move, undo, change camera, save, reopen, and reject invalid input",
@@ -164,6 +148,27 @@ try {
   } finally {
     await browser.close();
   }
-} finally {
-  await server.stop(true);
+}
+
+if (import.meta.main) {
+  const bundle = await Bun.build({
+    entrypoints: [new URL("../src/world.html", import.meta.url).pathname],
+  });
+  if (!bundle.success) {
+    throw new AggregateError(bundle.logs, "World editor build failed");
+  }
+  const assets = new Map(bundle.outputs.map((file) => [`/${basename(file.path)}`, file]));
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      const asset = assets.get(new URL(request.url).pathname);
+      return asset ? new Response(asset) : new Response(null, { status: 404 });
+    },
+  });
+  try {
+    await runLocalCheck(new URL("world.html", server.url));
+  } finally {
+    await server.stop(true);
+  }
 }
