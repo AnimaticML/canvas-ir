@@ -71,7 +71,27 @@ async function checkObservation(page: Page): Promise<void> {
   assert.equal(objectIds[0], objectIds[1]);
 }
 
+async function checkPlay(page: Page): Promise<void> {
+  await reportHas(page, '"tick": 0');
+  await page.getByRole("button", { name: "Try the obstacle as destination" }).click();
+  await page.getByRole("button", { name: "Step one tick" }).click();
+  await reportHas(page, '"reason": "not-a-destination"');
+  await page.getByRole("button", { name: "Move to goal" }).click();
+  await page.getByRole("button", { name: "Run 120 ticks" }).click();
+  await reportHas(page, '"status": "accepted"');
+  await reportHas(page, '"tick": 121');
+  const output = await page.locator("#review-result").innerText();
+  assert.match(
+    output,
+    /"id": "token",\s*"kind": "movable",\s*"position": \{\s*"x": (?:2\b|1\.999)/,
+  );
+  await page.getByRole("button", { name: "Switch view" }).click();
+  await page.getByText("close", { exact: true }).waitFor();
+  assert.equal(await page.locator("#review-result").innerText(), output);
+}
+
 const routes = [
+  { title: "World actions", path: "world-demos/play.html", exercise: checkPlay },
   { title: "3D interview", path: "world-demos/interview-3d.html", exercise: checkDepth },
   { title: "World document", path: "world-demos/document.html", exercise: checkDocument },
   { title: "Cinema", path: "world-demos/cinema.html", exercise: checkCinema },
@@ -118,9 +138,11 @@ async function checkPage(browser: Browser, url: URL, exercise: DemoCheck): Promi
 
 function serveBuild() {
   const files = [
+    "HavokPhysics.wasm",
     "world-demos/index.html",
     "world-demos/review.css",
     "world-demos/review.js",
+    "world-demos/play.js",
     ...routes.map(({ path }) => (path.endsWith("/") ? `${path}index.html` : path)),
   ];
   const assets = new Map(

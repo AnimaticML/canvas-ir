@@ -181,6 +181,8 @@
     "packages/world-example": {
       "name": "@canvas-ir/world-example",
       "dependencies": {
+        "@babylonjs/core": "9.31.3",
+        "@babylonjs/havok": "1.3.14",
         "@canvas-ir/observation": "workspace:*",
         "@canvas-ir/physics": "workspace:*",
         "@canvas-ir/runtime": "workspace:*",

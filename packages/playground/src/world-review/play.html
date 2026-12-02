@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>World actions · Canvas IR</title>
+    <link rel="stylesheet" href="./review.css" />
+    <script type="module" src="./play.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Playground"><a href="./">World demos</a></nav>
+    </header>
+    <main>
+      <h1>World actions</h1>
+      <p>Send a move for the blue token. Advance the board one tick or run the next 120 ticks.</p>
+      <fieldset id="review-actions" aria-label="Demo controls" disabled>
+        <button id="play-goal" type="button">Move to goal</button>
+        <button id="play-barrier" type="button">Try the obstacle as destination</button>
+        <button id="play-step" type="button">Step one tick</button>
+        <button id="play-run" type="button">Run 120 ticks</button>
+        <button id="play-view" type="button">Switch view</button>
+      </fieldset>
+      <p id="review-error" role="alert" hidden></p>
+      <div class="layout">
+        <div id="review-views" aria-label="Captured views"></div>
+        <section aria-labelledby="details">
+          <h2 id="details">Session state</h2>
+          <pre id="review-result" aria-live="polite"></pre>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

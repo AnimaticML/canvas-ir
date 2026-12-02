@@ -7,9 +7,13 @@
     "./authoring": "./src/authoring.ts",
     "./cinema.world": "./fixtures/cinema.world",
     "./depth": "./src/interview-depth.ts",
+    "./play": "./src/play.ts",
+    "./play.world": "./fixtures/play.world",
     "./preview": "./src/world-preview.ts"
   },
   "dependencies": {
+    "@babylonjs/core": "9.31.3",
+    "@babylonjs/havok": "1.3.14",
     "@canvas-ir/observation": "workspace:*",
     "@canvas-ir/physics": "workspace:*",
     "@canvas-ir/runtime": "workspace:*",

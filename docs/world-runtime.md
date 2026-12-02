@@ -12,6 +12,7 @@ these APIs together with Codec-backed world documents.
 [World document](https://animaticml.github.io/canvas-ir/world-demos/document.html),
 [Cinema](https://animaticml.github.io/canvas-ir/world-demos/cinema.html),
 [Observation](https://animaticml.github.io/canvas-ir/world-demos/observation.html),
+[World actions](https://animaticml.github.io/canvas-ir/world-demos/play.html),
 and the [World editor](https://animaticml.github.io/canvas-ir/world/).
 
 After building the Playground, run
@@ -61,6 +62,40 @@ of the mapping's floating-point operands. They use the established clock
 reading in the result. Other source instants require historical state.
 
 ## Execution contract
+
+### Tick-indexed world actions
+
+The [World actions demo](https://animaticml.github.io/canvas-ir/world-demos/play.html)
+loads a Codec fixture with a token, a destination and a static obstacle. A
+browser button and a programmatic host both submit a typed `move-to` command
+with the same stable authored IDs. `ActionSession` in
+`@canvas-ir/runtime/actions` queues commands for a positive future tick.
+Submissions outside that range reject immediately. At the start of each tick,
+host rules decide queued commands in submission order before stepping the
+backend. The outcome records whether the intent was accepted, while the
+subsequent state shows whether the token actually reached the destination.
+
+The prototype binds movable and obstacle entities to Babylon/Havok bodies by
+authored ID. Its host rules reject non-movable sources and non-destination
+targets. The engine interface lives in the adapter. Codec is used to load the
+initial document, while actions, outcomes and body transforms live in one
+disposable session. The observation provider draws detached top-down views
+and reports the same authored IDs. Switching the crop leaves the session
+clock and physics state intact.
+
+The headless comparison replays the same tick-indexed commands into fresh
+instances with the same initial document and Havok build. Advancing one tick
+at a time yields the same ordered decisions and reported state as advancing
+the whole interval. This checks independence from advance boundaries for the
+fixture. It makes no guarantee about different backends or Havok versions,
+cross-device floating-point equality, timed input capture, or replay without
+the original command trace.
+
+```sh
+bun test packages/world-example/test/play.test.ts
+```
+
+### World clocks and events
 
 - Use seconds for clock values, intervals and provider steps. Each execution
   has a caller-supplied instance ID, a root clock starting at zero and its own
