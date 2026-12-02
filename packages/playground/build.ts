@@ -81,6 +81,13 @@ await page(
   '<script type="module" src="./motion-bench.ts"></script>',
 );
 
+await page(
+  "world-main.ts",
+  "world.html",
+  "world/index.html",
+  '<script type="module" src="./world-main.ts"></script>',
+);
+
 // The motion lab's calibration worker, a file beside its page (see src/motion/rig-worker.ts).
 const calibrateWorker = await Bun.build({
   entrypoints: [new URL("./src/motion/calibrate-worker.ts", import.meta.url).pathname],

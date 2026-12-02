@@ -13,7 +13,7 @@ import {
   worldToSource,
 } from "@canvas-ir/world-document";
 
-const interview = await Bun.file(new URL("../example/interview.world", import.meta.url)).text();
+const interview = await Bun.file(new URL("../fixtures/interview.world", import.meta.url)).text();
 
 function unwrap<T>(result: Result<T>): T {
   if (!result.ok) {

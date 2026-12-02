@@ -29,6 +29,7 @@ const LAYERS: Readonly<Record<string, readonly string[]>> = {
     "motion",
     "rooms",
     "world-document",
+    "world-example",
     "runtime",
     "observation",
   ],

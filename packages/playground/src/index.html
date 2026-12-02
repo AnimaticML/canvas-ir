@@ -95,6 +95,20 @@
       #to3d:hover {
         background: #1e293b;
       }
+      #to-world {
+        position: fixed;
+        z-index: 5;
+        top: 16px;
+        right: 16px;
+        border-radius: 8px;
+        padding: 8px 14px;
+        background: #142b2a;
+        color: #fff;
+        font:
+          600 14px/1.5 system-ui,
+          sans-serif;
+        text-decoration: none;
+      }
     </style>
   </head>
   <body>
@@ -102,6 +116,7 @@
       <canvas id="board"></canvas><canvas id="cards"></canvas><canvas id="overlay"></canvas>
     </div>
     <button id="to3d" type="button" hidden>View in 3D</button>
+    <a id="to-world" href="./world">World editor</a>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

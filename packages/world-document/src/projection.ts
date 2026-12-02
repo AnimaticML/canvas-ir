@@ -34,6 +34,7 @@ export interface WorldView {
 export interface WorldSnapshot {
   readonly id: string;
   readonly space: "2d" | "3d";
+  readonly defaultCameraId?: string;
   readonly entities: ReadonlyMap<string, WorldEntity>;
   readonly resources: ReadonlyMap<string, string>;
   readonly cameras: ReadonlyMap<string, WorldCamera>;
@@ -289,9 +290,15 @@ export function projectValidatedTable(table: Table): Result<WorldSnapshot> {
     return resolved;
   }
   const id = required(root.rootId, "Missing world identity");
+  const defaultCameraId = reference(root, "defaultCamera");
   return {
     ok: true,
-    value: { id, space, ...projectRows(table, root, resolved.value) },
+    value: {
+      id,
+      space,
+      ...(defaultCameraId === undefined ? {} : { defaultCameraId }),
+      ...projectRows(table, root, resolved.value),
+    },
     diagnostics: [],
   };
 }

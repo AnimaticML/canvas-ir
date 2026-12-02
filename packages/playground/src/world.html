@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>World · CanvasIR Playground</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        color: #182626;
+        background: #edf1ef;
+        --muted: #516261;
+        --border: #d6e0db;
+        --panel: #fff;
+        --accent: #145a4e;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      [hidden] {
+        display: none;
+      }
+      a {
+        color: inherit;
+      }
+      .site-header {
+        color: #ecf6f3;
+        background: #142b2a;
+        padding: 0.85rem 0;
+      }
+      .content {
+        width: min(95vw, 82rem);
+        margin: 0 auto;
+      }
+      .site-header a {
+        text-underline-offset: 0.22em;
+      }
+      .document-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.5rem 0 1rem;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(1.7rem, 4vw, 2.5rem);
+        letter-spacing: -0.045em;
+      }
+      h2 {
+        font-size: 1rem;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+      }
+      button,
+      select,
+      input {
+        min-width: 0;
+        font: inherit;
+      }
+      button,
+      select,
+      input[type="number"] {
+        border: 1px solid var(--border);
+        border-radius: 0.4rem;
+        padding: 0.45rem 0.65rem;
+        color: inherit;
+        background: #fff;
+      }
+      button:not(:disabled) {
+        cursor: pointer;
+      }
+      button:not(:disabled):hover {
+        border-color: var(--accent);
+      }
+      button.primary {
+        background: var(--accent);
+        color: white;
+        border-color: var(--accent);
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      :focus-visible {
+        outline: 2px solid #1760c3;
+        outline-offset: 2px;
+      }
+      #notice {
+        margin: 0.3rem 0 0.85rem;
+        padding: 0.6rem 0.8rem;
+        border-left: 3px solid #a16418;
+        background: #fff8e9;
+        overflow-wrap: anywhere;
+      }
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem);
+        gap: 1rem;
+        align-items: start;
+        padding-bottom: 2rem;
+      }
+      .panel {
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 0.65rem;
+        background: var(--panel);
+      }
+      .frame-bar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.65rem;
+        padding: 0.85rem;
+      }
+      .frame-bar select,
+      .inspector select {
+        width: 100%;
+        margin-top: 0.25rem;
+      }
+      #scene {
+        display: grid;
+        place-items: center;
+        background-color: #f5f8f7;
+        background-image: radial-gradient(#cedbd6 1px, transparent 1px);
+        background-size: 1rem 1rem;
+        border-top: 1px solid var(--border);
+      }
+      #scene svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        cursor: crosshair;
+      }
+      .inspector {
+        padding: 0.9rem;
+      }
+      .inspector h2 {
+        margin-bottom: 0.6rem;
+      }
+      label {
+        min-width: 0;
+        display: grid;
+        gap: 0.25rem;
+        font-weight: 600;
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 0.875rem;
+        overflow-wrap: anywhere;
+      }
+      fieldset {
+        border: 0;
+        padding: 0;
+        margin: 0.9rem 0 0;
+      }
+      legend {
+        padding: 0;
+        font-weight: 600;
+        margin-bottom: 0.4rem;
+      }
+      .coordinates {
+        display: flex;
+        gap: 0.4rem;
+        margin: 0.65rem 0;
+      }
+      .coordinates label {
+        flex: 1;
+      }
+      #entity-detail {
+        margin-top: 0.55rem;
+      }
+      @media (max-width: 650px) {
+        .workspace {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="content" aria-label="Playground">
+        <a href="../">CanvasIR Playground</a>
+      </nav>
+    </header>
+    <main class="content">
+      <div class="document-bar">
+        <div>
+          <h1>World</h1>
+          <p id="document-label" class="muted" role="status"></p>
+        </div>
+        <div class="actions">
+          <button id="template" type="button">Interview template</button>
+          <button id="open" type="button">Open .world</button>
+          <input id="file" type="file" accept=".world" aria-label="Local world file" hidden />
+          <button id="undo" type="button" disabled>Undo</button>
+          <button id="save" type="button" class="primary" disabled>Save .world</button>
+        </div>
+      </div>
+      <p id="notice" role="alert" hidden></p>
+      <div class="workspace">
+        <section class="panel" aria-label="World preview">
+          <div class="frame-bar">
+            <div>
+              <label for="view">Virtual view</label>
+              <select id="view"></select>
+            </div>
+            <div>
+              <label for="camera">Camera</label>
+              <select id="camera" disabled></select>
+            </div>
+          </div>
+          <div id="scene"></div>
+        </section>
+        <section class="panel inspector" aria-labelledby="inspector-heading">
+          <h2 id="inspector-heading">Inspector</h2>
+          <label for="entity">Entity</label>
+          <select id="entity"></select>
+          <p id="entity-detail" class="muted"></p>
+          <form id="placement">
+            <fieldset id="coordinates" disabled>
+              <legend>Local position (m)</legend>
+              <p id="origin" class="muted"></p>
+              <div class="coordinates">
+                <label>X <input id="position-x" type="number" step="any" required /></label>
+                <label>Y <input id="position-y" type="number" step="any" required /></label>
+                <label id="position-z-label"
+                  >Z <input id="position-z" type="number" step="any" placeholder="0"
+                /></label>
+              </div>
+              <button type="submit">Apply position</button>
+            </fieldset>
+          </form>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="./world-main.ts"></script>
+  </body>
+</html>

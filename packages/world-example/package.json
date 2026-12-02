@@ -2,6 +2,10 @@
   "name": "@canvas-ir/world-example",
   "private": true,
   "type": "module",
+  "exports": {
+    "./authoring": "./src/authoring.ts",
+    "./preview": "./src/world-preview.ts"
+  },
   "dependencies": {
     "@canvas-ir/observation": "workspace:*",
     "@canvas-ir/physics": "workspace:*",

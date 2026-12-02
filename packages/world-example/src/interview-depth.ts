@@ -1,21 +1,14 @@
 import { Execution } from "@canvas-ir/runtime";
-import { World } from "@canvas-ir/three";
-import type { WorldEntity, WorldPosition, WorldSnapshot } from "@canvas-ir/world-document";
+import type { WorldPosition } from "@canvas-ir/world-document";
 import type { Point, Rect } from "canvas-ir";
-import {
-  Box3,
-  BoxGeometry,
-  Mesh,
-  MeshBasicMaterial,
-  PerspectiveCamera,
-  Scene,
-  Vector3,
-} from "three";
+import { Box3, Vector3 } from "three";
+import type { Camera, Scene } from "three";
 import { AuthoringDocument } from "./authoring";
 import { isInterviewInstant } from "./interview-time";
 import { sources } from "./sources";
+import { WorldPreview, worldViewport } from "./world-preview";
 
-export const interviewViewport = { width: 400, height: 300 };
+export const interviewViewport = worldViewport;
 
 interface DepthShot {
   readonly occurrenceId: string;
@@ -23,49 +16,17 @@ interface DepthShot {
   readonly entityId: string;
 }
 
-type RenderView = (scene: Scene, camera: PerspectiveCamera) => void;
+type RenderView = (scene: Scene, camera: Camera) => void;
 
-function vector({ x, y, z = 0 }: WorldPosition): Vector3 {
-  return new Vector3(x, y, z);
-}
+type PreviewFrame = ReturnType<WorldPreview["frame"]>;
 
-function model(entity: WorldEntity): Mesh<BoxGeometry, MeshBasicMaterial> {
-  const table = entity.kind === "table";
-  const geometry = table ? new BoxGeometry(1.6, 0.12, 0.8) : new BoxGeometry(0.32, 0.56, 0.28);
-  const personColor = entity.id === "guest" ? "#33787e" : "#9b4156";
-  const color = table ? "#96693e" : personColor;
-  const mesh = new Mesh(geometry, new MeshBasicMaterial({ color }));
-  mesh.name = entity.id;
-  mesh.position.copy(vector(entity.worldPosition));
-  if (table) {
-    mesh.position.y += 0.76;
-  }
-  return mesh;
-}
-
-function cameraFor(world: WorldSnapshot, occurrenceId: string) {
-  const occurrence = world.views.get(occurrenceId);
-  const pose = occurrence && world.cameras.get(occurrence.cameraId);
-  const target = pose && world.entities.get(pose.targetId);
-  if (!pose || !target) {
-    throw new Error(`Missing camera or target for "${occurrenceId}"`);
-  }
-  const { width, height } = interviewViewport;
-  const camera = new PerspectiveCamera(55, width / height, 0.1, 100);
-  camera.name = pose.id;
-  camera.position.copy(vector(pose.worldPosition));
-  camera.lookAt(vector(target.worldPosition));
-  camera.updateMatrixWorld(true);
-  return camera;
-}
-
-function screenPoint(position: Vector3, camera: PerspectiveCamera): Point {
+function screenPoint(position: Vector3, camera: Camera): Point {
   const projected = position.clone().project(camera);
   const { width, height } = interviewViewport;
   return { x: ((1 + projected.x) / 2) * width, y: ((1 - projected.y) / 2) * height };
 }
 
-function projectedBounds({ min, max }: Box3, camera: PerspectiveCamera): Rect {
+function projectedBounds({ min, max }: Box3, camera: Camera): Rect {
   const points: Point[] = [];
   for (const x of [min.x, max.x]) {
     for (const y of [min.y, max.y]) {
@@ -85,9 +46,7 @@ export class DepthInterview {
 
   private readonly document: AuthoringDocument;
 
-  private readonly scene = new Scene();
-
-  private readonly models: readonly Mesh<BoxGeometry, MeshBasicMaterial>[];
+  private readonly preview: WorldPreview;
 
   private readonly entitySources;
 
@@ -96,9 +55,7 @@ export class DepthInterview {
     if (this.document.world.space !== "3d") {
       throw new Error("Expected a 3D interview document");
     }
-    this.models = [...this.document.world.entities.values()].map(model);
-    this.scene.add(...this.models);
-    this.scene.updateMatrixWorld(true);
+    this.preview = new WorldPreview(this.document.world);
     this.entitySources = sources(this.document.world);
   }
 
@@ -119,31 +76,37 @@ export class DepthInterview {
     if (!isInterviewInstant(shot.occurrenceId, shot.parentSeconds, clock.seconds)) {
       return { status: "unsupported", capability: "historical-state" } as const;
     }
-    const camera = cameraFor(this.document.world, shot.occurrenceId);
-    const world = new World({ root: this.scene, camera, size: () => interviewViewport });
-    const subject = world.object(shot.entityId);
+    const snapshot = this.document.world;
+    const view = snapshot.views.get(shot.occurrenceId);
+    if (!view) {
+      throw new Error(`Missing view "${shot.occurrenceId}"`);
+    }
+    const { scene, camera, picker } = this.preview.frame(snapshot, view.cameraId);
+    const subject = picker.object(shot.entityId);
     if (!subject) {
       throw new Error(`Missing subject "${shot.entityId}"`);
     }
     const box = new Box3().setFromObject(subject);
     const point = screenPoint(box.getCenter(new Vector3()), camera);
-    const hit = world.hit(point)?.named?.name;
+    const pickedSource = this.pickedSource(picker, point);
     const state = { clock, revision: this.revision, occurrenceId: shot.occurrenceId };
-    render?.(this.scene, camera);
+    render?.(scene, camera);
     return {
       status: "ready",
       cameraId: camera.name,
       state,
       bounds: projectedBounds(box, camera),
-      pickedSource: hit ? (this.entitySources.get(hit) ?? null) : null,
+      pickedSource,
     } as const;
+  }
+
+  private pickedSource(picker: PreviewFrame["picker"], point: Point) {
+    const hit = picker.hit(point)?.named?.name;
+    return hit ? (this.entitySources.get(hit) ?? null) : null;
   }
 
   dispose(): void {
     this.execution.dispose();
-    for (const mesh of this.models) {
-      mesh.geometry.dispose();
-      mesh.material.dispose();
-    }
+    this.preview.dispose();
   }
 }

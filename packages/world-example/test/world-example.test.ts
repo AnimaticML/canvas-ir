@@ -4,7 +4,7 @@ import type { Observation } from "@canvas-ir/observation";
 import { createCinema, createInterview } from "../src";
 
 const [interviewSource, cinemaSource] = await Promise.all([
-  Bun.file(new URL("../../world-document/example/interview.world", import.meta.url)).text(),
+  Bun.file(new URL("../../world-document/fixtures/interview.world", import.meta.url)).text(),
   Bun.file(new URL("../example/cinema.world", import.meta.url)).text(),
 ]);
 

@@ -10,7 +10,7 @@ if (!bundle.success || !script) {
 
 const page = Bun.file(new URL("./interview-depth.html", import.meta.url));
 
-const fixture = Bun.file(new URL("../../world-document/example/interview.world", import.meta.url));
+const fixture = Bun.file(new URL("../../world-document/fixtures/interview.world", import.meta.url));
 
 const server = Bun.serve({
   hostname: "127.0.0.1",

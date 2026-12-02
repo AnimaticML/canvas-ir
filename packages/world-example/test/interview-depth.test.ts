@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { DepthInterview } from "../src/interview-depth";
 
 const source = await Bun.file(
-  new URL("../../world-document/example/interview.world", import.meta.url),
+  new URL("../../world-document/fixtures/interview.world", import.meta.url),
 ).text();
 
 const shot = { occurrenceId: "shot", parentSeconds: 0.6, entityId: "guest" };

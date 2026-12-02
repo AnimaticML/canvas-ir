@@ -7,6 +7,7 @@ import {
   projectWorld,
   setViewCamera,
   worldToJson,
+  worldToSource,
 } from "@canvas-ir/world-document";
 import type { WorldPosition, WorldSnapshot } from "@canvas-ir/world-document";
 import { ChangeBuilder, DiagnosticError, invertChanges } from "ml-collab-codec";
@@ -43,8 +44,16 @@ export class AuthoringDocument {
     return this.changeNumber;
   }
 
+  get canUndo(): boolean {
+    return this.history.length > 0;
+  }
+
   save() {
     return worldToJson(this.table);
+  }
+
+  exportSource(): string {
+    return worldToSource(this.table);
   }
 
   reopen(saved: unknown): void {
@@ -64,7 +73,7 @@ export class AuthoringDocument {
     });
   }
 
-  camera(viewId: string, cameraId: string): void {
+  camera(viewId: string, cameraId?: string): void {
     this.edit((builder) => {
       setViewCamera(builder, viewId, cameraId);
     });

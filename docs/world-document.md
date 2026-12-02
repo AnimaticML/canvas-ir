@@ -6,6 +6,37 @@ Codec tree. Applications turn the authored data into engine objects and own
 resource loading, component behavior, and simulation. The drawing IR in
 `packages/core` has no dependency on this package.
 
+## Edit a local world in the Playground
+
+```sh
+bun run bootstrap:codec
+bun install --frozen-lockfile
+bun run --cwd packages/playground dev
+```
+
+Open **World editor** from the Playground, or go directly to `/world`.
+Choose **Interview template** or **Open .world** for a local tagged v1 file.
+Click an entity in the preview or select its ID in the inspector. Enter local
+coordinates in meters and choose **Apply position**. For a nested entity, the
+inspector names its coordinate origin.
+
+In **Virtual view**, select an occurrence, then set its **Camera**. **World
+default** clears the override when the document defines a default. **Overview**
+fits the supported geometry and works for documents without authored views.
+**Undo** reverts the last applied position or camera assignment. **Save .world**
+downloads tagged source that you can reopen to continue editing. If a file
+fails validation, the editor shows the diagnostic and keeps the current scene.
+
+The preview renders `person` and `table` with simple geometry. 3D views use
+authored camera positions and targets. 2D views use a fixed orthographic frame
+centered on the target in the XY plane. Other component kinds, parameters and
+external resource references stay in the file. The editor reports them without
+running component behavior or loading assets. All file operations are local.
+
+Run the browser regression with
+`bun run --cwd packages/playground scripts/check-world.ts` after installing the
+repository's Playwright Chromium.
+
 ## Run the interview example
 
 From the workspace root, with Bun and Git installed:
@@ -17,7 +48,7 @@ bun run packages/world-document/example/interview.ts
 bun test packages/world-document
 ```
 
-The bootstrap builds the pinned Codec checkout. The [interview fixture](../packages/world-document/example/interview.world)
+The bootstrap builds the pinned Codec checkout. The [interview fixture](../packages/world-document/fixtures/interview.world)
 defines a table, two people, two cameras, and two shot occurrences that share the
 world. Its asset URIs illustrate external references. The example opens the tagged source, saves JSON, reopens it, moves the
 table, changes the reverse-shot camera, then undoes both edits.

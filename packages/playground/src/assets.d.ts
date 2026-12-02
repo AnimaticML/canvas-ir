@@ -18,3 +18,8 @@ declare module "*.glb" {
   const url: string;
   export default url;
 }
+
+declare module "*.world" {
+  const source: string;
+  export default source;
+}

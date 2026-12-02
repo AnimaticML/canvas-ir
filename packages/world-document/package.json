@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Editable 2D and 3D world authoring documents backed by ML Collab Codec",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./interview.world": "./fixtures/interview.world"
   },
   "dependencies": {
     "ml-collab-codec": "file:../../.vendor/ml-collab-codec/dist-package"

@@ -19,7 +19,7 @@ function unwrap<T>(result: Result<T>): T {
   return result.value;
 }
 
-const source = await Bun.file(new URL("./interview.world", import.meta.url)).text();
+const source = await Bun.file(new URL("../fixtures/interview.world", import.meta.url)).text();
 
 const original = unwrap(openWorldSource(source));
 

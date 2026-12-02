@@ -19,7 +19,7 @@
     "test:unit": "bun tools/test.ts unit",
     "test:tooling": "bun tools/test.ts tooling",
     "test:dev": "bun test",
-    "test:browser": "bun run --cwd packages/toolkit check && bun run --cwd packages/pixel test",
+    "test:browser": "bun run --cwd packages/toolkit check && bun run --cwd packages/playground scripts/check-world.ts && bun run --cwd packages/pixel test",
     "test:pixel": "bun run --cwd packages/pixel test",
     "bench": "bun run packages/core/bench/geometry.ts && bun run packages/text/bench/wrap.ts",
     "build": "bun run typecheck && bun run build:bundle",
