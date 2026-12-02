@@ -124,3 +124,10 @@ export const withPeople = (first: Frame, rest: readonly PersonFrame[]): Frame =>
         })),
       }
     : first;
+
+/** Everyone else in a frame kept beside its first person, each as their own frame: the other way to `withPeople`. */
+export const peopleIn = (frame: Frame): PersonFrame[] =>
+  (frame.people ?? []).map(({ id, pose, hands }) => ({
+    id,
+    frame: { t: frame.t, ...(pose ? { pose } : {}), hands },
+  }));

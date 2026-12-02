@@ -14,6 +14,13 @@ const COLOURS = [
   [0.85, 0.35, 0.65],
 ] as const;
 
+/** The options for someone else: the height given is the first person's. */
+const theirs = (options: SolveOptions): SolveOptions => {
+  const copy = { ...options };
+  delete copy.height;
+  return copy;
+};
+
 interface Someone {
   readonly solver: Solver | null;
   body: Body | null;
@@ -42,7 +49,7 @@ export class Crowd {
       }
     }
     for (const { id, frame } of seen) {
-      const someone = this.people.get(id) ?? this.added(id, new Solver(options()));
+      const someone = this.people.get(id) ?? this.added(id, new Solver(theirs(options())));
       someone.body = someone.solver?.solve(frame, camera) ?? null;
     }
   }

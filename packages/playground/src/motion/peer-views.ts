@@ -24,6 +24,7 @@ import type {
   View,
 } from "@canvas-ir/motion";
 import type { RigWorker } from "./rig-worker";
+import { PeerPeople } from "./peer-people";
 import { RoomOffset } from "./room-offset";
 
 /** How long the other camera's views are kept, in ms. */
@@ -85,6 +86,9 @@ export interface SharedView {
 export class PeerViews {
   private readonly track = new ViewTrack(KEEP);
 
+  /** Everyone else the other camera sees. */
+  private readonly people = new PeerPeople(KEEP);
+
   /** How far apart the two cameras' clocks are for what they see. */
   private readonly offsets = new RoomOffset();
 
@@ -142,6 +146,7 @@ export class PeerViews {
     if (view) {
       this.track.add(data.at, view);
     }
+    this.people.receive(data.at, data.frame, data.pinhole);
     this.keepRecorded(data);
   }
 
@@ -194,6 +199,14 @@ export class PeerViews {
       }
     }
     return this.rig ? { rig: this.rig, other } : null;
+  }
+
+  /** Each of this frame's other people the other camera sees too, with its view of them, by id; none before calibrating. */
+  seePeople(frame: Frame, pinhole: Pinhole, at: number): Map<number, Peer> {
+    const rig = this.rig;
+    return rig
+      ? this.people.see(frame, pinhole, { t: this.offsets.timeFor(at, this.track), rig })
+      : new Map<number, Peer>();
   }
 
   /** This camera's field of view as calibrated with the other, in degrees; null before. */
@@ -313,6 +326,7 @@ export class PeerViews {
   /** Starts calibrating afresh, fields of view and all, as with another camera. */
   reset(): void {
     this.track.clear();
+    this.people.clear();
     this.offsets.clear();
     this.focal = null;
     this.searchedLate = false;

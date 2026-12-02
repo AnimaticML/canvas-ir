@@ -2,7 +2,13 @@
 // is calibrated with each other camera on its own (peer-views.ts); each frame then gets its body points from every
 // calibrated camera that sees them, where all their rays pass nearest (triangulateMany in packages/motion). With two
 // cameras that is where the two rays meet; a third sees what the second can't and steadies what both see.
-import { correctedRigs, packFrame, triangulateMany, unpackFrame } from "@canvas-ir/motion";
+import {
+  correctedRigs,
+  packFrame,
+  peopleIn,
+  triangulateMany,
+  unpackFrame,
+} from "@canvas-ir/motion";
 import type {
   CameraRig,
   Frame,
@@ -135,11 +141,28 @@ export class RoomViews {
     return peer;
   }
 
-  /** This camera's frame with depth from every camera calibrated with it; as it was until one is. */
+  /**
+   * This camera's frame with depth from every camera calibrated with it, for its first person and for each other
+   * person a camera sees too; as it was until one is.
+   */
   see(frame: Frame, camera: OwnCamera, at: number): Frame {
     const { pinhole } = camera;
-    const seen = [...this.peers.values()].flatMap((peer) => peer.see(frame, pinhole, at) ?? []);
-    return triangulateMany(frame, camera, seen);
+    const peers = [...this.peers.values()];
+    const seen = peers.flatMap((peer) => peer.see(frame, pinhole, at) ?? []);
+    const main = triangulateMany(frame, camera, seen);
+    if (!frame.people?.length) {
+      return main;
+    }
+    const theirs = peers.map((peer) => peer.seePeople(frame, pinhole, at));
+    const people = peopleIn(frame).map(({ id, frame: alone }) => {
+      const met = triangulateMany(
+        alone,
+        camera,
+        theirs.flatMap((each) => each.get(id) ?? []),
+      );
+      return { id, ...(met.pose ? { pose: met.pose } : {}), hands: met.hands };
+    });
+    return { ...main, people };
   }
 
   /** This camera's field of view as calibrated with the first other camera, in degrees; null before. */

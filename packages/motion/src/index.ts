@@ -24,6 +24,8 @@ export * from "./people-take";
 
 export * from "./two-view-people";
 
+export * from "./live-people";
+
 export * from "./solve-people";
 
 export * from "./setups";

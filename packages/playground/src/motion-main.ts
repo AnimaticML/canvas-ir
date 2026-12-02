@@ -50,6 +50,7 @@ import {
   toBvh,
   toGltfCast,
   solvePeople,
+  peopleIn,
   withPeople,
   v,
 } from "@canvas-ir/motion";
@@ -472,7 +473,6 @@ const capture = new Capture(video, ({ frame: found, ms }) => {
   // The first person in view is the one recorded and shared; anyone else is solved and drawn beside them.
   const [first, ...rest] = people.split(found);
   const frame = withPeople(first?.frame ?? found, rest);
-  crowd.solve(rest, capture.camera(), options);
   state.liveFrame = frame;
   if (setupSelect.value === "auto" && autoSetup.see(frame)) {
     liveSolver = new Solver(options());
@@ -481,7 +481,10 @@ const capture = new Capture(video, ({ frame: found, ms }) => {
   const pinhole = projection(capture.camera(), SETUPS[setupId()]);
   const seen = room.see(frame, { pinhole, up: capture.camera().up });
   state.depth = seen === frame ? null : metShare(frame, seen);
-  state.liveBody = room.share(liveSolver.solve(seen, room.camera(capture.camera(), pinhole)));
+  const camera = room.camera(capture.camera(), pinhole);
+  state.liveBody = room.share(liveSolver.solve(seen, camera));
+  // Everyone else, with depth from the other cameras that see them too.
+  crowd.solve(peopleIn(seen), camera, options);
   if (state.recording) {
     state.recording.push(frame);
     timeline.setRecording(state.recording.length, frame.t);

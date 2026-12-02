@@ -12,6 +12,7 @@ import type { Frame, SeenPose, Take } from "./take";
 import { closest, rayOf } from "./triangulate";
 import type { Pinhole } from "./triangulate";
 import { refocused } from "./two-view-match";
+import type { CameraRig } from "./two-view-match";
 import { calibrationOf } from "./two-view-take";
 import type { TwoViewTake } from "./two-view-take";
 
@@ -25,7 +26,7 @@ const LEAST = 5;
 const WITHIN = 70;
 
 /** The middle of a body in the image: of its shoulders and hips, when the tracker is sure of them all. */
-const middleOf = (pose: SeenPose | undefined): Landmark | null => {
+export const middleOf = (pose: SeenPose | undefined): Landmark | null => {
   const parts = [P.leftShoulder, P.rightShoulder, P.leftHip, P.rightHip].map(
     (index) => pose?.image[index],
   );
@@ -56,20 +57,50 @@ const nearest = (middles: Middles, t: number) => {
   return best && Math.abs(best.t - t) <= WITHIN ? best.middle : null;
 };
 
+/** A body's middle in one camera's image, with that camera's pinhole. */
+export interface Middle {
+  readonly middle: Landmark;
+  readonly pinhole: Pinhole;
+}
+
+/** How far apart, in meters, the rays through two middles pass (here in camera A, there in B); null behind either. */
+export const raysGap = (here: Middle, there: Middle, rig: CameraRig): number | null => {
+  const rays = {
+    a: rayOf(here.middle, refocused(here.pinhole, rig.focal.a)),
+    b: rayOf(there.middle, refocused(there.pinhole, rig.focal.b)),
+  };
+  const met = closest(rays, rig.pair);
+  return met && met.depthA > 0 && met.depthB > 0 ? met.gap : null;
+};
+
+/** Each of these people with whoever they are in the other camera: the nearest pair first, each person used once. */
+export const pickPairs = <T>(pairs: { id: number; them: T; gap: number }[]): Map<number, T> => {
+  pairs.sort((first, second) => first.gap - second.gap);
+  const found = new Map<number, T>();
+  for (const { id, them, gap } of pairs) {
+    if (gap < NEAR && !found.has(id) && ![...found.values()].includes(them)) {
+      found.set(id, them);
+    }
+  }
+  return found;
+};
+
 /** How far apart the two people's rays pass on average, in meters; Infinity with too few moments together. */
 const apart = (
   here: { middles: Middles; pinhole: Pinhole },
   there: Middles,
   peer: RigPeer & { offset: number },
 ): number => {
-  const [pinA, pinB] = [
-    refocused(here.pinhole, peer.rig.focal.a),
-    refocused(peer.pinhole, peer.rig.focal.b),
-  ];
   const gaps = here.middles.flatMap(({ t, middle }) => {
     const other = nearest(there, t + peer.offset);
-    const met = other && closest({ a: rayOf(middle, pinA), b: rayOf(other, pinB) }, peer.rig.pair);
-    return met && met.depthA > 0 && met.depthB > 0 ? [met.gap] : [];
+    const gap =
+      other &&
+      raysGap(
+        { middle, pinhole: here.pinhole },
+        { middle: other, pinhole: peer.pinhole },
+        peer.rig,
+      );
+    return typeof gap === "number" ? [gap] : [];
   });
   return gaps.length < LEAST ? Infinity : gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
 };
@@ -87,14 +118,7 @@ const matchedWith = (take: Take, peer: RigPeer & { offset: number }, ids: readon
       gap: apart(here, middlesOf(camera?.frames ?? [], them), peer),
     }));
   });
-  pairs.sort((first, second) => first.gap - second.gap);
-  const found = new Map<number, number>();
-  for (const { id, them, gap } of pairs) {
-    if (gap < NEAR && !found.has(id) && ![...found.values()].includes(them)) {
-      found.set(id, them);
-    }
-  }
-  return found;
+  return pickPairs(pairs);
 };
 
 /**
