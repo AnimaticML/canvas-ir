@@ -11,6 +11,7 @@
 import { FINGERS, H } from "./landmarks";
 import { JOINTS } from "./skeleton";
 import type { BoneName, JointName, Joints } from "./skeleton";
+import { REST_FRAMES } from "./bone-frames";
 import { boneFrames } from "./solve";
 import type { Body } from "./solve";
 import { add, conjugate, frame, normalize, qmul, rotate, scale, sub } from "./vec";
@@ -90,6 +91,9 @@ export class Retarget {
   /** Each bone's rest rotation relative to its parent. */
   private readonly restLocal = new Map<string, Quat>();
 
+  /** The neck's frame measured on the rig at rest: the face's turn is from it (see `headOf`). */
+  private readonly restNeck: Quat;
+
   /** The rig's rest joints, for its proportions. */
   readonly restJoints: Partial<Joints> = {};
 
@@ -111,6 +115,7 @@ export class Retarget {
     // Joints the map leaves out sit where their neighbours put them, so every bone has a direction.
     Object.assign(this.restJoints, withTorso(this.restJoints));
     const frames = boneFrames(this.restJoints as Joints, { palmAcross: this.palms() });
+    this.restNeck = frames.neck;
     this.mapBones(frames);
     this.mapFingers("left", frames);
     this.mapFingers("right", frames);
@@ -208,8 +213,33 @@ export class Retarget {
     return local;
   }
 
+  /**
+   * A turn in the body's rest space (x the person's left, y up, z ahead) as the same turn of the rig at rest, which may
+   * face another way: to turn the rig's face bones by what the face does (face-rig.ts in the playground).
+   */
+  inRigRest(turn: Quat): Quat {
+    const across = qmul(this.restNeck, conjugate(REST_FRAMES.neck));
+    return qmul(qmul(across, turn), conjugate(across));
+  }
+
+  /** The head turned as the face tracker saw it, when this is the head and it did; else null, to follow the neck. */
+  private headOf(bone: RigBone, body: Body): Quat | null {
+    const faceHead = body.face?.head;
+    if (!faceHead || bone.name !== this.map.joints.head) {
+      return null;
+    }
+    // The face's turn is from upright and facing the camera, as the body's neck is at rest; the rig's own rest may
+    // face another way, so the turn goes from the rig's rest neck frame as the other bones' do.
+    const now = qmul(faceHead, REST_FRAMES.neck);
+    return qmul(qmul(now, conjugate(this.restNeck)), bone.rest.q);
+  }
+
   /** A bone's new world rotation: turned as what it follows has turned, or kept at rest under its parent. */
   private worldOf(bone: RigBone, body: Body, parentWorld: Quat | undefined): Quat {
+    const head = this.headOf(bone, body);
+    if (head) {
+      return head;
+    }
     const mapped = this.mapped.get(bone.name);
     const now = mapped ? frameNow(mapped.source, body) : null;
     if (mapped && now) {

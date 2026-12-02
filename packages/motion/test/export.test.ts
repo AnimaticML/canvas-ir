@@ -115,7 +115,8 @@ test("a clip played back bends every finger the way the solved hand does", () =>
   const script = SCRIPTS.find((each) => each.name === "Reach and pinch");
   const bodies = script ? solveTake(synthesize(script, { fps: 30 }).take) : [];
   const clip = clipOf(bodies, 30);
-  expect(clip.joints.length).toBe(BONE_NAMES.length + 30);
+  // Every bone, three joints a finger, and the head.
+  expect(clip.joints.length).toBe(BONE_NAMES.length + 30 + 1);
   for (const k of [30, 90, 150]) {
     const body = bodies[k];
     if (body) {

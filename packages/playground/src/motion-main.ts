@@ -75,6 +75,7 @@ import type {
 } from "@canvas-ir/motion";
 import { CameraMarks } from "./motion/camera-marks";
 import { depthNote } from "./motion/depth-note";
+import { characterFaceNote, faceNote } from "./motion/face-note";
 import { Capture } from "./motion/capture";
 import { Character, ROBOT, mannequinSpec } from "./motion/character";
 import { Crowd } from "./motion/crowd";
@@ -469,12 +470,18 @@ const openTake = (take: Take, videoBlob: Blob | null = null): void => {
   aimViews();
 };
 
+/** The frame with the first person's face, from the same image, while it is big enough there. */
+const withFace = (own: Frame): Frame => {
+  const face = capture.faceOf(own.pose);
+  return face ? { ...own, face } : own;
+};
+
 // The camera.
 const capture = new Capture(video, ({ frame: found, ms }) => {
   state.inferMs = state.inferMs * 0.9 + ms * 0.1;
   // The first person in view is the one recorded and shared; anyone else is solved and drawn beside them.
   const [first, ...rest] = people.split(found);
-  const frame = withPeople(first?.frame ?? found, rest);
+  const frame = withPeople(withFace(first?.frame ?? found), rest);
   state.liveFrame = frame;
   if (setupSelect.value === "auto" && autoSetup.see(frame)) {
     liveSolver = new Solver(options());
@@ -608,6 +615,10 @@ const room = new RoomSync(
   },
   { record: startRecording, stop: () => void stopRecording() },
 );
+
+$<HTMLInputElement>("face").addEventListener("change", (event) => {
+  capture.lookAtFaces((event.target as HTMLInputElement).checked);
+});
 
 $<HTMLSelectElement>("people").addEventListener("change", (event) => {
   capture.lookFor(Number((event.target as HTMLSelectElement).value));
@@ -826,6 +837,18 @@ const currentBody = (): Body | null => {
   return state.bodies[frameIndexAt(state.take, clock.t)] ?? null;
 };
 
+/** The face's line in the details, live while faces are looked for. */
+const faceLines = (): string[] => {
+  if (!$<HTMLInputElement>("face").checked) {
+    return [];
+  }
+  const faces = capture.faces;
+  const character = showing === "robot" ? characters.robot : characters.mannequin;
+  const live =
+    state.live && faces ? [faceNote(faces.status, faces.size, state.liveBody?.face)] : [];
+  return [...live, characterFaceNote(character?.face ?? null)];
+};
+
 const currentFrame = (): Frame | null =>
   state.live
     ? state.liveFrame
@@ -935,6 +958,7 @@ const showInfo = (body: Body | null): void => {
       );
     }
   }
+  parts.push(...faceLines());
   if (state.depth) {
     parts.push(depthNote(state.depth, state.live ? null : (state.peers[0]?.rig.stretch ?? null)));
   }

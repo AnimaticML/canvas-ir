@@ -1,6 +1,7 @@
 // A take: everything a tracker reported over a stretch of time, frame by frame, with the camera it came from. Takes are
 // what experiments are run on: recorded once, replayed through the solver as it changes, and compared, so a change can
 // be judged on the same movements every time. The video, when kept, is a file beside the take.
+import type { FaceObservation } from "./face";
 import type { Landmark } from "./landmarks";
 import type { SetupId } from "./setups";
 import { nth } from "./nth";
@@ -23,6 +24,8 @@ export interface Frame {
     readonly world: readonly Landmark[];
   };
   readonly hands: readonly HandObservation[];
+  /** The first person's face, when the face tracker looked for it and it was big enough to (face.ts). */
+  readonly face?: FaceObservation;
   /**
    * Everyone else the pose tracker found in the image, in no lasting order, when it looks for more than one person;
    * absent when it looks for one. `People` (people.ts) sorts them into people kept from frame to frame.

@@ -2,65 +2,10 @@
 // each last bone, a skin over them so tools build an armature from it (Blender, three.js, Babylon, Unity, Godot), and
 // one animation turning each joint and moving the hips; with several people, a skeleton each in one animation. Meters, y up, the person facing +z, as glTF has it.
 import type { Clip } from "./clip";
+import { Data } from "./gltf-data";
+import { faceOf } from "./gltf-face";
 import { add, v } from "./vec";
 import type { Vec3 } from "./vec";
-
-const FLOAT = 5126;
-
-interface Accessor {
-  readonly bufferView: number;
-  readonly componentType: number;
-  readonly count: number;
-  readonly type: "SCALAR" | "VEC3" | "VEC4" | "MAT4";
-  readonly min?: number[];
-  readonly max?: number[];
-}
-
-/** The binary data, laid end to end, each part a buffer view and an accessor. */
-class Data {
-  readonly parts: Float32Array[] = [];
-
-  readonly views: { buffer: 0; byteOffset: number; byteLength: number }[] = [];
-
-  readonly accessors: Accessor[] = [];
-
-  private length = 0;
-
-  add(
-    values: readonly number[],
-    type: Accessor["type"],
-    range?: { min: number[]; max: number[] },
-  ): number {
-    const part = new Float32Array(values);
-    const width = { SCALAR: 1, VEC3: 3, VEC4: 4, MAT4: 16 }[type];
-    this.views.push({ buffer: 0, byteOffset: this.length, byteLength: part.byteLength });
-    this.accessors.push({
-      bufferView: this.views.length - 1,
-      componentType: FLOAT,
-      count: values.length / width,
-      type,
-      ...(range ?? {}),
-    });
-    this.parts.push(part);
-    this.length += part.byteLength;
-    return this.accessors.length - 1;
-  }
-
-  /** All of it as a base64 data URI. */
-  uri(): { uri: string; byteLength: number } {
-    const bytes = new Uint8Array(this.length);
-    let at = 0;
-    for (const part of this.parts) {
-      bytes.set(new Uint8Array(part.buffer), at);
-      at += part.byteLength;
-    }
-    let text = "";
-    for (const byte of bytes) {
-      text += String.fromCharCode(byte);
-    }
-    return { uri: `data:application/octet-stream;base64,${btoa(text)}`, byteLength: this.length };
-  }
-}
 
 const xyz = (vec: Vec3): number[] => [vec.x, vec.y, vec.z];
 
@@ -162,6 +107,32 @@ const rigOf = (person: NamedClip, data: Data, first: number) => {
   };
 };
 
+/** Adds a clip's face, when it has one (gltf-face.ts): its node under the head joint, its mesh, its weights moving. */
+const addFace = (
+  clip: Clip,
+  data: Data,
+  into: {
+    nodes: object[];
+    meshes: object[];
+    samplers: object[];
+    channels: object[];
+    first: number;
+  },
+): void => {
+  const face = faceOf(clip, data, { sampled: into.samplers.length, mesh: into.meshes.length });
+  if (!face) {
+    return;
+  }
+  const head = into.nodes[into.first + clip.joints.findIndex((joint) => joint.bone === "head")] as {
+    children?: number[];
+  };
+  head.children = [...(head.children ?? []), into.nodes.length];
+  into.nodes.push(face.node);
+  into.meshes.push(face.mesh);
+  into.samplers.push(face.sampler);
+  into.channels.push({ ...face.channel, target: { node: into.nodes.length - 1, path: "weights" } });
+};
+
 /** Several people's clips as the text of one .gltf file: a skeleton each, all moving in one animation. */
 export const toGltfCast = (people: readonly NamedClip[], name = "take"): string => {
   const data = new Data();
@@ -170,6 +141,7 @@ export const toGltfCast = (people: readonly NamedClip[], name = "take"): string 
   const samplers: object[] = [];
   const channels: object[] = [];
   const tops: number[] = [];
+  const meshes: object[] = [];
   for (const person of people) {
     const first = nodes.length;
     const rig = rigOf(person, data, first);
@@ -179,6 +151,7 @@ export const toGltfCast = (people: readonly NamedClip[], name = "take"): string 
     skins.push(rig.skin);
     samplers.push(...moving.samplers);
     channels.push(...moving.channels);
+    addFace(person.clip, data, { nodes, meshes, samplers, channels, first });
   }
   return JSON.stringify({
     asset: { version: "2.0", generator: "canvas-ir motion" },
@@ -186,6 +159,7 @@ export const toGltfCast = (people: readonly NamedClip[], name = "take"): string 
     scenes: [{ name, nodes: tops }],
     nodes,
     skins,
+    ...(meshes.length ? { meshes } : {}),
     animations: [{ name, samplers, channels }],
     buffers: [data.uri()],
     bufferViews: data.views,

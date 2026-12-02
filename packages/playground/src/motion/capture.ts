@@ -2,6 +2,8 @@
 // motion package's frames; and the video recorded beside them while a take is being recorded.
 import { FilesetResolver, HandLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
 import type { CameraInfo, Frame, HandObservation, Landmark, TakeImage } from "@canvas-ir/motion";
+import type { FaceObservation, SeenPose } from "@canvas-ir/motion";
+import { FaceTracker } from "./face-tracker";
 import { Tilt } from "./tilt";
 
 export interface Captured {
@@ -124,6 +126,11 @@ export class Capture {
   /** How many people the trackers look for. */
   private people = 1;
 
+  /** The face tracker, while faces are looked for. */
+  faces: FaceTracker | null = null;
+
+  private lookingAtFaces = false;
+
   constructor(
     video: HTMLVideoElement,
     private readonly onFrame: (c: Captured) => void,
@@ -195,6 +202,24 @@ export class Capture {
         }
       });
     }
+  }
+
+  /** Looks for the tracked person's face from now on, or stops; loads the face tracker the first time. */
+  lookAtFaces(wanted: boolean): void {
+    this.lookingAtFaces = wanted;
+    if (!wanted || this.faces) {
+      return;
+    }
+    void FilesetResolver.forVisionTasks("./ar-vendor/mediapipe")
+      .then((files) => FaceTracker.load(files))
+      .then((faces) => {
+        this.faces = faces;
+      });
+  }
+
+  /** The face of the person whose body is `pose`, in the camera's current image, when faces are looked for and it is big enough. */
+  faceOf(pose: SeenPose | undefined): FaceObservation | undefined {
+    return this.lookingAtFaces ? this.faces?.see(this.video, pose, performance.now()) : undefined;
   }
 
   /** Restarts the clock: frames from now on are timed from zero, as a new take's are. */

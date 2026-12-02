@@ -3,6 +3,7 @@
 // relative to its parent. At rest every joint is unturned, so the offsets are the rest pose (standing, facing +z, arms
 // out to the sides; see skeleton.ts), and a joint's rotation is its bone's turn from rest made local to its parent's.
 import type { Body } from "./body";
+import { faceWeights, headLocals, headOffsets } from "./clip-face";
 import { fingerLocals, fingerOffsets } from "./clip-fingers";
 import type { FingerJoint } from "./clip-fingers";
 import { BONES, BONE_NAMES, BONE_PARENT, restPose } from "./skeleton";
@@ -11,8 +12,8 @@ import { IDENTITY, add, conjugate, lerp, qmul, rotate, slerp, sub, v } from "./v
 import type { Quat, Vec3 } from "./vec";
 
 export interface ClipJoint {
-  /** The bone it turns, as skeleton.ts names it, or a finger joint (clip-fingers.ts). */
-  readonly bone: BoneName | FingerJoint;
+  /** The bone it turns, as skeleton.ts names it, a finger joint (clip-fingers.ts), or the head (clip-face.ts). */
+  readonly bone: BoneName | FingerJoint | "head";
   /** The index of its parent joint, or -1 for the hips. */
   readonly parent: number;
   /** Where it sits from its parent at rest, in meters. */
@@ -26,6 +27,8 @@ export interface ClipFrame {
   readonly root: Vec3;
   /** Each joint's rotation relative to its parent, in the joints' order. */
   readonly rotations: readonly Quat[];
+  /** The face's expression weights, in FACE_SHAPES' order (face.ts), when the take had a face. */
+  readonly face?: readonly number[];
 }
 
 export interface Clip {
@@ -59,7 +62,14 @@ const jointsFor = (bodies: readonly Body[]): ClipJoint[] => {
     offset,
     ...(end ? { end } : {}),
   }));
-  return [...bones, ...fingers];
+  const neck = BONE_NAMES.indexOf("neck");
+  const { offset: headAt, end: headEnd } = headOffsets(bodies[0]?.proportions);
+  const head: ClipJoint = { bone: "head", parent: neck, offset: headAt, end: headEnd };
+  // The head is a joint of its own, so the neck ends where it starts.
+  const necked = bones.map((joint, k) =>
+    k === neck ? { bone: joint.bone, parent: joint.parent, offset: joint.offset } : joint,
+  );
+  return [...necked, ...fingers, head];
 };
 
 /** Each bone's rotation relative to its parent's, from their turns from rest. */
@@ -102,7 +112,13 @@ export const clipOf = (bodies: readonly Body[], fps = 30, from?: Vec3): Clip => 
   const joints = jointsFor(bodies);
   const roots = rootsOf(bodies, from);
   const fingers = fingerLocals(bodies);
-  const locals = bodies.map((body, i) => [...localRotations(body), ...(fingers[i] ?? [])]);
+  const heads = headLocals(bodies);
+  const locals = bodies.map((body, i) => [
+    ...localRotations(body),
+    ...(fingers[i] ?? []),
+    heads[i] ?? IDENTITY,
+  ]);
+  const faces = faceWeights(bodies);
   const start = bodies[0]?.t ?? 0;
   const end = bodies.at(-1)?.t ?? start;
   const frames: ClipFrame[] = [];
@@ -110,7 +126,7 @@ export const clipOf = (bodies: readonly Body[], fps = 30, from?: Vec3): Clip => 
   for (let k = 0; start + (k * 1000) / fps <= end || k === 0; k++) {
     const t = start + (k * 1000) / fps;
     index = indexAt(bodies, t, index);
-    frames.push(blendAt({ bodies, roots, locals }, index, t));
+    frames.push(blendAt({ bodies, roots, locals, faces }, index, t));
   }
   return { fps, joints, frames };
 };
@@ -119,6 +135,7 @@ interface Solved {
   readonly bodies: readonly Body[];
   readonly roots: readonly Vec3[];
   readonly locals: readonly Quat[][];
+  readonly faces: readonly (readonly number[])[] | null;
 }
 
 /** How far `t` is from body `index` toward the next one, 0 to 1. */
@@ -130,15 +147,23 @@ const shareAt = (bodies: readonly Body[], index: number, t: number): number => {
   return Math.min(1, Math.max(0, (t - here.t) / (next.t - here.t)));
 };
 
+/** The face's weights blended from body `index` toward the next; undefined without a face. */
+const faceAt = (faces: Solved["faces"], index: number, share: number): number[] | undefined => {
+  const [here, next] = [faces?.[index], faces?.[index + 1]];
+  return here?.map((weight, k) => weight + ((next?.[k] ?? weight) - weight) * share);
+};
+
 const blendAt = (solved: Solved, index: number, t: number): ClipFrame => {
   const share = shareAt(solved.bodies, index, t);
   const rootHere = solved.roots[index] ?? v(0, 0, 0);
   const rootNext = solved.roots[index + 1] ?? rootHere;
   const ownHere = solved.locals[index] ?? [];
   const ownNext = solved.locals[index + 1] ?? ownHere;
+  const face = faceAt(solved.faces, index, share);
   return {
     root: lerp(rootHere, rootNext, share),
     rotations: ownHere.map((quat, k) => slerp(quat, ownNext[k] ?? quat, share)),
+    ...(face ? { face } : {}),
   };
 };
 

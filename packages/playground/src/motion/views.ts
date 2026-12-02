@@ -1,5 +1,6 @@
 // The 2D parts of the motion page, drawn with CanvasIR: the landmarks over the camera's image, and the timeline with a
 // lane per body part showing, frame by frame, whether it was seen, held or only assumed.
+import { strokeFace } from "./face-draw";
 import { Components, EventRouter, Renderer, Scene } from "canvas-ir";
 import type { RecordingContext } from "canvas-ir";
 import { playButton, scrubber } from "@canvas-ir/toolkit";
@@ -324,6 +325,7 @@ export class Overlay {
     for (const other of f.people ?? []) {
       strokeLines(ctx, other.pose?.image ?? [], (point) => ({ x: X(point), y: Y(point) }));
     }
+    strokeFace(ctx, f.face, (point) => ({ x: X(point), y: Y(point) }));
     for (const h of f.hands) {
       ctx.strokeStyle = h.side === "left" ? "#93c5fd" : h.side === "right" ? "#fca5a5" : "#e2e8f0";
       ctx.lineWidth = 2;

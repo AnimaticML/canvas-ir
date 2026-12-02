@@ -1,5 +1,6 @@
 // Takes as text: landmarks as short arrays of rounded numbers, as a take is saved and as cameras in a room share what
 // they see; everyone else in view kept beside the person the take is of.
+import type { FaceObservation } from "./face";
 import type { Landmark } from "./landmarks";
 import { nth } from "./nth";
 import type { Frame, HandObservation, OtherPerson, Take, TakeOther } from "./take";
@@ -38,10 +39,18 @@ const packPerson = (person: OtherPerson) => ({
   hands: packHands(person.hands),
 });
 
+/** The face's weights to a hundredth, its points as the image's. */
+const packFace = (face: FaceObservation) => ({
+  weights: face.weights.map((weight) => round(weight, 2)),
+  points: face.points.map((point) => pack(point, 5)),
+  size: round(face.size, 1),
+});
+
 export const packFrame = (frame: Frame) => ({
   t: round(frame.t, 1),
   ...(frame.pose ? { pose: packLandmarks(frame.pose) } : {}),
   hands: packHands(frame.hands),
+  ...(frame.face ? { face: packFace(frame.face) } : {}),
   ...(frame.people?.length ? { people: frame.people.map(packPerson) } : {}),
 });
 
@@ -81,6 +90,7 @@ export const unpackFrame = (
   t: frame.t,
   ...(frame.pose ? { pose: unpackPose(frame.pose) } : {}),
   hands: unpackHands(frame.hands ?? []),
+  ...(frame.face ? { face: { ...frame.face, points: frame.face.points.map(unpack) } } : {}),
   ...(frame.people ? { people: frame.people.map(unpackPerson) } : {}),
 });
 

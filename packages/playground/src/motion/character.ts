@@ -12,6 +12,7 @@ import { Retarget, distance, normalize, sub } from "@canvas-ir/motion";
 import type { Body, JointName, Rig, RigMap, Vec3 } from "@canvas-ir/motion";
 import robotUrl from "./robot.glb" with { type: "file" };
 import { CorrectiveShapes } from "./corrective-shapes";
+import { FaceRig } from "./face-rig";
 import type { CorrectiveSpec } from "./correctives";
 import correctives from "./mannequin.correctives.json";
 
@@ -164,6 +165,9 @@ export class Character {
   /** The corrective shapes the bones drive, when the character has them. */
   private shapes: CorrectiveShapes | null = null;
 
+  /** The face's shapes and bones, when the character has them (face-rig.ts). */
+  face: FaceRig | null = null;
+
   private constructor(
     private readonly root: AbstractMesh,
     private readonly nodes: Map<string, TransformNode>,
@@ -233,6 +237,7 @@ export class Character {
       return { node, after: a, offset };
     });
     const character = new Character(root, nodes, order, retarget, follow, root.scaling.clone());
+    character.face = FaceRig.of(result.meshes, nodes, retarget);
     character.shapes = spec.correctives
       ? CorrectiveShapes.of(spec.correctives, result.meshes, nodes)
       : null;
@@ -255,6 +260,7 @@ export class Character {
       }
     }
     this.shapes?.apply();
+    this.face?.apply(body.face);
     // Rotations are relative to rig parents; a rig root's actual parent is the glTF root, which only scales and moves.
     this.root.computeWorldMatrix(true);
     for (const n of this.order) {

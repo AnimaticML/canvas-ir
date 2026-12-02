@@ -22,6 +22,7 @@ import { FILTER_DEFAULTS, PointsFilter } from "./filter";
 import type { FilterOptions } from "./filter";
 import { H, P } from "./landmarks";
 import type { Landmark } from "./landmarks";
+import { FaceFilter } from "./face-solve";
 import { FootLock } from "./foot-lock";
 import { reachFeet } from "./leg-reach";
 import { liftBody, plantFeet } from "./lift";
@@ -151,6 +152,8 @@ export class Solver {
 
   private readonly feet = new FootLock();
 
+  private readonly face = new FaceFilter();
+
   private readonly handFilters: { left: PointsFilter | null; right: PointsFilter | null };
 
   /** Each bone's last direction and when it was last seen, and the last lines across the body. */
@@ -183,6 +186,7 @@ export class Solver {
     this.imageFilter?.reset();
     this.rootFilter?.reset();
     this.feet.reset();
+    this.face.reset();
     this.handFilters.left?.reset();
     this.handFilters.right?.reset();
     this.memory.last.clear();
@@ -219,10 +223,13 @@ export class Solver {
     const filters = this.handFilters;
     const hands = hangHands({ t: frame.t, proportions, filters }, matched, joints);
     const headLeft = headLeftOf(sight, memory, refining.across);
-    return bodyOf(
+    const body = bodyOf(
       { joints: hands.joints, dirs, headLeft, palmAcross: hands.palmAcross },
       { t: frame.t, root: stood, hands: hands.states, proportions, seen: !!sight.world },
     );
+    const view = { aspect: camera.width / camera.height, turn: this.turn };
+    const face = this.face.next(frame.face, frame.t, view);
+    return face ? { ...body, face } : body;
   }
 
   /** Where the body stands, and its joints, with its planted feet kept where they were put down (foot-lock.ts). */

@@ -17,6 +17,8 @@ import {
 } from "../src";
 import type { JointName, Quat, Rig, RigMap, Vec3 } from "../src";
 import { nth, present } from "../src/nth";
+import { axisAngle, dot, v } from "../src/vec";
+import { faceSeen } from "./synth-face";
 
 /** A turn every which way, different for each `i`. */
 const odd = (i: number): Quat => {
@@ -53,12 +55,13 @@ const jointsOf = (bones: readonly Rig["bones"][number][]): RigMap["joints"] => {
 };
 
 /** A rig shaped like the body at rest but twice as big, its nodes turned every which way: retargeting mustn't care. */
-const makeRig = (): { rig: Rig; map: RigMap } => {
+const makeRig = (facing = 1): { rig: Rig; map: RigMap } => {
   const rest = restPose(proportionsFor(1.6));
+  // Facing -1, the rig stands turned round at rest, facing -z, as a glTF does once Babylon has loaded it.
   const at = (joint: JointName): Vec3 => ({
-    x: rest[joint].x * 2,
+    x: rest[joint].x * 2 * facing,
     y: rest[joint].y * 2 + 3,
-    z: rest[joint].z * 2,
+    z: rest[joint].z * 2 * facing,
   });
   const bones: Rig["bones"][number][] = BONE_NAMES.map((bone, i) => ({
     name: bone,
@@ -136,4 +139,28 @@ test("retargeting: the rig's size is measured in its own units", () => {
     2 * (proportions.torso + proportions.thigh + proportions.shin),
     1,
   );
+});
+
+test("retargeting: the head turns as the face does, whichever way the rig faces at rest", () => {
+  const turned = axisAngle(v(0, 1, 0), 0.5);
+  const { take } = synthesize(present(SCRIPTS.find((script) => script.name === "Wave")));
+  const frames = take.frames.map((frame) => ({ ...frame, face: faceSeen(turned) }));
+  const body = nth(solveTake({ ...take, frames }, { filter: false }), 30);
+  for (const facing of [1, -1]) {
+    const made = makeRig(facing);
+    const { map } = made;
+    const head = map.joints.head as string;
+    const headAt = present(made.rig.bones.find((bone) => bone.name === head)).rest.p;
+    // A node in front of the face at rest.
+    const nose = {
+      name: "nose",
+      parent: head,
+      rest: { p: { ...headAt, z: headAt.z + 0.2 * facing }, q: odd(40) },
+    };
+    const rig = { bones: [...made.rig.bones, nose] };
+    const world = forward(rig, new Retarget(rig, map).pose(body));
+    const ahead = normalize(sub(present(world.get("nose")).p, present(world.get(head)).p));
+    const want = rotate(turned, v(0, 0, 1));
+    expect(Math.acos(Math.min(1, dot(ahead, want)))).toBeLessThan(0.03);
+  }
 });

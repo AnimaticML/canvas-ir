@@ -1,5 +1,6 @@
 // A solved body: where each joint is and how sure of it, each bone's orientation and rotation, the hands, and where
 // it stands from the camera. What the solver (solve.ts) gives for each frame.
+import type { FaceState } from "./face-solve";
 import type { FINGERS } from "./landmarks";
 import type { BoneName, JointName, Proportions } from "./skeleton";
 import type { Quat, Vec3 } from "./vec";
@@ -38,4 +39,6 @@ export interface Body {
   readonly proportions: Proportions;
   /** Whether a body was seen in this frame at all. */
   readonly seen: boolean;
+  /** The face, when the face tracker saw it (face-solve.ts). */
+  readonly face?: FaceState;
 }
