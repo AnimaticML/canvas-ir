@@ -2,8 +2,9 @@
 // beside the first. Live, each is solved on their own as they are seen; replayed, from the take (solve-people.ts).
 import type { Scene } from "@babylonjs/core/scene";
 import { Solver } from "@canvas-ir/motion";
-import type { Body, CameraInfo, PersonFrame, SolveOptions } from "@canvas-ir/motion";
+import type { Body, CameraInfo, PersonFrame, SolveOptions, Vec3 } from "@canvas-ir/motion";
 import { Character } from "./character";
+import { meanRoot } from "./framing";
 import type { CharacterSpec } from "./character";
 
 /** Each other person's colour, in turn. */
@@ -83,6 +84,21 @@ export class Crowd {
     return [...this.replayed.entries()]
       .sort(([first], [second]) => first - second)
       .map(([, bodies]) => bodies);
+  }
+
+  /** Where each other person is: live, where they are now; replayed, where they were on average over the take. */
+  where(): Vec3[] {
+    if (this.replayed.size) {
+      return [...this.replayed.values()].flatMap((bodies) => meanRoot(bodies) ?? []);
+    }
+    return [...this.people.values()].flatMap(({ body }) =>
+      body?.seen && body.root ? [body.root] : [],
+    );
+  }
+
+  /** How many other people there are. */
+  get size(): number {
+    return this.people.size;
   }
 
   /** Forgets everyone. */

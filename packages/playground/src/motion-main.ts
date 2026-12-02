@@ -56,6 +56,7 @@ import {
 } from "@canvas-ir/motion";
 import type {
   Body,
+  Vec3,
   BoneName,
   CameraRig,
   DepthPart,
@@ -77,6 +78,7 @@ import { depthNote } from "./motion/depth-note";
 import { Capture } from "./motion/capture";
 import { Character, ROBOT, mannequinSpec } from "./motion/character";
 import { Crowd } from "./motion/crowd";
+import { framing, meanRoot } from "./motion/framing";
 import mannequinUrl from "./motion/mannequin.glb" with { type: "file" };
 import { Mannequin } from "./motion/mannequin";
 import { Overlay, Timeline } from "./motion/views";
@@ -484,7 +486,12 @@ const capture = new Capture(video, ({ frame: found, ms }) => {
   const camera = room.camera(capture.camera(), pinhole);
   state.liveBody = room.share(liveSolver.solve(seen, camera));
   // Everyone else, with depth from the other cameras that see them too.
+  const before = crowd.size;
   crowd.solve(peopleIn(seen), camera, options);
+  // Someone came or went: the view moves to show everyone.
+  if (crowd.size !== before) {
+    frameEveryone();
+  }
   if (state.recording) {
     state.recording.push(frame);
     timeline.setRecording(state.recording.length, frame.t);
@@ -742,9 +749,20 @@ const viewButtons = Array.from(
   document.querySelectorAll<HTMLButtonElement>(".views button[data-view]"),
 );
 
+/** Where everyone is: the take's own person and everyone else, now when live, else on average over the take. */
+const everyoneWhere = (): Vec3[] => {
+  const own = state.live ? (currentBody()?.root ?? null) : meanRoot(state.bodies);
+  return [...(own ? [own] : []), ...crowd.where()];
+};
+
+/** Aims the view turned around the body at the middle of everyone, far enough back to show them all. */
+const frameEveryone = (): void => {
+  const { target, radius } = framing(everyoneWhere(), currentRoot());
+  orbit.target = new Vector3(target.x, target.y + 0.2, target.z);
+  orbit.radius = radius;
+};
+
 const aimViews = (): void => {
-  const at = currentRoot();
-  orbit.target = new Vector3(at.x, at.y + 0.2, at.z);
   const view = state.view;
   if (view === "camera") {
     const take = state.take;
@@ -767,8 +785,8 @@ const aimViews = (): void => {
       orbit.alpha = Math.PI / 2 + 0.6;
     }
     orbit.beta = view === "orbit" ? 1.15 : 1.35;
-    orbit.radius = 3.2;
   }
+  frameEveryone();
   // As the camera sees it, mirrored the same way the image is shown.
   canvas.style.transform =
     view === "camera" && cameraBox.classList.contains("mirrored") ? "scaleX(-1)" : "";
