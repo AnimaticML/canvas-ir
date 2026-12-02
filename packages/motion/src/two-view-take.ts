@@ -7,6 +7,7 @@ import { CameraRigCalibrator } from "./rig-calibrator";
 import type { CalibrateOptions } from "./rig-calibrator";
 import { SETUPS } from "./setups";
 import type { CameraInfo, Frame, Take, TakeOther } from "./take";
+import { agreedTake } from "./agree";
 import { namedCameras } from "./people-take";
 import { triangulateMany } from "./two-view";
 import type { Pinhole } from "./triangulate";
@@ -160,7 +161,10 @@ const tracks = new WeakMap<TwoViewTake, readonly Calibrated[]>();
 
 /** The take calibrated with every other camera that calibrates, each frame from all of them that see it. */
 const calibrated = (take: Take, options: TwoViewOptions): TwoViewTake | null => {
-  const peers = namedCameras(take).flatMap((other) => calibratedWith(take, other, options) ?? []);
+  // Each other camera's frames led by whoever this camera's first person is there.
+  const peers = namedCameras(agreedTake(take)).flatMap(
+    (other) => calibratedWith(take, other, options) ?? [],
+  );
   const found = met(take, peers);
   if (found) {
     tracks.set(found, peers);

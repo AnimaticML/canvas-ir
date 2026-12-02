@@ -8,7 +8,8 @@ import type { Body } from "../src/body";
 import type { Frame } from "../src/take";
 import { distance, v } from "../src/vec";
 import type { Vec3 } from "../src/vec";
-import { crowdTake } from "./crowd-take";
+import { agreedIn } from "../src/agree";
+import { crowdTake, firstSwapped } from "./crowd-take";
 
 const idsAt = (frames: readonly Frame[], i: number): number[] =>
   (frames[i]?.people ?? []).map((person) => person.id);
@@ -58,4 +59,14 @@ test("people in a take: each is solved where they stood, with depth from both ca
   };
   expect(Math.max(...offBy(true))).toBeLessThan(0.05);
   expect(Math.min(...offBy(false))).toBeGreaterThan(0.3);
+});
+
+test("people in a take: the cameras calibrate on one person when the other camera saw someone else first", () => {
+  const { take, truth } = crowdTake();
+  const swapped = firstSwapped(take);
+  expect(agreedIn(take.frames, take.other?.frames ?? [])).toBe("main");
+  expect(agreedIn(swapped.frames, swapped.other?.frames ?? [])).toBe(0);
+  const bodies = solvePeople(swapped, { height: 1.72, lockFeet: false });
+  const off = [0, 1].map((id) => meanOff(bodies.get(id) ?? [], truth[id] ?? []));
+  expect(Math.max(...off)).toBeLessThan(0.05);
 });

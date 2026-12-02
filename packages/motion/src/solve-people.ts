@@ -1,6 +1,7 @@
 // Everyone else in a take (people.ts), each solved on their own: from every camera that saw them, with the cameras as
 // calibrated on the take's own person (two-view-people.ts), or from this camera alone.
 import type { Body } from "./body";
+import { agreedTake } from "./agree";
 import { peopleOf, personTake } from "./people-take";
 import { Solver } from "./solve";
 import type { SolveOptions } from "./solve";
@@ -26,7 +27,7 @@ export const solvePeople = (
   ) as typeof options;
   return new Map(
     ids.map((id) => {
-      const alone = personTake(take, id, matched.get(id));
+      const alone = personTake(agreedTake(take), id, matched.get(id));
       const both = found ? twoViewWith(alone, found) : null;
       const solver = new Solver({ setup: take.setup, ...theirs });
       const camera = both?.camera ?? take.camera;

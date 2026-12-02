@@ -4,6 +4,7 @@
 import type { RigPeer } from "./camera-place";
 import { P } from "./landmarks";
 import type { Landmark } from "./landmarks";
+import { agreedTake } from "./agree";
 import { namedCameras, peopleOf } from "./people-take";
 import type { Who } from "./people-take";
 import { projection } from "./place-root";
@@ -107,7 +108,7 @@ const apart = (
 
 /** Whoever each of this camera's other people is in one other camera: each pair nearest first, each used once. */
 const matchedWith = (take: Take, peer: RigPeer & { offset: number }, ids: readonly number[]) => {
-  const camera = namedCameras(take).find((other) => other.peer === peer.peer);
+  const camera = namedCameras(agreedTake(take)).find((other) => other.peer === peer.peer);
   const theirs = camera ? peopleOf({ ...take, frames: camera.frames }) : [];
   const pinhole = projection(take.camera, SETUPS[take.setup]);
   const pairs = ids.flatMap((id) => {

@@ -22,6 +22,7 @@ import type {
   RigPeer,
   TakeOther,
   View,
+  Who,
 } from "@canvas-ir/motion";
 import type { RigWorker } from "./rig-worker";
 import { PeerPeople } from "./peer-people";
@@ -88,6 +89,9 @@ export class PeerViews {
 
   /** Everyone else the other camera sees. */
   private readonly people = new PeerPeople(KEEP);
+
+  /** Who in the other camera this camera's first person is. */
+  private agreed: Who = "main";
 
   /** How far apart the two cameras' clocks are for what they see. */
   private readonly offsets = new RoomOffset();
@@ -180,11 +184,13 @@ export class PeerViews {
 
   /** The other camera, calibrated with this one, and its view at this frame's moment; null until it is calibrated. */
   see(frame: Frame, pinhole: Pinhole, at: number): Peer | null {
+    this.agree(frame, at);
+    const track = this.people.trackOf(this.track);
     this.offsets.note(frame, at);
     if (this.rig) {
-      this.offsets.update(this.rig, { pinhole, track: this.track }, at);
+      this.offsets.update(this.rig, { pinhole, track }, at);
     }
-    const other = this.track.at(this.offsets.timeFor(at, this.track));
+    const other = track.at(this.offsets.timeFor(at, track));
     if (!other) {
       return null;
     }
@@ -201,11 +207,25 @@ export class PeerViews {
     return this.rig ? { rig: this.rig, other } : null;
   }
 
+  /** Finds who this camera's first person is in the other camera; someone else from before calibrates afresh. */
+  private agree(frame: Frame, at: number): void {
+    const t = this.offsets.timeFor(at, this.track);
+    const was = this.agreed;
+    this.agreed = this.people.agree(frame, { t, main: this.track.at(t) });
+    if (this.agreed !== was) {
+      this.restart(false);
+    }
+  }
+
   /** Each of this frame's other people the other camera sees too, with its view of them, by id; none before calibrating. */
   seePeople(frame: Frame, pinhole: Pinhole, at: number): Map<number, Peer> {
     const rig = this.rig;
     return rig
-      ? this.people.see(frame, pinhole, { t: this.offsets.timeFor(at, this.track), rig })
+      ? this.people.see(frame, pinhole, {
+          t: this.offsets.timeFor(at, this.track),
+          main: this.track.at(this.offsets.timeFor(at, this.track)),
+          rig,
+        })
       : new Map<number, Peer>();
   }
 
@@ -327,6 +347,7 @@ export class PeerViews {
   reset(): void {
     this.track.clear();
     this.people.clear();
+    this.agreed = "main";
     this.offsets.clear();
     this.focal = null;
     this.searchedLate = false;

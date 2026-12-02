@@ -1,6 +1,6 @@
 // The two-camera take with two more people beside its own: one either side of them, a little behind, each moving as
 // the take's person did a moment earlier. Camera B finds them in the other order, and finds a third person far off
-// that camera A never sees.
+// that camera A never sees. `firstSwapped` makes camera B see one of the others first.
 import type { OtherPerson, Take } from "../src/take";
 import { add, v } from "../src/vec";
 import type { Vec3 } from "../src/vec";
@@ -12,8 +12,8 @@ const BESIDE = [
   { shift: v(-0.9, 0, 0.4), behind: 7 },
 ] as const;
 
-/** Where camera B sees the person it alone sees, from the take's own. */
-const FAR = v(2.5, 0, 3);
+/** Where camera B sees the person it alone sees, from the take's own, and how many frames behind them they move. */
+const FAR = { shift: v(2.5, 0, 3), behind: 12 };
 
 export const crowdTake = (): { take: Take; truth: Vec3[][] } => {
   const { take, joints } = twoCameraTake();
@@ -33,7 +33,10 @@ export const crowdTake = (): { take: Take; truth: Vec3[][] } => {
   const frames = take.frames.map((frame, i) => ({ ...frame, people: people(i, inA) }));
   const theirs = (take.other?.frames ?? []).map((frame, i) => {
     const [first, second] = people(i, inB);
-    const far = seenBy(inB, { joints: movedBy(joints[i], FAR), hand: [] }).pose;
+    const far = seenBy(inB, {
+      joints: movedBy(joints[Math.max(0, i - FAR.behind)], FAR.shift),
+      hand: [],
+    }).pose;
     const swapped =
       first && second
         ? [
@@ -45,4 +48,24 @@ export const crowdTake = (): { take: Take; truth: Vec3[][] } => {
   });
   const other = take.other && { ...take.other, frames: theirs };
   return { take: { ...take, frames, ...(other ? { other } : {}) }, truth };
+};
+
+/** The take with camera B seeing the person it calls 0 first, and the take's own person as 0. */
+export const firstSwapped = (take: Take): Take => {
+  const other = take.other;
+  if (!other) {
+    return take;
+  }
+  const frames = other.frames.map((frame) => {
+    const them = frame.people?.find((person) => person.id === 0);
+    const rest = (frame.people ?? []).filter((person) => person.id !== 0);
+    const was = { id: 0, ...(frame.pose ? { pose: frame.pose } : {}), hands: frame.hands };
+    return {
+      t: frame.t,
+      ...(them?.pose ? { pose: them.pose } : {}),
+      hands: [],
+      people: [was, ...rest],
+    };
+  });
+  return { ...take, other: { ...other, frames } };
 };
