@@ -24,6 +24,7 @@ import {
   randomScript,
   boneFrames,
   coverage,
+  footSlide,
   projection,
   saveTake,
   solveTake,
@@ -198,6 +199,8 @@ export interface Summary {
   readonly level?: number;
   /** With a second camera, the overall error the first camera alone gets, for comparison. */
   readonly single?: number;
+  /** How far the lower foot moves a frame, in mm, with planted feet held and without (foot-lock.ts). */
+  readonly slide?: { held: number; loose: number };
   /** With a second camera, how the two were calibrated: none when they weren't. */
   readonly pair?: {
     inliers: number;
@@ -573,6 +576,13 @@ const run = async (
     overall: avg(all),
     overallSeen: avg(seen),
     posing: avg(posing),
+    slide: {
+      held: footSlide(bodies) * 1000,
+      loose:
+        footSlide(
+          solveTake(take, { ...(corrected ? { correction: corrected } : {}), lockFeet: false }),
+        ) * 1000,
+    },
     ...(cameraTilt === null
       ? {}
       : {

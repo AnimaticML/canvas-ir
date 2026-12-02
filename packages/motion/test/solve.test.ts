@@ -120,7 +120,8 @@ test("solving scripted takes: smoothing takes out most of the shake for a frame 
 
 test("solving scripted takes: places the body in front of the camera", () => {
   const { take, truth } = synthesize(script("Squat"));
-  const bodies = solveTake(take);
+  // Where the image puts the body, its feet not held: the scripted squat slides its feet 20 cm, as no one does.
+  const bodies = solveTake(take, { lockFeet: false });
   const errors = bodies.map((body, i) =>
     body.root ? distance(body.root, nth(truth, i).root) : Infinity,
   );
@@ -281,6 +282,8 @@ test("solving scripted takes: a camera tilted on its stand, saying which way is 
     return off.reduce((sum, each) => sum + each, 0) / off.length;
   };
   const level = { ...take, camera: { ...take.camera, up: { x: 0, y: -1, z: 0 } } };
-  expect(misplaced(solveTake(take))).toBeLessThan(0.05);
-  expect(misplaced(solveTake(level))).toBeGreaterThan(0.3);
+  // Feet not held: the scripted squat slides its feet, as no one does.
+  const loose = { lockFeet: false };
+  expect(misplaced(solveTake(take, loose))).toBeLessThan(0.05);
+  expect(misplaced(solveTake(level, loose))).toBeGreaterThan(0.3);
 });

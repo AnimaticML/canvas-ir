@@ -3,7 +3,7 @@
 import { BONE_NAMES, JOINTS } from "./skeleton";
 import type { BoneName, JointName } from "./skeleton";
 import type { Body } from "./solve";
-import { angleBetween, conjugate, length, qmul, rotate, sub, v } from "./vec";
+import { add, angleBetween, conjugate, length, qmul, rotate, sub, v } from "./vec";
 import type { Quat, Vec3 } from "./vec";
 import { nth } from "./nth";
 
@@ -139,4 +139,24 @@ const shiftError = (
     );
   }
   return errors.length ? meanOf(errors) : Infinity;
+};
+
+/** The lower ankle's side in a body, and where it is in the camera's space; null without a root. */
+const lowerAnkle = (body: Body) => {
+  const side = body.joints.leftAnkle.p.y <= body.joints.rightAnkle.p.y ? "left" : "right";
+  return body.root ? { side, at: add(body.root, body.joints[`${side}Ankle`].p) } : null;
+};
+
+/**
+ * How far the lower foot moves from one frame to the next, on average, in meters, while it stays the lower one: what a
+ * planted foot slides by, for a take where the feet stay put.
+ */
+export const footSlide = (bodies: readonly Body[]): number => {
+  const moves = bodies.slice(1).flatMap((body, i) => {
+    const [now, before] = [lowerAnkle(body), lowerAnkle(nth(bodies, i))];
+    return now && before && now.side === before.side && body.seen
+      ? [length(sub(now.at, before.at))]
+      : [];
+  });
+  return moves.reduce((sum, each) => sum + each, 0) / Math.max(1, moves.length);
 };

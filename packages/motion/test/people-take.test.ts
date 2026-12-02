@@ -52,7 +52,8 @@ const meanOff = (bodies: readonly Body[], truth: readonly Vec3[]): number => {
 test("people in a take: each is solved where they stood, with depth from both cameras", () => {
   const { take, truth } = crowdTake();
   const offBy = (twoView: boolean) => {
-    const bodies = solvePeople(take, { height: 1.72, twoView });
+    // Feet not held: the scripted squat and joust slide their feet, as no one does.
+    const bodies = solvePeople(take, { height: 1.72, twoView, lockFeet: false });
     return [0, 1].map((id) => meanOff(bodies.get(id) ?? [], truth[id] ?? []));
   };
   expect(Math.max(...offBy(true))).toBeLessThan(0.05);

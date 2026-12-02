@@ -23,6 +23,7 @@ interface Summary {
   posing: number;
   single?: number;
   level?: number;
+  slide?: { held: number; loose: number };
   bones: Record<string, { mean: number; max: number; seen: number }>;
 }
 
@@ -163,7 +164,7 @@ try {
         b && !update && s.overall < b.overall - 2 * SLACK.degrees
           ? `  (better than its budget of ${b.overall.toFixed(1)}°: tighten it with --update)`
           : "";
-      const line = `${key.padEnd(30)} found ${(found * 100).toFixed(0).padStart(3)}%  seen ${s.overallSeen.toFixed(1).padStart(5)}°  overall ${s.overall.toFixed(1).padStart(5)}°  posing ${s.posing.toFixed(1)}°${s.single === undefined ? "" : `  one camera ${s.single.toFixed(1)}°`}${s.level === undefined ? "" : `  without the sensor ${s.level.toFixed(1)}°`}  ${((performance.now() - t0) / 1000).toFixed(0)} s`;
+      const line = `${key.padEnd(30)} found ${(found * 100).toFixed(0).padStart(3)}%  seen ${s.overallSeen.toFixed(1).padStart(5)}°  overall ${s.overall.toFixed(1).padStart(5)}°  posing ${s.posing.toFixed(1)}°${s.single === undefined ? "" : `  one camera ${s.single.toFixed(1)}°`}${s.level === undefined ? "" : `  without the sensor ${s.level.toFixed(1)}°`}${s.slide ? `  feet slide ${s.slide.held.toFixed(1)} mm a frame (${s.slide.loose.toFixed(1)} not held)` : ""}  ${((performance.now() - t0) / 1000).toFixed(0)} s`;
       if (problems.length) {
         failed++;
         console.log(`✗ ${line}\n    ${problems.join("\n    ")}`);

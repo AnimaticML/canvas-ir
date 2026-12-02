@@ -22,6 +22,8 @@ import { FILTER_DEFAULTS, PointsFilter } from "./filter";
 import type { FilterOptions } from "./filter";
 import { H, P } from "./landmarks";
 import type { Landmark } from "./landmarks";
+import { FootLock } from "./foot-lock";
+import { reachFeet } from "./leg-reach";
 import { liftBody, plantFeet } from "./lift";
 import { limitDirections } from "./limits";
 import { twoViewTake } from "./two-view-take";
@@ -74,6 +76,8 @@ export interface SolveOptions {
    * The tracker's feet point steeply down at the camera, and a planted foot can't. Default true.
    */
   readonly floor?: boolean;
+  /** Whether a planted foot is kept where it was put down, with the feet on the floor (foot-lock.ts). Default true. */
+  readonly lockFeet?: boolean;
   /** A learned correction of the tracker's 3D points, applied before anything else (see correct.ts). */
   readonly correction?: Correction;
   /**
@@ -119,6 +123,7 @@ const settingsOf = (options: SolveOptions, setup: Setup) => ({
   calibrating: options.calibrate ?? true,
   lift: options.lift ?? true,
   floor: floorOf(options, setup),
+  lockFeet: floorOf(options, setup) && (options.lockFeet ?? true),
   filter: filterOf(options),
   limits: options.limits ?? true,
 });
@@ -143,6 +148,8 @@ export class Solver {
 
   /** The turn that levels this frame with the floor, from the camera's up (level.ts). */
   private turn: Quat = IDENTITY;
+
+  private readonly feet = new FootLock();
 
   private readonly handFilters: { left: PointsFilter | null; right: PointsFilter | null };
 
@@ -175,6 +182,7 @@ export class Solver {
     this.poseFilter?.reset();
     this.imageFilter?.reset();
     this.rootFilter?.reset();
+    this.feet.reset();
     this.handFilters.left?.reset();
     this.handFilters.right?.reset();
     this.memory.last.clear();
@@ -206,14 +214,25 @@ export class Solver {
       across: { hipsLeft, shouldersLeft },
     };
     const root = this.rootOf(frame, camera, { world: sight.world, tracked });
-    const joints = this.refine(refining, { frame, camera, root, sight });
+    const refined = this.refine(refining, { frame, camera, root, sight });
+    const { joints, stood } = this.planted(refining, refined, sight.world ? root : null);
     const filters = this.handFilters;
     const hands = hangHands({ t: frame.t, proportions, filters }, matched, joints);
     const headLeft = headLeftOf(sight, memory, refining.across);
     return bodyOf(
       { joints: hands.joints, dirs, headLeft, palmAcross: hands.palmAcross },
-      { t: frame.t, root, hands: hands.states, proportions, seen: !!sight.world },
+      { t: frame.t, root: stood, hands: hands.states, proportions, seen: !!sight.world },
     );
+  }
+
+  /** Where the body stands, and its joints, with its planted feet kept where they were put down (foot-lock.ts). */
+  private planted(refining: Refining, joints: Joints, root: Vec3 | null) {
+    if (!this.settings.lockFeet || !root) {
+      return { joints, stood: root };
+    }
+    const ankles = { left: joints.leftAnkle, right: joints.rightAnkle };
+    const held = this.feet.next(refining.t, root, ankles);
+    return { joints: reachFeet(refining, joints, held.reach), stood: held.root };
   }
 
   /** What the frame shows: its points corrected, filtered and in body space, and how visible each was. */
