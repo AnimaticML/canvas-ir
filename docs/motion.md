@@ -90,7 +90,7 @@ the sides), each joint's rotation relative to its parent, and the hips' place, x
 their height over the floor. `toBvh` (`bvh.ts`) writes it as BVH, in centimeters, each joint turning Z, then X, then
 Y; three.js's BVH loader plays it back to the clip's own joint places within a hundredth of a millimeter. `toGltf`
 (`gltf.ts`) writes one self-contained .gltf, in meters, with a skin over the joints so tools build an armature from it;
-the Khronos validator finds no errors or warnings in it. The fingers aren't exported yet. A take of several people exports everyone: glTF as one file with a skeleton each, all in one animation (`toGltfCast`), BVH as a file each (`-person-2`, `-person-3`…); every clip's hips are from where the take's own person began (`clipOf`'s `from`), so they stand where they did relative to one another.
+the Khronos validator finds no errors or warnings in it. Each finger and the thumb export as three joints under the hand (`leftIndex1` to `leftIndex3` and so on, `clip-fingers.ts`): their rest is an open hand at the person's hand size, and each frame turns them the way the solved hand's points run, so played back they point within 2° of it; a hand that wasn't seen keeps its fingers as at rest. A take of several people exports everyone: glTF as one file with a skeleton each, all in one animation (`toGltfCast`), BVH as a file each (`-person-2`, `-person-3`…); every clip's hips are from where the take's own person began (`clipOf`'s `from`), so they stand where they did relative to one another.
 
 ## The bench
 

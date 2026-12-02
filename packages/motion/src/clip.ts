@@ -1,16 +1,18 @@
-// A solved take as an animation clip, for export (bvh.ts, gltf.ts): a skeleton of one joint per bone, its offsets
+// A solved take as an animation clip, for export (bvh.ts, gltf.ts): a skeleton of one joint per bone and three per finger, its offsets
 // from the person's rest pose, and frames at a steady rate, each with where the hips are and each joint's rotation
 // relative to its parent. At rest every joint is unturned, so the offsets are the rest pose (standing, facing +z, arms
 // out to the sides; see skeleton.ts), and a joint's rotation is its bone's turn from rest made local to its parent's.
 import type { Body } from "./body";
+import { fingerLocals, fingerOffsets } from "./clip-fingers";
+import type { FingerJoint } from "./clip-fingers";
 import { BONES, BONE_NAMES, BONE_PARENT, restPose } from "./skeleton";
 import type { BoneName, JointName } from "./skeleton";
 import { IDENTITY, add, conjugate, lerp, qmul, rotate, slerp, sub, v } from "./vec";
 import type { Quat, Vec3 } from "./vec";
 
 export interface ClipJoint {
-  /** The bone it turns, as skeleton.ts names it. */
-  readonly bone: BoneName;
+  /** The bone it turns, as skeleton.ts names it, or a finger joint (clip-fingers.ts). */
+  readonly bone: BoneName | FingerJoint;
   /** The index of its parent joint, or -1 for the hips. */
   readonly parent: number;
   /** Where it sits from its parent at rest, in meters. */
@@ -38,7 +40,7 @@ const startOf = (bone: BoneName): JointName => BONES[bone][0];
 const jointsFor = (bodies: readonly Body[]): ClipJoint[] => {
   const rest = restPose(bodies[0]?.proportions);
   const starts = new Set(BONE_NAMES.map(startOf));
-  return BONE_NAMES.map((bone) => {
+  const bones = BONE_NAMES.map((bone): ClipJoint => {
     const parent = BONE_PARENT[bone];
     const at = rest[startOf(bone)];
     const offset = parent ? sub(at, rest[startOf(parent)]) : v(0, 0, 0);
@@ -50,6 +52,14 @@ const jointsFor = (bodies: readonly Body[]): ClipJoint[] => {
       ...(starts.has(endJoint) ? {} : { end: sub(rest[endJoint], at) }),
     };
   });
+  const fingers = fingerOffsets(bodies[0]?.proportions).map(({ segment, offset, end }, k) => ({
+    bone: segment.name,
+    parent:
+      segment.segment === 1 ? BONE_NAMES.indexOf(`${segment.side}Hand`) : bones.length + k - 1,
+    offset,
+    ...(end ? { end } : {}),
+  }));
+  return [...bones, ...fingers];
 };
 
 /** Each bone's rotation relative to its parent's, from their turns from rest. */
@@ -91,7 +101,8 @@ const indexAt = (bodies: readonly Body[], t: number, from: number): number => {
 export const clipOf = (bodies: readonly Body[], fps = 30, from?: Vec3): Clip => {
   const joints = jointsFor(bodies);
   const roots = rootsOf(bodies, from);
-  const locals = bodies.map(localRotations);
+  const fingers = fingerLocals(bodies);
+  const locals = bodies.map((body, i) => [...localRotations(body), ...(fingers[i] ?? [])]);
   const start = bodies[0]?.t ?? 0;
   const end = bodies.at(-1)?.t ?? start;
   const frames: ClipFrame[] = [];

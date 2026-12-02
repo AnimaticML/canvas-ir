@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { toBvh, zxyOf } from "../src/bvh";
 import { clipOf, clipPose } from "../src/clip";
+import { FINGER_SEGMENTS } from "../src/clip-fingers";
+import { nth } from "../src/nth";
 import type { Clip } from "../src/clip";
 import { toGltf } from "../src/gltf";
 import { SCRIPTS } from "../src/scripts";
@@ -91,4 +93,33 @@ test("glTF: a skinned skeleton and an animation over it, its data all there", ()
   const buffer = gltf.buffers[0];
   const bytes = atob(buffer?.uri.split(",")[1] ?? "").length;
   expect(bytes).toBe(buffer?.byteLength ?? -1);
+});
+
+/** How far, in degrees, the fingers of the clip played at frame `k` point from the solved hands' (but the last bones). */
+const worstFinger = (clip: Clip, k: number, body: Body): number => {
+  const at = clipPose(clip, clip.frames[k] ?? { root: v(0, 0, 0), rotations: [] });
+  const first = clip.joints.findIndex((joint) => joint.bone === FINGER_SEGMENTS[0]?.name);
+  const offs = FINGER_SEGMENTS.flatMap((segment, index) => {
+    const hand = body.hands[segment.side];
+    const [start, end] = [at[first + index], at[first + index + 1]];
+    if (!hand || segment.segment === 3 || !start || !end) {
+      return [];
+    }
+    const real = sub(nth(hand.points, segment.to), nth(hand.points, segment.from));
+    return [Math.acos(Math.min(1, dot(normalize(sub(end, start)), normalize(real)))) / DEG];
+  });
+  return offs.length ? Math.max(...offs) : Number.NaN;
+};
+
+test("a clip played back bends every finger the way the solved hand does", () => {
+  const script = SCRIPTS.find((each) => each.name === "Reach and pinch");
+  const bodies = script ? solveTake(synthesize(script, { fps: 30 }).take) : [];
+  const clip = clipOf(bodies, 30);
+  expect(clip.joints.length).toBe(BONE_NAMES.length + 30);
+  for (const k of [30, 90, 150]) {
+    const body = bodies[k];
+    if (body) {
+      expect(worstFinger(clip, k, body)).toBeLessThan(2);
+    }
+  }
 });
