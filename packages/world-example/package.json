@@ -7,6 +7,7 @@
     "./challenges": "./src/challenges.ts",
     "./breakable": "./src/breakable.ts",
     "./breakable.world": "./fixtures/breakable.world",
+    "./reinforced.world": "./fixtures/reinforced.world",
     "./authoring": "./src/authoring.ts",
     "./cinema.world": "./fixtures/cinema.world",
     "./depth": "./src/interview-depth.ts",

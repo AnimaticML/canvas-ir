@@ -8,7 +8,8 @@ The scene's `.world` defines the wall ID, intact width, passage width, depth,
 height and impact threshold. Havok supplies the actual contact impulse.
 When it reaches the threshold, the host removes the middle collider after
 the physics step. The preview draws the remaining segments under the same
-authored wall ID. It uses the same dimensions as the rigid bodies.
+authored wall ID. It uses the same dimensions as the rigid bodies. The finish extends past the far face
+of a deeper wall by enough distance for the full tile to clear the passage.
 
 **Save .world** exports the authored board. The tile's current position and
 damage are runtime state. **Open .world** and **Reset board** both start with

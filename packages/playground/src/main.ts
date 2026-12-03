@@ -1,6 +1,5 @@
 // The playground: drawings recorded into one document, replayed onto a canvas,
 // and made interactive through the scene and the event router.
-import { Canvg } from "canvg";
 import {
   EmbedLayer,
   RecordingContext,
@@ -79,6 +78,9 @@ import { morphWidget } from "./world/board-widgets";
 import type { MorphWidget } from "./world/board-widgets";
 import { saveWorldFile } from "./world/files";
 import "./world/experiment-dialogs";
+
+import { BoardSamples } from "./world/board-samples";
+import { recordSvgSample } from "./svg-sample";
 
 const stage = document.getElementById("stage")!;
 
@@ -516,15 +518,7 @@ const add = async (
   replayDocument(recorder, scene.document, { images: images.resolve });
   if ("svg" in sample) {
     recorder.beginGroup({ meta: { source: sample.name } });
-    const canvg = Canvg.fromString(recorder as unknown as CanvasRenderingContext2D, sample.svg, {
-      ignoreDimensions: true,
-      ignoreClear: true,
-      ignoreMouse: true,
-      ignoreAnimation: true,
-      offsetX: sample.at.x,
-      offsetY: sample.at.y,
-    });
-    await canvg.render();
+    await recordSvgSample(recorder, sample);
     recorder.endGroup();
   }
   const drawn = "svg" in sample ? undefined : sample.draw(recorder, hooks);
@@ -1038,6 +1032,8 @@ const layout = materializeBoard(storage.read(), {
 
 const drawings = new BoardDrawings(board, remember);
 
+const sampleInstances = new BoardSamples(board, layout, remember);
+
 let openRequest = 0;
 
 function openPlaygroundBoard(): void {
@@ -1146,6 +1142,7 @@ function remember(): void {
     }
   }
   rememberWidgetPositions();
+  sampleInstances.sync();
   layout.drawings = drawings.list().map(documentOf);
   try {
     storage.write(layout);
@@ -1618,6 +1615,28 @@ if (to3dButton && window === window.top) {
   to3dButton.addEventListener("click", viewIn3d);
 }
 
+function addBadge(): void {
+  if (!remembering) {
+    return;
+  }
+  const { x, y, width } = board.contentBox() ?? { x: 0, y: 0, width: 0 };
+  void sampleInstances
+    .add({
+      id: `sample:${crypto.randomUUID()}`,
+      component: "Badge",
+      position: { x: x + width + 100, y },
+    })
+    .then((id) => {
+      const bounds = scene.bounds(id);
+      if (bounds) {
+        reveal(bounds);
+      }
+    })
+    .catch((error: unknown) => {
+      log(error instanceof Error ? error.message : String(error));
+    });
+}
+
 // The controls: the playground and inspector cards.
 new Chrome(cards, {
   board,
@@ -1645,6 +1664,7 @@ new Chrome(cards, {
       onClick: () => download("board.json", "application/json", serializeDocument(scene.document)),
     },
     { text: "Fit the board", onClick: () => setView(board.home()) },
+    { text: "Add Badge", onClick: addBadge },
     {
       text: "Add Morph",
       onClick: () => {
@@ -1690,6 +1710,8 @@ for (const [name, at] of Object.entries(layout.content)) {
   }
 }
 
+await sampleInstances.restore();
+
 if (layout.drawings) {
   for (const doc of layout.drawings) {
     try {
@@ -1721,6 +1743,10 @@ Object.defineProperty(window, "playgroundWorld", {
     setMorphBlend,
     addMorphWidget,
     removeWidget,
+    listSamples: sampleInstances.list.bind(sampleInstances),
+    addSample: sampleInstances.add.bind(sampleInstances),
+    moveSample: sampleInstances.move.bind(sampleInstances),
+    removeSample: sampleInstances.remove.bind(sampleInstances),
   }),
 });
 

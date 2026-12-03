@@ -167,6 +167,35 @@ async function authorMorphs(page: Page): Promise<void> {
   });
 }
 
+async function verifySamples(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Add Badge", exact: true }).press("Enter");
+  await page.waitForFunction(() => window.playgroundWorld?.listSamples().length === 1);
+  const id = "sample:star-copy";
+  const authored = await page.evaluate(async (id) => {
+    const board = window.playgroundWorld;
+    if (!board) {
+      throw new Error("Playground authoring is unavailable");
+    }
+    await board.addSample({ id, component: "Star", position: { x: 650, y: 720 } });
+    return board.moveSample(id, { x: 670, y: 750 });
+  }, id);
+  assert(authored);
+  await reopenBoard(page, await exportBoard(page));
+  const reloaded = openBoardLayout(await exportBoard(page));
+  assert.equal(Object.values(reloaded.samples).length, 2);
+  assert.equal(reloaded.content.Badge?.x, 2400);
+  assert.equal(reloaded.samples[id]?.component, "Star");
+  assert(Math.abs(reloaded.samples[id].position.x - 670) < 0.001);
+  assert(Math.abs(reloaded.samples[id].position.y - 750) < 0.001);
+  assert(await page.evaluate((id) => window.playgroundWorld?.removeSample(id), id));
+  await reopenBoard(page, await exportBoard(page));
+  assert.equal(
+    await page.evaluate((id) => window.playgroundWorld?.readComponent(id), id),
+    undefined,
+  );
+  assert.equal(await page.evaluate(() => window.playgroundWorld?.listSamples().length), 1);
+}
+
 export async function checkPlaygroundBoard(page: Page): Promise<void> {
   await stageLegacyBoard(page);
   const drawn = await drawWithTools(page);
@@ -203,4 +232,5 @@ export async function checkPlaygroundBoard(page: Page): Promise<void> {
   await verifyMorph(page);
   await verifySecondMorph(page);
   await verifyAddMorphControl(page);
+  await verifySamples(page);
 }

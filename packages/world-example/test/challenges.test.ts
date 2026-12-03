@@ -11,8 +11,8 @@ const wasmFile = Bun.file(
 
 const wasm = await HavokPhysics({ wasmBinary: await wasmFile.arrayBuffer() });
 
-function withBoard(run: (board: BreakableBoard) => void): void {
-  const board = BreakableBoard.open(source, wasm);
+function withBoard(run: (board: BreakableBoard) => void, document = source): void {
+  const board = BreakableBoard.open(document, wasm);
   try {
     run(board);
   } finally {
@@ -64,4 +64,29 @@ test("boosting in time wins the arcade challenge while unboosted motion times ou
     expect(game.read()).toMatchObject({ result: "lost", left: 0, boost: 30 });
     expect(board.read().wall.state).toBe("intact");
   });
+});
+
+test("both winning inputs stop at the same imported reinforced wall", async () => {
+  const reinforced = await Bun.file(
+    new URL("../fixtures/reinforced.world", import.meta.url),
+  ).text();
+  const wall = { id: "clay-screen", threshold: 10, state: "intact" };
+  withBoard((board) => {
+    const game = new TabletopChallenge(board);
+    game.propose("approach");
+    game.confirm();
+    game.propose("cross");
+    game.confirm();
+    expect(game.read().result).toBe("lost");
+    expect(board.read().wall).toMatchObject(wall);
+    expect(board.crossed()).toBe(false);
+  }, reinforced);
+  withBoard((board) => {
+    const game = new ArcadeChallenge(board);
+    game.advanceTo(30, true);
+    game.advanceTo(120, false);
+    expect(game.read().result).toBe("lost");
+    expect(board.read().wall).toMatchObject(wall);
+    expect(board.crossed()).toBe(false);
+  }, reinforced);
 });

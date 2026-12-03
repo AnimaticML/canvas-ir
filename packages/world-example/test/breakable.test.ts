@@ -16,7 +16,7 @@ function run(speed: number, document = source) {
     for (let tick = 0; tick < 150; tick += 1) {
       board.step(speed);
     }
-    return board.read();
+    return { ...board.read(), crossed: board.crossed() };
   } finally {
     board.dispose();
   }
@@ -36,9 +36,15 @@ test("an impact must cross the authored threshold before the passage opens", () 
   expect(gentle.wall.segments).toHaveLength(3);
 });
 
-test("the threshold comes from the authored document, and reopening resets runtime damage", () => {
-  const reinforced = source.replace('"threshold":2.2', '"threshold":10');
-  expect(run(6, reinforced).wall.state).toBe("intact");
+test("the threshold comes from the authored document, and reopening resets runtime damage", async () => {
+  const reinforced = await Bun.file(
+    new URL("../fixtures/reinforced.world", import.meta.url),
+  ).text();
+  expect(run(6, reinforced).wall).toMatchObject({
+    id: "clay-screen",
+    threshold: 10,
+    state: "intact",
+  });
   expect(run(6).wall.state).toBe("broken");
   const reset = BreakableBoard.open(source, wasm);
   try {
@@ -50,4 +56,15 @@ test("the threshold comes from the authored document, and reopening resets runti
   } finally {
     reset.dispose();
   }
+});
+
+test("a tile completely clears an authored deep wall after the center breaks", () => {
+  const deep = source.replace('"depth":0.35', '"depth":5').replace('"z":-2.4', '"z":-4');
+  const result = run(6, deep);
+  const { wall, tile } = result;
+  expect(wall.state).toBe("broken");
+  expect(result.crossed).toBe(true);
+  const farFace = (wall.position.z ?? 0) + wall.depth / 2;
+  expect(tile.position.z - tile.size / 2).toBeGreaterThan(farFace);
+  expect(tile.position.z).toBeCloseTo(result.finishZ, 4);
 });

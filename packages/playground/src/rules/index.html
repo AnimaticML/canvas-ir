@@ -69,8 +69,10 @@
       <button type="button" id="start">Start</button>
       <button type="button" id="boost">Hold boost</button>
     </fieldset>
+    <label>Open .world <input id="world-file" type="file" accept=".world" /></label>
     <button type="button" id="reset" disabled>Reset challenge</button>
     <output id="counter" aria-live="off"></output>
+    <output id="impact" aria-label="Wall state and impact threshold" aria-live="off"></output>
     <p id="result" role="status">Loading physics…</p>
     <script type="module" src="./main.ts"></script>
   </body>

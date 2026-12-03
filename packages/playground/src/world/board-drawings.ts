@@ -3,6 +3,7 @@ import type { Group, IRDocument, Point } from "canvas-ir";
 import type { Board } from "@canvas-ir/toolkit";
 import type { readBoardComponent } from "./board-layout";
 import type { MorphWidget } from "./board-widgets";
+import type { BoardSamples } from "./board-samples";
 
 type DrawingBoard = Pick<
   Board,
@@ -92,6 +93,10 @@ declare global {
       setMorphBlend(blend: number, id?: string): void;
       addMorphWidget(widget: Omit<MorphWidget, "component">): string;
       removeWidget(id: string): boolean;
+      listSamples: BoardSamples["list"];
+      addSample: BoardSamples["add"];
+      moveSample: BoardSamples["move"];
+      removeSample: BoardSamples["remove"];
     };
   }
 }

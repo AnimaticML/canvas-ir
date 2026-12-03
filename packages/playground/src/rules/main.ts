@@ -1,29 +1,44 @@
 import HavokPhysics from "@babylonjs/havok";
 import { BreakableBoard } from "@canvas-ir/world-example/breakable";
-import source from "@canvas-ir/world-example/breakable.world" with { type: "text" };
+import bundled from "@canvas-ir/world-example/breakable.world" with { type: "text" };
 import { ArcadeChallenge, TabletopChallenge } from "@canvas-ir/world-example/challenges";
 import type { Turn } from "@canvas-ir/world-example/challenges";
-import { drawBoard } from "../breakable/view";
+import { drawBoard, wallDetails } from "../breakable/view";
+import { watchWorldFile } from "../breakable/open-world";
 import { element } from "../world/controls";
 
-type BoardFactory = () => BreakableBoard;
+type BoardFactory = (source?: string) => BreakableBoard;
 
 class ChallengeView {
   readonly status = element("result", HTMLParagraphElement);
 
   readonly counter = element("counter", HTMLOutputElement);
 
+  private readonly impact = element("impact", HTMLOutputElement);
+
   private readonly preview = document.querySelector<SVGSVGElement>("#corridor");
 
+  watch(open: (source: string) => void): () => void {
+    return watchWorldFile(element("world-file", HTMLInputElement), open, (message) => {
+      this.status.textContent = message;
+    });
+  }
+
   draw(board: BreakableBoard): void {
+    const snapshot = board.read();
+    this.impact.value = wallDetails(snapshot);
     if (this.preview) {
-      drawBoard(this.preview, board.read());
+      drawBoard(this.preview, snapshot);
     }
   }
 }
 
 class TabletopReview {
   private readonly view = new ChallengeView();
+
+  private readonly cancelImport = this.view.watch((source) => {
+    this.reset(source);
+  });
 
   private board: BreakableBoard;
 
@@ -44,14 +59,21 @@ class TabletopReview {
       this.render();
     });
     element("reset", HTMLButtonElement).addEventListener("click", () => {
-      this.board.dispose();
-      this.board = this.createBoard();
-      this.game = new TabletopChallenge(this.board);
-      this.render();
+      this.cancelImport();
+      this.reset();
     });
     window.addEventListener("pagehide", () => {
+      this.cancelImport();
       this.board.dispose();
     });
+    this.render();
+  }
+
+  private reset(source?: string): void {
+    const next = this.createBoard(source);
+    this.board.dispose();
+    this.board = next;
+    this.game = new TabletopChallenge(next);
     this.render();
   }
 
@@ -76,6 +98,10 @@ class TabletopReview {
 class ArcadeReview {
   private readonly view = new ChallengeView();
 
+  private readonly cancelImport = this.view.watch((source) => {
+    this.reset(source);
+  });
+
   private board: BreakableBoard;
 
   private game: ArcadeChallenge;
@@ -95,18 +121,25 @@ class ArcadeReview {
       this.begin();
     });
     element("reset", HTMLButtonElement).addEventListener("click", () => {
-      this.stop();
-      this.board.dispose();
-      this.board = this.createBoard();
-      this.game = new ArcadeChallenge(this.board);
-      this.start.disabled = false;
-      this.render();
+      this.cancelImport();
+      this.reset();
     });
     this.wireBoost();
     window.addEventListener("pagehide", () => {
+      this.cancelImport();
       this.stop();
       this.board.dispose();
     });
+    this.render();
+  }
+
+  private reset(source?: string): void {
+    const next = this.createBoard(source);
+    this.stop();
+    this.board.dispose();
+    this.board = next;
+    this.game = new ArcadeChallenge(next);
+    this.start.disabled = false;
     this.render();
   }
 
@@ -186,7 +219,12 @@ class ArcadeReview {
 
 try {
   const wasm = await HavokPhysics({ locateFile: () => "./HavokPhysics.wasm" });
-  const createBoard = () => BreakableBoard.open(source, wasm);
+  let source = bundled;
+  const createBoard: BoardFactory = (next = source) => {
+    const board = BreakableBoard.open(next, wasm);
+    source = next;
+    return board;
+  };
   const arcade = new URL(location.href).searchParams.get("mode") === "arcade";
   element("title", HTMLHeadingElement).textContent = arcade
     ? "Timed crossing"

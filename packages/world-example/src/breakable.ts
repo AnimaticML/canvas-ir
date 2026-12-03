@@ -91,7 +91,7 @@ export class BreakableBoard {
   }
 
   step(speed: number): void {
-    const end = (this.spec.wall.position.z ?? 0) + 2;
+    const end = this.finishZ;
     const remaining = end - position(this.tile).z;
     this.tile.body.setLinearVelocity(
       new Vector3(0, 0, Math.max(0, Math.min(speed, remaining / tickSeconds))),
@@ -109,9 +109,24 @@ export class BreakableBoard {
     }
   }
 
+  private get finishZ(): number {
+    const { wall } = this.spec;
+    // Keep the nominal goal and extend it when the tile needs more room beyond the wall.
+    return (wall.position.z ?? 0) + Math.max(2, wall.depth / 2 + tileSize);
+  }
+
+  crossed(): boolean {
+    const { wall } = this.spec;
+    const farFace = (wall.position.z ?? 0) + wall.depth / 2;
+    this.tile.transformNode.computeWorldMatrix(true);
+    return this.tile.body.getBoundingBox().minimumWorld.z > farFace;
+  }
+
   read() {
     const { tile, wall } = this.spec;
     return {
+      startZ: tile.position.z ?? 0,
+      finishZ: this.finishZ,
       tile: { id: tile.id, position: position(this.tile), size: tileSize },
       wall: {
         ...wall,

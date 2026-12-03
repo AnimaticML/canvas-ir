@@ -11,6 +11,12 @@ Each game starts a separate session.
   advances at 60 simulation ticks per second for two seconds. Hold **Boost**
   or **Space** to spend up to 30 boost ticks. Cross before the clock expires.
 
+Use **Open .world** in either mode or in the physics view to run one
+authored board under each policy. The [reinforced fixture](../packages/world-example/fixtures/reinforced.world)
+raises the same wall’s threshold to 10. The former winning inputs leave that
+wall intact in all three views. Opening or resetting creates a fresh game
+from the selected authored file.
+
 Run `bun test packages/world-example/test/challenges.test.ts` for the rules
 and physics checks. The World review browser script also visits both public
 routes and exercises confirmation, boosting and expiry.

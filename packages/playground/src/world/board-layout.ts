@@ -8,117 +8,31 @@ import {
   worldToSource,
 } from "@canvas-ir/world-document";
 import type { WorldEntity } from "@canvas-ir/world-document";
-import { morphBlend, morphWidget } from "./board-widgets";
+import { morphWidget } from "./board-widgets";
 import type { MorphWidget } from "./board-widgets";
+import { validateSample } from "./sample-instance";
+import type { SampleInstance } from "./sample-instance";
 
-export interface Layout {
-  version: 1;
-  inventory: boolean;
-  morphBlend?: number;
-  widgets: Record<string, MorphWidget>;
-  content: Record<string, Point>;
-  windows: Record<string, Point>;
-  icons: Record<string, Point>;
-  removed: string[];
-  drawings: IRDocument[] | null;
-}
+import {
+  componentId,
+  emptyLayout,
+  placementKinds,
+  placementParameters,
+  writeMorphBlend,
+} from "./board-state";
+import type { Layout, PlacementKind } from "./board-state";
+
+export {
+  emptyLayout,
+  materializeBoard,
+  readBoardComponent,
+  readLegacyLayout,
+  writeMorphBlend,
+} from "./board-state";
+
+export type { Layout } from "./board-state";
 
 const boardId = "playground-board";
-
-const placementKinds = ["content", "windows", "icons"] as const;
-
-type PlacementKind = (typeof placementKinds)[number];
-
-export function emptyLayout(): Layout {
-  return {
-    version: 1,
-    inventory: false,
-    widgets: {},
-    content: {},
-    windows: {},
-    icons: {},
-    removed: [],
-    drawings: null,
-  };
-}
-
-export function readLegacyLayout(raw: string | null): Layout {
-  const value = JSON.parse(raw ?? "null") as Partial<Layout> | null;
-  return value?.version === 1 ? { ...emptyLayout(), ...value } : emptyLayout();
-}
-
-type PlacementDefaults = Readonly<Record<PlacementKind, Readonly<Record<string, Point>>>>;
-
-function authoredPositions(
-  defaults: Readonly<Record<string, Point>>,
-  saved: Record<string, Point>,
-) {
-  return Object.fromEntries(
-    Object.entries({ ...defaults, ...saved }).map(([name, { x, y }]) => [name, { x, y }]),
-  );
-}
-
-/** Resolve old placement overrides once. Later opens use the authored inventory. */
-export function materializeBoard(layout: Layout, baseline: PlacementDefaults): Layout {
-  return layout.inventory
-    ? layout
-    : {
-        ...layout,
-        inventory: true,
-        content: authoredPositions(baseline.content, layout.content),
-        icons: authoredPositions(baseline.icons, layout.icons),
-        windows: authoredPositions(baseline.windows, layout.windows),
-      };
-}
-
-function componentId(kind: string, name: string): string {
-  return `${kind}:${encodeURIComponent(name)}`;
-}
-
-export function readBoardComponent(layout: Layout, id: string) {
-  if (Object.hasOwn(layout.widgets, id)) {
-    const widget = layout.widgets[id];
-    if (widget) {
-      return { ...widget, kind: "widget", position: { ...widget.position } };
-    }
-  }
-  for (const kind of placementKinds) {
-    const found = Object.entries(layout[kind]).find(([name]) => componentId(kind, name) === id);
-    if (!found) {
-      continue;
-    }
-    const [component, position] = found;
-    if (kind === "content" && layout.removed.includes(component)) {
-      return undefined;
-    }
-    const { blend } = placementParameters(layout, kind, component);
-    return {
-      id,
-      kind,
-      component,
-      position: { ...position },
-      ...(blend === undefined ? {} : { blend }),
-    };
-  }
-}
-
-export function writeMorphBlend(layout: Layout, blend: unknown, id = "icons:morph"): void {
-  const value = morphBlend(blend);
-  const widget = layout.widgets[id];
-  if (widget) {
-    layout.widgets[id] = { ...widget, blend: value };
-    return;
-  }
-  if (id !== "icons:morph" || !Object.hasOwn(layout.icons, "morph")) {
-    throw new Error(`The board has no Morph widget with ID ${id}`);
-  }
-  layout.morphBlend = value;
-}
-
-function placementParameters(layout: Layout, kind: PlacementKind, name: string) {
-  const blend = kind === "icons" && name === "morph" ? layout.morphBlend : undefined;
-  return { name, component: name, ...(blend === undefined ? {} : { blend }) };
-}
 
 function entry(
   kind: string,
@@ -141,8 +55,7 @@ function drawingId(drawing: IRDocument): string {
   return root.id;
 }
 
-export function saveBoardLayout(layout: Layout): string {
-  const origin = { x: 0, y: 0 };
+function componentEntries(layout: Layout) {
   const placements = placementKinds.flatMap((kind) =>
     Object.entries(layout[kind]).map(([name, position]) =>
       entry(kind, position, placementParameters(layout, kind, name)),
@@ -151,6 +64,14 @@ export function saveBoardLayout(layout: Layout): string {
   const widgets = Object.values(layout.widgets).map(({ id, component, position, blend }) =>
     entry("widget", position, { name: id.slice("widget:".length), component, blend }),
   );
+  const samples = Object.values(layout.samples).map(({ id, component, position }) =>
+    entry("sample", position, { name: id.slice("sample:".length), component }),
+  );
+  return [...placements, ...widgets, ...samples];
+}
+
+export function saveBoardLayout(layout: Layout): string {
+  const origin = { x: 0, y: 0 };
   const removed = layout.removed.map((name) => entry("removed", origin, { name }));
   const drawings = layout.drawings?.map((drawing) =>
     entry("drawing", origin, { name: drawingId(drawing), document: serializeDocument(drawing) }),
@@ -164,8 +85,7 @@ export function saveBoardLayout(layout: Layout): string {
       props: { version: "1", space: "2d" },
       content: [
         ...(layout.inventory ? [entry("inventory", origin, { name: boardId })] : []),
-        ...placements,
-        ...widgets,
+        ...componentEntries(layout),
         ...removed,
         ...(drawings ? [entry("drawings", origin, { name: boardId }), ...drawings] : []),
       ],
@@ -208,7 +128,7 @@ function allowedParameters({ id, kind }: WorldEntity): string[] {
   if (id === "icons:morph" || kind === "widget") {
     return ["name", "component", "blend"];
   }
-  if (isPlacement(kind)) {
+  if (kind === "sample" || isPlacement(kind)) {
     return ["name", "component"];
   }
   if (kind === "drawing") {
@@ -227,7 +147,11 @@ function validateEntry(entity: WorldEntity, name: string): void {
     throw new Error(`Unsupported parameters on Playground entry ${entity.id}`);
   }
   const component = entity.kind === "widget" ? "morph" : name;
-  if (parameters.component !== undefined && parameters.component !== component) {
+  if (
+    entity.kind !== "sample" &&
+    parameters.component !== undefined &&
+    parameters.component !== component
+  ) {
     throw new Error(`Unsupported component reference on ${entity.id}`);
   }
 }
@@ -239,6 +163,14 @@ function readWidget(entity: WorldEntity): MorphWidget {
   return morphWidget(entity.id, entity.position, entity.parameters.blend);
 }
 
+function readSample(entity: WorldEntity): SampleInstance {
+  const component = entity.parameters?.component;
+  if (typeof component !== "string") {
+    throw new Error(`Missing sample component reference on ${entity.id}`);
+  }
+  return validateSample({ id: entity.id, position: entity.position, component });
+}
+
 function restoreEntry(layout: Layout, entity: WorldEntity): void {
   const {
     kind,
@@ -246,6 +178,10 @@ function restoreEntry(layout: Layout, entity: WorldEntity): void {
   } = entity;
   const name = layoutName(entity);
   validateEntry(entity, name);
+  if (kind === "sample") {
+    layout.samples[entity.id] = readSample(entity);
+    return;
+  }
   if (kind === "widget") {
     layout.widgets[entity.id] = readWidget(entity);
     return;
@@ -308,6 +244,12 @@ export function openBoardLayout(source: string): Layout {
   const layout = emptyLayout();
   for (const entity of openBoardEntities(source).values()) {
     restoreEntry(layout, entity);
+  }
+  const collision = layout.drawings?.find((drawing) =>
+    Object.hasOwn(layout.samples, drawingId(drawing)),
+  );
+  if (collision) {
+    throw new Error(`Drawing and sample share ID ${drawingId(collision)}`);
   }
   return layout;
 }

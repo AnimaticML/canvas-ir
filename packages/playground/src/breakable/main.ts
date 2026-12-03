@@ -3,7 +3,8 @@ import { BreakableBoard } from "@canvas-ir/world-example/breakable";
 import bundled from "@canvas-ir/world-example/breakable.world" with { type: "text" };
 import { element } from "../world/controls";
 import { saveWorldFile } from "../world/files";
-import { drawBoard } from "./view";
+import { drawBoard, wallDetails } from "./view";
+import { watchWorldFile } from "./open-world";
 
 type Havok = Parameters<typeof BreakableBoard.open>[1];
 
@@ -14,15 +15,21 @@ class BreakableReview {
 
   private frame = 0;
 
-  private request = 0;
-
   private readonly svg = document.querySelector<SVGSVGElement>("#corridor");
 
   private readonly status = element("result", HTMLParagraphElement);
 
   private readonly detail = element("impact", HTMLOutputElement);
 
-  private readonly file = element("world-file", HTMLInputElement);
+  private readonly cancelImport = watchWorldFile(
+    element("world-file", HTMLInputElement),
+    (source) => {
+      this.replace(source);
+    },
+    (message) => {
+      this.status.textContent = message;
+    },
+  );
 
   private readonly buttons = [
     element("gentle", HTMLButtonElement),
@@ -38,17 +45,14 @@ class BreakableReview {
       this.run(6);
     });
     element("reset", HTMLButtonElement).addEventListener("click", () => {
-      this.request += 1;
+      this.cancelImport();
       this.replace(this.source);
     });
     element("save-world", HTMLButtonElement).addEventListener("click", () => {
       saveWorldFile("breakable-board", this.source);
     });
-    this.file.addEventListener("change", () => {
-      void this.open();
-    });
     window.addEventListener("pagehide", () => {
-      this.request += 1;
+      this.cancelImport();
       cancelAnimationFrame(this.frame);
       this.board.dispose();
     });
@@ -64,25 +68,6 @@ class BreakableReview {
     this.board = next;
     this.show("Ready");
     this.enablePush(true);
-  }
-
-  private async open(): Promise<void> {
-    const file = this.file.files?.[0];
-    this.file.value = "";
-    if (!file) {
-      return;
-    }
-    const request = ++this.request;
-    try {
-      const source = await file.text();
-      if (request === this.request) {
-        this.replace(source);
-      }
-    } catch (error) {
-      if (request === this.request) {
-        this.status.textContent = error instanceof Error ? error.message : String(error);
-      }
-    }
   }
 
   private enablePush(enabled: boolean): void {
@@ -105,8 +90,7 @@ class BreakableReview {
         this.frame = requestAnimationFrame(step);
         return;
       }
-      const { tile, wall } = this.board.read();
-      const crossed = tile.position.z > (wall.position.z ?? 0) + wall.depth / 2;
+      const crossed = this.board.crossed();
       this.show(crossed ? "Tile reached the other side" : "Tile stopped at the wall");
     };
     this.frame = requestAnimationFrame(step);
@@ -117,8 +101,7 @@ class BreakableReview {
     if (this.svg) {
       drawBoard(this.svg, snapshot);
     }
-    const { wall } = snapshot;
-    this.detail.value = `${wall.state === "intact" ? "Intact" : "Broken"} · ${wall.peakImpulse.toFixed(2)} / ${wall.threshold.toFixed(2)} impulse`;
+    this.detail.value = wallDetails(snapshot);
     if (message) {
       this.status.textContent = message;
     }

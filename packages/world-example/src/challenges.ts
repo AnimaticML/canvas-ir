@@ -4,11 +4,6 @@ type Result = "playing" | "won" | "lost";
 
 export type Turn = "approach" | "cross" | "wait";
 
-function beyondWall(board: BreakableBoard): boolean {
-  const { tile, wall } = board.read();
-  return tile.position.z - tile.size / 2 > (wall.position.z ?? 0) + wall.depth / 2;
-}
-
 export class TabletopChallenge {
   private pending: Turn | undefined;
 
@@ -39,7 +34,7 @@ export class TabletopChallenge {
     for (let tick = 0; tick < 150; tick += 1) {
       this.board.step(speeds[action]);
     }
-    if (beyondWall(this.board)) {
+    if (this.board.crossed()) {
       this.result = "won";
     } else if (this.remaining === 0) {
       this.result = "lost";
@@ -72,7 +67,7 @@ export class ArcadeChallenge {
       }
       this.board.step(boosted ? 6 : 1.8);
       this.tick += 1;
-      if (beyondWall(this.board)) {
+      if (this.board.crossed()) {
         this.result = "won";
       } else if (this.tick === arcadeTicks) {
         this.result = "lost";

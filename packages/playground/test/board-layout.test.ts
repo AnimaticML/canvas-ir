@@ -183,3 +183,29 @@ test("two Morph instances keep their IDs, positions and separate parameters", ()
     readBoardComponent(openBoardLayout(saveBoardLayout(reopened)), "widget:second"),
   ).toBeUndefined();
 });
+
+test("authored sample references and deletions round-trip independently of built-in content", () => {
+  const board = emptyLayout();
+  board.content.Badge = { x: 20, y: 30 };
+  const first = { id: "sample:first", component: "Badge", position: { x: -80, y: 40 } };
+  const second = { id: "sample:second", component: "Badge", position: { x: 120, y: 200 } };
+  board.samples[first.id] = first;
+  board.samples[second.id] = second;
+  const opened = openBoardLayout(saveBoardLayout(board));
+  expect(readBoardComponent(opened, first.id)).toEqual({ ...first, kind: "sample" });
+  expect(readBoardComponent(opened, second.id)).toEqual({ ...second, kind: "sample" });
+  delete opened.samples["sample:second"];
+  const restored = openBoardLayout(saveBoardLayout(opened));
+  expect(restored.samples).toEqual({ [first.id]: first });
+  expect(restored.content.Badge).toEqual({ x: 20, y: 30 });
+});
+
+test("rejects unsupported sample components and collisions with saved drawing IDs", () => {
+  const layout = emptyLayout();
+  const id = "sample:duplicate";
+  layout.samples[id] = { id, component: "Controls", position: { x: 8, y: 9 } };
+  expect(() => openBoardLayout(saveBoardLayout(layout))).toThrow("Unsupported sample component");
+  layout.samples[id] = { ...layout.samples[id], component: "Star" };
+  layout.drawings = [{ version: 1, ops: [], groups: [{ id }] }];
+  expect(() => openBoardLayout(saveBoardLayout(layout))).toThrow("Drawing and sample share ID");
+});
