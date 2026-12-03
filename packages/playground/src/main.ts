@@ -68,6 +68,7 @@ import { BoardDrawings } from "./world/board-drawings";
 import { openBoardLayout, saveBoardLayout } from "./world/board-layout";
 import { BoardStorage } from "./world/board-storage";
 import { saveWorldFile } from "./world/files";
+import "./lighting/dialog";
 
 const stage = document.getElementById("stage")!;
 

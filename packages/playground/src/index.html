@@ -95,7 +95,8 @@
       #to3d:hover {
         background: #1e293b;
       }
-      #to-world {
+      #to-world,
+      #to-lighting {
         position: fixed;
         z-index: 5;
         top: 16px;
@@ -109,6 +110,36 @@
           sans-serif;
         text-decoration: none;
       }
+      #to-lighting {
+        right: 144px;
+      }
+
+      #lighting-dialog {
+        width: min(52rem, 94vw);
+        max-height: 90dvh;
+        box-sizing: border-box;
+        padding: 0.4rem;
+        background: #101b24;
+        color: #e8f0f4;
+        border: 1px solid #4a6774;
+        border-radius: 0.5rem;
+      }
+
+      #lighting-dialog::backdrop {
+        background: rgb(8 18 25 / 70%);
+      }
+
+      #lighting-embed {
+        display: block;
+        width: 100%;
+        height: min(70dvh, 40rem);
+        border: 0;
+      }
+
+      #close-lighting {
+        display: block;
+        margin-left: auto;
+      }
     </style>
   </head>
   <body>
@@ -116,6 +147,11 @@
       <canvas id="board"></canvas><canvas id="cards"></canvas><canvas id="overlay"></canvas>
     </div>
     <button id="to3d" type="button" hidden>View in 3D</button>
+    <a id="to-lighting" href="?lighting">Lighting</a>
+    <dialog id="lighting-dialog" aria-label="Playground lighting experiment">
+      <button type="button" id="close-lighting">Close lighting</button>
+      <iframe id="lighting-embed" title="Lighting experiment"></iframe>
+    </dialog>
     <a id="to-world" href="./world">World editor</a>
     <script type="module" src="./main.ts"></script>
   </body>

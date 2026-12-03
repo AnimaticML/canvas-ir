@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lighting · CanvasIR Playground</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          16px system-ui,
+          sans-serif;
+        background: #101b24;
+        color: #e8f0f4;
+      }
+
+      body {
+        max-width: 52rem;
+        margin: auto;
+        padding: 0.85rem 1.2rem 1.25rem;
+      }
+
+      h1 {
+        font-size: 1.45rem;
+        margin: 0 0 0.7rem;
+      }
+
+      fieldset {
+        display: flex;
+        gap: 0.7rem 1rem;
+        flex-wrap: wrap;
+        align-items: center;
+        border: 0;
+        padding: 0.65rem 0 0;
+      }
+
+      label {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+
+      canvas {
+        width: 100%;
+        height: min(56vh, 31rem);
+        min-height: 14rem;
+        display: block;
+        border-radius: 0.35rem;
+        background: #091018;
+      }
+
+      #lighting-error:empty {
+        display: none;
+      }
+    </style>
+    <script type="module" src="./lighting.ts"></script>
+  </head>
+  <body>
+    <h1>Lighting</h1>
+    <canvas
+      id="lighting-preview"
+      aria-label="Baked tiled floor and a live-lit ceramic sphere"
+    ></canvas>
+    <fieldset aria-label="Lighting controls">
+      <label><input id="live-light" type="checkbox" checked /> Live light</label>
+      <label
+        >Lamp position <input id="light-position" type="range" min="-3" max="3" step="0.05"
+      /></label>
+      <label
+        >Piece position <input id="piece-position" type="range" min="-2" max="2" step="0.05"
+      /></label>
+      <button type="button" id="save-lighting">Save .world</button>
+      <label>Open .world <input id="lighting-file" type="file" accept=".world" /></label>
+    </fieldset>
+    <p id="lighting-error" role="alert"></p>
+  </body>
+</html>

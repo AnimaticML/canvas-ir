@@ -1,0 +1,24 @@
+# Playground lighting experiment
+
+Open the [lighting experiment](https://animaticml.github.io/canvas-ir/?lighting)
+from the main Playground. The floor loads an offline-baked tile texture as
+an emissive material. The movable sphere responds to a real-time point light.
+Turn **Live light** off or move the lamp to compare the two contributions.
+
+**Save .world** writes the floor's resource reference and the authored positions
+of the sphere and lamp. **Open .world** restores them. The preview's light
+switch belongs to the viewer and only changes the live rendering. The scene
+uses the bundled PNG, so a reopened file can resolve its bake from the same
+Playground base path.
+
+The browser check compares sampled floor and sphere pixels before and after
+changing the lamp, then reopens the saved scene. It reports timing for 24
+lamp-position updates with a 390 × 844 viewport and 4× Chromium CPU throttling.
+The measurement includes drawing and a one-pixel readback on the emulated
+profile. One local run measured a median of 23.3 ms and a p95 of 58.2 ms.
+
+```sh
+bun test packages/playground/test/lighting.test.ts
+bun run --cwd packages/playground build
+bun run --cwd packages/playground scripts/check-world-review.ts
+```

@@ -1,0 +1,6 @@
+<world id="playground-lighting" version="1" space="3d">
+  <resource id="floor-bake" uri="./lighting-floor.png" />
+  <entity id="floor" kind="baked-floor" resource="floor-bake" position.x="0" position.y="0" position.z="0" />
+  <entity id="piece" kind="movable" position.x="0" position.y="0.72" position.z="0" />
+  <entity id="lamp" kind="point-light" position.x="-1.5" position.y="2.4" position.z="-1.6" />
+</world>

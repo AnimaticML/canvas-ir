@@ -97,6 +97,18 @@ await page(
   '<script type="module" src="./face-check-main.ts"></script>',
 );
 
+await page(
+  "lighting/lighting.ts",
+  "lighting/lighting.html",
+  "lighting.html",
+  '<script type="module" src="./lighting.ts"></script>',
+);
+
+await Bun.write(
+  new URL("./dist/lighting-floor.png", import.meta.url),
+  Bun.file(new URL("./src/lighting/lighting-floor.png", import.meta.url)),
+);
+
 await buildWorldReview();
 
 // The motion lab's calibration worker, a file beside its page (see src/motion/rig-worker.ts).
