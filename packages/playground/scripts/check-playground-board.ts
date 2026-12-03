@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { RecordingContext } from "canvas-ir";
 import type { Page } from "playwright-core";
-import { openBoardLayout } from "../src/world/board-layout";
+import { openBoardLayout, saveBoardLayout } from "../src/world/board-layout";
 
 function stamp(id: string) {
   const drawing = new RecordingContext();
@@ -21,6 +21,23 @@ async function stageLegacyBoard(page: Page): Promise<void> {
   });
   await page.reload();
   await page.waitForFunction(() => window.playgroundWorld !== undefined);
+}
+
+async function drawWithTools(page: Page): Promise<string> {
+  const earlier = await page.evaluate(() => window.playgroundWorld?.list() ?? []);
+  await page.getByRole("button", { name: "Rectangle: Rectangle (R)", exact: true }).press("Enter");
+  const board = await page.locator("#board").boundingBox();
+  assert(board);
+  const x = board.x + board.width * 0.52;
+  const y = board.y + board.height * 0.82;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 50, y + 28, { steps: 6 });
+  await page.mouse.up();
+  const ids = await page.evaluate(() => window.playgroundWorld?.list() ?? []);
+  const last = ids.find((id) => !earlier.includes(id));
+  assert(last, "A drawing created with the user tool is visible to the authoring API");
+  return last;
 }
 
 async function editDrawing(page: Page): Promise<void> {
@@ -85,6 +102,7 @@ async function reopenBoard(page: Page, source: string): Promise<void> {
 
 export async function checkPlaygroundBoard(page: Page): Promise<void> {
   await stageLegacyBoard(page);
+  const drawn = await drawWithTools(page);
   await editDrawing(page);
   await page.reload();
   await page.waitForFunction(() => window.playgroundWorld?.list().includes("agent-stamp"));
@@ -96,9 +114,23 @@ export async function checkPlaygroundBoard(page: Page): Promise<void> {
   assert.equal(drawing?.ops[0]?.transform.e, 90);
   assert.equal(drawing.ops[0].transform.f, 70);
   assert(!layout.drawings?.some((doc) => doc.groups?.[0]?.id === "discarded-stamp"));
+  assert(layout.drawings?.some((doc) => doc.groups?.[0]?.id === drawn));
 
-  await reopenBoard(page, source);
+  delete layout.icons.graph;
+  delete layout.content.Controls;
+  await reopenBoard(page, saveBoardLayout(layout));
   assert.deepEqual(openBoardLayout(await exportBoard(page)), layout);
+  const component = await page.evaluate(() => window.playgroundWorld?.readComponent("icons:morph"));
+  assert.deepEqual(component, {
+    id: "icons:morph",
+    kind: "icons",
+    component: "morph",
+    position: layout.icons.morph,
+  });
+  assert.equal(
+    await page.getByRole("button", { name: "Open or close Graph", exact: true }).count(),
+    0,
+  );
   await page.getByRole("button", { name: "Open or close Morph", exact: true }).press("Enter");
   await page.getByRole("button", { name: "Play the morph" }).press("Enter");
   await page.getByRole("button", { name: "Pause the morph" }).waitFor();

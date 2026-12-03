@@ -65,7 +65,13 @@ import { ICON, drawGlyph, tintOf } from "./ui/features";
 import type { Glyph } from "./ui/features";
 import { CONNECTORS, CONTENT as CONTENT_AT, DRAWINGS, ICONS, WINDOWS, origin } from "./collage";
 import { BoardDrawings } from "./world/board-drawings";
-import { openBoardLayout, saveBoardLayout } from "./world/board-layout";
+import {
+  materializeBoard,
+  openBoardLayout,
+  readBoardComponent,
+  saveBoardLayout,
+} from "./world/board-layout";
+import type { Layout } from "./world/board-layout";
 import { BoardStorage } from "./world/board-storage";
 import { saveWorldFile } from "./world/files";
 import "./lighting/dialog";
@@ -992,7 +998,11 @@ const declarationDemo = (): void => {
 
 const storage = new BoardStorage(() => localStorage);
 
-const layout = storage.read();
+const layout = materializeBoard(storage.read(), {
+  content: CONTENT_AT,
+  icons: ICONS,
+  windows: WINDOWS,
+});
 
 const drawings = new BoardDrawings(board, remember);
 
@@ -1011,10 +1021,24 @@ function openPlaygroundBoard(): void {
   picker.click();
 }
 
+function validateComponentDefinitions(incoming: Layout): void {
+  const unknown = [
+    ...Object.keys(incoming.content).filter(
+      (name) => !samples.some((sample) => sample.name === name),
+    ),
+    ...Object.keys(incoming.icons).filter((id) => !Object.hasOwn(ICONS, id)),
+    ...Object.keys(incoming.windows).filter((id) => !Object.hasOwn(WINDOWS, id)),
+  ];
+  if (unknown.length) {
+    throw new Error(`Missing Playground component definitions for ${unknown.join(", ")}`);
+  }
+}
+
 async function replacePlaygroundBoard(file: File): Promise<void> {
   const request = ++openRequest;
   try {
     const incoming = openBoardLayout(await file.text());
+    validateComponentDefinitions(incoming);
     if (request === openRequest && window.confirm("Replace the board saved in this browser?")) {
       storage.write(incoming);
       location.reload();
@@ -1309,6 +1333,9 @@ const icon = (
   show: () => void,
   hide?: () => void,
 ): void => {
+  if (!Object.hasOwn(layout.icons, id)) {
+    return;
+  }
   const at = ICONS[id] ?? { x: 0, y: 0, tilt: 0 };
   desktop.add({
     id,
@@ -1431,10 +1458,12 @@ icon(
   "many",
   fieldOpen,
   () =>
-    void add(sampleNamed(FIELD), layout.content[FIELD] ?? WINDOWS.many).then((ids) => {
-      field = ids;
-      refreshIcons();
-    }),
+    void add(sampleNamed(FIELD), layout.content[FIELD] ?? layout.windows.many ?? WINDOWS.many).then(
+      (ids) => {
+        field = ids;
+        refreshIcons();
+      },
+    ),
   () => {
     for (const id of field) {
       if (scene.get(id) !== undefined || scene.getGroup(id) !== undefined) {
@@ -1525,13 +1554,12 @@ new Chrome(cards, {
   pasteSvg,
 });
 
-// The content goes where it was last put, or to its place in the collage; then the drawings on it, the ones made here
-// last time or the collage's own notes and arrows.
-for (const [name, at] of Object.entries(CONTENT_AT)) {
-  if (layout.removed.includes(name)) {
-    continue;
+// Instantiate the authored samples. The field still opens through its widget.
+for (const [name, at] of Object.entries(layout.content)) {
+  const sample = samples.find((candidate) => candidate.name === name);
+  if (sample && name !== FIELD && !layout.removed.includes(name)) {
+    contentIds.set(name, await add(sample, at));
   }
-  contentIds.set(name, await add(sampleNamed(name), layout.content[name] ?? at));
 }
 
 if (layout.drawings) {
@@ -1559,7 +1587,9 @@ board.adoptConnectors();
 
 remembering = true;
 remember();
-Object.defineProperty(window, "playgroundWorld", { value: drawings });
+Object.defineProperty(window, "playgroundWorld", {
+  value: Object.assign(drawings, { readComponent: (id: string) => readBoardComponent(layout, id) }),
+});
 
 render();
 

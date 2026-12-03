@@ -3,6 +3,8 @@ import { AuthoringDocument } from "@canvas-ir/world-example/authoring";
 import { openWorldSource, projectWorld } from "@canvas-ir/world-document";
 import {
   emptyLayout,
+  materializeBoard,
+  readBoardComponent,
   openBoardLayout,
   readLegacyLayout,
   saveBoardLayout,
@@ -103,4 +105,45 @@ test("an unreadable World autosave leaves the legacy board available", () => {
   storage.setItem("canvasIrLayout", JSON.stringify(legacy));
   storage.setItem("canvasIrPlaygroundWorld", "incomplete");
   expect(new BoardStorage(() => storage).read()).toEqual(legacy);
+});
+
+test("reports a valid resource declaration before the host replaces its autosave", () => {
+  const memory = browserStorage();
+  const storage = new BoardStorage(() => memory);
+  const current = emptyLayout();
+  current.removed.push("Star");
+  storage.write(current);
+  const source =
+    '<world id="playground-board" version="1" space="2d"><resource id="asset" uri="assets/demo.glb" /></world>';
+  expect(openWorldSource(source).ok).toBe(true);
+  expect(() => {
+    storage.write(openBoardLayout(source));
+  }).toThrow("cannot open resource");
+  expect(storage.read()).toEqual(current);
+});
+
+test("reopening an explicit inventory ignores changes to the default collage", () => {
+  const legacy = emptyLayout();
+  legacy.removed.push("Star");
+  legacy.drawings = [{ version: 1, ops: [], groups: [{ id: "agent-mark" }] }];
+  const migrated = materializeBoard(legacy, {
+    content: { Badge: { x: 10, y: 20 }, Star: { x: 20, y: 30 } },
+    icons: { morph: { x: 30, y: 40 } },
+    windows: { morph: { x: 40, y: 50 } },
+  });
+  const file = saveBoardLayout(migrated);
+  const reopened = materializeBoard(openBoardLayout(file), {
+    content: { Controls: { x: 100, y: 100 } },
+    icons: { graph: { x: 200, y: 200 } },
+    windows: { morph: { x: 300, y: 300 } },
+  });
+  expect(reopened).toEqual(migrated);
+  expect(readBoardComponent(reopened, "icons:morph")).toEqual({
+    id: "icons:morph",
+    kind: "icons",
+    component: "morph",
+    position: { x: 30, y: 40 },
+  });
+  expect(readBoardComponent(reopened, "content:Star")).toBeUndefined();
+  expect(readBoardComponent(reopened, "icons:graph")).toBeUndefined();
 });

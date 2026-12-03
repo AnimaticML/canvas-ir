@@ -1,6 +1,7 @@
 import { parseDocument, Scene } from "canvas-ir";
 import type { Group, IRDocument, Point } from "canvas-ir";
 import type { Board } from "@canvas-ir/toolkit";
+import type { readBoardComponent } from "./board-layout";
 
 type DrawingBoard = Pick<
   Board,
@@ -85,6 +86,8 @@ export class BoardDrawings {
 
 declare global {
   interface Window {
-    readonly playgroundWorld?: BoardDrawings;
+    readonly playgroundWorld?: BoardDrawings & {
+      readComponent(id: string): ReturnType<typeof readBoardComponent>;
+    };
   }
 }
