@@ -1,5 +1,5 @@
 import type { Pixel, V3 } from "../ar/geometry";
-import type { Marker, Vision } from "../ar/vision";
+import type { Marker, PlaneMapping, Vision } from "../ar/vision";
 import type { MoveSelection } from "./play-input";
 
 const anchors = new Map<number, V3>([
@@ -13,6 +13,19 @@ export const pieceMarker = 10;
 
 const freshFor = 250;
 
+const goal = { left: 0.45, right: 0.95, halfDepth: 0.45 };
+
+const goalCorners: V3[] = [
+  [goal.left, 0, -goal.halfDepth],
+  [goal.right, 0, -goal.halfDepth],
+  [goal.right, 0, goal.halfDepth],
+  [goal.left, 0, goal.halfDepth],
+];
+
+export function frameIsFresh(at: number | undefined, now: number): boolean {
+  return at !== undefined && now - at <= freshFor;
+}
+
 function center(marker: Marker): Pixel {
   return {
     x: marker.pixels.reduce((sum, point) => sum + point.x, 0) / 4,
@@ -20,18 +33,23 @@ function center(marker: Marker): Pixel {
   };
 }
 
+function trackPiece(marker: Marker | undefined, transform: PlaneMapping) {
+  if (!marker) {
+    return undefined;
+  }
+  const image = center(marker);
+  const position = transform.toPlane(image);
+  return position.every(Number.isFinite) ? { image, position } : undefined;
+}
+
 /** Calibrate only from the four fixed corner markers; never include the movable piece. */
-export function locatePiece(
+export function locateTabletop(
   markers: readonly Marker[],
-  projection: Pick<Vision, "plane">,
-): V3 | undefined {
+  projection: Pick<Vision, "planeMapping">,
+) {
   const byId = new Map(
     markers.filter(({ pixels }) => pixels.length === 4).map((marker) => [marker.id, marker]),
   );
-  const movable = byId.get(pieceMarker);
-  if (!movable) {
-    return undefined;
-  }
   const pixels: Pixel[] = [];
   for (const id of anchors.keys()) {
     const marker = byId.get(id);
@@ -40,8 +58,15 @@ export function locatePiece(
     }
     pixels.push(center(marker));
   }
-  const [result] = projection.plane([...anchors.values()], pixels, [center(movable)]) ?? [];
-  return result?.every(Number.isFinite) ? result : undefined;
+  const transform = projection.planeMapping([...anchors.values()], pixels);
+  if (!transform) {
+    return undefined;
+  }
+  const outline = goalCorners.map((corner) => transform.toImage(corner));
+  if (!outline.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))) {
+    return undefined;
+  }
+  return { outline, piece: trackPiece(byId.get(pieceMarker), transform) };
 }
 
 export class MarkerMove {
@@ -57,7 +82,7 @@ export class MarkerMove {
       return;
     }
     const [x, , z] = position;
-    if (x < 0.45 || x > 0.95 || Math.abs(z) > 0.45) {
+    if (x < goal.left || x > goal.right || Math.abs(z) > goal.halfDepth) {
       if (x < 0.35 || x > 1.02 || Math.abs(z) > 0.55) {
         this.confirmed = false;
       }
@@ -71,7 +96,7 @@ export class MarkerMove {
   }
 
   ready(now: number): boolean {
-    return !this.confirmed && this.seenAt !== undefined && now - this.seenAt <= freshFor;
+    return !this.confirmed && frameIsFresh(this.seenAt, now);
   }
 
   confirm(now: number): MoveSelection | undefined {

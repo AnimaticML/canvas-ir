@@ -68,3 +68,52 @@ test("unsupported data is rejected without adding a command", () => {
   session.advanceToTick(1);
   expect(session.outcomes()).toHaveLength(0);
 });
+
+test("arrays must have every index and no extra JSON-omitted properties", () => {
+  const session = new ActionSession<unknown, null, never>({
+    id: "session",
+    hz: 60,
+    backend,
+    apply: () => ({ status: "accepted" }),
+  });
+  const sparse = Array<null>(2);
+  sparse[1] = null;
+  const decorated = Object.assign([null], { extra: true });
+  const mixed = Object.assign(Array<null>(1), { extra: true });
+  for (const slots of [sparse, decorated, mixed]) {
+    expect(session.submit({ tick: 1, intent: { slots } })).toEqual({
+      status: "rejected",
+      reason: "invalid-intent",
+    });
+  }
+  session.advanceToTick(1);
+  expect(session.outcomes()).toHaveLength(0);
+});
+
+interface ReplayIntent {
+  slots: { value: number }[];
+}
+
+function runReplay(intent: ReplayIntent) {
+  const session = new ActionSession<ReplayIntent, null, "unexpected">({
+    id: "session",
+    hz: 60,
+    backend,
+    apply: ({ slots: [first, second] }) =>
+      first && second && first !== second && Object.is(first.value, 0)
+        ? { status: "accepted" }
+        : { status: "rejected", reason: "unexpected" },
+  });
+  expect(session.submit({ tick: 1, intent })).toEqual({ status: "queued", tick: 1 });
+  session.advanceToTick(1);
+  return session.outcomes();
+}
+
+test("accepted actions have identical rule results after a JSON round trip", () => {
+  const value = { value: -0 };
+  const intent = { slots: [value, value] };
+  const captured = runReplay(intent);
+  const restored = JSON.parse(JSON.stringify(captured[0]?.command.intent)) as ReplayIntent;
+  expect(captured[0]?.decision).toEqual({ status: "accepted" });
+  expect(runReplay(restored)).toEqual(captured);
+});

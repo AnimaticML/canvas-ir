@@ -19,17 +19,28 @@ function containerTree(value: object, ancestors: Set<object>): boolean {
   ) {
     return false;
   }
+  if (Array.isArray(value) && !denseArray(value)) {
+    return false;
+  }
   ancestors.add(value);
   const valid = Object.values(value).every((child: unknown) => dataTree(child, ancestors));
   ancestors.delete(value);
   return valid;
 }
 
-/** Capture an action as an independent tree of structured-cloned JSON data. */
+function denseArray(value: readonly unknown[]): boolean {
+  const keys = Object.keys(value);
+  return keys.length === value.length && keys.every((key, index) => key === String(index));
+}
+
+/** Capture the same JSON value that a saved command trace would replay. */
 export function captureIntent<Intent>(intent: Intent): { intent: Intent } | undefined {
   try {
     const copy = structuredClone(intent);
-    return dataTree(copy, new Set()) ? { intent: copy } : undefined;
+    if (!dataTree(copy, new Set())) {
+      return undefined;
+    }
+    return { intent: JSON.parse(JSON.stringify(copy)) as Intent };
   } catch {
     return undefined;
   }

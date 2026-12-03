@@ -1,7 +1,8 @@
 import { loadCV, Vision } from "../ar/vision";
 import { element } from "../world/controls";
 import type { MoveSelection } from "./play-input";
-import { MarkerMove, locatePiece, pieceMarker } from "./tabletop";
+import { MarkerMove, locateTabletop, pieceMarker } from "./tabletop";
+import { TabletopOverlay } from "./tabletop-overlay";
 
 class TabletopCamera {
   private readonly video = element("tabletop-video", HTMLVideoElement);
@@ -13,6 +14,8 @@ class TabletopCamera {
   private readonly frame = document.createElement("canvas");
 
   private readonly marker = new MarkerMove({ objectId: "token", destinationId: "goal" });
+
+  private readonly overlay = new TabletopOverlay();
 
   private detector: Promise<Vision> | undefined;
 
@@ -123,7 +126,9 @@ class TabletopCamera {
     if (this.video.readyState >= 2 && this.video.currentTime !== this.lastFrame) {
       this.lastFrame = this.video.currentTime;
       try {
-        const position = locatePiece(this.markers(vision), vision);
+        const sample = locateTabletop(this.markers(vision), vision);
+        const position = sample?.piece?.position;
+        this.overlay.draw(sample, this.frame, now);
         this.marker.observe(position, now);
         this.showTracking(position !== undefined, now);
       } catch (error) {
@@ -131,6 +136,7 @@ class TabletopCamera {
         this.status.textContent = error instanceof Error ? error.message : String(error);
       }
     }
+    this.overlay.expire(now);
     this.confirmation.disabled = !this.marker.ready(now);
   }
 
@@ -172,6 +178,7 @@ class TabletopCamera {
     this.video.hidden = true;
     this.lastFrame = -1;
     this.marker.observe(undefined, performance.now());
+    this.overlay.clear();
     this.confirmation.disabled = true;
     this.status.textContent = "Camera stopped.";
   }

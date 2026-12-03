@@ -5,7 +5,7 @@ import { createPlay } from "@canvas-ir/world-example/play";
 import { Vision } from "../src/ar/vision";
 import type { Marker } from "../src/ar/vision";
 import { moveIntent } from "../src/world-review/play-input";
-import { MarkerMove, locatePiece } from "../src/world-review/tabletop";
+import { MarkerMove, locateTabletop } from "../src/world-review/tabletop";
 
 const source = await Bun.file(
   new URL(import.meta.resolve("@canvas-ir/world-example/play.world")),
@@ -41,21 +41,44 @@ const corners = [marker(0, 30, 15), marker(1, 170, 15), marker(2, 170, 115), mar
 
 const goal = [...corners, marker(10, 145, 65)];
 
+function locatePiece(markers: readonly Marker[]) {
+  return locateTabletop(markers, vision)?.piece?.position;
+}
+
+test("the rendered goal edge matches confirmation under skewed calibration", () => {
+  const skewed = [marker(0, 70, 32), marker(1, 246, 16), marker(2, 288, 175), marker(3, 32, 151)];
+  const sample = locateTabletop(skewed, vision);
+  const top = sample?.outline[0];
+  const bottom = sample?.outline[3];
+  if (!top || !bottom) {
+    throw new Error("Expected a projected goal edge");
+  }
+  const x = (top.x + bottom.x) / 2;
+  const y = (top.y + bottom.y) / 2;
+  const input = new MarkerMove(selection);
+  input.observe(locatePiece([...skewed, marker(10, x - 3, y)]), 1);
+  expect(input.ready(1)).toBe(false);
+  input.observe(locatePiece([...skewed, marker(10, x + 3, y)]), 2);
+  expect(input.ready(2)).toBe(true);
+  expect(sample.piece).toBeUndefined();
+  expect(locateTabletop(skewed.slice(1), vision)).toBeUndefined();
+});
+
 test("corner calibration ignores the movable marker and loss does not rearm a confirmed move", () => {
   const input = new MarkerMove(selection);
-  input.observe(locatePiece(goal, vision), 1);
+  input.observe(locatePiece(goal), 1);
   expect(input.ready(2)).toBe(true);
-  input.observe(locatePiece(goal.slice(1), vision), 3);
+  input.observe(locatePiece(goal.slice(1)), 3);
   expect(input.confirm(4)).toBeUndefined();
-  input.observe(locatePiece(goal, vision), 6);
+  input.observe(locatePiece(goal), 6);
   expect(input.confirm(300)).toBeUndefined();
-  input.observe(locatePiece(goal, vision), 310);
+  input.observe(locatePiece(goal), 310);
   expect(input.confirm(311)).toEqual(selection);
-  input.observe(locatePiece(corners, vision), 312);
-  input.observe(locatePiece(goal, vision), 313);
+  input.observe(locatePiece(corners), 312);
+  input.observe(locatePiece(goal), 313);
   expect(input.confirm(314)).toBeUndefined();
-  input.observe(locatePiece([...corners, marker(10, 85, 65)], vision), 315);
-  input.observe(locatePiece(goal, vision), 316);
+  input.observe(locatePiece([...corners, marker(10, 85, 65)]), 315);
+  input.observe(locatePiece(goal), 316);
   expect(input.confirm(317)).toEqual(selection);
 });
 
@@ -64,10 +87,10 @@ test("marker and browser selections submit the same calibrated intent to Havok",
   const browser = createPlay(source, wasm);
   try {
     const input = new MarkerMove(selection);
-    input.observe(locatePiece(goal, vision), 1);
+    input.observe(locatePiece(goal), 1);
     input.observe(undefined, 2);
     expect(input.confirm(3)).toBeUndefined();
-    input.observe(locatePiece(goal, vision), 4);
+    input.observe(locatePiece(goal), 4);
     const confirmed = input.confirm(5);
     if (!confirmed) {
       throw new Error("Expected a confirmed move");

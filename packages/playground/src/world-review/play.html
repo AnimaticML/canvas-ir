@@ -43,7 +43,18 @@
         </div>
         <p id="tabletop-status" role="status">This mode uses the bundled board.</p>
         <div id="tabletop-sheet"></div>
-        <video id="tabletop-video" playsinline muted hidden></video>
+        <div id="tabletop-preview">
+          <video id="tabletop-video" playsinline muted hidden></video>
+          <svg
+            id="tabletop-overlay"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            visibility="hidden"
+          >
+            <polygon></polygon>
+            <circle r="6" visibility="hidden"></circle>
+          </svg>
+        </div>
       </section>
       <p id="review-error" role="alert" hidden></p>
       <div class="layout">

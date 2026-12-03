@@ -78,9 +78,11 @@ after 30 ticks without measurable progress. The host sets that policy. Moves
 complete within 1 mm of the target. Each play session has its own execution
 and clock identity, even when they use the same authored document.
 
-Action payloads are structured-cloned at submission and validated as JSON-like
-data with finite numbers and acyclic arrays or records. Unsupported payloads
-reject as `invalid-intent`. The rule and the callers reading outcomes receive
+Action payloads are captured as JSON values at submission. They support
+finite numbers, acyclic records, and dense arrays without extra properties.
+Unsupported payloads reject as `invalid-intent`. The snapshot follows JSON
+semantics, so negative zero becomes zero and repeated references become
+independent values. The rule and the callers reading outcomes receive
 independent copies, and the tick rate is fixed when the session is created.
 
 The prototype binds movable and obstacle entities to Babylon/Havok bodies by
@@ -101,9 +103,12 @@ for a second input path on the bundled board. Print the DICT_4X4_50 marker
 sheet and arrange anchors 0, 1, 2, and 3 clockwise from the top-left corner
 of a rectangle. Keep them fixed and attach marker 10 to the movable piece.
 Start the rear camera and slide the piece to the right-center goal zone.
-The planar calibration uses only the four anchors. A fresh detection in
-the goal enables **Confirm marked move**, which submits the same `move-to`
-as the desktop button. Loss or expiry disables confirmation. Reacquisition
+The four anchors calibrate the goal outline and piece marker drawn on the
+video. A fresh detection inside that outline enables **Confirm marked move**,
+which submits the same `move-to` as the desktop button. Losing calibration
+or going 250 ms without a current frame clears the marks and disables
+confirmation. Losing only the piece hides its marker and disables confirmation.
+Reacquisition
 can restore an unconfirmed proposal. After confirmation, the piece must
 be observed outside the goal before returning to submit another move.
 

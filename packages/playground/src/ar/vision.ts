@@ -1,4 +1,4 @@
-import { markerCorners, project, sub, length, median, toTable } from "./geometry";
+import { markerCorners, project, sub, length, median, toTable, cross, dot } from "./geometry";
 import type { Intrinsics, Pixel, Pose, V3 } from "./geometry";
 
 // OpenCV's npm declarations omit the contrib ArUco bindings. Keep the untyped
@@ -9,6 +9,48 @@ export type CV = any;
 export interface Marker {
   id: number;
   pixels: Pixel[];
+}
+
+export interface PlaneMapping {
+  toPlane(pixel: Pixel): V3;
+  toImage(point: V3): Pixel;
+}
+
+type PlaneMatrix = [V3, V3, V3];
+
+function projectPlane([horizontal, vertical, depth]: PlaneMatrix, { x, y }: Pixel): Pixel {
+  const point: V3 = [x, y, 1];
+  const scale = dot(depth, point);
+  return { x: dot(horizontal, point) / scale, y: dot(vertical, point) / scale };
+}
+
+function inversePlane([first, second, third]: PlaneMatrix): PlaneMatrix | null {
+  // The adjugate is the inverse up to scale, which cancels in planar projection.
+  const columnX = cross(second, third);
+  const columnY = cross(third, first);
+  const columnZ = cross(first, second);
+  if (!dot(first, columnX)) {
+    return null;
+  }
+  return [
+    [columnX[0], columnY[0], columnZ[0]],
+    [columnX[1], columnY[1], columnZ[1]],
+    [columnX[2], columnY[2], columnZ[2]],
+  ];
+}
+
+function createPlaneMapping(fromImage: PlaneMatrix): PlaneMapping | null {
+  const toImage = inversePlane(fromImage);
+  if (!toImage) {
+    return null;
+  }
+  return {
+    toPlane: (pixel): V3 => {
+      const { x, y } = projectPlane(fromImage, pixel);
+      return [x, 0, y];
+    },
+    toImage: ([x, , z]) => projectPlane(toImage, { x, y: z }),
+  };
 }
 
 export interface Fit {
@@ -264,6 +306,11 @@ export class Vision {
   }
 
   plane(points: V3[], pixels: Pixel[], queries: Pixel[]): V3[] | null {
+    const transform = this.planeMapping(points, pixels);
+    return transform ? queries.map((pixel) => transform.toPlane(pixel)) : null;
+  }
+
+  planeMapping(points: V3[], pixels: Pixel[]): PlaneMapping | null {
     const cv = this.cv;
     const src = cv.matFromArray(
       pixels.length,
@@ -284,14 +331,12 @@ export class Vision {
         return null;
       }
       const m = Array.from(h.data64F) as number[];
-      return queries.map((p) => {
-        const d = m[6]! * p.x + m[7]! * p.y + m[8]!;
-        return [
-          (m[0]! * p.x + m[1]! * p.y + m[2]!) / d,
-          0,
-          (m[3]! * p.x + m[4]! * p.y + m[5]!) / d,
-        ];
-      });
+      const fromImage: PlaneMatrix = [
+        [m[0]!, m[1]!, m[2]!],
+        [m[3]!, m[4]!, m[5]!],
+        [m[6]!, m[7]!, m[8]!],
+      ];
+      return createPlaneMapping(fromImage);
     } finally {
       src.delete();
       dst.delete();
