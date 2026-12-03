@@ -1,0 +1,90 @@
+import { parseDocument, Scene } from "canvas-ir";
+import type { Group, IRDocument, Point } from "canvas-ir";
+import type { Board } from "@canvas-ir/toolkit";
+
+type DrawingBoard = Pick<
+  Board,
+  "scene" | "documentOf" | "exists" | "moveBy" | "remove" | "adoptConnectors" | "render"
+>;
+
+function isDrawing(group: Group | undefined): group is Group {
+  return group !== undefined && group.parent === undefined && group.meta?.source === "drawn";
+}
+
+function stageDrawing(data: unknown): { id: string; drawing: IRDocument } {
+  const drawing = parseDocument(data);
+  const groups = drawing.groups ?? [];
+  const roots = groups.filter(({ parent }) => parent === undefined);
+  const [root] = roots;
+  if (roots.length !== 1 || !root?.id || drawing.ops.some(({ group }) => group === undefined)) {
+    throw new Error("A Playground drawing needs one named root group and grouped operations");
+  }
+  const tagged = groups.map((group) =>
+    group === root ? { ...group, meta: { ...group.meta, source: "drawn" } } : group,
+  );
+  const staged = new Scene({ version: 1, ops: [] });
+  staged.replaceGroup(root.id, { ...drawing, groups: tagged });
+  return { id: root.id, drawing: staged.document };
+}
+
+/** Operations on the same authored groups the drawing tools commit on the board. */
+export class BoardDrawings {
+  constructor(
+    private readonly board: DrawingBoard,
+    private readonly commit: () => void,
+  ) {}
+
+  list(): string[] {
+    return (this.board.scene.document.groups ?? []).filter(isDrawing).map(({ id }) => id);
+  }
+
+  read(id: string): IRDocument | undefined {
+    return this.has(id) ? structuredClone(this.board.documentOf(id)) : undefined;
+  }
+
+  add(data: unknown): string {
+    const { id, drawing } = stageDrawing(data);
+    const ids = [...(drawing.groups ?? []), ...drawing.ops];
+    if (ids.some((entry) => this.board.exists(entry.id))) {
+      throw new Error(`Drawing ${id} conflicts with an existing board item`);
+    }
+    this.board.scene.replaceGroup(id, drawing);
+    this.board.adoptConnectors();
+    this.board.render();
+    this.commit();
+    return id;
+  }
+
+  move(id: string, { x, y }: Point): boolean {
+    const bounds = this.has(id) ? this.board.scene.bounds(id, "geometry") : null;
+    if (!bounds) {
+      return false;
+    }
+    const dx = x - bounds.x;
+    const dy = y - bounds.y;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) {
+      return false;
+    }
+    this.board.moveBy([id], dx, dy);
+    this.commit();
+    return true;
+  }
+
+  remove(id: string): boolean {
+    if (!this.has(id)) {
+      return false;
+    }
+    this.board.remove([id]);
+    return true;
+  }
+
+  private has(id: string): boolean {
+    return isDrawing(this.board.scene.getGroup(id));
+  }
+}
+
+declare global {
+  interface Window {
+    readonly playgroundWorld?: BoardDrawings;
+  }
+}

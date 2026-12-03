@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
 import { checkWorldEditor } from "./check-world";
+import { checkPlaygroundBoard } from "./check-playground-board";
 import { checkImportedTabletop, checkTabletop } from "./check-tabletop";
 
 async function reportHas(page: Page, value: string): Promise<void> {
@@ -223,6 +224,7 @@ async function checkPage(browser: Browser, url: URL, exercise: DemoCheck): Promi
 
 function serveBuild() {
   const files = [
+    "index.html",
     "ar-vendor/opencv.js",
     "face-check.html",
     "mannequin.glb",
@@ -262,6 +264,7 @@ async function checkSite(baseUrl: URL): Promise<void> {
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   try {
+    await checkPage(browser, baseUrl, checkPlaygroundBoard);
     await checkPage(browser, new URL("world-demos/", baseUrl), checkIndex);
     await checkPage(browser, new URL("face-check.html", baseUrl), checkFaceRig);
     await checkPage(browser, new URL("world-demos/play.html?tabletop", baseUrl), checkTabletop);

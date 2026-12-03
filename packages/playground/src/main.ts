@@ -64,12 +64,9 @@ import type { Settings } from "./ui/chrome";
 import { ICON, drawGlyph, tintOf } from "./ui/features";
 import type { Glyph } from "./ui/features";
 import { CONNECTORS, CONTENT as CONTENT_AT, DRAWINGS, ICONS, WINDOWS, origin } from "./collage";
-import {
-  emptyLayout,
-  openBoardLayout,
-  readLegacyLayout,
-  saveBoardLayout,
-} from "./world/board-layout";
+import { BoardDrawings } from "./world/board-drawings";
+import { openBoardLayout, saveBoardLayout } from "./world/board-layout";
+import { BoardStorage } from "./world/board-storage";
 import { saveWorldFile } from "./world/files";
 
 const stage = document.getElementById("stage")!;
@@ -992,15 +989,13 @@ const declarationDemo = (): void => {
   reveal(rights.bounds);
 };
 
-const LAYOUT = "canvasIrLayout";
+const storage = new BoardStorage(() => localStorage);
 
-const layout = (() => {
-  try {
-    return readLegacyLayout(localStorage.getItem(LAYOUT));
-  } catch {
-    return emptyLayout();
-  }
-})();
+const layout = storage.read();
+
+const drawings = new BoardDrawings(board, remember);
+
+let openRequest = 0;
 
 function openPlaygroundBoard(): void {
   const picker = document.createElement("input");
@@ -1016,16 +1011,19 @@ function openPlaygroundBoard(): void {
 }
 
 async function replacePlaygroundBoard(file: File): Promise<void> {
+  const request = ++openRequest;
   try {
     const incoming = openBoardLayout(await file.text());
-    if (window.confirm("Replace the board saved in this browser?")) {
-      localStorage.setItem(LAYOUT, JSON.stringify(incoming));
+    if (request === openRequest && window.confirm("Replace the board saved in this browser?")) {
+      storage.write(incoming);
       location.reload();
     }
   } catch (error) {
-    log(
-      `Could not open Playground board: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    if (request === openRequest) {
+      log(
+        `Could not open Playground board: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 }
 
@@ -1081,11 +1079,9 @@ function remember(): void {
       layout.windows[key] = { x: box.x, y: box.y };
     }
   }
-  layout.drawings = (scene.document.groups ?? [])
-    .filter((g) => g.parent === undefined && g.meta?.source === "drawn")
-    .map((g) => documentOf(g.id));
+  layout.drawings = drawings.list().map(documentOf);
   try {
-    localStorage.setItem(LAYOUT, JSON.stringify(layout));
+    storage.write(layout);
   } catch {
     // Without storage the board is laid out afresh next time.
   }
@@ -1515,7 +1511,7 @@ new Chrome(cards, {
       text: "Reset layout",
       onClick: () => {
         try {
-          localStorage.removeItem(LAYOUT);
+          storage.clear();
         } catch {}
         location.reload();
       },
@@ -1561,6 +1557,8 @@ if (layout.drawings) {
 board.adoptConnectors();
 
 remembering = true;
+remember();
+Object.defineProperty(window, "playgroundWorld", { value: drawings });
 
 render();
 
