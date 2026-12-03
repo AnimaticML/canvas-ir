@@ -123,6 +123,7 @@ async function checkAuthoredBoard(page: Page): Promise<void> {
   await page.goto(new URL("../world/", play).href);
   const edited = await stageBoard(page);
   await page.goto(play);
+  await reportHas(page, '"tick": 0');
   await page.getByLabel("Open play board").setInputFiles({
     name: "custom-board.world",
     mimeType: "text/plain",
