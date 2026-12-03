@@ -27,3 +27,26 @@ test("take: the sync is kept when saved and loaded", () => {
   const sync = { room: "studio", peer: "Left", start: 10_000, accuracy: 4 };
   expect(loadTake(saveTake(take(sync))).sync).toEqual(sync);
 });
+
+test("take: the objects seen are kept when saved and loaded", () => {
+  const cup = {
+    name: "cup",
+    score: 0.81,
+    box: { x: 0.27656, y: 0.09167, width: 0.4125, height: 0.64375 },
+  };
+  const take: Take = {
+    version: 1,
+    name: "objects",
+    setup: "desk",
+    camera: { width: 640, height: 480, facing: "user" },
+    created: "2026-01-01T00:00:00.000Z",
+    notes: "",
+    frames: [
+      { t: 0, hands: [], objects: [cup] },
+      { t: 33, hands: [] },
+    ],
+  };
+  const back = loadTake(saveTake(take));
+  expect(back.frames[0]?.objects).toEqual([cup]);
+  expect(back.frames[1]?.objects).toBeUndefined();
+});

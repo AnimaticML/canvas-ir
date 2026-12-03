@@ -1,6 +1,7 @@
 // Takes as text: landmarks as short arrays of rounded numbers, as a take is saved and as cameras in a room share what
 // they see; everyone else in view kept beside the person the take is of.
 import type { FaceObservation } from "./face";
+import type { SeenObject } from "./objects";
 import type { Landmark } from "./landmarks";
 import { nth } from "./nth";
 import type { Frame, HandObservation, OtherPerson, Take, TakeOther } from "./take";
@@ -46,12 +47,25 @@ const packFace = (face: FaceObservation) => ({
   size: round(face.size, 1),
 });
 
+/** An object's score to a hundredth, its box to a hundred-thousandth of the image. */
+const packObject = (object: SeenObject) => ({
+  name: object.name,
+  score: round(object.score, 2),
+  box: {
+    x: round(object.box.x, 5),
+    y: round(object.box.y, 5),
+    width: round(object.box.width, 5),
+    height: round(object.box.height, 5),
+  },
+});
+
 export const packFrame = (frame: Frame) => ({
   t: round(frame.t, 1),
   ...(frame.pose ? { pose: packLandmarks(frame.pose) } : {}),
   hands: packHands(frame.hands),
   ...(frame.face ? { face: packFace(frame.face) } : {}),
   ...(frame.people?.length ? { people: frame.people.map(packPerson) } : {}),
+  ...(frame.objects?.length ? { objects: frame.objects.map(packObject) } : {}),
 });
 
 const packOther = (other: TakeOther) => ({ ...other, frames: other.frames.map(packFrame) });
@@ -92,6 +106,7 @@ export const unpackFrame = (
   hands: unpackHands(frame.hands ?? []),
   ...(frame.face ? { face: { ...frame.face, points: frame.face.points.map(unpack) } } : {}),
   ...(frame.people ? { people: frame.people.map(unpackPerson) } : {}),
+  ...(frame.objects ? { objects: frame.objects } : {}),
 });
 
 type PackedOther = Omit<TakeOther, "frames"> & { frames: PackedFrame[] };

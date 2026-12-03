@@ -8,6 +8,9 @@ import type { Truth } from "../src/synth-truth";
 import { normalize, v } from "../src/vec";
 import type { Vec3 } from "../src/vec";
 import type { WorldObject } from "../src/world-objects";
+import type { SeenObject } from "../src/objects";
+import { projection } from "../src/place-root";
+import { SETUPS } from "../src/setups";
 
 const dir = (x: number, y: number, z: number): Vec3 => normalize(v(x, y, z));
 
@@ -76,4 +79,36 @@ export const tableFor = (synth: Synth): WorldObject => {
     center: v(root.x, top - 0.05, depth),
     half: v(0.6, 0.05, 0.3),
   };
+};
+
+/** The table as an object detector would box it in the take's image: from its top down to the floor. */
+export const seenTable = (synth: Synth, table: WorldObject): SeenObject => {
+  const { focalX, aspect } = projection(synth.take.camera, SETUPS[synth.take.setup]);
+  const first = synth.truth[0];
+  const floor = first
+    ? first.root.y + Math.min(first.joints.leftAnkle.y, first.joints.rightAnkle.y)
+    : -1;
+  const half = table.kind === "box" ? table.half : v(table.radius, table.radius, table.radius);
+  const corners: Vec3[] = [];
+  for (const sideways of [-1, 1]) {
+    for (const height of [floor, table.center.y + half.y]) {
+      corners.push(v(table.center.x + sideways * half.x, height, table.center.z - half.z));
+      corners.push(v(table.center.x + sideways * half.x, height, table.center.z + half.z));
+    }
+  }
+  const image = corners.map((point) => ({
+    x: 0.5 + (focalX * point.x) / -point.z,
+    y: 0.5 - (focalX * point.y) / -point.z / aspect,
+  }));
+  const [left, top] = [
+    Math.min(...image.map((point) => point.x)),
+    Math.min(...image.map((point) => point.y)),
+  ];
+  const box = {
+    x: left,
+    y: top,
+    width: Math.max(...image.map((point) => point.x)) - left,
+    height: Math.max(...image.map((point) => point.y)) - top,
+  };
+  return { name: "dining table", score: 0.8, box };
 };

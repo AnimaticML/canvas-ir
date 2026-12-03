@@ -5,16 +5,21 @@ import { solveTake } from "../src/solve";
 import type { SolveOptions } from "../src/solve";
 import { synthesize } from "../src/synthetic";
 import type { Synth } from "../src/synthetic";
+import type { Take } from "../src/take";
 import { add, distance } from "../src/vec";
 import type { WorldObject } from "../src/world-objects";
-import { TABLE_SCRIPT, jointsOf, liftedAt, tableFor } from "./table-take";
+import { TABLE_SCRIPT, jointsOf, liftedAt, seenTable, tableFor } from "./table-take";
 
 const mean = (values: readonly number[]) =>
   values.reduce((sum, each) => sum + each, 0) / values.length;
 
 /** While the real hands rest on the table: how far the solved hands are off it, and the wrists from the real ones. */
-const scoreOf = (synth: Synth, table: WorldObject, options: Partial<SolveOptions>) => {
-  const bodies: readonly Body[] = solveTake(synth.take, options);
+const scoreOf = (
+  synth: Synth,
+  table: WorldObject,
+  solving: { options?: Partial<SolveOptions>; take?: Take } = {},
+) => {
+  const bodies: readonly Body[] = solveTake(solving.take ?? synth.take, solving.options ?? {});
   const gaps: number[] = [];
   const wrists: number[] = [];
   let into = 0;
@@ -46,8 +51,8 @@ test("touch: hands laid on a known table lie on it, and none goes through it", (
     const synth = synthesize(TABLE_SCRIPT, { seed, worldNoise: 0.03, imageNoise: 0.004 });
     const table = tableFor(synth);
     const [loose, touching] = [
-      scoreOf(synth, table, {}),
-      scoreOf(synth, table, { world: [table] }),
+      scoreOf(synth, table),
+      scoreOf(synth, table, { options: { world: [table] } }),
     ];
     expect(touching.gap).toBeLessThan(0.5 * loose.gap);
     expect(touching.into).toBe(0);
@@ -58,7 +63,26 @@ test("touch: hands laid on a known table lie on it, and none goes through it", (
 test("touch: with a clean tracker, holding the hands costs almost nothing", () => {
   const synth = synthesize(TABLE_SCRIPT, { seed: 1 });
   const table = tableFor(synth);
-  const [loose, touching] = [scoreOf(synth, table, {}), scoreOf(synth, table, { world: [table] })];
+  const [loose, touching] = [
+    scoreOf(synth, table),
+    scoreOf(synth, table, { options: { world: [table] } }),
+  ];
   expect(touching.gap).toBeLessThan(0.002);
   expect(touching.wrist).toBeLessThan(loose.wrist + 0.004);
+});
+
+test("touch: a table the detector boxes is found where hands rest on it, and then held to", () => {
+  for (const seed of [1, 2, 3]) {
+    const synth = synthesize(TABLE_SCRIPT, { seed, worldNoise: 0.03, imageNoise: 0.004 });
+    const table = tableFor(synth);
+    const objects = [seenTable(synth, table)];
+    const boxed = {
+      ...synth.take,
+      frames: synth.take.frames.map((frame) => ({ ...frame, objects })),
+    };
+    const [loose, found] = [scoreOf(synth, table), scoreOf(synth, table, { take: boxed })];
+    expect(found.gap).toBeLessThan(0.9 * loose.gap);
+    expect(found.wrist).toBeLessThan(loose.wrist);
+    expect(found.into).toBe(0);
+  }
 });

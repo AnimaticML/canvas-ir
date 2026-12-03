@@ -1,6 +1,7 @@
 // The 2D parts of the motion page, drawn with CanvasIR: the landmarks over the camera's image, and the timeline with a
 // lane per body part showing, frame by frame, whether it was seen, held or only assumed.
 import { strokeFace } from "./face-draw";
+import { objectLabel, strokeObjects } from "./object-draw";
 import { Components, EventRouter, Renderer, Scene } from "canvas-ir";
 import type { RecordingContext } from "canvas-ir";
 import { playButton, scrubber } from "@canvas-ir/toolkit";
@@ -151,6 +152,8 @@ export class Overlay {
   constructor(
     canvas: HTMLCanvasElement,
     private readonly onPick: (joint: JointName) => void,
+    /** A click anywhere else on the image, as shares of it. */
+    private readonly onPoint: (point: { x: number; y: number }) => void = () => undefined,
   ) {
     this.c = new Canvas2D(canvas, () => this.handle?.redraw());
     this.handle = this.c.ui.mount<OverlayState>({
@@ -169,12 +172,18 @@ export class Overlay {
       cursor: (_s, ui) => (ui.hoveredParts.some((g) => /lm-\d+$/.test(g.id)) ? "pointer" : null),
       draw: (ctx, s) => this.draw(ctx, s),
       on: {
-        down: (e) => {
-          const lm = e.path.map((id) => /lm-(\d+)$/.exec(id)).find(Boolean);
+        down: (event, component) => {
+          const lm = event.path.map((id) => /lm-(\d+)$/.exec(id)).find(Boolean);
           const joint = lm ? LANDMARK_JOINT[Number(lm[1])] : undefined;
           if (joint) {
             this.onPick(joint);
+            return;
           }
+          // The canvas is flipped by its style when the image is shown mirrored; the point is as on the screen.
+          const where = this.box(component.state);
+          const across = (event.point.x - where.x) / where.w;
+          const x = component.state.mirrored ? 1 - across : across;
+          this.onPoint({ x, y: (event.point.y - where.y) / where.h });
         },
       },
     });
@@ -264,6 +273,11 @@ export class Overlay {
 
   private draw(ctx: RecordingContext, s: OverlayState): void {
     const b = this.box(s);
+    // The whole image, unseen, so a click anywhere on it reaches the overlay (to click an object away).
+    ctx.beginGroup({ id: "image", meta: { hitArea: true } });
+    ctx.fillStyle = "rgba(0, 0, 0, 0)";
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.endGroup();
     if (!s.video && !s.still) {
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(b.x, b.y, b.w, b.h);
@@ -326,6 +340,13 @@ export class Overlay {
       strokeLines(ctx, other.pose?.image ?? [], (point) => ({ x: X(point), y: Y(point) }));
     }
     strokeFace(ctx, f.face, (point) => ({ x: X(point), y: Y(point) }));
+    strokeObjects(ctx, f.objects, (point) => ({ x: X(point), y: Y(point) }));
+    ctx.font = `600 13px ${FONT}`;
+    for (const object of f.objects ?? []) {
+      // On a mirrored image the box's left, as seen, is its right in the image.
+      const left = s.mirrored ? X({ x: object.box.x + object.box.width }) - 4 : X(object.box) + 4;
+      this.text(ctx, s, objectLabel(object), left, Y(object.box) + 16);
+    }
     for (const h of f.hands) {
       ctx.strokeStyle = h.side === "left" ? "#93c5fd" : h.side === "right" ? "#fca5a5" : "#e2e8f0";
       ctx.lineWidth = 2;

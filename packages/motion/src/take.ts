@@ -2,6 +2,7 @@
 // what experiments are run on: recorded once, replayed through the solver as it changes, and compared, so a change can
 // be judged on the same movements every time. The video, when kept, is a file beside the take.
 import type { FaceObservation } from "./face";
+import type { SeenObject } from "./objects";
 import type { Landmark } from "./landmarks";
 import type { SetupId } from "./setups";
 import { nth } from "./nth";
@@ -33,6 +34,8 @@ export interface Frame {
   readonly others?: readonly SeenPose[];
   /** Everyone else in view, sorted into people by `People` (people.ts): what a take keeps of them. */
   readonly people?: readonly OtherPerson[];
+  /** The real objects found in the image, when the object detector was on (objects.ts). */
+  readonly objects?: readonly SeenObject[];
 }
 
 /** Someone else in view: who they are to this camera (from 0, in the order first seen), and what was seen of them. */

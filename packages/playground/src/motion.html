@@ -387,6 +387,23 @@
         >
         <output id="face-load-status" role="status"></output>
         <label
+          title="Real objects in the camera's image (tables, chairs, cups, balls...). A hand resting on a table gives the table's height, and is then held to it. Click an object's box to stop seeing it."
+          ><input id="objects" type="checkbox" /> Objects</label
+        >
+        <label title="Comma-separated, as the detector names them; empty for every kind"
+          >Only
+          <input
+            id="object-kinds"
+            type="text"
+            placeholder="dining table, cup, sports ball"
+            size="24"
+        /></label>
+        <label><input id="objects-near-hands" type="checkbox" /> Only near the hands</label>
+        <button id="objects-forget" type="button" title="See again every object clicked away">
+          Show ignored
+        </button>
+        <output id="object-status" role="status"></output>
+        <label
           >Height
           <input id="height" type="number" min="1" max="2.3" step="0.01" placeholder="auto" />
           m</label

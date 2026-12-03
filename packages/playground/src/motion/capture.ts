@@ -2,9 +2,10 @@
 // motion package's frames; and the video recorded beside them while a take is being recorded.
 import { FilesetResolver, HandLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
 import type { CameraInfo, Frame, HandObservation, Landmark, TakeImage } from "@canvas-ir/motion";
-import type { FaceObservation, SeenPose } from "@canvas-ir/motion";
+import type { FaceObservation, SeenObject, SeenPose } from "@canvas-ir/motion";
 import { FaceTracker } from "./face-tracker";
 import { FaceLoad } from "./face-load";
+import { ObjectTracker } from "./object-tracker";
 import { Tilt } from "./tilt";
 
 export interface Captured {
@@ -135,6 +136,11 @@ export class Capture {
     return this.faceLoad.tracker;
   }
 
+  /** The object detector, loaded the first time objects are looked for (object-tracker.ts). */
+  readonly objectLoad = new FaceLoad(async () =>
+    ObjectTracker.load(await FilesetResolver.forVisionTasks("./ar-vendor/mediapipe")),
+  );
+
   constructor(
     video: HTMLVideoElement,
     private readonly onFrame: (c: Captured) => void,
@@ -211,6 +217,12 @@ export class Capture {
   /** Looks for the tracked person's face from now on, or stops; loads the face tracker the first time. */
   lookAtFaces(wanted: boolean): Promise<void> {
     return this.faceLoad.look(wanted);
+  }
+
+  /** The objects kept in the camera's current image, about the person in `frame`, while objects are looked for. */
+  objectsOf(frame: Frame): SeenObject[] | undefined {
+    const objects = this.objectLoad.wanted ? this.objectLoad.tracker : null;
+    return objects?.see(this.video, frame, performance.now());
   }
 
   /** The face of the person whose body is `pose`, in the camera's current image, when faces are looked for and it is big enough. */

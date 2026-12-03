@@ -135,86 +135,57 @@ for (const name of [
   );
 }
 
-// Fetch the fixed, checksum-verified model at build time, so the deployed app
-// needs only its own static origin (no Google requests from the user's camera page).
-const handModelCache = new URL("./.ar-cache/hand_landmarker.task", import.meta.url);
+// Fetch each fixed, checksum-verified model at build time, so the deployed app needs only its own static origin (no
+// Google requests from the user's camera page). A model already in .ar-cache, or at the path the environment names,
+// is used as it is, once its checksum matches.
+const MODELS = "https://storage.googleapis.com/mediapipe-models";
 
-const handModelFile = Bun.file(process.env.AR_HAND_MODEL_PATH || handModelCache);
+const vendorModel = async (model: {
+  file: string;
+  path: string;
+  sha256: string;
+  local?: string | undefined;
+}) => {
+  const cache = new URL(`./.ar-cache/${model.file}`, import.meta.url);
+  const local = Bun.file(model.local || cache);
+  const bytes = (await local.exists())
+    ? new Uint8Array(await local.arrayBuffer())
+    : await (async () => {
+        const response = await fetch(`${MODELS}/${model.path}`);
+        if (!response.ok) {
+          throw new Error(`${model.file} download failed: ${response.status}`);
+        }
+        return new Uint8Array(await response.arrayBuffer());
+      })();
+  if (new Bun.CryptoHasher("sha256").update(bytes).digest("hex") !== model.sha256) {
+    throw new Error(`${model.file} SHA-256 mismatch`);
+  }
+  await Bun.write(cache, bytes);
+  await Bun.write(new URL(`./dist/ar-vendor/${model.file}`, import.meta.url), bytes);
+};
 
-const handModel = (await handModelFile.exists())
-  ? new Uint8Array(await handModelFile.arrayBuffer())
-  : await (async () => {
-      const response = await fetch(
-        "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-      );
-      if (!response.ok) {
-        throw new Error(`Hand model download failed: ${response.status}`);
-      }
-      return new Uint8Array(await response.arrayBuffer());
-    })();
-
-const handModelHash = new Bun.CryptoHasher("sha256").update(handModel).digest("hex");
-
-if (handModelHash !== "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1") {
-  throw new Error("Hand model SHA-256 mismatch");
-}
-
-await Bun.write(handModelCache, handModel);
-
-await Bun.write(new URL("./dist/ar-vendor/hand_landmarker.task", import.meta.url), handModel);
-
-// The face model, for looking through the 3D page's screen with your head: fetched and checked the same way.
-const faceModelCache = new URL("./.ar-cache/face_landmarker.task", import.meta.url);
-
-const faceModelFile = Bun.file(process.env.AR_FACE_MODEL_PATH || faceModelCache);
-
-const faceModel = (await faceModelFile.exists())
-  ? new Uint8Array(await faceModelFile.arrayBuffer())
-  : await (async () => {
-      const response = await fetch(
-        "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-      );
-      if (!response.ok) {
-        throw new Error(`Face model download failed: ${response.status}`);
-      }
-      return new Uint8Array(await response.arrayBuffer());
-    })();
-
-if (
-  new Bun.CryptoHasher("sha256").update(faceModel).digest("hex") !==
-  "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
-) {
-  throw new Error("Face model SHA-256 mismatch");
-}
-
-await Bun.write(faceModelCache, faceModel);
-
-await Bun.write(new URL("./dist/ar-vendor/face_landmarker.task", import.meta.url), faceModel);
-
-// The body model, for the motion lab: fetched and checked the same way.
-const poseModelCache = new URL("./.ar-cache/pose_landmarker_full.task", import.meta.url);
-
-const poseModelFile = Bun.file(process.env.POSE_MODEL_PATH || poseModelCache);
-
-const poseModel = (await poseModelFile.exists())
-  ? new Uint8Array(await poseModelFile.arrayBuffer())
-  : await (async () => {
-      const response = await fetch(
-        "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
-      );
-      if (!response.ok) {
-        throw new Error(`Pose model download failed: ${response.status}`);
-      }
-      return new Uint8Array(await response.arrayBuffer());
-    })();
-
-if (
-  new Bun.CryptoHasher("sha256").update(poseModel).digest("hex") !==
-  "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1"
-) {
-  throw new Error("Pose model SHA-256 mismatch");
-}
-
-await Bun.write(poseModelCache, poseModel);
-
-await Bun.write(new URL("./dist/ar-vendor/pose_landmarker_full.task", import.meta.url), poseModel);
+// The hands, for the AR page and the motion lab; the face, for looking through the 3D page's screen with your head and
+// for the lab's face; the body, for the lab; and objects (EfficientDet-Lite0, Apache 2.0), for the lab's real objects.
+await vendorModel({
+  file: "hand_landmarker.task",
+  path: "hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+  sha256: "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+  local: process.env.AR_HAND_MODEL_PATH,
+});
+await vendorModel({
+  file: "face_landmarker.task",
+  path: "face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+  sha256: "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+  local: process.env.AR_FACE_MODEL_PATH,
+});
+await vendorModel({
+  file: "pose_landmarker_full.task",
+  path: "pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+  sha256: "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+  local: process.env.POSE_MODEL_PATH,
+});
+await vendorModel({
+  file: "efficientdet_lite0.tflite",
+  path: "object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite",
+  sha256: "4b59100025bea1235a84c1038879a6cccc9f6c49f5e41144e91e74d99e780993",
+});

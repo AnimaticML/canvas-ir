@@ -1609,7 +1609,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 5
+      "count": 3
     },
     "max-params": {
       "count": 1
@@ -2667,7 +2667,7 @@
   },
   "packages/playground/src/motion/views.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 52
+      "count": 51
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 10

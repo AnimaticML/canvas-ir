@@ -76,6 +76,7 @@ import type {
 import { CameraMarks } from "./motion/camera-marks";
 import { depthNote } from "./motion/depth-note";
 import { characterFaceNote, faceNote } from "./motion/face-note";
+import { ObjectPanel } from "./motion/object-panel";
 import { Capture } from "./motion/capture";
 import { Character, ROBOT, mannequinSpec } from "./motion/character";
 import { Crowd } from "./motion/crowd";
@@ -388,7 +389,13 @@ const camerasNow = (): PlacedCamera[] =>
     : placedCameras(state.take ? state.peers : [], takePinhole(), turnNow());
 
 // The 2D views.
-const overlay = new Overlay($<HTMLCanvasElement>("overlay"), (joint) => select(joint));
+const overlay = new Overlay(
+  $<HTMLCanvasElement>("overlay"),
+  (joint) => select(joint),
+  (point) => {
+    objectPanel.clicked(point);
+  },
+);
 
 // The take's clock (the toolkit's `Playback`): the timeline scrubs and plays it, and a video, when there is one, keeps
 // to it: paused and moved when the clock is scrubbed, played from the clock's time when it plays.
@@ -471,10 +478,11 @@ const openTake = (take: Take, videoBlob: Blob | null = null): void => {
   aimViews();
 };
 
-/** The frame with the first person's face, from the same image, while it is big enough there. */
+/** The frame with the first person's face, while it is big enough, and the objects found, from the same image. */
 const withFace = (own: Frame): Frame => {
   const face = capture.faceOf(own.pose);
-  return face ? { ...own, face } : own;
+  const objects = capture.objectsOf(own);
+  return { ...own, ...(face ? { face } : {}), ...(objects ? { objects } : {}) };
 };
 
 // The camera.
@@ -616,6 +624,8 @@ const room = new RoomSync(
   },
   { record: startRecording, stop: () => void stopRecording() },
 );
+
+const objectPanel = new ObjectPanel(capture);
 
 const faceToggle = $<HTMLInputElement>("face");
 

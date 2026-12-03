@@ -25,9 +25,8 @@ import { FaceFilter } from "./face-solve";
 import { FootLock } from "./foot-lock";
 import { settingsOf } from "./solve-options";
 import type { SolveOptions } from "./solve-options";
-import { Contacts, standOutOf } from "./contact";
+import { Touching } from "./touching";
 import { Lean } from "./lean";
-import { reachHands } from "./arm-reach";
 import type { WorldObject } from "./world-objects";
 import { reachFeet } from "./leg-reach";
 import { liftBody, plantFeet } from "./lift";
@@ -40,8 +39,8 @@ import { proportionsFor } from "./skeleton";
 import type { Joints, Proportions } from "./skeleton";
 import { SETUPS } from "./setups";
 import type { Setup } from "./setups";
-import { hangHands, matchHands, moveHands, toBody } from "./solve-hands";
-import type { Hung, Matched } from "./solve-hands";
+import { hangHands, matchHands, toBody } from "./solve-hands";
+import type { Matched } from "./solve-hands";
 import type { CameraInfo, Frame, Take } from "./take";
 import { IDENTITY, distance, median, rotate, v } from "./vec";
 import type { Quat, Vec3 } from "./vec";
@@ -107,7 +106,7 @@ export class Solver {
 
   private readonly face = new FaceFilter();
 
-  private readonly contacts = new Contacts();
+  private readonly touching = new Touching();
 
   private readonly lean = new Lean();
 
@@ -148,7 +147,7 @@ export class Solver {
     this.rootFilter?.reset();
     this.feet.reset();
     this.face.reset();
-    this.contacts.reset();
+    this.touching.reset();
     this.lean.reset();
     this.handFilters.left?.reset();
     this.handFilters.right?.reset();
@@ -161,6 +160,29 @@ export class Solver {
     const { sight, tracked } = this.sightOf(frame, camera);
     const matched = matchHands(frame);
     this.calibrate(sight, matched);
+    const refining = this.refiningOf(frame.t, sight, matched);
+    const { memory, dirs, proportions } = refining;
+    const root = this.rootOf(frame, camera, { world: sight.world, tracked });
+    const refined = this.refine(refining, { frame, camera, root, sight });
+    const planted = this.planted(refining, refined, sight.world ? root : null);
+    const filters = this.handFilters;
+    const hung = hangHands({ t: frame.t, proportions, filters }, matched, planted.joints);
+    const view = { frame, camera, setup: this.setup, turn: this.turn, world: this.world };
+    const { hands, stood } = this.touching.next(refining, hung, { ...view, root: planted.stood });
+    const headLeft = headLeftOf(sight, memory, refining.across);
+    const body = bodyOf(
+      { joints: hands.joints, dirs, headLeft, palmAcross: hands.palmAcross },
+      { t: frame.t, root: stood, hands: hands.states, proportions, seen: !!sight.world },
+    );
+    const face = this.face.next(frame.face, frame.t, {
+      aspect: camera.width / camera.height,
+      turn: this.turn,
+    });
+    return face ? { ...body, face } : body;
+  }
+
+  /** What the frame shows, ready to refine: the bones' directions, the lines across the body, the person's lengths. */
+  private refiningOf(t: number, sight: Sight, matched: Matched): Refining {
     const { memory, cached: proportions } = this;
     const dirs = directions(memory, sight, matched);
     const hipsLeft = acrossLine(memory, sight, {
@@ -173,27 +195,7 @@ export class Solver {
       part: "Shoulder",
       fallback: hipsLeft,
     });
-    const refining: Refining = {
-      dirs,
-      memory,
-      t: frame.t,
-      proportions,
-      across: { hipsLeft, shouldersLeft },
-    };
-    const root = this.rootOf(frame, camera, { world: sight.world, tracked });
-    const refined = this.refine(refining, { frame, camera, root, sight });
-    const planted = this.planted(refining, refined, sight.world ? root : null);
-    const filters = this.handFilters;
-    const hung = hangHands({ t: frame.t, proportions, filters }, matched, planted.joints);
-    const { hands, stood } = this.touching(refining, hung, planted.stood);
-    const headLeft = headLeftOf(sight, memory, refining.across);
-    const body = bodyOf(
-      { joints: hands.joints, dirs, headLeft, palmAcross: hands.palmAcross },
-      { t: frame.t, root: stood, hands: hands.states, proportions, seen: !!sight.world },
-    );
-    const view = { aspect: camera.width / camera.height, turn: this.turn };
-    const face = this.face.next(frame.face, frame.t, view);
-    return face ? { ...body, face } : body;
+    return { dirs, memory, t, proportions, across: { hipsLeft, shouldersLeft } };
   }
 
   /** Where the body stands, and its joints, with its planted feet kept where they were put down (foot-lock.ts). */
@@ -209,18 +211,6 @@ export class Solver {
     }
     const at = { t: refining.t, root: held.root };
     return { joints: this.lean.next(at, refining, reached), stood: held.root };
-  }
-
-  /** The body out of the world's objects, its hands held on them where they rest (contact.ts). */
-  private touching(refining: Refining, hands: Hung, root: Vec3 | null) {
-    if (!this.world.length || !root) {
-      return { hands, stood: root };
-    }
-    const { joints } = hands;
-    const stood = standOutOf({ root, joints, proportions: refining.proportions }, this.world);
-    const body = { root: stood, joints, proportions: refining.proportions };
-    const touch = this.contacts.next(refining.t, body, this.world);
-    return { hands: moveHands(hands, reachHands(refining, joints, touch.reach)), stood };
   }
 
   /** What the frame shows: its points corrected, filtered and in body space, and how visible each was. */
