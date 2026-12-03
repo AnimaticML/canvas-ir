@@ -64,6 +64,13 @@ import type { Settings } from "./ui/chrome";
 import { ICON, drawGlyph, tintOf } from "./ui/features";
 import type { Glyph } from "./ui/features";
 import { CONNECTORS, CONTENT as CONTENT_AT, DRAWINGS, ICONS, WINDOWS, origin } from "./collage";
+import {
+  emptyLayout,
+  openBoardLayout,
+  readLegacyLayout,
+  saveBoardLayout,
+} from "./world/board-layout";
+import { saveWorldFile } from "./world/files";
 
 const stage = document.getElementById("stage")!;
 
@@ -985,39 +992,42 @@ const declarationDemo = (): void => {
   reveal(rights.bounds);
 };
 
-/**
- * What was moved, drawn or deleted on the board, kept in this browser so the board opens as it was left: where the
- * content, the windows and the icons are, which content was deleted, and every drawing (the collage's notes and arrows
- * and what was drawn with the tools), as documents. Export layout saves it as a file, Reset layout forgets it.
- */
-interface Layout {
-  version: 1;
-  content: Record<string, Point>;
-  windows: Record<string, Point>;
-  icons: Record<string, Point>;
-  removed: string[];
-  /** Null until something is drawn, moved or deleted: the collage's drawings then. */
-  drawings: IRDocument[] | null;
-}
-
 const LAYOUT = "canvasIrLayout";
 
-const layout: Layout = ((): Layout => {
-  const empty: Layout = {
-    version: 1,
-    content: {},
-    windows: {},
-    icons: {},
-    removed: [],
-    drawings: null,
-  };
+const layout = (() => {
   try {
-    const saved = JSON.parse(localStorage.getItem(LAYOUT) ?? "null") as Partial<Layout> | null;
-    return saved?.version === 1 ? { ...empty, ...saved } : empty;
+    return readLegacyLayout(localStorage.getItem(LAYOUT));
   } catch {
-    return empty;
+    return emptyLayout();
   }
 })();
+
+function openPlaygroundBoard(): void {
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.accept = ".world";
+  picker.addEventListener("change", () => {
+    const file = picker.files?.[0];
+    if (file) {
+      void replacePlaygroundBoard(file);
+    }
+  });
+  picker.click();
+}
+
+async function replacePlaygroundBoard(file: File): Promise<void> {
+  try {
+    const incoming = openBoardLayout(await file.text());
+    if (window.confirm("Replace the board saved in this browser?")) {
+      localStorage.setItem(LAYOUT, JSON.stringify(incoming));
+      location.reload();
+    }
+  } catch (error) {
+    log(
+      `Could not open Playground board: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
 
 /** The content on the board, by its sample's name: its outermost groups. */
 const contentIds = new Map<string, string[]>();
@@ -1494,9 +1504,12 @@ new Chrome(cards, {
     },
     { text: "Fit the board", onClick: () => setView(board.home()) },
     {
-      text: "Export layout",
-      onClick: () => download("layout.json", "application/json", JSON.stringify(layout, null, 1)),
-      title: "where things are and what is drawn, as a file",
+      text: "Save Playground .world",
+      onClick: () => saveWorldFile("playground-board", saveBoardLayout(layout)),
+    },
+    {
+      text: "Open Playground .world",
+      onClick: openPlaygroundBoard,
     },
     {
       text: "Reset layout",
