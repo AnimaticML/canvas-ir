@@ -1,20 +1,19 @@
 # mannequin.glb
 
-The v17 plain human mannequin, generated for this project and refined in Blender.
+The v17-based plain human mannequin, generated for this project and refined in Blender.
 The motion bench loads this neutral, unanimated GLB and supplies its poses.
 
 - 24,786 triangles and 60 bones, including jaw, eyes, forearm twist bones and three bones per finger.
 - 51 facial morphs, four tongue morphs, dental arches, gums and mouth cavity.
 - Revised arm and leg proportions, hip transitions and local shoulder/thumb weights.
 - Nine body corrective morphs for hip flexion, seated support and abdominal compression.
-  The v17 hip shapes restore upper-thigh and gluteal fullness lost in v16 smoothing.
+  The hip shapes round the glute-to-thigh transition and reduce the rear overhang in deep flexion.
 - Linear skinning; retain both sets of joint indices and weights where present.
 
 Bone names and hierarchy are retained. Rest transforms and inverse bind matrices have changed
 from earlier assets: derive retargeting proportions from this file. glTF uses metres and Y up.
 
-Source: `assets/rigged_v17/mannequin.glb` in the mannequin project.
-SHA-256: `b2d0217d49baeea36338843f162a18472003ef82b0353316c8d7da2f82770b58`.
+SHA-256: `52016f3f632d433582f78309357b4e6e521125265575dc81e85875054857ff6b`.
 
 ## Corrective morphs and runtime limits
 
@@ -32,6 +31,6 @@ Facial/tongue driver relationships likewise require consumer evaluation or baked
 
 One active scene, 60 skin joints, no animation clips, and all nine documented body targets
 are present. Blender export/reimport checks measured maximum surface deviations below
-0.13 mm for neutral, deep hip flexion and curled poses with corrective weights baked.
+0.11 mm for neutral, seated, forward folds, all fours and deep squats with corrective weights baked.
 The Blender source retains 21 review scenes and 18 pose/stress positions; those review
 scenes and clips are not included in this neutral runtime asset.
