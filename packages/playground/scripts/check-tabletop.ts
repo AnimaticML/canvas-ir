@@ -102,7 +102,7 @@ async function checkOverlay(page: Page): Promise<void> {
   await page.locator("#tabletop-confirm:enabled").waitFor();
 }
 
-export async function checkTabletop(page: Page): Promise<void> {
+async function startTabletop(page: Page): Promise<void> {
   await page.getByRole("heading", { name: "Marked tabletop piece" }).waitFor();
   const confirm = page.getByRole("button", { name: "Confirm marked move" });
   assert(await confirm.isDisabled());
@@ -113,6 +113,11 @@ export async function checkTabletop(page: Page): Promise<void> {
   await page.evaluate(installSyntheticCamera, anchors);
   await page.getByRole("button", { name: "Start phone camera" }).click();
   await page.getByText("Goal found. Confirm the marked move.", { exact: true }).waitFor();
+}
+
+export async function checkTabletop(page: Page): Promise<void> {
+  await startTabletop(page);
+  const confirm = page.getByRole("button", { name: "Confirm marked move" });
   await checkOverlay(page);
   await showPiece(page, false);
   await page.getByText("Keep all four anchors and marker 10 in view.", { exact: true }).waitFor();
@@ -133,4 +138,34 @@ export async function checkTabletop(page: Page): Promise<void> {
   assert.doesNotMatch(await state.innerText(), /"move-2"/);
   await page.getByRole("button", { name: "Stop camera" }).click();
   assert(await page.locator("#tabletop-video").isHidden());
+}
+
+export async function checkImportedTabletop(page: Page, board: Buffer): Promise<void> {
+  const url = new URL(page.url());
+  url.search = "?tabletop";
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url.href);
+  await startTabletop(page);
+  const video = page.locator("video#tabletop-video");
+  await video.evaluate((element: HTMLVideoElement) => {
+    element.pause();
+  });
+  await page.getByLabel("Open play board").setInputFiles({
+    name: "custom-board.world",
+    mimeType: "text/plain",
+    buffer: board,
+  });
+  await page.getByText("Marker 10 → sled. Goal zone → dock.", { exact: true }).waitFor();
+  await page.getByText("Waiting for a new camera frame.", { exact: true }).waitFor();
+  const confirm = page.getByRole("button", { name: "Confirm marked move" });
+  assert(await confirm.isDisabled());
+  assert(await page.locator("#tabletop-overlay circle").isHidden());
+  const state = page.locator("#review-result");
+  await state.getByText(/"id": "sled"/).waitFor();
+  assert.match(await state.innerText(), /"outcomes": \[\]/);
+  await video.evaluate((element: HTMLVideoElement) => element.play());
+  await confirm.click();
+  await page.getByRole("button", { name: "Run 120 ticks" }).click();
+  await state.getByText(/"status": "accepted"/).waitFor();
+  await page.getByRole("button", { name: "Stop camera" }).click();
 }

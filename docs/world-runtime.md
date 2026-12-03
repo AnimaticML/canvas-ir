@@ -84,6 +84,8 @@ Unsupported payloads reject as `invalid-intent`. The snapshot follows JSON
 semantics, so negative zero becomes zero and repeated references become
 independent values. The rule and the callers reading outcomes receive
 independent copies, and the tick rate is fixed when the session is created.
+If a rule disposes its own session, its returned decision is still recorded.
+Later commands are discarded and the backend does not step for that tick.
 
 The prototype binds movable and obstacle entities to Babylon/Havok bodies by
 authored ID. Its host rules reject non-movable sources and non-destination
@@ -99,7 +101,10 @@ World editor and save the file, then use **Open play board** in World actions.
 The object and destination lists use IDs from the imported board.
 
 Open the [phone tabletop check](https://animaticml.github.io/canvas-ir/world-demos/play.html?tabletop)
-for a second input path on the bundled board. Print the DICT_4X4_50 marker
+for a second input path with the bundled board or a supported imported
+`.world`. Choose **Object** for marker 10 and **Destination** for the goal
+zone. Changing the selection or replacing the board requires a new camera
+frame before confirmation. Print the DICT_4X4_50 marker
 sheet and arrange anchors 0, 1, 2, and 3 clockwise from the top-left corner
 of a rectangle. Keep them fixed and attach marker 10 to the movable piece.
 Start the rear camera and slide the piece to the right-center goal zone.

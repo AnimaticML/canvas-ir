@@ -9,11 +9,13 @@ class TabletopCamera {
 
   private readonly status = element("tabletop-status", HTMLParagraphElement);
 
+  private readonly binding = element("tabletop-binding", HTMLParagraphElement);
+
   private readonly confirmation = element("tabletop-confirm", HTMLButtonElement);
 
   private readonly frame = document.createElement("canvas");
 
-  private readonly marker = new MarkerMove({ objectId: "token", destinationId: "goal" });
+  private marker: MarkerMove;
 
   private readonly overlay = new TabletopOverlay();
 
@@ -27,7 +29,9 @@ class TabletopCamera {
 
   private lastFrame = -1;
 
-  constructor(submit: (selection: MoveSelection) => void) {
+  constructor(selection: MoveSelection, submit: (selection: MoveSelection) => void) {
+    this.marker = new MarkerMove(selection);
+    this.showBinding(selection);
     element("tabletop-start", HTMLButtonElement).addEventListener("click", () => {
       void this.run(() => this.start());
     });
@@ -53,6 +57,21 @@ class TabletopCamera {
     window.addEventListener("pagehide", () => {
       this.stop();
     });
+  }
+
+  bind(selection: MoveSelection): void {
+    this.marker = new MarkerMove(selection);
+    this.showBinding(selection);
+    this.lastFrame = this.video.currentTime;
+    this.confirmation.disabled = true;
+    this.overlay.clear();
+    if (this.stream) {
+      this.status.textContent = "Waiting for a new camera frame.";
+    }
+  }
+
+  private showBinding({ objectId, destinationId }: MoveSelection): void {
+    this.binding.textContent = `Marker ${String(pieceMarker)} → ${objectId}. Goal zone → ${destinationId}.`;
   }
 
   private vision(): Promise<Vision> {
@@ -184,7 +203,10 @@ class TabletopCamera {
   }
 }
 
-export function mountTabletop(submit: (selection: MoveSelection) => void): void {
+export function mountTabletop(
+  selection: MoveSelection,
+  submit: (selection: MoveSelection) => void,
+): TabletopCamera {
   element("tabletop", HTMLElement).hidden = false;
-  new TabletopCamera(submit);
+  return new TabletopCamera(selection, submit);
 }

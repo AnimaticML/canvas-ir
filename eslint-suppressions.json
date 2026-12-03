@@ -1938,7 +1938,7 @@
   },
   "packages/playground/src/ar/vision.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 59
+      "count": 57
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2

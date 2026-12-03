@@ -117,3 +117,36 @@ test("accepted actions have identical rule results after a JSON round trip", () 
   expect(captured[0]?.decision).toEqual({ status: "accepted" });
   expect(runReplay(restored)).toEqual(captured);
 });
+
+test("disposal inside an action finishes its outcome and stops the tick", () => {
+  const calls: string[] = [];
+  const session = new ActionSession<string, null, never>({
+    id: "session",
+    hz: 60,
+    backend: {
+      ...backend,
+      step() {
+        calls.push("step");
+      },
+      dispose() {
+        calls.push("dispose");
+      },
+    },
+    apply(intent) {
+      calls.push(intent);
+      if (intent === "finish") {
+        session.dispose();
+      }
+      return { status: "accepted" };
+    },
+  });
+  session.submit({ tick: 1, intent: "finish" });
+  session.submit({ tick: 1, intent: "later" });
+  session.submit({ tick: 2, intent: "next tick" });
+  session.advanceToTick(2);
+  session.dispose();
+  expect(calls).toEqual(["finish", "dispose"]);
+  expect(session.outcomes()).toEqual([
+    { command: { tick: 1, intent: "finish" }, decision: { status: "accepted" } },
+  ]);
+});

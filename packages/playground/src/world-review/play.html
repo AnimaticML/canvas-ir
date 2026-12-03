@@ -33,7 +33,8 @@
         <h2 id="tabletop-heading">Marked tabletop piece</h2>
         <p>
           Fix markers 0–3 at the corners, clockwise from top left. Put marker 10 on the movable
-          piece. Slide it to the right-center goal area and confirm.
+          piece. Choose its object and destination above, then slide the piece into the outlined
+          goal zone and confirm.
         </p>
         <div class="tabletop-controls">
           <button id="tabletop-start" type="button">Start phone camera</button>
@@ -41,7 +42,8 @@
           <button id="tabletop-markers" type="button">Show marker sheet</button>
           <button id="tabletop-confirm" type="button" disabled>Confirm marked move</button>
         </div>
-        <p id="tabletop-status" role="status">This mode uses the bundled board.</p>
+        <p id="tabletop-binding"></p>
+        <p id="tabletop-status" role="status">Camera stopped.</p>
         <div id="tabletop-sheet"></div>
         <div id="tabletop-preview">
           <video id="tabletop-video" playsinline muted hidden></video>

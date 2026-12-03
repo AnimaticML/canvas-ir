@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
 import { checkWorldEditor } from "./check-world";
-import { checkTabletop } from "./check-tabletop";
+import { checkImportedTabletop, checkTabletop } from "./check-tabletop";
 
 async function reportHas(page: Page, value: string): Promise<void> {
   await page.waitForFunction(
@@ -118,6 +118,11 @@ async function stageBoard(page: Page): Promise<Buffer> {
   return Buffer.from(await Bun.file(await download.path()).arrayBuffer());
 }
 
+async function readPlayResults(page: Page) {
+  const value = await page.locator("#review-result").innerText();
+  return JSON.parse(value) as { outcomes: unknown[]; terminalEvents: unknown[] };
+}
+
 async function checkAuthoredBoard(page: Page): Promise<void> {
   const play = page.url();
   await page.goto(new URL("../world/", play).href);
@@ -136,6 +141,20 @@ async function checkAuthoredBoard(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Run 120 ticks" }).click();
   await reportHas(page, '"status": "accepted"');
   await reportHas(page, '"tick": 56,\n      "status": "stopped",\n      "reason": "no-progress"');
+  const desktop = await readPlayResults(page);
+  assert.deepEqual(desktop.outcomes, [
+    {
+      command: {
+        tick: 1,
+        intent: { kind: "move-to", objectId: "sled", destinationId: "dock", actionId: "move-1" },
+      },
+      decision: { status: "accepted" },
+    },
+  ]);
+  await checkImportedTabletop(page, edited);
+  const tabletop = await readPlayResults(page);
+  assert.deepEqual(tabletop.outcomes, desktop.outcomes);
+  assert.deepEqual(tabletop.terminalEvents, desktop.terminalEvents);
 }
 
 async function checkFaceRig(page: Page): Promise<void> {

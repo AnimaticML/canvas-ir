@@ -3,6 +3,7 @@ import { createPlay } from "@canvas-ir/world-example/play";
 import source from "@canvas-ir/world-example/play.world" with { type: "text" };
 import { element, options } from "../world/controls";
 import { moveIntent } from "./play-input";
+import type { MoveSelection } from "./play-input";
 import { mountTabletop } from "./tabletop-camera";
 import { bindReview, frames, report, svgFrames } from "./ui";
 
@@ -18,6 +19,8 @@ class PlayReview {
   private submission: ReturnType<Play["session"]["submit"]> | undefined;
 
   private correlation = 0;
+
+  private tabletop: ReturnType<typeof mountTabletop> | undefined;
 
   private readonly actor = element("play-actor", HTMLSelectElement);
 
@@ -74,12 +77,21 @@ class PlayReview {
     if (!new URLSearchParams(location.search).has("tabletop")) {
       return;
     }
-    this.file.disabled = true;
-    mountTabletop(({ objectId, destinationId }) => {
+    const tabletop = mountTabletop(this.tabletopSelection(), ({ objectId, destinationId }) => {
       void run(() => {
         this.moveTo(destinationId, objectId);
       });
     });
+    this.tabletop = tabletop;
+    const bind = (): void => {
+      tabletop.bind(this.tabletopSelection());
+    };
+    this.actor.addEventListener("change", bind);
+    this.destination.addEventListener("change", bind);
+  }
+
+  private tabletopSelection(): MoveSelection {
+    return { objectId: this.actor.value, destinationId: this.destination.value };
   }
 
   private showPieces(): void {
@@ -97,6 +109,7 @@ class PlayReview {
     this.submission = undefined;
     this.correlation = 0;
     this.showPieces();
+    this.tabletop?.bind(this.tabletopSelection());
   }
 
   private moveTo(destinationId: string, objectId = this.actor.value): void {

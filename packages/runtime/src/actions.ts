@@ -29,6 +29,8 @@ export class ActionSession<Intent, State, Reason extends string> {
 
   private tick = 0;
 
+  private disposed = false;
+
   private readonly queued = new Map<number, TickCommand<Intent>[]>();
 
   private readonly results: { command: TickCommand<Intent>; decision: ActionDecision<Reason> }[] =
@@ -88,6 +90,7 @@ export class ActionSession<Intent, State, Reason extends string> {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.queued.clear();
     this.execution.dispose();
   }
@@ -103,6 +106,9 @@ export class ActionSession<Intent, State, Reason extends string> {
           ? { status: decision.status }
           : { status: decision.status, reason: decision.reason };
       this.results.push({ command, decision: recorded });
+      if (this.disposed) {
+        return;
+      }
     }
     this.options.backend.step(delta, this.tick);
   }
