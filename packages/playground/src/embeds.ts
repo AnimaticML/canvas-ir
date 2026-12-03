@@ -84,6 +84,30 @@ const form = (): HTMLElement => {
   return el;
 };
 
+function playWhileVisible(draw: (elapsed: number) => void): (visible: boolean) => void {
+  let frame: number | undefined;
+  let previous: number | undefined;
+  let elapsed = 0;
+  const tick = (time: number): void => {
+    elapsed += time - (previous ?? time);
+    previous = time;
+    draw(elapsed);
+    frame = requestAnimationFrame(tick);
+  };
+  return (visible) => {
+    if (visible && frame === undefined) {
+      frame = requestAnimationFrame(tick);
+    }
+    if (!visible && frame !== undefined) {
+      cancelAnimationFrame(frame);
+      frame = undefined;
+      previous = undefined;
+    }
+  };
+}
+
+type AnimatedEmbed = HTMLElement & { setVisible?: (visible: boolean) => void };
+
 /** A spinning cube in plain WebGL, with a face per color. */
 const webgl = (): HTMLElement | null => {
   const canvas = document.createElement("canvas");
@@ -175,7 +199,6 @@ const webgl = (): HTMLElement | null => {
   gl.vertexAttribPointer(c, 3, gl.FLOAT, false, 24, 12);
   gl.enable(gl.DEPTH_TEST);
   const m = gl.getUniformLocation(program, "m");
-  let frame = 0;
   const draw = (time: number): void => {
     const a = time / 1400;
     const b = time / 2300;
@@ -198,10 +221,8 @@ const webgl = (): HTMLElement | null => {
     gl.clearColor(0.06, 0.09, 0.16, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 36);
-    frame = requestAnimationFrame(draw);
   };
-  frame = requestAnimationFrame(draw);
-  (canvas as HTMLCanvasElement & { stop?: () => void }).stop = () => cancelAnimationFrame(frame);
+  (canvas as AnimatedEmbed).setVisible = playWhileVisible(draw);
   return canvas;
 };
 
@@ -225,5 +246,10 @@ export const createEmbed = (op: EmbedOp): HTMLElement | null => {
   return element;
 };
 
-export const destroyEmbed = (element: HTMLElement): void =>
-  (element as HTMLElement & { stop?: () => void }).stop?.();
+export function setEmbedVisibility(element: HTMLElement, visible: boolean): void {
+  (element as AnimatedEmbed).setVisible?.(visible);
+}
+
+export function destroyEmbed(element: HTMLElement): void {
+  setEmbedVisibility(element, false);
+}

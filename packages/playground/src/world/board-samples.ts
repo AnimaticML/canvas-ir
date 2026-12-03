@@ -1,7 +1,7 @@
 import { RecordingContext, Scene } from "canvas-ir";
 import type { Point } from "canvas-ir";
 import type { Board } from "@canvas-ir/toolkit";
-import { d3Chart } from "../charts";
+import { chartJs, d3Chart, mountChart, recordChartJs } from "../charts";
 import { embedSample } from "../embeds";
 import type { Sample } from "../sample";
 import { samples } from "../samples";
@@ -13,7 +13,10 @@ import type { SampleInstance } from "./sample-instance";
 
 type SampleBoard = Pick<Board, "scene" | "exists" | "moveBy" | "remove" | "render">;
 
-async function record(recorder: RecordingContext, definition: Sample): Promise<void> {
+async function record(recorder: RecordingContext, definition: Sample) {
+  if (definition === chartJs) {
+    return recordChartJs(recorder);
+  }
   const drawn = [d3Chart, embedSample].find((sample) => sample === definition);
   if (drawn) {
     drawn.draw(recorder);
@@ -36,7 +39,7 @@ async function prepare({ id, component, position }: SampleInstance) {
       ? { source: component, role: "img", label: component }
       : { source: component };
   recorder.beginGroup({ id, meta });
-  await record(recorder, definition);
+  const chart = await record(recorder, definition);
   recorder.endGroup();
   const staged = new Scene({ version: 1, ops: [] });
   staged.replaceGroup(id, recorder.getDocument());
@@ -44,7 +47,7 @@ async function prepare({ id, component, position }: SampleInstance) {
   if (!bounds) {
     throw new Error(`Sample ${component} has no bounds`);
   }
-  return { drawing: staged.document, dx: position.x - bounds.x, dy: position.y - bounds.y };
+  return { drawing: staged.document, dx: position.x - bounds.x, dy: position.y - bounds.y, chart };
 }
 
 type PreparedSample = Awaited<ReturnType<typeof prepare>>;
@@ -62,20 +65,15 @@ export class BoardSamples {
 
   async restore(): Promise<void> {
     for (const instance of Object.values(this.layout.samples)) {
-      const prepared = await prepare(instance);
-      this.checkCollision(prepared);
-      this.mount(instance.id, prepared);
+      await this.install(instance, false);
     }
   }
 
   async add(input: SampleInstance): Promise<string> {
     const instance = validateSample(input);
-    const prepared = await prepare(instance);
-    this.checkCollision(prepared);
-    const id = addBoardSample(this.layout, instance);
-    this.mount(id, prepared);
+    await this.install(instance, true);
     this.commit();
-    return id;
+    return instance.id;
   }
 
   move(id: string, position: Point): boolean {
@@ -121,9 +119,27 @@ export class BoardSamples {
     }
   }
 
-  private mount(id: string, { drawing, dx, dy }: PreparedSample): void {
+  private async install(instance: SampleInstance, author: boolean): Promise<void> {
+    const { id } = instance;
+    const prepared = await prepare(instance);
+    try {
+      this.checkCollision(prepared);
+      if (author) {
+        addBoardSample(this.layout, instance);
+      }
+      this.mount(id, prepared);
+    } catch (error) {
+      prepared.chart?.chart.destroy();
+      throw error;
+    }
+  }
+
+  private mount(id: string, { drawing, dx, dy, chart }: PreparedSample): void {
     this.board.scene.replaceGroup(id, drawing);
     this.board.moveBy([id], dx, dy);
+    if (chart) {
+      mountChart(`${id}/${chart.id}`, chart);
+    }
     this.board.render();
   }
 }

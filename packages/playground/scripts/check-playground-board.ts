@@ -3,8 +3,10 @@ import { RecordingContext } from "canvas-ir";
 import type { Page } from "playwright-core";
 import { exportBoard, reopenBoard } from "./check-playground-files";
 import { checkEmbedSample } from "./check-embed-sample";
+import { checkEmbedVisibility } from "./check-embed-visibility";
 import { checkInvalidDrawingImport } from "./check-drawing-import";
 import { chooseSample } from "./check-sample-chooser";
+import { checkChartJs } from "./check-chart-js";
 import { addBoardSample, openBoardLayout, saveBoardLayout } from "../src/world/board-layout";
 
 function stamp(id: string) {
@@ -291,7 +293,9 @@ export async function checkPlaygroundBoard(page: Page): Promise<void> {
   await verifyAddMorphControl(page);
   await verifySamples(page);
   await verifyCharts(page);
+  await checkChartJs(page);
   await verifyHeadlessBadge(page);
   await checkEmbedSample(page);
+  await checkEmbedVisibility(page);
   await checkInvalidDrawingImport(page);
 }

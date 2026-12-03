@@ -197,9 +197,6 @@
     "complexity": {
       "count": 1
     },
-    "max-depth": {
-      "count": 1
-    },
     "max-params": {
       "count": 1
     }
@@ -2169,9 +2166,6 @@
       "count": 25
     },
     "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    },
-    "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {

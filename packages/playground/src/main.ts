@@ -38,9 +38,9 @@ import {
   Windows,
 } from "@canvas-ir/toolkit";
 import type { Connector } from "@canvas-ir/toolkit";
-import { datumAt } from "./charts";
+import { datumAt, removeMissingCharts } from "./charts";
 import { Devtools } from "./devtools";
-import { createEmbed, destroyEmbed } from "./embeds";
+import { createEmbed, destroyEmbed, setEmbedVisibility } from "./embeds";
 import { MORPH_ID, morphControls } from "./morph-demo";
 import { morphInstance, morphSceneId } from "./morph-instance";
 import { PELICAN_ID, POSES_PER_TURN, Ride, rideButton } from "./pelican";
@@ -196,6 +196,7 @@ const board: Board = new Board({
     moved: (id, dx, dy) => followMove(id, dx, dy),
     changed: () => remember(),
     removed: () => {
+      removeMissingCharts(scene);
       liveTexts = liveTexts.filter((live) => scene.getGroup(parentOf(live)));
       for (const live of liveTexts) {
         live.update();
@@ -238,7 +239,11 @@ let liveTexts: LiveText[] = [];
 let view: Matrix2D = board.view;
 
 // HTML and WebGL elements of embed ops, beneath the board.
-const embeds = new EmbedLayer(scene, stage, canvas, { create: createEmbed, destroy: destroyEmbed });
+const embeds = new EmbedLayer(scene, stage, canvas, {
+  create: createEmbed,
+  destroy: destroyEmbed,
+  visibility: setEmbedVisibility,
+});
 
 const render = (): void => board.render();
 

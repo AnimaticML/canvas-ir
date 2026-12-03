@@ -1,5 +1,5 @@
 import type { Point } from "canvas-ir";
-import { D3_SAMPLE, EMBED_SAMPLE } from "../sample";
+import { CHART_JS_SAMPLE, D3_SAMPLE, EMBED_SAMPLE } from "../sample";
 
 export interface SampleInstance {
   readonly id: string;
@@ -7,7 +7,7 @@ export interface SampleInstance {
   readonly position: Point;
 }
 
-const components = ["Badge", "Chart", "Star", D3_SAMPLE, EMBED_SAMPLE] as const;
+const components = ["Badge", "Chart", "Star", D3_SAMPLE, CHART_JS_SAMPLE, EMBED_SAMPLE] as const;
 
 export function listSampleComponents() {
   return components.map((component) => ({ component, label: component }));

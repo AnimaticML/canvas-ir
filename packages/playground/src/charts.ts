@@ -18,7 +18,7 @@ import { scaleBand, scaleLinear } from "d3-scale";
 import { arc, area, curveMonotoneX, line, pie } from "d3-shape";
 import { RecordingContext, RecordingPath2D, applyToPoint, invert, replayDocument } from "canvas-ir";
 import type { JsonValue, Point, Scene } from "canvas-ir";
-import { D3_SAMPLE } from "./sample";
+import { CHART_JS_SAMPLE, D3_SAMPLE } from "./sample";
 import type { Sample } from "./sample";
 
 Chart.register(
@@ -152,8 +152,14 @@ export const d3Chart = {
   },
 } satisfies Sample;
 
+interface RecordedChart {
+  id: string;
+  chart: Chart;
+  at: Point;
+}
+
 /** Chart.js instances on the board, by the id of the group holding their drawing, with where they were drawn. */
-const chartInstances = new Map<string, { chart: Chart; at: Point }>();
+const chartInstances = new Map<string, RecordedChart>();
 
 /**
  * Chart.js, unchanged, drawing into a recorder it takes for a canvas: its
@@ -161,84 +167,102 @@ const chartInstances = new Map<string, { chart: Chart; at: Point }>();
  * is replayed onto the board at its place, without the clear Chart.js starts
  * every frame with, and the live chart stays around to answer hovers.
  */
-export const chartJs: Sample = {
-  name: "Chart.js chart",
-  draw: (ctx) => {
-    const at = { x: 660, y: 720 };
-    const width = 420;
-    const height = 260;
-    const recorder = new RecordingContext({ width, height });
-    const canvas = { getContext: () => recorder, width, height };
-    // Chart.js caches line paths in Path2D objects; while it draws, those are the recorder's own.
-    const nativePath2D = globalThis.Path2D;
-    globalThis.Path2D = RecordingPath2D as unknown as typeof Path2D;
-    let chart: Chart;
-    try {
-      chart = new Chart(canvas as unknown as HTMLCanvasElement, {
-        platform: BasicPlatform,
-        type: "bar",
-        data: {
-          labels: months,
-          datasets: [
-            {
-              type: "bar",
-              label: "Visits",
-              data: visits,
-              backgroundColor: "#c7d2fe",
-              borderColor: "#6366f1",
-              borderWidth: 1,
-              borderRadius: 3,
-            },
-            {
-              type: "line",
-              label: "Signups ×3",
-              data: signups.map((s) => s * 3),
-              borderColor: "#f97316",
-              backgroundColor: "#f97316",
-              tension: 0.35,
-              pointRadius: 3,
-            },
-          ],
-        },
-        options: {
-          responsive: false,
-          animation: false,
-          devicePixelRatio: 1,
-          plugins: {
-            title: { display: true, text: "Chart.js, recorded" },
-            legend: { position: "bottom" },
+export function recordChartJs(ctx: RecordingContext): RecordedChart {
+  const at = { x: 660, y: 720 };
+  const width = 420;
+  const height = 260;
+  const recorder = new RecordingContext({ width, height });
+  const canvas = { getContext: () => recorder, width, height };
+  // Chart.js caches line paths in Path2D objects; while it draws, those are the recorder's own.
+  const nativePath2D = globalThis.Path2D;
+  globalThis.Path2D = RecordingPath2D as unknown as typeof Path2D;
+  let chart: Chart;
+  try {
+    chart = new Chart(canvas as unknown as HTMLCanvasElement, {
+      platform: BasicPlatform,
+      type: "bar",
+      data: {
+        labels: months,
+        datasets: [
+          {
+            type: "bar",
+            label: "Visits",
+            data: visits,
+            backgroundColor: "#c7d2fe",
+            borderColor: "#6366f1",
+            borderWidth: 1,
+            borderRadius: 3,
           },
+          {
+            type: "line",
+            label: "Signups ×3",
+            data: signups.map((s) => s * 3),
+            borderColor: "#f97316",
+            backgroundColor: "#f97316",
+            tension: 0.35,
+            pointRadius: 3,
+          },
+        ],
+      },
+      options: {
+        responsive: false,
+        animation: false,
+        devicePixelRatio: 1,
+        plugins: {
+          title: { display: true, text: "Chart.js, recorded" },
+          legend: { position: "bottom" },
         },
-      });
-    } finally {
-      globalThis.Path2D = nativePath2D;
-    }
-    const document = recorder.getDocument();
-    const id = ctx.beginGroup({
-      meta: {
-        source: "Chart.js chart",
-        chart: true,
-        role: "img",
-        label: `Bar chart of visits by month, ${visits.join(", ")}, with signups as a line`,
       },
     });
-    ctx.save();
-    ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = "#e5e7eb";
-    ctx.beginPath();
-    ctx.roundRect(at.x, at.y, width, height, 8);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-    replayDocument(
-      ctx,
-      { ...document, ops: document.ops.filter((op) => op.kind !== "clear") },
-      { view: { a: 1, b: 0, c: 0, d: 1, e: at.x, f: at.y } },
-    );
-    ctx.endGroup();
-    chartInstances.set(id, { chart, at });
+  } finally {
+    globalThis.Path2D = nativePath2D;
+  }
+  const document = recorder.getDocument();
+  const id = ctx.beginGroup({
+    meta: {
+      source: CHART_JS_SAMPLE,
+      chart: true,
+      role: "img",
+      label: `Bar chart of visits by month, ${visits.join(", ")}, with signups as a line`,
+    },
+  });
+  ctx.save();
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#e5e7eb";
+  ctx.beginPath();
+  ctx.roundRect(at.x, at.y, width, height, 8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  replayDocument(
+    ctx,
+    { ...document, ops: document.ops.filter((op) => op.kind !== "clear") },
+    { view: { a: 1, b: 0, c: 0, d: 1, e: at.x, f: at.y } },
+  );
+  ctx.endGroup();
+  return { id, chart, at };
+}
+
+export const chartJs: Sample = {
+  name: CHART_JS_SAMPLE,
+  draw: (ctx) => {
+    const recorded = recordChartJs(ctx);
+    mountChart(recorded.id, recorded);
   },
 };
+
+export function mountChart(id: string, recorded: RecordedChart): void {
+  chartInstances.set(id, recorded);
+}
+
+export function removeMissingCharts(scene: Scene): void {
+  for (const [id, { chart }] of chartInstances) {
+    if (!scene.getGroup(id)) {
+      chartInstances.delete(id);
+      chart.destroy();
+    }
+  }
+}
 
 const show = (datum: JsonValue): string =>
   typeof datum === "object" && datum !== null && !Array.isArray(datum)

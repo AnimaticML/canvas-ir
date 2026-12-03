@@ -4,6 +4,8 @@ import type { ComponentHandle, ComponentSpec, RecordingContext } from "canvas-ir
 
 export const D3_SAMPLE = "D3 chart";
 
+export const CHART_JS_SAMPLE = "Chart.js chart";
+
 export const EMBED_SAMPLE = "HTML and 3D";
 
 /**

@@ -11,12 +11,15 @@ export interface EmbedLayerOptions {
   readonly create: (op: EmbedOp) => HTMLElement | null;
   /** Called when an element is taken off the board, to stop what it runs. */
   readonly destroy?: (element: HTMLElement, op: EmbedOp) => void;
+  /** Called when a mounted element enters or leaves the board viewport. */
+  readonly visibility?: (element: HTMLElement, visible: boolean, op: EmbedOp) => void;
 }
 
 interface Placed {
   op: EmbedOp;
   element: HTMLElement | null;
   content: string;
+  visible?: boolean;
 }
 
 /**
@@ -43,18 +46,40 @@ export class EmbedLayer {
 
   private pending = false;
 
+  private disposed = false;
+
+  private readonly observed = new Map<Element, Placed>();
+
+  private readonly observer: IntersectionObserver | undefined;
+
   constructor(
     private scene: Scene,
     private readonly container: HTMLElement,
     private readonly canvas: HTMLElement,
     private readonly options: EmbedLayerOptions,
   ) {
+    if (options.visibility && typeof IntersectionObserver !== "undefined") {
+      this.observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const placed = this.observed.get(entry.target);
+            if (placed) {
+              this.setVisibility(placed, entry.isIntersecting);
+            }
+          }
+        },
+        { root: container },
+      );
+    }
     this.watch();
     this.sync();
   }
 
   /** Follows another scene, such as one rebuilt from a new document. */
   setScene(scene: Scene): void {
+    if (this.disposed) {
+      return;
+    }
     this.scene = scene;
     this.watch();
     this.sync();
@@ -85,7 +110,13 @@ export class EmbedLayer {
   }
 
   dispose(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
     this.unsubscribe?.();
+    this.unsubscribe = null;
+    this.observer?.disconnect();
     this.passThrough(null);
     for (const [id] of this.placed) {
       this.take(id);
@@ -109,6 +140,9 @@ export class EmbedLayer {
 
   /** Makes, moves and removes elements to match the scene's embeds. */
   sync(): void {
+    if (this.disposed) {
+      return;
+    }
     const seen = new Set<string>();
     for (const op of this.scene.document.ops) {
       if (op.kind !== "embed") {
@@ -122,12 +156,7 @@ export class EmbedLayer {
         p = undefined;
       }
       if (!p) {
-        const element = this.options.create(op);
-        p = { op, element, content };
-        if (element) {
-          this.adopt(op.id, element);
-        }
-        this.placed.set(op.id, p);
+        p = this.place(op, content);
       }
       p.op = op;
       this.position(p);
@@ -136,6 +165,29 @@ export class EmbedLayer {
       if (!seen.has(id)) {
         this.take(id);
       }
+    }
+  }
+
+  private place(op: EmbedOp, content: string): Placed {
+    const element = this.options.create(op);
+    const placed = { op, element, content };
+    this.placed.set(op.id, placed);
+    if (element) {
+      this.adopt(op.id, element);
+      if (this.observer) {
+        this.observed.set(element, placed);
+        this.observer.observe(element);
+      } else {
+        this.setVisibility(placed, true);
+      }
+    }
+    return placed;
+  }
+
+  private setVisibility(placed: Placed, visible: boolean): void {
+    if (placed.element && placed.visible !== visible) {
+      placed.visible = visible;
+      this.options.visibility?.(placed.element, visible, placed.op);
     }
   }
 
@@ -175,14 +227,16 @@ export class EmbedLayer {
     if (!p) {
       return;
     }
+    this.placed.delete(id);
     if (this.passing === id) {
       this.passThrough(null);
     }
     if (p.element) {
+      this.observed.delete(p.element);
+      this.observer?.unobserve(p.element);
       p.element.remove();
       this.options.destroy?.(p.element, p.op);
     }
-    this.placed.delete(id);
   }
 
   private position(p: Placed): void {

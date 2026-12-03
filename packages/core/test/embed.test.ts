@@ -1,5 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import {
+  EmbedLayer,
   RecordingContext,
   Scene,
   deserializeDocument,
@@ -96,4 +97,34 @@ describe("embed", () => {
     expect(op.kind).toBe("embed");
     expect(op.rect.x).toBeCloseTo(50, 9);
   });
+});
+
+test("disposing an embed layer destroys mounted content once and discards queued work", async () => {
+  const { doc, id } = board();
+  const scene = new Scene(doc);
+  const initial = scene.get(id);
+  expect(initial?.kind).toBe("embed");
+  if (initial?.kind !== "embed") {
+    throw new Error("Fixture is missing an embed");
+  }
+  const remove = mock(() => undefined);
+  const element = Object.assign(new EventTarget(), { style: {}, remove }) as unknown as HTMLElement;
+  const container = { insertBefore: mock(() => undefined) } as unknown as HTMLElement;
+  const canvas = { style: {} } as HTMLElement;
+  const create = mock(() => element);
+  const destroy = mock(() => undefined);
+  const layer = new EmbedLayer(scene, container, canvas, { create, destroy });
+  expect(layer.element(id)).toBe(element);
+
+  scene.insert({ ...initial, id: "pending-embed" });
+  layer.dispose();
+  await Promise.resolve();
+  layer.dispose();
+  layer.sync();
+  layer.setScene(scene);
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(destroy).toHaveBeenCalledTimes(1);
+  expect(remove).toHaveBeenCalledTimes(1);
+  expect(layer.element(id)).toBeNull();
+  expect(layer.element("pending-embed")).toBeNull();
 });

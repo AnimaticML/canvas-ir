@@ -40,10 +40,12 @@ hosts.
 **Add sample** opens the same catalog that `listSampleComponents()` returns.
 The chooser uses the same authoring operation as
 `addSample({ id, component, position })`. The catalog includes
-`Badge`, `Chart`, `Star`, `D3 chart` and `HTML and 3D`. Each D3 chart shows the data behind
-its points and slices when hovered, including after reopening the file.
+`Badge`, `Chart`, `Star`, `D3 chart`, `Chart.js chart` and `HTML and 3D`.
+The D3 and Chart.js samples show underlying data on hover after reopening.
 Each HTML and 3D instance opens its own working form and spinning cube.
-Form entries and the cube's current angle belong to the browser session.
+The cube pauses outside the viewport and resumes at the previous angle
+when it comes back into view. Form entries and the cube's current angle
+belong to the browser session.
 Give each instance its own ID such as
 `sample:badge-copy`. Find these IDs with `listSamples()` and inspect their
 reference and placement through `readComponent(id)`. Move or delete an
