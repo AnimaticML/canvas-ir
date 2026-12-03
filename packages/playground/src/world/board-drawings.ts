@@ -4,6 +4,7 @@ import type { Board } from "@canvas-ir/toolkit";
 import type { readBoardComponent } from "./board-layout";
 import type { MorphWidget } from "./board-widgets";
 import type { BoardSamples } from "./board-samples";
+import { drawingRoot } from "./drawing-root";
 
 type DrawingBoard = Pick<
   Board,
@@ -16,13 +17,8 @@ function isDrawing(group: Group | undefined): group is Group {
 
 function stageDrawing(data: unknown): { id: string; drawing: IRDocument } {
   const drawing = parseDocument(data);
-  const groups = drawing.groups ?? [];
-  const roots = groups.filter(({ parent }) => parent === undefined);
-  const [root] = roots;
-  if (roots.length !== 1 || !root?.id || drawing.ops.some(({ group }) => group === undefined)) {
-    throw new Error("A Playground drawing needs one named root group and grouped operations");
-  }
-  const tagged = groups.map((group) =>
+  const root = drawingRoot(drawing);
+  const tagged = (drawing.groups ?? []).map((group) =>
     group === root ? { ...group, meta: { ...group.meta, source: "drawn" } } : group,
   );
   const staged = new Scene({ version: 1, ops: [] });

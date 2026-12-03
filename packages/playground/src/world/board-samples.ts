@@ -2,6 +2,7 @@ import { RecordingContext, Scene } from "canvas-ir";
 import type { Point } from "canvas-ir";
 import type { Board } from "@canvas-ir/toolkit";
 import { d3Chart } from "../charts";
+import { embedSample } from "../embeds";
 import type { Sample } from "../sample";
 import { samples } from "../samples";
 import { recordSvgSample } from "../svg-sample";
@@ -13,8 +14,9 @@ import type { SampleInstance } from "./sample-instance";
 type SampleBoard = Pick<Board, "scene" | "exists" | "moveBy" | "remove" | "render">;
 
 async function record(recorder: RecordingContext, definition: Sample): Promise<void> {
-  if (definition === d3Chart) {
-    d3Chart.draw(recorder);
+  const drawn = [d3Chart, embedSample].find((sample) => sample === definition);
+  if (drawn) {
+    drawn.draw(recorder);
     return;
   }
   if (!("svg" in definition)) {

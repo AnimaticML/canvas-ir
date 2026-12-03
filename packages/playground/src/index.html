@@ -139,6 +139,51 @@
         display: block;
         margin-left: auto;
       }
+
+      #sample-chooser {
+        width: min(22rem, 90vw);
+        padding: 1rem;
+        font:
+          14px system-ui,
+          sans-serif;
+      }
+
+      #sample-chooser select {
+        display: block;
+        width: 100%;
+        margin: 0.4rem 0 0.9rem;
+        font: inherit;
+      }
+
+      #sample-chooser .dialog-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+      }
+
+      #sample-chooser button {
+        margin: 0;
+      }
+
+      #board-open-error {
+        position: fixed;
+        z-index: 5;
+        top: 3.5rem;
+        right: 1rem;
+        max-width: min(28rem, calc(100vw - 2rem));
+        max-height: 40vh;
+        overflow: auto;
+        overflow-wrap: anywhere;
+        margin: 0;
+        padding: 0.6rem;
+        background: #fff4f0;
+        color: #791f14;
+        border: 1px solid #ad544b;
+        border-radius: 0.4rem;
+        font:
+          14px system-ui,
+          sans-serif;
+      }
     </style>
   </head>
   <body>
@@ -152,6 +197,7 @@
       <a id="to-lighting" href="?lighting">Lighting</a>
       <a id="to-world" href="./world">World editor</a>
     </nav>
+    <p id="board-open-error" role="alert" hidden></p>
     <dialog
       class="experiment-dialog"
       id="lighting-dialog"
@@ -171,6 +217,16 @@
     <dialog class="experiment-dialog" id="rules-dialog" aria-label="Playground rules experiments">
       <button type="button" id="close-rules">Close rules</button>
       <iframe id="rules-embed" title="Rules experiment"></iframe>
+    </dialog>
+    <dialog id="sample-chooser" class="experiment-dialog" aria-label="Add sample">
+      <form method="dialog">
+        <label for="sample-component">Sample</label>
+        <select id="sample-component" autofocus></select>
+        <div class="dialog-actions">
+          <button type="submit" value="cancel">Cancel</button>
+          <button type="submit" value="add">Add</button>
+        </div>
+      </form>
     </dialog>
     <script type="module" src="./main.ts"></script>
   </body>

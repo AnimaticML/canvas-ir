@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { RecordingContext } from "canvas-ir";
 import type { Page } from "playwright-core";
+import { exportBoard, reopenBoard } from "./check-playground-files";
+import { checkEmbedSample } from "./check-embed-sample";
+import { checkInvalidDrawingImport } from "./check-drawing-import";
+import { chooseSample } from "./check-sample-chooser";
 import { addBoardSample, openBoardLayout, saveBoardLayout } from "../src/world/board-layout";
 
 function stamp(id: string) {
@@ -71,35 +75,6 @@ async function editDrawing(page: Page): Promise<void> {
   });
 }
 
-async function exportBoard(page: Page): Promise<string> {
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "Save Playground .world" }).press("Enter"),
-  ]);
-  return Bun.file(await download.path()).text();
-}
-
-async function reopenBoard(page: Page, source: string): Promise<void> {
-  await page.evaluate(() => {
-    localStorage.clear();
-  });
-  await page.reload();
-  await page.waitForFunction(() => window.playgroundWorld !== undefined);
-  page.once("dialog", (dialog) => {
-    void dialog.accept();
-  });
-  const [chooser] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    page.getByRole("button", { name: "Open Playground .world" }).press("Enter"),
-  ]);
-  await chooser.setFiles({
-    name: "playground-board.world",
-    mimeType: "text/plain",
-    buffer: Buffer.from(source),
-  });
-  await page.waitForFunction(() => window.playgroundWorld?.list().includes("agent-stamp"));
-}
-
 async function verifyMorph(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Open or close Morph", exact: true }).press("Enter");
   const blend = page.getByRole("slider", { name: "Day to night" });
@@ -168,15 +143,15 @@ async function authorMorphs(page: Page): Promise<void> {
 }
 
 async function verifySamples(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Add Badge", exact: true }).press("Enter");
+  await chooseSample(page, "Star");
   await page.waitForFunction(() => window.playgroundWorld?.listSamples().length === 1);
-  const id = "sample:star-copy";
+  const id = "sample:badge-copy";
   const authored = await page.evaluate(async (id) => {
     const board = window.playgroundWorld;
     if (!board) {
       throw new Error("Playground authoring is unavailable");
     }
-    await board.addSample({ id, component: "Star", position: { x: 650, y: 720 } });
+    await board.addSample({ id, component: "Badge", position: { x: 650, y: 720 } });
     return board.moveSample(id, { x: 670, y: 750 });
   }, id);
   assert(authored);
@@ -184,7 +159,8 @@ async function verifySamples(page: Page): Promise<void> {
   const reloaded = openBoardLayout(await exportBoard(page));
   assert.equal(Object.values(reloaded.samples).length, 2);
   assert.equal(reloaded.content.Badge?.x, 2400);
-  assert.equal(reloaded.samples[id]?.component, "Star");
+  assert.equal(reloaded.samples[id]?.component, "Badge");
+  assert(Object.values(reloaded.samples).some(({ component }) => component === "Star"));
   assert(Math.abs(reloaded.samples[id].position.x - 670) < 0.001);
   assert(Math.abs(reloaded.samples[id].position.y - 750) < 0.001);
   assert(await page.evaluate((id) => window.playgroundWorld?.removeSample(id), id));
@@ -238,7 +214,7 @@ async function verifyHeadlessBadge(page: Page): Promise<void> {
 }
 
 async function verifyCharts(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Add D3 chart", exact: true }).press("Enter");
+  await chooseSample(page, "D3 chart");
   await page.waitForFunction(() => window.playgroundWorld?.listSamples().length === 2);
   const id = "sample:visits-east";
   const position = { x: 900, y: 1040 };
@@ -273,7 +249,7 @@ async function verifyCharts(page: Page): Promise<void> {
   await verifyChartTooltip(page, other.id);
 }
 
-export async function checkPlaygroundBoard(page: Page): Promise<void> {
+async function verifyMigratedBoard(page: Page): Promise<void> {
   await stageLegacyBoard(page);
   const drawn = await drawWithTools(page);
   await editDrawing(page);
@@ -306,10 +282,16 @@ export async function checkPlaygroundBoard(page: Page): Promise<void> {
     await page.getByRole("button", { name: "Open or close Graph", exact: true }).count(),
     0,
   );
+}
+
+export async function checkPlaygroundBoard(page: Page): Promise<void> {
+  await verifyMigratedBoard(page);
   await verifyMorph(page);
   await verifySecondMorph(page);
   await verifyAddMorphControl(page);
   await verifySamples(page);
   await verifyCharts(page);
   await verifyHeadlessBadge(page);
+  await checkEmbedSample(page);
+  await checkInvalidDrawingImport(page);
 }

@@ -58,7 +58,6 @@ import { BOOK_ID, warAndPeace } from "./book-demo";
 import { DECLARATION_ID, declaration } from "./declaration-demo";
 import { Reader } from "./reader";
 import { samples } from "./samples";
-import { D3_SAMPLE } from "./sample";
 import type { ControlHooks, LiveSpec, Sample } from "./sample";
 import { Chrome } from "./ui/chrome";
 import type { Settings } from "./ui/chrome";
@@ -81,6 +80,8 @@ import { saveWorldFile } from "./world/files";
 import "./world/experiment-dialogs";
 
 import { BoardSamples } from "./world/board-samples";
+import { bindSampleChooser } from "./world/sample-chooser";
+import { element } from "./world/controls";
 import { recordSvgSample } from "./svg-sample";
 
 const stage = document.getElementById("stage")!;
@@ -1037,7 +1038,10 @@ const sampleInstances = new BoardSamples(board, layout, remember);
 
 let openRequest = 0;
 
+const boardOpenError = element("board-open-error", HTMLParagraphElement);
+
 function openPlaygroundBoard(): void {
+  boardOpenError.hidden = true;
   const picker = document.createElement("input");
   picker.type = "file";
   picker.accept = ".world";
@@ -1074,9 +1078,10 @@ async function replacePlaygroundBoard(file: File): Promise<void> {
     }
   } catch (error) {
     if (request === openRequest) {
-      log(
-        `Could not open Playground board: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      const message = `Could not open Playground board: ${error instanceof Error ? error.message : String(error)}`;
+      boardOpenError.textContent = message;
+      boardOpenError.hidden = false;
+      log(message);
     }
   }
 }
@@ -1665,18 +1670,7 @@ new Chrome(cards, {
       onClick: () => download("board.json", "application/json", serializeDocument(scene.document)),
     },
     { text: "Fit the board", onClick: () => setView(board.home()) },
-    {
-      text: "Add Badge",
-      onClick: () => {
-        addBoardSample("Badge");
-      },
-    },
-    {
-      text: `Add ${D3_SAMPLE}`,
-      onClick: () => {
-        addBoardSample(D3_SAMPLE);
-      },
-    },
+    { text: "Add sample", onClick: bindSampleChooser(addBoardSample) },
     {
       text: "Add Morph",
       onClick: () => {

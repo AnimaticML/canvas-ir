@@ -1,5 +1,5 @@
 import type { Point } from "canvas-ir";
-import { D3_SAMPLE } from "../sample";
+import { D3_SAMPLE, EMBED_SAMPLE } from "../sample";
 
 export interface SampleInstance {
   readonly id: string;
@@ -7,13 +7,17 @@ export interface SampleInstance {
   readonly position: Point;
 }
 
-const sampleComponents = new Set(["Badge", "Chart", "Star", D3_SAMPLE]);
+const components = ["Badge", "Chart", "Star", D3_SAMPLE, EMBED_SAMPLE] as const;
+
+export function listSampleComponents() {
+  return components.map((component) => ({ component, label: component }));
+}
 
 export function validateSample({ id, component, position }: SampleInstance): SampleInstance {
   if (!/^sample:[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(id)) {
     throw new Error("A sample ID must start with sample: and contain letters, digits, _ or -");
   }
-  if (!sampleComponents.has(component)) {
+  if (!components.some((name) => name === component)) {
     throw new Error(`Unsupported sample component ${component}`);
   }
   const { x, y } = position;

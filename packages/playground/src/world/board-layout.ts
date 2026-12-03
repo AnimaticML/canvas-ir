@@ -12,6 +12,9 @@ import { morphWidget } from "./board-widgets";
 import type { MorphWidget } from "./board-widgets";
 import { validateSample } from "./sample-instance";
 import type { SampleInstance } from "./sample-instance";
+import { drawingRoot } from "./drawing-root";
+
+export { listSampleComponents } from "./sample-instance";
 
 import {
   componentId,
@@ -132,7 +135,7 @@ function restoreDrawing(entity: WorldEntity, name: string): IRDocument {
     throw new Error(`Missing drawing data for ${name}`);
   }
   const drawing = parseDocument(JSON.parse(value));
-  if (drawingId(drawing) !== name) {
+  if (drawingRoot(drawing).id !== name) {
     throw new Error(`Drawing ID does not match ${name}`);
   }
   return drawing;

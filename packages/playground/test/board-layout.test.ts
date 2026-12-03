@@ -246,3 +246,19 @@ test("headless sample addition rejects duplicate and drawing IDs without editing
   expect(() => addBoardSample(other, sample)).toThrow("Drawing and sample share ID");
   expect(Object.keys(other.samples)).toEqual([]);
 });
+
+test("an authored HTML and 3D sample reopens as a component reference", () => {
+  const layout = emptyLayout();
+  const sample = { id: "sample:media", component: "HTML and 3D", position: { x: 120, y: 70 } };
+  addBoardSample(layout, sample);
+  const opened = openBoardLayout(saveBoardLayout(layout));
+  expect(readBoardComponent(opened, sample.id)).toEqual({ ...sample, kind: "sample" });
+  expect(opened.drawings).toBeNull();
+});
+
+test("opening a Playground World rejects multiple roots within one drawing entity", () => {
+  const layout = emptyLayout();
+  layout.drawings = [{ version: 1, groups: [{ id: "first" }, { id: "second" }], ops: [] }];
+  const source = saveBoardLayout(layout);
+  expect(() => openBoardLayout(source)).toThrow("one named root group");
+});

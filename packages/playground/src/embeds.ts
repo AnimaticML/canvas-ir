@@ -2,12 +2,13 @@
 // each goes; the element sits beneath the canvas and shows through the hole
 // the op cuts, so shapes drawn later cover it and shapes drawn earlier don't.
 import type { EmbedOp } from "canvas-ir";
+import { EMBED_SAMPLE } from "./sample";
 import type { Sample } from "./sample";
 
 const at = { x: 40, y: 1340 };
 
-export const embedSample: Sample = {
-  name: "HTML and 3D",
+export const embedSample = {
+  name: EMBED_SAMPLE,
   draw: (ctx) => {
     // Drawn before the embeds: covered by them where they overlap.
     ctx.beginGroup({ meta: { source: "embeds backdrop" } });
@@ -63,7 +64,7 @@ export const embedSample: Sample = {
     ctx.fillText("on top", at.x + 262, at.y + 210);
     ctx.endGroup();
   },
-};
+} satisfies Sample;
 
 const form = (): HTMLElement => {
   const el = document.createElement("form");
@@ -204,9 +205,8 @@ const webgl = (): HTMLElement | null => {
   return canvas;
 };
 
-/** The element for an embed op on the board. */
-export const createEmbed = (op: EmbedOp): HTMLElement | null => {
-  switch (op.content["type"]) {
+function embedElement(type: unknown): HTMLElement | null {
+  switch (type) {
     case "form":
       return form();
     case "webgl":
@@ -214,6 +214,15 @@ export const createEmbed = (op: EmbedOp): HTMLElement | null => {
     default:
       return null;
   }
+}
+
+/** The element for an embed op on the board. */
+export const createEmbed = (op: EmbedOp): HTMLElement | null => {
+  const element = embedElement(op.content["type"]);
+  if (element) {
+    element.dataset.embedOp = op.id;
+  }
+  return element;
 };
 
 export const destroyEmbed = (element: HTMLElement): void =>
