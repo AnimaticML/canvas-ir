@@ -14,6 +14,7 @@ test("the face check applies one blink and reports missing controls on a partial
     const mesh = new Mesh("partial", scene);
     mesh.morphTargetManager = new MorphTargetManager(scene);
     mesh.morphTargetManager.addTarget(new MorphTarget("Face.EyeBlinkLeft", 0, scene));
+    mesh.morphTargetManager.addTarget(new MorphTarget("mouthClose", 0, scene));
     const rig = FaceRig.of([mesh], new Map(), { rig: { bones: [] }, inRigRest: (turn) => turn });
     if (!rig) {
       throw new Error("Expected the partial rig to bind");
@@ -24,7 +25,9 @@ test("the face check applies one blink and reports missing controls on a partial
     expect(rig.jawDegrees()).toBeUndefined();
     rig.apply(syntheticFace("eyeBlinkRight"));
     expect(rig.binding("eyeBlinkLeft")).toEqual([0]);
-    rig.apply(syntheticFace("neutral"));
+    const neutral = syntheticFace("neutral");
+    rig.apply({ ...neutral, weights: { ...neutral.weights, mouthClose: 0.5 } });
+    expect(rig.binding("mouthClose")).toEqual([0.5]);
     expect(rig.binding("eyeBlinkLeft")).toEqual([0]);
   } finally {
     scene.dispose();

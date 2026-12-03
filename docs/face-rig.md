@@ -3,7 +3,7 @@
 The motion lab tracks the face of the person being recorded (Settings, **Face**). It drives any character whose face
 follows the conventions below, so a new mannequin only has to be modelled to them: no code changes are needed.
 
-The mannequin in the repo (v17) already does: its skin has all 51 shapes MediaPipe gives, the tongue has `tongueOut`,
+The bundled v17-based mannequin has all 51 MediaPipe shapes on its skin and `tongueOut` on the tongue,
 and it has `jaw`, `eye.L` and `eye.R` bones with the lower teeth, gums and tongue on the jaw and the eyeballs on the eye
 bones. Posed in the lab, `jawOpen` opens the mouth with the teeth and tongue following, the eyes look where the look
 weights say, `eyeBlinkLeft` closes its left eye, and the head turns with the face.
@@ -19,9 +19,9 @@ MediaPipe's face landmarker, run on a square cut around the head where the body 
 (`playground/src/motion/face-tracker.ts`). It runs only while the face is big enough to be read: from 56 px ear to ear
 in the camera's image, until it shrinks below 44 px, about 2.5 m from a 720p camera. Each frame it gives:
 
-- **52 expression weights**, 0 to 1, by ARKit's names (`FACE_SHAPES` in `packages/motion/src/face.ts`). These are the
-  names most face rigs, Blender add-ons, Unreal, Unity and iPhone face capture use. MediaPipe gives every one but
-  `tongueOut`, which stays 0. `cheekPuff` and `jawForward` are weak.
+- **51 tracked expression weights**, 0 to 1. CanvasIR exposes 52 ARKit channels (`FACE_SHAPES` in
+  `packages/motion/src/face.ts`). The live adapter sets `tongueOut` to 0 because MediaPipe supplies no value for it.
+  An authored or synthetic pose can set it. `cheekPuff` and `jawForward` are weak in live tracking.
 - **The head's turn**, from the face's points: more exact than the body tracker's ears and nose. It turns the
   character's `head` bone.
 - **Where the eyes look**, as eight of the weights (`eyeLookIn`, `eyeLookOut`, `eyeLookUp`, `eyeLookDown`, each Left
@@ -44,11 +44,12 @@ and Details (with Face on) says what that is, for example "14 of the 52 shapes; 
 Shape keys (glTF morph targets) on the head mesh, named exactly as in `FACE_SHAPES`, for example `jawOpen`,
 `eyeBlinkLeft` or `mouthSmileRight`. Case doesn't matter, and a prefix before `.`, `_` or `:` is allowed (`Face.jawOpen`).
 
-- Each shape should be the full movement at 1. The weights are set as they come, and a shape at 1 should look like the
-  strongest version of the expression a person makes.
-- The teeth, tongue, eyelashes and eyebrows, if they are separate meshes, need the same shape on each mesh that should
-  move with it, under the same name. For example, the lower teeth need `jawOpen`. The lab sets every target with that
-  name on every mesh.
+- Each shape should show its full authored deformation at weight 1. The lab applies incoming weights directly by
+  default. A rig can opt into the jaw-dependent weights described below.
+- On separate meshes, use the same target name for any part of the expression authored as a morph. The lab applies
+  that channel to every matching target. A morph-only rig can give the lower teeth a `jawOpen` target. The bundled
+  mannequin opens its lower teeth, lower gums and tongue with the `jaw` bone. On those parts a full `jawOpen` target
+  would add a second opening, so the mannequin puts that target only on the skin.
 - The names must not clash with the corrective shapes the body already uses.
 
 What to make first, if not all 52 at once:
@@ -81,12 +82,29 @@ matter: the lab turns them in the character's own rest space (y up, facing +Z).
 - From Blender, export glTF 2.0 (.glb) with **Shape Keys** on. Shape key normals are optional; keep sparse accessors
   on so the file stays small, since most shapes move only the face. The exporter writes the shape key names into the
   mesh's `extras.targetNames`, which is where they are read from.
-- Shape keys driven by Blender drivers lose the drivers in glTF. The lab drives the ARKit names itself, so they need
-  none.
+- Blender driver expressions do not survive glTF export. The lab binds ARKit names itself. Any additional
+  relationship that the asset relies on needs a representation in the exported rig.
+
+### 4. Bundled mannequin jaw controls
+
+The mannequin stores its authored settings in the `jaw` node's `extras.faceControls`. The Blender rig is the
+authoring source. CanvasIR reads these values when it loads the asset, including when the GLB is uploaded to the
+diagnostic page.
+
+| Field                       | How CanvasIR applies it                                                                                                                                                                                                     |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `slideLeft`, `slideForward` | Add `slideLeft × (jawLeft − jawRight) + slideForward × jawForward` to the jaw's rest position. Both vectors use the jaw parent's local axes in metres. The bundled rig moves 8 mm sideways and 6 mm forward at full weight. |
+| `mouthCloseWithJawOpen`     | If true, apply `mouthClose × jawOpen` to the lip morph. This models closing the lips while the jaw is open. It has no effect on an already closed jaw.                                                                      |
+| `tongueFullAt`              | Scale `tongueOut` by `min(jawOpen / tongueFullAt, 1)`. The mannequin reaches the requested tongue weight at `jawOpen = 0.5`.                                                                                                |
+
+Compatible GLBs without these fields retain direct morph weights. The other three tongue morphs in the bundled file
+are Blender authoring controls outside the ARKit channel list. Live MediaPipe tracking still supplies no tongue
+protrusion signal.
 
 ## What exports carry
 
 - **glTF** (`gltf.ts`): a `head` joint under the neck, turned as the face was, and a placeholder `face` mesh hung from
-  it, with all 52 targets named in `extras.targetNames` and their weights animated each frame (`gltf-face.ts`). To put
-  them on a rigged face in Blender, transfer the shape key animation by name. The validator finds no errors or warnings.
+  it, with all 52 targets named in `extras.targetNames` and their input weights animated each frame (`gltf-face.ts`).
+  For the authored Blender mannequin, transfer these channels by name to its face controls so its drivers still apply.
+  A direct transfer to shape keys suits a morph-only rig. The take does not contain the character's jaw and eye posing.
 - **BVH** carries the `head` joint, but BVH has no expressions.

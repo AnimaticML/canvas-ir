@@ -13,7 +13,7 @@ The motion bench loads this neutral, unanimated GLB and supplies its poses.
 Bone names and hierarchy are retained. Rest transforms and inverse bind matrices have changed
 from earlier assets: derive retargeting proportions from this file. glTF uses metres and Y up.
 
-SHA-256: `52016f3f632d433582f78309357b4e6e521125265575dc81e85875054857ff6b`.
+SHA-256: `4c981cade3f8990943769adbdbe3b542adc826a86238cedcea959d8871e44a1a`.
 
 ## Corrective morphs and runtime limits
 
@@ -25,7 +25,8 @@ those rest-relative conventions. `seatedSupport` is a manual 0–1 control.
 The bench evaluates these drivers each frame (`correctives.ts`, `corrective-shapes.ts`): it reads each
 bone's turn from rest as Blender's LOCAL_SPACE Euler X and sets the shapes' weights. `seatedSupport` stays 0
 unless a caller sets it.
-Facial/tongue driver relationships likewise require consumer evaluation or baked animation.
+The jaw node carries the authored face controls for jaw slides, lip closure and tongue extension.
+See [Face rig](../../../../docs/face-rig.md#4-bundled-mannequin-jaw-controls) for how the bench applies them.
 
 ## Asset verification
 

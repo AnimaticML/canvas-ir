@@ -3,11 +3,14 @@
 // its `jawOpen` shape opens the mouth (for the teeth and tongue) and eye bones turned by the eyes' look weights. Bones
 // are turned about the character's own rest axes (its left, up and ahead), so how they point inside the file doesn't
 // matter: only that each hangs from the head. See docs/face-rig.md for what a character needs.
+import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { MorphTarget } from "@babylonjs/core/Morph/morphTarget";
-import { FACE_SHAPES, axisAngle, conjugate, qmul, v } from "@canvas-ir/motion";
+import { FACE_SHAPES, IDENTITY, axisAngle, conjugate, qmul, v } from "@canvas-ir/motion";
 import type { FaceShape, FaceState, Quat, Retarget } from "@canvas-ir/motion";
+import { expressionWeight, faceControls, faceWeight, slide } from "./face-controls";
+import type { FaceControls } from "./face-controls";
 import { jawAngle } from "./jaw-angle";
 
 /**
@@ -28,6 +31,7 @@ interface Turned {
   readonly node: TransformNode;
   readonly rest: Quat;
   readonly parentRest: Quat;
+  readonly restPosition: Vector3;
 }
 
 const SHAPE_NAMES = new Map<string, FaceShape>(
@@ -72,6 +76,7 @@ const eyeTurn = (weights: FaceState["weights"], side: "Left" | "Right"): Quat =>
 interface Turning {
   readonly toRig: (turned: Quat) => Quat;
   readonly jaw: number;
+  readonly controls: FaceControls;
 }
 
 type FaceRest = Pick<Retarget, "rig" | "inRigRest">;
@@ -96,7 +101,8 @@ export class FaceRig {
     }
     const jaw = bones.jaw && jawAngle(meshes, bones.jaw.node);
     const toRig = (turned: Quat) => retarget.inRigRest(turned);
-    return new FaceRig(targets, bones, { toRig, jaw: jaw ?? JAW });
+    const controls = faceControls(bones.jaw?.node);
+    return new FaceRig(targets, bones, { toRig, jaw: jaw ?? JAW, controls });
   }
 
   /** What of a face the character has, for the details panel: how many of the 52 shapes, and which bones. */
@@ -124,27 +130,35 @@ export class FaceRig {
   /** Sets the face as solved, or at rest without one; after the body is posed, before its world is worked out. */
   apply(face: FaceState | undefined): void {
     for (const [shape, targets] of this.targets) {
+      const weight = expressionWeight(shape, face?.weights, this.turning.controls);
       for (const target of targets) {
-        target.influence = face?.weights[shape] ?? 0;
+        target.influence = weight;
       }
     }
-    if (face) {
-      this.turnBones(face.weights);
-    }
+    this.turnBones(face?.weights);
   }
 
   /** The jaw opened, and the eyes turned where they look: each in the body's rest space, turned as the rig's. */
-  private turnBones(weights: FaceState["weights"]): void {
+  private turnBones(weights: FaceState["weights"] | undefined): void {
     const { jaw, leftEye, rightEye } = this.bones;
-    const { toRig } = this.turning;
+    const { toRig, controls } = this.turning;
     if (jaw) {
-      turn(jaw, toRig(axisAngle(v(1, 0, 0), weights.jawOpen * this.turning.jaw)));
+      turn(jaw, toRig(axisAngle(v(1, 0, 0), faceWeight(weights, "jawOpen") * this.turning.jaw)));
+      if (controls.jawSlide) {
+        jaw.node.position.copyFrom(jaw.restPosition).addInPlace(slide(controls.jawSlide, weights));
+      }
     }
-    if (leftEye) {
-      turn(leftEye, toRig(eyeTurn(weights, "Left")));
-    }
-    if (rightEye) {
-      turn(rightEye, toRig(eyeTurn(weights, "Right")));
+    this.turnEye(leftEye, weights, "Left");
+    this.turnEye(rightEye, weights, "Right");
+  }
+
+  private turnEye(
+    bone: Turned | undefined,
+    weights: FaceState["weights"] | undefined,
+    side: "Left" | "Right",
+  ): void {
+    if (bone) {
+      turn(bone, weights ? this.turning.toRig(eyeTurn(weights, side)) : IDENTITY);
     }
   }
 }
@@ -160,7 +174,17 @@ const bonesOf = (
       const [node, bone] = [nodes.get(name), restOf(name)];
       const parent = bone?.parent ? restOf(bone.parent) : undefined;
       return node && bone && parent
-        ? [[key, { node, rest: bone.rest.q, parentRest: parent.rest.q }]]
+        ? [
+            [
+              key,
+              {
+                node,
+                rest: bone.rest.q,
+                parentRest: parent.rest.q,
+                restPosition: node.position.clone(),
+              },
+            ],
+          ]
         : [];
     }),
   );
