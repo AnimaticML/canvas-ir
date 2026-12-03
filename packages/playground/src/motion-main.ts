@@ -616,8 +616,29 @@ const room = new RoomSync(
   { record: startRecording, stop: () => void stopRecording() },
 );
 
-$<HTMLInputElement>("face").addEventListener("change", (event) => {
-  capture.lookAtFaces((event.target as HTMLInputElement).checked);
+const faceToggle = $<HTMLInputElement>("face");
+
+const faceLoadStatus = $<HTMLOutputElement>("face-load-status");
+
+const showFaceLoad = (): void => {
+  const { error, loading } = capture.faceLoad;
+  if (!faceToggle.checked) {
+    faceLoadStatus.textContent = "";
+    return;
+  }
+  if (loading) {
+    faceLoadStatus.textContent = "Loading face tracker…";
+    return;
+  }
+  faceLoadStatus.textContent = error
+    ? `Face tracker unavailable. Turn Face off and on to retry. ${error}`
+    : "";
+};
+
+faceToggle.addEventListener("change", () => {
+  const ready = capture.lookAtFaces(faceToggle.checked);
+  showFaceLoad();
+  void ready.then(showFaceLoad);
 });
 
 $<HTMLSelectElement>("people").addEventListener("change", (event) => {

@@ -29,6 +29,22 @@
         <button id="play-run" type="button">Run 120 ticks</button>
         <button id="play-view" type="button">Switch view</button>
       </fieldset>
+      <section id="tabletop" aria-labelledby="tabletop-heading" hidden>
+        <h2 id="tabletop-heading">Marked tabletop piece</h2>
+        <p>
+          Fix markers 0–3 at the corners, clockwise from top left. Put marker 10 on the movable
+          piece. Slide it to the right-center goal area and confirm.
+        </p>
+        <div class="tabletop-controls">
+          <button id="tabletop-start" type="button">Start phone camera</button>
+          <button id="tabletop-stop" type="button">Stop camera</button>
+          <button id="tabletop-markers" type="button">Show marker sheet</button>
+          <button id="tabletop-confirm" type="button" disabled>Confirm marked move</button>
+        </div>
+        <p id="tabletop-status" role="status">This mode uses the bundled board.</p>
+        <div id="tabletop-sheet"></div>
+        <video id="tabletop-video" playsinline muted hidden></video>
+      </section>
       <p id="review-error" role="alert" hidden></p>
       <div class="layout">
         <div id="review-views" aria-label="Captured views"></div>

@@ -96,6 +96,17 @@ For an author-to-play round trip, use a 3D `.world` containing `movable`,
 World editor and save the file, then use **Open play board** in World actions.
 The object and destination lists use IDs from the imported board.
 
+Open the [phone tabletop check](https://animaticml.github.io/canvas-ir/world-demos/play.html?tabletop)
+for a second input path on the bundled board. Print the DICT_4X4_50 marker
+sheet and arrange anchors 0, 1, 2, and 3 clockwise from the top-left corner
+of a rectangle. Keep them fixed and attach marker 10 to the movable piece.
+Start the rear camera and slide the piece to the right-center goal zone.
+The planar calibration uses only the four anchors. A fresh detection in
+the goal enables **Confirm marked move**, which submits the same `move-to`
+as the desktop button. Loss or expiry disables confirmation. Reacquisition
+can restore an unconfirmed proposal. After confirmation, the piece must
+be observed outside the goal before returning to submit another move.
+
 The headless comparison replays the same tick-indexed commands into fresh
 instances with the same initial document and Havok build. Advancing one tick
 at a time yields the same ordered decisions and reported state as advancing

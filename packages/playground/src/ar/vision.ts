@@ -20,12 +20,12 @@ export interface Fit {
   mode?: "joint" | "consensus" | "single-fallback";
 }
 
-export const loadCV = async (): Promise<CV> => {
+export const loadCV = async (scriptUrl = "./ar-vendor/opencv.js"): Promise<CV> => {
   const w = window as unknown as { cv: CV };
   if (!w.cv) {
     await new Promise<void>((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = "./ar-vendor/opencv.js";
+      script.src = scriptUrl;
       script.onload = () => resolve();
       script.onerror = () =>
         reject(new Error("Не загрузился OpenCV. Откройте собранный ar.html через HTTP(S)."));

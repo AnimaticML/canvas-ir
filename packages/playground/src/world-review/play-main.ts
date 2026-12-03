@@ -2,6 +2,8 @@ import HavokPhysics from "@babylonjs/havok";
 import { createPlay } from "@canvas-ir/world-example/play";
 import source from "@canvas-ir/world-example/play.world" with { type: "text" };
 import { element, options } from "../world/controls";
+import { moveIntent } from "./play-input";
+import { mountTabletop } from "./tabletop-camera";
 import { bindReview, frames, report, svgFrames } from "./ui";
 
 type Play = ReturnType<typeof createPlay>;
@@ -65,6 +67,19 @@ class PlayReview {
     this.actor.addEventListener("change", () => {
       void run();
     });
+    this.wireTabletop(run);
+  }
+
+  private wireTabletop(run: ReturnType<typeof bindReview>): void {
+    if (!new URLSearchParams(location.search).has("tabletop")) {
+      return;
+    }
+    this.file.disabled = true;
+    mountTabletop(({ objectId, destinationId }) => {
+      void run(() => {
+        this.moveTo(destinationId, objectId);
+      });
+    });
   }
 
   private showPieces(): void {
@@ -84,16 +99,11 @@ class PlayReview {
     this.showPieces();
   }
 
-  private moveTo(destinationId: string): void {
+  private moveTo(destinationId: string, objectId = this.actor.value): void {
     const { session } = this.play;
     this.submission = session.submit({
       tick: session.read().tick + 1,
-      intent: {
-        actionId: `move-${String(++this.correlation)}`,
-        kind: "move-to",
-        objectId: this.actor.value,
-        destinationId,
-      },
+      intent: moveIntent({ objectId, destinationId }, `move-${String(++this.correlation)}`),
     });
   }
 

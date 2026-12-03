@@ -137,6 +137,26 @@ pre {
   color: #a02727;
   padding-bottom: 0.6rem;
 }
+#tabletop {
+  margin-bottom: 1rem;
+}
+.tabletop-controls,
+#tabletop-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.65rem 0;
+}
+#tabletop-sheet canvas {
+  display: block;
+  width: 6rem;
+  padding: 0.45rem;
+  background: white;
+}
+#tabletop-video {
+  width: min(100%, 28rem);
+  margin-top: 0.4rem;
+}
 @media (max-width: 690px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
