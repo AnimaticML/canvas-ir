@@ -36,7 +36,11 @@ export interface Touch {
  * A wrist kept at `wrist`, moved along the surface's normal so its hand just lies on it: the hand turns as it is seen
  * to, and a held wrist would otherwise dip its fingers in or lift them off.
  */
-const settle = (seen: { hand: Capsule; wrist: Vec3 }, wrist: Vec3, world: readonly WorldObject[]): Vec3 => {
+const settle = (
+  seen: { hand: Capsule; wrist: Vec3 },
+  wrist: Vec3,
+  world: readonly WorldObject[],
+): Vec3 => {
   const surface = capsuleSurface(moved(seen.hand, sub(wrist, seen.wrist)), world);
   return surface ? add(wrist, scale(surface.normal, -surface.distance)) : wrist;
 };
@@ -49,7 +53,11 @@ export class Contacts {
   private last = -Infinity;
 
   /** Where to put each hand at time `t` (ms): its joints in body space put at `root`, among these objects. */
-  next(t: number, body: { root: Vec3; joints: Joints; proportions: Proportions }, world: readonly WorldObject[]): Touch {
+  next(
+    t: number,
+    body: { root: Vec3; joints: Joints; proportions: Proportions },
+    world: readonly WorldObject[],
+  ): Touch {
     const dt = Math.min(0.5, Math.max(1e-3, (t - this.last) / 1000));
     this.last = t;
     const capsules = hitBody(body.joints, body.root, body.proportions);
@@ -59,7 +67,8 @@ export class Contacts {
       const speed = distance(wrist, this.wrists[side] ?? wrist) / dt;
       this.wrists[side] = wrist;
       const hand = capsules.find((capsule) => capsule.name === `${side}Hand`);
-      const target = hand && this.handAt(side, { hand, wrist, speed, leak: 1 - Math.exp(-dt / LEAK) }, world);
+      const target =
+        hand && this.handAt(side, { hand, wrist, speed, leak: 1 - Math.exp(-dt / LEAK) }, world);
       if (target) {
         reach[side] = sub(target, body.root);
       }
@@ -108,6 +117,9 @@ export const standOutOf = (
     ["hips", "leftThigh", "rightThigh"].includes(capsule.name),
   );
   const pushes = seat.map((capsule) => pushOut(capsule, world));
-  const most = pushes.reduce((best, each) => (length(each) > length(best) ? each : best), v(0, 0, 0));
+  const most = pushes.reduce(
+    (best, each) => (length(each) > length(best) ? each : best),
+    v(0, 0, 0),
+  );
   return add(body.root, most);
 };

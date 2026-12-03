@@ -82,4 +82,3 @@ export const moved = (capsule: Capsule, shift: Vec3): Capsule => ({
   from: add(capsule.from, shift),
   to: add(capsule.to, shift),
 });
-

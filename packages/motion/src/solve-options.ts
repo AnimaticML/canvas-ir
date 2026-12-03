@@ -51,7 +51,6 @@ export interface SolveOptions {
   readonly balance?: boolean;
 }
 
-
 /** Feet are laid on the floor only for a standing person in a setup that has one. */
 const floorOf = (options: SolveOptions, setup: Setup): boolean =>
   (options.floor ?? true) && setup.ground === "floor" && setup.stance === "standing";
@@ -76,4 +75,3 @@ export const settingsOf = (options: SolveOptions, setup: Setup) => ({
   filter: filterOf(options),
   ...bodySettingsOf(options),
 });
-

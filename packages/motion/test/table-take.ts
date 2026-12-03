@@ -30,7 +30,8 @@ export const TABLE_SCRIPT: Script = {
   name: "Hands on a table",
   setup: "phone-stand",
   seconds: 6,
-  notes: "Standing at a table, laying both hands flat on it, lifting them, and laying them down again.",
+  notes:
+    "Standing at a table, laying both hands flat on it, lifting them, and laying them down again.",
   at: (t) => {
     const lifted = liftedAt(t);
     const arm = (sign: number) => ({
@@ -62,10 +63,17 @@ const HANDS = ["leftHand", "rightHand"];
 export const tableFor = (synth: Synth): WorldObject => {
   const resting = synth.truth.filter((_truth, i) => liftedAt(i / 30) === 0);
   const hands = resting.flatMap((truth: Truth) =>
-    hitBody(truth.joints, truth.root, synth.proportions).filter((each) => HANDS.includes(each.name)),
+    hitBody(truth.joints, truth.root, synth.proportions).filter((each) =>
+      HANDS.includes(each.name),
+    ),
   );
   const top = Math.min(...hands.map((hand) => Math.min(hand.from.y, hand.to.y) - hand.radius));
   const depth = hands.reduce((sum, hand) => sum + hand.to.z, 0) / hands.length;
   const root = resting[0]?.root ?? v(0, 0, 0);
-  return { kind: "box", name: "table", center: v(root.x, top - 0.05, depth), half: v(0.6, 0.05, 0.3) };
+  return {
+    kind: "box",
+    name: "table",
+    center: v(root.x, top - 0.05, depth),
+    half: v(0.6, 0.05, 0.3),
+  };
 };

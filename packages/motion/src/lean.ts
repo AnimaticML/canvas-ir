@@ -65,7 +65,10 @@ const FREE = 0.04;
 /** How far the centre of mass is past `FREE` from where it stands over the planted feet, and the way back. */
 const fromFeet = (joints: Joints, planted: readonly Side[]): { distance: number; back: Vec3 } => {
   const middles = planted.map((side) => lerp(joints[`${side}Ankle`], joints[`${side}Toe`], OVER));
-  const middle = scale(middles.reduce((sum, each) => add(sum, each), v(0, 0, 0)), 1 / middles.length);
+  const middle = scale(
+    middles.reduce((sum, each) => add(sum, each), v(0, 0, 0)),
+    1 / middles.length,
+  );
   const center = centerOfMass(joints);
   const back = v(middle.x - center.x, 0, middle.z - center.z);
   return { distance: length(back) - FREE, back: normalize(back, v(0, 0, 0)) };
@@ -80,7 +83,8 @@ export class Lean {
     const center = add(at.root, centerOfMass(joints));
     const last = this.last;
     this.last = { t: at.t, center };
-    const speed = last && at.t > last.t ? distance(center, last.center) / ((at.t - last.t) / 1000) : Infinity;
+    const speed =
+      last && at.t > last.t ? distance(center, last.center) / ((at.t - last.t) / 1000) : Infinity;
     if (!planted.length || speed > STILL) {
       return joints;
     }

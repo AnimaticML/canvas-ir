@@ -13,7 +13,12 @@ export type WorldObject =
       /** Half its size along each axis. */
       readonly half: Vec3;
     }
-  | { readonly kind: "ball"; readonly name: string; readonly center: Vec3; readonly radius: number };
+  | {
+      readonly kind: "ball";
+      readonly name: string;
+      readonly center: Vec3;
+      readonly radius: number;
+    };
 
 /** How far a point is from an object's surface (less than 0 inside), which way is out, and the nearest surface point. */
 export interface Surface {
@@ -38,7 +43,10 @@ const boxSurface = (box: Extract<WorldObject, { kind: "box" }>, point: Vec3): Su
     return { distance: length(outside), normal: normalize(toward), at: sub(point, toward) };
   }
   // Inside: out through the nearest face.
-  const axis = AXES.reduce<(typeof AXES)[number]>((best, each) => (over[each] > over[best] ? each : best), "x");
+  const axis = AXES.reduce<(typeof AXES)[number]>(
+    (best, each) => (over[each] > over[best] ? each : best),
+    "x",
+  );
   const normal = { ...v(0, 0, 0), [axis]: sign(axis) };
   return { distance: over[axis], normal, at: sub(point, scale(normal, over[axis])) };
 };

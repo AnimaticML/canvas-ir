@@ -28,8 +28,10 @@ const leaned = (take: Take, degrees: number): Take => {
 };
 
 /** How far the solved spine is from the true one, on average, in degrees. */
-const spineOff = (bodies: Parameters<typeof boneDifference>[0], truth: Parameters<typeof boneDifference>[1]) =>
-  boneDifference(bodies, truth).spine.mean;
+const spineOff = (
+  bodies: Parameters<typeof boneDifference>[0],
+  truth: Parameters<typeof boneDifference>[1],
+) => boneDifference(bodies, truth).spine.mean;
 
 test("balance: a torso the tracker leans is turned back over the feet", () => {
   const { take, truth } = synthesize(nth(SCRIPTS, 0));
