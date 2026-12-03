@@ -89,3 +89,7 @@ export * from "./level";
 export * from "./face";
 
 export * from "./face-solve";
+
+export * from "./world-objects";
+
+export * from "./hit-body";

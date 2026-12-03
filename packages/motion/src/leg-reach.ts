@@ -18,14 +18,14 @@ const STRAIGHT = 0.02;
 const across = (vec: Vec3, along: Vec3): Vec3 => sub(vec, scale(along, dot(vec, along)));
 
 /**
- * Where the knee goes with the ankle at `target`: in the plane it bent in, or, with the leg about straight, toward
- * where the foot points, as knees bend.
+ * Where the middle joint of a limb goes (a knee, an elbow) with its end at `target`: in the plane it bent in, or, with
+ * the limb about straight, toward `ahead`, the way that joint bends (a knee toward where the foot points).
  */
-const kneeFor = (
+export const bentFor = (
   hip: Vec3,
   leg: { knee: Vec3; ahead: Vec3 },
   legs: { thigh: number; shin: number; target: Vec3 },
-) => {
+): Vec3 => {
   const toward = sub(legs.target, hip);
   const reach = Math.min(
     legs.thigh + legs.shin - 1e-4,
@@ -60,7 +60,7 @@ export const reachFeet = (
     };
     const hip = joints[`${side}Hip`];
     const ahead = sub(joints[`${side}Toe`], joints[`${side}Ankle`]);
-    const knee = kneeFor(hip, { knee: joints[`${side}Knee`], ahead }, legs);
+    const knee = bentFor(hip, { knee: joints[`${side}Knee`], ahead }, legs);
     body.dirs[thigh] = { ...body.dirs[thigh], dir: normalize(sub(knee, hip)) };
     body.dirs[shin] = { ...body.dirs[shin], dir: normalize(sub(target, knee)) };
     turned = true;

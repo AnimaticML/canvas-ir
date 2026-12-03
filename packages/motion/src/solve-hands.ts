@@ -124,3 +124,21 @@ export const hangHands = (hanging: Hanging, matched: Matched, joints: Joints) =>
   }
   return { states, palmAcross, joints: { ...joints, ...tips } };
 };
+
+export type Hung = ReturnType<typeof hangHands>;
+
+/** The hung hands carried along with their wrists to these joints, their shape and the way they point kept. */
+export const moveHands = (hung: Hung, joints: Joints): Hung => {
+  const states = { ...hung.states };
+  const tips: Partial<Record<JointName, Vec3>> = {};
+  for (const side of ["left", "right"] as const) {
+    const state = states[side];
+    if (!state) {
+      continue;
+    }
+    const shift = sub(joints[`${side}Wrist`], hung.joints[`${side}Wrist`]);
+    states[side] = { ...state, points: state.points.map((point) => add(point, shift)) };
+    tips[`${side}HandTip`] = add(hung.joints[`${side}HandTip`], shift);
+  }
+  return { ...hung, states, joints: { ...joints, ...tips } };
+};
