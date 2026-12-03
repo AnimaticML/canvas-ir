@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { AuthoringDocument } from "@canvas-ir/world-example/authoring";
 import { openWorldSource, projectWorld } from "@canvas-ir/world-document";
 import {
+  addBoardSample,
   emptyLayout,
   materializeBoard,
   readBoardComponent,
@@ -208,4 +209,40 @@ test("rejects unsupported sample components and collisions with saved drawing ID
   layout.samples[id] = { ...layout.samples[id], component: "Star" };
   layout.drawings = [{ version: 1, ops: [], groups: [{ id }] }];
   expect(() => openBoardLayout(saveBoardLayout(layout))).toThrow("Drawing and sample share ID");
+});
+
+test("saves two D3 charts under separate authored IDs and placements", () => {
+  const layout = emptyLayout();
+  const first = { id: "sample:visits-a", component: "D3 chart", position: { x: 30, y: -40 } };
+  const second = { ...first, id: "sample:visits-b", position: { x: 780, y: 260 } };
+  expect(addBoardSample(layout, first)).toBe(first.id);
+  expect(addBoardSample(layout, second)).toBe(second.id);
+  expect(openBoardLayout(saveBoardLayout(layout)).samples).toEqual({
+    [first.id]: first,
+    [second.id]: second,
+  });
+});
+
+test("unknown Morph IDs leave the board exportable", () => {
+  const layout = emptyLayout();
+  const original = saveBoardLayout(layout);
+  for (const id of ["toString", "widget:missing"]) {
+    expect(() => {
+      writeMorphBlend(layout, 0.5, id);
+    }).toThrow(`no Morph widget with ID ${id}`);
+    expect(saveBoardLayout(layout)).toBe(original);
+  }
+});
+
+test("headless sample addition rejects duplicate and drawing IDs without editing the board", () => {
+  const layout = emptyLayout();
+  const sample = { id: "sample:badge", component: "Badge", position: { x: 40, y: 80 } };
+  expect(addBoardSample(layout, sample)).toBe(sample.id);
+  const original = saveBoardLayout(layout);
+  expect(() => addBoardSample(layout, { ...sample, component: "Star" })).toThrow("already has");
+  expect(saveBoardLayout(layout)).toBe(original);
+  const other = emptyLayout();
+  other.drawings = [{ version: 1, ops: [], groups: [{ id: sample.id }] }];
+  expect(() => addBoardSample(other, sample)).toThrow("Drawing and sample share ID");
+  expect(Object.keys(other.samples)).toEqual([]);
 });

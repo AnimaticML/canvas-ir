@@ -110,7 +110,7 @@ export function readBoardComponent(layout: Layout, id: string): BoardComponent |
 
 export function writeMorphBlend(layout: Layout, blend: unknown, id = "icons:morph"): void {
   const value = morphBlend(blend);
-  const widget = layout.widgets[id];
+  const widget = Object.hasOwn(layout.widgets, id) ? layout.widgets[id] : undefined;
   if (widget) {
     layout.widgets[id] = { ...widget, blend: value };
     return;

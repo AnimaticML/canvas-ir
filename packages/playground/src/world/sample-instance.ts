@@ -1,4 +1,5 @@
 import type { Point } from "canvas-ir";
+import { D3_SAMPLE } from "../sample";
 
 export interface SampleInstance {
   readonly id: string;
@@ -6,13 +7,13 @@ export interface SampleInstance {
   readonly position: Point;
 }
 
-const svgComponents = new Set(["Badge", "Chart", "Star"]);
+const sampleComponents = new Set(["Badge", "Chart", "Star", D3_SAMPLE]);
 
 export function validateSample({ id, component, position }: SampleInstance): SampleInstance {
   if (!/^sample:[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(id)) {
     throw new Error("A sample ID must start with sample: and contain letters, digits, _ or -");
   }
-  if (!svgComponents.has(component)) {
+  if (!sampleComponents.has(component)) {
     throw new Error(`Unsupported sample component ${component}`);
   }
   const { x, y } = position;

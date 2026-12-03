@@ -1,22 +1,40 @@
 import { RecordingContext, Scene } from "canvas-ir";
 import type { Point } from "canvas-ir";
 import type { Board } from "@canvas-ir/toolkit";
+import { d3Chart } from "../charts";
+import type { Sample } from "../sample";
 import { samples } from "../samples";
 import { recordSvgSample } from "../svg-sample";
+import { addBoardSample } from "./board-layout";
 import type { Layout } from "./board-layout";
 import { validateSample } from "./sample-instance";
 import type { SampleInstance } from "./sample-instance";
 
 type SampleBoard = Pick<Board, "scene" | "exists" | "moveBy" | "remove" | "render">;
 
+async function record(recorder: RecordingContext, definition: Sample): Promise<void> {
+  if (definition === d3Chart) {
+    d3Chart.draw(recorder);
+    return;
+  }
+  if (!("svg" in definition)) {
+    throw new Error(`Unsupported sample component ${definition.name}`);
+  }
+  await recordSvgSample(recorder, definition);
+}
+
 async function prepare({ id, component, position }: SampleInstance) {
   const definition = samples.find(({ name }) => name === component);
-  if (!definition || !("svg" in definition)) {
-    throw new Error(`Missing SVG definition for ${component}`);
+  if (!definition) {
+    throw new Error(`Missing sample definition for ${component}`);
   }
   const recorder = new RecordingContext();
-  recorder.beginGroup({ id, meta: { source: component } });
-  await recordSvgSample(recorder, definition);
+  const meta =
+    "svg" in definition
+      ? { source: component, role: "img", label: component }
+      : { source: component };
+  recorder.beginGroup({ id, meta });
+  await record(recorder, definition);
   recorder.endGroup();
   const staged = new Scene({ version: 1, ops: [] });
   staged.replaceGroup(id, recorder.getDocument());
@@ -26,6 +44,8 @@ async function prepare({ id, component, position }: SampleInstance) {
   }
   return { drawing: staged.document, dx: position.x - bounds.x, dy: position.y - bounds.y };
 }
+
+type PreparedSample = Awaited<ReturnType<typeof prepare>>;
 
 export class BoardSamples {
   constructor(
@@ -40,16 +60,20 @@ export class BoardSamples {
 
   async restore(): Promise<void> {
     for (const instance of Object.values(this.layout.samples)) {
-      await this.mount(instance);
+      const prepared = await prepare(instance);
+      this.checkCollision(prepared);
+      this.mount(instance.id, prepared);
     }
   }
 
   async add(input: SampleInstance): Promise<string> {
     const instance = validateSample(input);
-    await this.mount(instance);
-    this.layout.samples[instance.id] = instance;
+    const prepared = await prepare(instance);
+    this.checkCollision(prepared);
+    const id = addBoardSample(this.layout, instance);
+    this.mount(id, prepared);
     this.commit();
-    return instance.id;
+    return id;
   }
 
   move(id: string, position: Point): boolean {
@@ -86,15 +110,16 @@ export class BoardSamples {
     this.layout.samples = Object.fromEntries(surviving);
   }
 
-  private async mount(instance: SampleInstance): Promise<void> {
-    const { id } = instance;
-    const { drawing, dx, dy } = await prepare(instance);
+  private checkCollision({ drawing }: PreparedSample): void {
     const collision = [...(drawing.groups ?? []), ...drawing.ops].find((entry) =>
       this.board.exists(entry.id),
     );
     if (collision) {
       throw new Error(`The board already has an object with ID ${collision.id}`);
     }
+  }
+
+  private mount(id: string, { drawing, dx, dy }: PreparedSample): void {
     this.board.scene.replaceGroup(id, drawing);
     this.board.moveBy([id], dx, dy);
     this.board.render();

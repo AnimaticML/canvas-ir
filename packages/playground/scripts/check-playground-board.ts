@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { RecordingContext } from "canvas-ir";
 import type { Page } from "playwright-core";
-import { openBoardLayout, saveBoardLayout } from "../src/world/board-layout";
+import { addBoardSample, openBoardLayout, saveBoardLayout } from "../src/world/board-layout";
 
 function stamp(id: string) {
   const drawing = new RecordingContext();
@@ -196,6 +196,83 @@ async function verifySamples(page: Page): Promise<void> {
   assert.equal(await page.evaluate(() => window.playgroundWorld?.listSamples().length), 1);
 }
 
+async function verifyChartTooltip(page: Page, id: string): Promise<void> {
+  await page.evaluate(() => {
+    const overlay = document.querySelector<HTMLCanvasElement>("#overlay");
+    const context = overlay?.getContext("2d");
+    if (!overlay || !context) {
+      throw new Error("The Playground overlay is unavailable");
+    }
+    const fillText = context.fillText.bind(context);
+    context.fillText = (...args) => {
+      overlay.dataset.lastText = args[0];
+      fillText(...args);
+    };
+  });
+  const point = page.locator(`[data-node^="${id}/"][aria-label="Jan: 42 visits"]`);
+  const box = await point.boundingBox();
+  assert(box, `The reopened chart ${id} exposes the January point`);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForFunction(
+    () => document.querySelector<HTMLCanvasElement>("#overlay")?.dataset.lastText === "visits: 42",
+  );
+}
+
+async function verifyHeadlessBadge(page: Page): Promise<void> {
+  const layout = openBoardLayout(await exportBoard(page));
+  const position = { x: 1350, y: 700 };
+  const id = addBoardSample(layout, { id: "sample:headless-badge", component: "Badge", position });
+  await reopenBoard(page, saveBoardLayout(layout));
+  const box = await page.locator(`[data-node="${id}"]`).boundingBox();
+  assert(box, "The headlessly authored Badge is on the board");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 45, y + 25, { steps: 6 });
+  await page.mouse.up();
+  const moved = openBoardLayout(await exportBoard(page)).samples[id];
+  assert.equal(moved?.id, id);
+  assert.equal(moved.component, "Badge");
+  assert(moved.position.x > position.x && moved.position.y > position.y);
+}
+
+async function verifyCharts(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Add D3 chart", exact: true }).press("Enter");
+  await page.waitForFunction(() => window.playgroundWorld?.listSamples().length === 2);
+  const id = "sample:visits-east";
+  const position = { x: 900, y: 1040 };
+  assert.equal(
+    await page.evaluate((sample) => window.playgroundWorld?.addSample(sample), {
+      id,
+      component: "D3 chart",
+      position,
+    }),
+    id,
+  );
+  const source = await exportBoard(page);
+  const charts = Object.values(openBoardLayout(source).samples).filter(
+    ({ component }) => component === "D3 chart",
+  );
+  assert.equal(charts.length, 2);
+  await reopenBoard(page, source);
+  assert.deepEqual(await page.evaluate((id) => window.playgroundWorld?.readComponent(id), id), {
+    id,
+    kind: "sample",
+    component: "D3 chart",
+    position,
+  });
+  await verifyChartTooltip(page, id);
+  assert(await page.evaluate((id) => window.playgroundWorld?.removeSample(id), id));
+  await reopenBoard(page, await exportBoard(page));
+  const other = charts.find((chart) => chart.id !== id);
+  assert(other);
+  const surviving = openBoardLayout(await exportBoard(page)).samples;
+  assert.equal(surviving[id], undefined);
+  assert.deepEqual(surviving[other.id], other);
+  await verifyChartTooltip(page, other.id);
+}
+
 export async function checkPlaygroundBoard(page: Page): Promise<void> {
   await stageLegacyBoard(page);
   const drawn = await drawWithTools(page);
@@ -233,4 +310,6 @@ export async function checkPlaygroundBoard(page: Page): Promise<void> {
   await verifySecondMorph(page);
   await verifyAddMorphControl(page);
   await verifySamples(page);
+  await verifyCharts(page);
+  await verifyHeadlessBadge(page);
 }

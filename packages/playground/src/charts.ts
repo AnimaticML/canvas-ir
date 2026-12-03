@@ -18,6 +18,7 @@ import { scaleBand, scaleLinear } from "d3-scale";
 import { arc, area, curveMonotoneX, line, pie } from "d3-shape";
 import { RecordingContext, RecordingPath2D, applyToPoint, invert, replayDocument } from "canvas-ir";
 import type { JsonValue, Point, Scene } from "canvas-ir";
+import { D3_SAMPLE } from "./sample";
 import type { Sample } from "./sample";
 
 Chart.register(
@@ -39,8 +40,8 @@ const visits = [42, 51, 48, 63, 72, 69, 81, 77, 90, 86, 98, 104];
 const signups = [8, 11, 9, 14, 18, 15, 21, 19, 24, 22, 27, 31];
 
 /** D3 scales and shape generators, drawing straight onto the recorder. Each point and slice is a group carrying its datum. */
-export const d3Chart: Sample = {
-  name: "D3 chart",
+export const d3Chart = {
+  name: D3_SAMPLE,
   draw: (ctx) => {
     const at = { x: 40, y: 720 };
     const width = 380;
@@ -149,7 +150,7 @@ export const d3Chart: Sample = {
     ctx.restore();
     ctx.endGroup();
   },
-};
+} satisfies Sample;
 
 /** Chart.js instances on the board, by the id of the group holding their drawing, with where they were drawn. */
 const chartInstances = new Map<string, { chart: Chart; at: Point }>();

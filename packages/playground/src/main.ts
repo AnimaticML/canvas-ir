@@ -58,6 +58,7 @@ import { BOOK_ID, warAndPeace } from "./book-demo";
 import { DECLARATION_ID, declaration } from "./declaration-demo";
 import { Reader } from "./reader";
 import { samples } from "./samples";
+import { D3_SAMPLE } from "./sample";
 import type { ControlHooks, LiveSpec, Sample } from "./sample";
 import { Chrome } from "./ui/chrome";
 import type { Settings } from "./ui/chrome";
@@ -1615,7 +1616,7 @@ if (to3dButton && window === window.top) {
   to3dButton.addEventListener("click", viewIn3d);
 }
 
-function addBadge(): void {
+function addBoardSample(component: string): void {
   if (!remembering) {
     return;
   }
@@ -1623,7 +1624,7 @@ function addBadge(): void {
   void sampleInstances
     .add({
       id: `sample:${crypto.randomUUID()}`,
-      component: "Badge",
+      component,
       position: { x: x + width + 100, y },
     })
     .then((id) => {
@@ -1664,7 +1665,18 @@ new Chrome(cards, {
       onClick: () => download("board.json", "application/json", serializeDocument(scene.document)),
     },
     { text: "Fit the board", onClick: () => setView(board.home()) },
-    { text: "Add Badge", onClick: addBadge },
+    {
+      text: "Add Badge",
+      onClick: () => {
+        addBoardSample("Badge");
+      },
+    },
+    {
+      text: `Add ${D3_SAMPLE}`,
+      onClick: () => {
+        addBoardSample(D3_SAMPLE);
+      },
+    },
     {
       text: "Add Morph",
       onClick: () => {

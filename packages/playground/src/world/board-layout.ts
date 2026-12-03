@@ -55,6 +55,20 @@ function drawingId(drawing: IRDocument): string {
   return root.id;
 }
 
+/** Add a component reference to the authored board without mounting it. */
+export function addBoardSample(layout: Layout, input: SampleInstance): string {
+  const instance = validateSample(input);
+  const { id } = instance;
+  if (Object.hasOwn(layout.samples, id)) {
+    throw new Error(`The board already has a sample with ID ${id}`);
+  }
+  if (layout.drawings?.some((drawing) => drawingId(drawing) === id)) {
+    throw new Error(`Drawing and sample share ID ${id}`);
+  }
+  layout.samples[id] = instance;
+  return id;
+}
+
 function componentEntries(layout: Layout) {
   const placements = placementKinds.flatMap((kind) =>
     Object.entries(layout[kind]).map(([name, position]) =>
