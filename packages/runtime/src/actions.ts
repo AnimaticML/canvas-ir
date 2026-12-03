@@ -1,4 +1,5 @@
 import { Execution } from "./index";
+import { captureIntent } from "./action-data";
 
 export type ActionDecision<Reason extends string> =
   { readonly status: "accepted" } | { readonly status: "rejected"; readonly reason: Reason };
@@ -9,7 +10,7 @@ export interface TickCommand<Intent> {
 }
 
 interface ActionBackend<State> {
-  step(seconds: number): void;
+  step(seconds: number, tick: number): void;
   read(): State;
   dispose(): void;
 }
@@ -18,11 +19,13 @@ interface SessionOptions<Intent, State, Reason extends string> {
   readonly id: string;
   readonly hz: number;
   readonly backend: ActionBackend<State>;
-  readonly apply: (intent: Intent) => ActionDecision<Reason>;
+  readonly apply: (intent: Intent, tick: number) => ActionDecision<Reason>;
 }
 
 export class ActionSession<Intent, State, Reason extends string> {
   private readonly execution: Execution;
+
+  private readonly options: SessionOptions<Intent, State, Reason>;
 
   private tick = 0;
 
@@ -31,31 +34,38 @@ export class ActionSession<Intent, State, Reason extends string> {
   private readonly results: { command: TickCommand<Intent>; decision: ActionDecision<Reason> }[] =
     [];
 
-  constructor(private readonly options: SessionOptions<Intent, State, Reason>) {
+  constructor(options: SessionOptions<Intent, State, Reason>) {
+    this.options = { ...options };
+    const { hz: rate, backend } = this.options;
     this.execution = new Execution(options.id);
     this.execution.registerSimulation("actions", {
-      hz: options.hz,
+      hz: rate,
       step: (_clock, delta) => {
         this.step(delta);
       },
       dispose: () => {
-        options.backend.dispose();
+        backend.dispose();
       },
     });
   }
 
   submit(command: TickCommand<Intent>) {
     this.execution.readClock();
-    if (!Number.isSafeInteger(command.tick) || command.tick < 1) {
+    const { tick } = command;
+    if (!Number.isSafeInteger(tick) || tick < 1) {
       return { status: "rejected", reason: "invalid-tick" } as const;
     }
-    if (command.tick <= this.tick) {
+    if (tick <= this.tick) {
       return { status: "rejected", reason: "past-tick" } as const;
     }
-    const commands = this.queued.get(command.tick) ?? [];
-    commands.push({ ...command });
-    this.queued.set(command.tick, commands);
-    return { status: "queued", tick: command.tick } as const;
+    const captured = captureIntent(command.intent);
+    if (!captured) {
+      return { status: "rejected", reason: "invalid-intent" } as const;
+    }
+    const commands = this.queued.get(tick) ?? [];
+    commands.push({ tick, intent: captured.intent });
+    this.queued.set(tick, commands);
+    return { status: "queued", tick } as const;
   }
 
   advanceToTick(tick: number): void {
@@ -74,7 +84,7 @@ export class ActionSession<Intent, State, Reason extends string> {
   }
 
   outcomes() {
-    return this.results.slice();
+    return structuredClone(this.results);
   }
 
   dispose(): void {
@@ -87,8 +97,13 @@ export class ActionSession<Intent, State, Reason extends string> {
     const commands = this.queued.get(this.tick) ?? [];
     this.queued.delete(this.tick);
     for (const command of commands) {
-      this.results.push({ command, decision: this.options.apply(command.intent) });
+      const decision = this.options.apply(structuredClone(command.intent), this.tick);
+      const recorded =
+        decision.status === "accepted"
+          ? { status: decision.status }
+          : { status: decision.status, reason: decision.reason };
+      this.results.push({ command, decision: recorded });
     }
-    this.options.backend.step(delta);
+    this.options.backend.step(delta, this.tick);
   }
 }

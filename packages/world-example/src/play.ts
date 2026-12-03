@@ -1,19 +1,15 @@
 import { SceneObserver } from "@canvas-ir/observation";
 import { ActionSession } from "@canvas-ir/runtime/actions";
-import type { ActionDecision } from "@canvas-ir/runtime/actions";
 import type { WorldEntity, WorldPosition } from "@canvas-ir/world-document";
 import { RecordingContext, Scene } from "canvas-ir";
 import { AuthoringDocument } from "./authoring";
+import { MoveRules } from "./move-rules";
+import type { MoveTo, Rejection } from "./move-rules";
 import { HavokBoard } from "./play-havok";
+import { playPieces } from "./play-pieces";
 import { sources } from "./sources";
 
-export interface MoveTo {
-  readonly kind: "move-to";
-  readonly objectId: string;
-  readonly destinationId: string;
-}
-
-type Rejection = "not-movable" | "not-a-destination";
+export type { MoveTo } from "./move-rules";
 
 const playHz = 60;
 
@@ -24,53 +20,39 @@ const playViews = {
 
 type PlayView = keyof typeof playViews;
 
-function applyMove(
-  intent: MoveTo,
-  entities: ReadonlyMap<string, WorldEntity>,
-  move: (id: string, target: WorldPosition) => void,
-): ActionDecision<Rejection> {
-  if (entities.get(intent.objectId)?.kind !== "movable") {
-    return { status: "rejected", reason: "not-movable" };
-  }
-  const target = entities.get(intent.destinationId);
-  if (target?.kind !== "destination") {
-    return { status: "rejected", reason: "not-a-destination" };
-  }
-  move(intent.objectId, target.worldPosition);
-  return { status: "accepted" };
-}
-
-function diagram(position: WorldPosition) {
-  return { x: 180 + position.x * 45, y: 90 + (position.z ?? 0) * 45 };
-}
-
-const styles = new Map([
-  ["movable", { size: 18, paint: "#1c5f86" }],
-  ["obstacle", { size: 45, paint: "#765441" }],
-  ["destination", { size: 29, paint: "#6caa75" }],
-]);
-
 interface Piece {
   readonly id: string;
   readonly kind: string;
   readonly position: WorldPosition;
 }
 
-function drawBoard(pieces: readonly Piece[]): Scene {
+function boardLayout(entities: ReadonlyMap<string, WorldEntity>) {
+  const positions = [...entities.values()].map(({ worldPosition }) => worldPosition);
+  const x = positions.map((point) => point.x);
+  const z = positions.map((point) => point.z ?? 0);
+  const width = Math.max(...x) - Math.min(...x);
+  const height = Math.max(...z) - Math.min(...z);
+  const scale = Math.min(45, 360 / (width + 2), 180 / (height + 2));
+  return { scale, x: Math.min(...x) + width / 2, z: Math.min(...z) + height / 2 };
+}
+
+function drawBoard(pieces: readonly Piece[], layout: ReturnType<typeof boardLayout>): Scene {
   const draw = new RecordingContext();
   const ordered = pieces
     .slice()
     .sort((first, second) => Number(first.kind === "movable") - Number(second.kind === "movable"));
   for (const piece of ordered) {
-    const style = styles.get(piece.kind);
+    const style = playPieces.get(piece.kind);
     if (!style) {
       continue;
     }
-    const { x, y } = diagram(piece.position);
-    const half = style.size / 2;
+    const x = 180 + (piece.position.x - layout.x) * layout.scale;
+    const y = 90 + ((piece.position.z ?? 0) - layout.z) * layout.scale;
+    const size = style.size * layout.scale;
+    const half = size / 2;
     draw.beginGroup({ id: piece.id });
     draw.fillStyle = style.paint;
-    draw.fillRect(x - half, y - half, style.size, style.size);
+    draw.fillRect(x - half, y - half, size, size);
     draw.endGroup();
   }
   return new Scene(draw.getDocument());
@@ -80,9 +62,10 @@ type PlaySession = ActionSession<MoveTo, Piece[], Rejection>;
 
 function createCapture(session: PlaySession, authoring: AuthoringDocument) {
   const ids = sources(authoring.world);
+  const layout = boardLayout(authoring.world.entities);
   return async (view: PlayView, objectId: string) => {
     const { state } = session.read();
-    const observer = new SceneObserver(drawBoard(state), {
+    const observer = new SceneObserver(drawBoard(state, layout), {
       sources: ids,
       readState: () => {
         const { tick, clock } = session.read();
@@ -106,17 +89,35 @@ function createCapture(session: PlaySession, authoring: AuthoringDocument) {
   };
 }
 
+function piecesFor(authoring: AuthoringDocument) {
+  if (authoring.world.space !== "3d") {
+    throw new Error("Play boards require a 3D world");
+  }
+  const definitions = [...authoring.world.entities.values()];
+  const idsOf = (kind: string) =>
+    definitions.filter((entity) => entity.kind === kind).map(({ id }) => id);
+  const unsupported = definitions.find(({ kind }) => !playPieces.has(kind));
+  if (unsupported) {
+    throw new Error(`Unsupported play piece ${unsupported.id} (${unsupported.kind})`);
+  }
+  const actors = idsOf("movable");
+  const destinations = idsOf("destination");
+  if (!actors.length || !destinations.length) {
+    throw new Error("A play board needs a movable object and a destination");
+  }
+  return { actors, destinations, obstacles: idsOf("obstacle") };
+}
+
 export function createPlay(source: string, wasm: ConstructorParameters<typeof HavokBoard>[1]) {
   const authoring = new AuthoringDocument(source);
+  const pieces = piecesFor(authoring);
   const { entities, id } = authoring.world;
   const board = new HavokBoard(entities, wasm);
+  const rules = new MoveRules(entities, board);
   const session = new ActionSession<MoveTo, Piece[], Rejection>({
-    id,
+    id: `${id}/${crypto.getRandomValues(new Uint32Array(4)).join("-")}`,
     hz: playHz,
-    apply: (intent) =>
-      applyMove(intent, entities, (objectId, target) => {
-        board.move(objectId, target);
-      }),
+    apply: (intent, tick) => rules.apply(intent, tick),
     backend: {
       read: () =>
         Array.from(entities.values(), ({ id, kind, worldPosition }) => ({
@@ -124,13 +125,19 @@ export function createPlay(source: string, wasm: ConstructorParameters<typeof Ha
           kind,
           position: board.position(id) ?? worldPosition,
         })),
-      step: (delta) => {
+      step: (delta, tick) => {
         board.step(delta);
+        rules.afterStep(tick);
       },
       dispose: () => {
         board.dispose();
       },
     },
   });
-  return { session, capture: createCapture(session, authoring) };
+  return {
+    session,
+    pieces,
+    terminalEvents: () => rules.events(),
+    capture: createCapture(session, authoring),
+  };
 }

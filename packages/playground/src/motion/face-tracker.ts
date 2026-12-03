@@ -38,12 +38,12 @@ type Source = HTMLVideoElement | HTMLCanvasElement;
 type Files = Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>;
 
 const sizeOf = (source: Source) =>
-  source instanceof HTMLVideoElement
+  "videoWidth" in source
     ? { width: source.videoWidth, height: source.videoHeight }
     : { width: source.width, height: source.height };
 
 export class FaceTracker {
-  private readonly canvas = document.createElement("canvas");
+  private readonly canvas: HTMLCanvasElement;
 
   private on = false;
 
@@ -54,7 +54,11 @@ export class FaceTracker {
   /** How wide the face looked last, ear to ear, in pixels. */
   size = 0;
 
-  private constructor(private readonly landmarker: FaceLandmarker) {
+  constructor(
+    private readonly landmarker: Pick<FaceLandmarker, "detectForVideo" | "close">,
+    canvas = document.createElement("canvas"),
+  ) {
+    this.canvas = canvas;
     this.canvas.width = CUT;
     this.canvas.height = CUT;
   }
@@ -76,7 +80,11 @@ export class FaceTracker {
 
   /** The face of the person whose body is `pose`, in this image at `clock` ms; undefined when it is too small or not found. */
   see(source: Source, pose: SeenPose | undefined, clock: number): FaceObservation | undefined {
-    const cut = pose && this.cutOf(source, pose);
+    if (!pose) {
+      this.noBody();
+      return undefined;
+    }
+    const cut = this.cutOf(source, pose);
     if (!cut) {
       return undefined;
     }
@@ -94,7 +102,7 @@ export class FaceTracker {
     const { width, height } = sizeOf(source);
     const [nose, left, right] = [P.nose, P.leftEar, P.rightEar].map((index) => pose.image[index]);
     if (!nose || !left || !right || (nose.visibility ?? 1) < 0.5) {
-      this.status = "no body";
+      this.noBody();
       return null;
     }
     this.size = Math.hypot((left.x - right.x) * width, (left.y - right.y) * height);
@@ -107,6 +115,12 @@ export class FaceTracker {
     const middle = { x: nose.x * width, y: nose.y * height - this.size * 0.1 };
     const clamp = (at: number, most: number) => Math.min(Math.max(0, at - side / 2), most - side);
     return { x: clamp(middle.x, width), y: clamp(middle.y, height), side, width, height };
+  }
+
+  private noBody(): void {
+    this.status = "no body";
+    this.on = false;
+    this.size = 0;
   }
 }
 

@@ -244,6 +244,10 @@ export class Character {
     return character;
   }
 
+  faceAnchor(): Vector3 | undefined {
+    return this.nodes.get("head")?.getAbsolutePosition();
+  }
+
   /** Poses the character as the body, its hips at `at` (meters from the camera), at the person's size. */
   show(body: Body | null, at: Vec3): void {
     this.root.setEnabled(!!body);

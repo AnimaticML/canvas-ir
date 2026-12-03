@@ -8,6 +8,7 @@ import { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
 import { Scene } from "@babylonjs/core/scene";
 import type HavokPhysics from "@babylonjs/havok";
 import type { WorldEntity, WorldPosition } from "@canvas-ir/world-document";
+import { playPieces } from "./play-pieces";
 
 type Havok = Awaited<ReturnType<typeof HavokPhysics>>;
 
@@ -17,7 +18,7 @@ function vector({ x, y, z = 0 }: WorldPosition): Vector3 {
 
 function createBody(entity: WorldEntity, scene: Scene): PhysicsAggregate {
   const movable = entity.kind === "movable";
-  const mesh = CreateBox(entity.id, { size: movable ? 0.4 : 1 }, scene);
+  const mesh = CreateBox(entity.id, { size: playPieces.get(entity.kind)?.size ?? 1 }, scene);
   mesh.position.copyFrom(vector(entity.worldPosition));
   return new PhysicsAggregate(
     mesh,
@@ -62,6 +63,12 @@ export class HavokBoard {
 
   move(id: string, target: WorldPosition): void {
     this.targets.set(id, vector(target));
+  }
+
+  stop(id: string): void {
+    this.targets.delete(id);
+    this.aggregates.get(id)?.body.setLinearVelocity(Vector3.Zero());
+    this.aggregates.get(id)?.body.setAngularVelocity(Vector3.Zero());
   }
 
   position(id: string): WorldPosition | undefined {

@@ -74,6 +74,8 @@ interface Turning {
   readonly jaw: number;
 }
 
+type FaceRest = Pick<Retarget, "rig" | "inRigRest">;
+
 export class FaceRig {
   private constructor(
     private readonly targets: ReadonlyMap<FaceShape, readonly MorphTarget[]>,
@@ -85,7 +87,7 @@ export class FaceRig {
   static of(
     meshes: readonly AbstractMesh[],
     nodes: ReadonlyMap<string, TransformNode>,
-    retarget: Retarget,
+    retarget: FaceRest,
   ): FaceRig | null {
     const targets = targetsOf(meshes);
     const bones = bonesOf(nodes, retarget);
@@ -102,6 +104,21 @@ export class FaceRig {
     const bones = Object.keys(this.bones).map((key) => BONES[key as keyof typeof BONES]);
     const count = `${String(this.targets.size)} of the ${String(FACE_SHAPES.length)} shapes`;
     return bones.length ? `${count}; bones ${bones.join(", ")}` : count;
+  }
+
+  binding(shape: FaceShape): readonly number[] {
+    return (this.targets.get(shape) ?? []).map(({ influence }) => influence);
+  }
+
+  jawDegrees(): number | undefined {
+    const bone = this.bones.jaw;
+    const posed = bone?.node.rotationQuaternion;
+    if (!bone || !posed) {
+      return undefined;
+    }
+    const rest = qmul(conjugate(bone.parentRest), bone.rest);
+    const dot = posed.x * rest.x + posed.y * rest.y + posed.z * rest.z + posed.w * rest.w;
+    return (Math.acos(Math.min(1, Math.abs(dot))) * 360) / Math.PI;
   }
 
   /** Sets the face as solved, or at rest without one; after the body is posed, before its world is worked out. */
@@ -135,7 +152,7 @@ export class FaceRig {
 /** The face bones the rig has, each with its rest and its parent's. */
 const bonesOf = (
   nodes: ReadonlyMap<string, TransformNode>,
-  retarget: Retarget,
+  retarget: FaceRest,
 ): FaceRig["bones"] => {
   const restOf = (name: string) => retarget.rig.bones.find((bone) => bone.name === name);
   return Object.fromEntries(

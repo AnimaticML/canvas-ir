@@ -32,7 +32,7 @@ export function report(value: object): void {
 
 type Action = () => void | Promise<void>;
 
-export function bindReview(actions: Record<string, Action | null>, render: Action): void {
+export function bindReview(actions: Record<string, Action | null>, render: Action) {
   const controls = element("review-actions", HTMLFieldSetElement);
   const notice = element("review-error", HTMLParagraphElement);
   async function run(action?: Action): Promise<void> {
@@ -54,4 +54,5 @@ export function bindReview(actions: Record<string, Action | null>, render: Actio
     });
   }
   void run();
+  return run;
 }

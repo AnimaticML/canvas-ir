@@ -90,6 +90,13 @@ await page(
   '<script type="module" src="./world-main.ts"></script>',
 );
 
+await page(
+  "face-check-main.ts",
+  "face-check.html",
+  "face-check.html",
+  '<script type="module" src="./face-check-main.ts"></script>',
+);
+
 await buildWorldReview();
 
 // The motion lab's calibration worker, a file beside its page (see src/motion/rig-worker.ts).

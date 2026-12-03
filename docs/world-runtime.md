@@ -68,12 +68,20 @@ reading in the result. Other source instants require historical state.
 The [World actions demo](https://animaticml.github.io/canvas-ir/world-demos/play.html)
 loads a Codec fixture with a token, a destination and a static obstacle. A
 browser button and a programmatic host both submit a typed `move-to` command
-with the same stable authored IDs. `ActionSession` in
+with a correlation ID and the same stable authored IDs. `ActionSession` in
 `@canvas-ir/runtime/actions` queues commands for a positive future tick.
 Submissions outside that range reject immediately. At the start of each tick,
 host rules decide queued commands in submission order before stepping the
 backend. The outcome records whether the intent was accepted, while the
-subsequent state shows whether the token actually reached the destination.
+terminal event records completion, replacement by a newer move, or a stop
+after 30 ticks without measurable progress. The host sets that policy. Moves
+complete within 1 mm of the target. Each play session has its own execution
+and clock identity, even when they use the same authored document.
+
+Action payloads are structured-cloned at submission and validated as JSON-like
+data with finite numbers and acyclic arrays or records. Unsupported payloads
+reject as `invalid-intent`. The rule and the callers reading outcomes receive
+independent copies, and the tick rate is fixed when the session is created.
 
 The prototype binds movable and obstacle entities to Babylon/Havok bodies by
 authored ID. Its host rules reject non-movable sources and non-destination
@@ -82,6 +90,11 @@ initial document, while actions, outcomes and body transforms live in one
 disposable session. The observation provider draws detached top-down views
 and reports the same authored IDs. Switching the crop leaves the session
 clock and physics state intact.
+
+For an author-to-play round trip, use a 3D `.world` containing `movable`,
+`destination`, and optional `obstacle` entities. Move an obstacle in the
+World editor and save the file, then use **Open play board** in World actions.
+The object and destination lists use IDs from the imported board.
 
 The headless comparison replays the same tick-indexed commands into fresh
 instances with the same initial document and Havok build. Advancing one tick

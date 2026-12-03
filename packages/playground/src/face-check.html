@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Face rig check · Motion bench</title>
+    <style>
+      body {
+        margin: 0 auto;
+        max-width: 65rem;
+        padding: 1.25rem;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        color: #162827;
+        background: #eef3f1;
+      }
+      h1 {
+        margin: 0.5rem 0;
+      }
+      .rig {
+        display: grid;
+        grid-template-columns: minmax(0, 1.6fr) minmax(15rem, 1fr);
+        gap: 1rem;
+        align-items: start;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1;
+        border-radius: 0.5rem;
+        background: #d4e1e1;
+      }
+      fieldset {
+        display: flex;
+        gap: 0.35rem;
+        flex-wrap: wrap;
+        border: 0;
+        margin: 0;
+        padding: 0;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        background: white;
+        color: inherit;
+        border: 1px solid #abc3be;
+        border-radius: 0.35rem;
+        padding: 0.4rem 0.65rem;
+        cursor: pointer;
+      }
+      dt {
+        font-weight: 600;
+      }
+      dd {
+        margin: 0 0 0.5rem;
+      }
+      @media (max-width: 650px) {
+        .rig {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header><a href="./motion-bench.html">Motion bench</a></header>
+    <main>
+      <h1>Face rig check</h1>
+      <p>Apply synthetic expressions to the rig without camera access.</p>
+      <div class="rig">
+        <canvas id="face-canvas" aria-label="Mannequin face preview"></canvas>
+        <div>
+          <fieldset id="poses" disabled aria-label="Synthetic poses">
+            <button id="pose-neutral" type="button">Neutral</button>
+            <button id="pose-jawOpen" type="button">Open jaw</button>
+            <button id="pose-eyeBlinkLeft" type="button">Blink left</button>
+            <button id="pose-eyeBlinkRight" type="button">Blink right</button>
+          </fieldset>
+          <p>Active pose <strong id="active-pose" role="status">Loading</strong></p>
+          <dl>
+            <dt>Jaw morph</dt>
+            <dd id="jawOpen"></dd>
+            <dt>Jaw bone</dt>
+            <dd id="jaw"></dd>
+            <dt>Left blink</dt>
+            <dd id="eyeBlinkLeft"></dd>
+            <dt>Right blink</dt>
+            <dd id="eyeBlinkRight"></dd>
+          </dl>
+          <label
+            >Open a compatible GLB <input id="rig-file" type="file" accept=".glb" disabled
+          /></label>
+          <p id="rig-status" role="alert"></p>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="./face-check-main.ts"></script>
+  </body>
+</html>

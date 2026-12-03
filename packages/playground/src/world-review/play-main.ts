@@ -1,73 +1,128 @@
 import HavokPhysics from "@babylonjs/havok";
 import { createPlay } from "@canvas-ir/world-example/play";
 import source from "@canvas-ir/world-example/play.world" with { type: "text" };
+import { element, options } from "../world/controls";
 import { bindReview, frames, report, svgFrames } from "./ui";
 
 type Play = ReturnType<typeof createPlay>;
 
-type View = Parameters<Play["capture"]>[0];
+type Wasm = Parameters<typeof createPlay>[1];
 
-type Submission = ReturnType<Play["session"]["submit"]>;
+class PlayReview {
+  private play: Play;
 
-async function renderPlay(
-  { session, capture }: Play,
-  view: View,
-  submission?: Submission,
-): Promise<void> {
-  const observation = await capture(view, "token");
-  frames(...svgFrames(observation));
-  report({
-    ...session.read(),
-    submission,
-    outcomes: session.outcomes(),
-    observation: observation.status === "ready" ? observation.answers : observation,
-  });
-}
+  private view: Parameters<Play["capture"]>[0] = "overview";
 
-async function mountPlay(): Promise<void> {
-  const wasm = await HavokPhysics({
-    locateFile: () => new URL("../HavokPhysics.wasm", document.baseURI).href,
-  });
-  const play = createPlay(source, wasm);
-  const { session } = play;
-  let view: View = "overview";
-  let submission: Submission | undefined;
+  private submission: ReturnType<Play["session"]["submit"]> | undefined;
 
-  function moveTo(destinationId: string): void {
-    submission = session.submit({
-      tick: session.read().tick + 1,
-      intent: { kind: "move-to", objectId: "token", destinationId },
+  private correlation = 0;
+
+  private readonly actor = element("play-actor", HTMLSelectElement);
+
+  private readonly destination = element("play-destination", HTMLSelectElement);
+
+  private readonly file = element("play-board", HTMLInputElement);
+
+  constructor(private readonly wasm: Wasm) {
+    this.play = createPlay(source, wasm);
+    this.showPieces();
+    this.wire();
+  }
+
+  private wire(): void {
+    const run = bindReview(
+      {
+        "play-goal": () => {
+          this.moveTo(this.destination.value);
+        },
+        "play-barrier": () => {
+          const obstacle = this.play.pieces.obstacles[0];
+          if (obstacle) {
+            this.moveTo(obstacle);
+          }
+        },
+        "play-step": () => {
+          this.advance(1);
+        },
+        "play-run": () => {
+          this.advance(120);
+        },
+        "play-view": () => {
+          this.view = this.view === "overview" ? "close" : "overview";
+        },
+      },
+      () => this.render(),
+    );
+    this.file.addEventListener("change", () => {
+      const file = this.file.files?.[0];
+      this.file.value = "";
+      if (file) {
+        void run(async () => {
+          this.load(await file.text());
+        });
+      }
+    });
+    this.actor.addEventListener("change", () => {
+      void run();
     });
   }
 
-  bindReview(
-    {
-      "play-goal": () => {
-        moveTo("goal");
+  private showPieces(): void {
+    const { actors, destinations, obstacles } = this.play.pieces;
+    options(this.actor, actors);
+    options(this.destination, destinations);
+    element("play-barrier", HTMLButtonElement).disabled = obstacles.length === 0;
+  }
+
+  private load(data: string): void {
+    const next = createPlay(data, this.wasm);
+    this.play.session.dispose();
+    this.play = next;
+    this.view = "overview";
+    this.submission = undefined;
+    this.correlation = 0;
+    this.showPieces();
+  }
+
+  private moveTo(destinationId: string): void {
+    const { session } = this.play;
+    this.submission = session.submit({
+      tick: session.read().tick + 1,
+      intent: {
+        actionId: `move-${String(++this.correlation)}`,
+        kind: "move-to",
+        objectId: this.actor.value,
+        destinationId,
       },
-      "play-barrier": () => {
-        moveTo("barrier");
-      },
-      "play-step": () => {
-        session.advanceToTick(session.read().tick + 1);
-      },
-      "play-run": () => {
-        session.advanceToTick(session.read().tick + 120);
-      },
-      "play-view": () => {
-        view = view === "overview" ? "close" : "overview";
-      },
-    },
-    () => renderPlay(play, view, submission),
-  );
+    });
+  }
+
+  private advance(ticks: number): void {
+    const { session } = this.play;
+    session.advanceToTick(session.read().tick + ticks);
+  }
+
+  private async render(): Promise<void> {
+    const { session, capture, terminalEvents } = this.play;
+    const observation = await capture(this.view, this.actor.value);
+    frames(...svgFrames(observation));
+    report({
+      ...session.read(),
+      submission: this.submission,
+      outcomes: session.outcomes(),
+      terminalEvents: terminalEvents(),
+      observation: observation.status === "ready" ? observation.answers : observation,
+    });
+  }
 }
 
 try {
-  await mountPlay();
+  const wasm = await HavokPhysics({
+    locateFile: () => new URL("../HavokPhysics.wasm", document.baseURI).href,
+  });
+  new PlayReview(wasm);
 } catch (error) {
-  const notice = document.getElementById("review-error");
-  if (notice) {
-    notice.textContent = error instanceof Error ? error.message : String(error);
-    notice.hidden = false;
-  }
+  const notice = element("review-error", HTMLParagraphElement);
+  notice.textContent = error instanceof Error ? error.message : String(error);
+  notice.hidden = false;
 }

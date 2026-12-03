@@ -74,11 +74,12 @@ async function checkObservation(page: Page): Promise<void> {
 async function checkPlay(page: Page): Promise<void> {
   await reportHas(page, '"tick": 0');
   await page.getByRole("button", { name: "Try the obstacle as destination" }).click();
+  await page.getByRole("button", { name: "Move to destination" }).click();
   await page.getByRole("button", { name: "Step one tick" }).click();
   await reportHas(page, '"reason": "not-a-destination"');
-  await page.getByRole("button", { name: "Move to goal" }).click();
   await page.getByRole("button", { name: "Run 120 ticks" }).click();
   await reportHas(page, '"status": "accepted"');
+  await reportHas(page, '"tick": 80,\n      "status": "completed"');
   await reportHas(page, '"tick": 121');
   const output = await page.locator("#review-result").innerText();
   assert.match(
@@ -88,6 +89,69 @@ async function checkPlay(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Switch view" }).click();
   await page.getByText("close", { exact: true }).waitFor();
   assert.equal(await page.locator("#review-result").innerText(), output);
+  await checkAuthoredBoard(page);
+}
+
+const customBoard = `
+<world id="custom-board" version="1" space="3d">
+  <entity id="sled" kind="movable" position.x="-2" position.y="0" position.z="0" />
+  <entity id="dock" kind="destination" position.x="2" position.y="0" position.z="0" />
+  <entity id="wall" kind="obstacle" position.x="0" position.y="0" position.z="0.95" />
+</world>`;
+
+async function stageBoard(page: Page): Promise<Buffer> {
+  await page.getByLabel("Local world file").setInputFiles({
+    name: "custom.world",
+    mimeType: "text/plain",
+    buffer: Buffer.from(customBoard),
+  });
+  await page.getByText("custom-board · 3D · custom.world").waitFor();
+  await page.getByLabel("Entity", { exact: true }).selectOption("wall");
+  assert(await page.locator("#notice").isHidden());
+  await page.getByRole("spinbutton", { name: "Z", exact: true }).fill("0");
+  await page.getByRole("button", { name: "Apply position" }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Save .world" }).click(),
+  ]);
+  return Buffer.from(await Bun.file(await download.path()).arrayBuffer());
+}
+
+async function checkAuthoredBoard(page: Page): Promise<void> {
+  const play = page.url();
+  await page.goto(new URL("../world/", play).href);
+  const edited = await stageBoard(page);
+  await page.goto(play);
+  await page.getByLabel("Open play board").setInputFiles({
+    name: "custom-board.world",
+    mimeType: "text/plain",
+    buffer: edited,
+  });
+  await reportHas(page, '"id": "sled"');
+  assert.equal(await page.getByLabel("Object", { exact: true }).inputValue(), "sled");
+  assert.equal(await page.getByLabel("Destination", { exact: true }).inputValue(), "dock");
+  await page.getByRole("button", { name: "Move to destination" }).click();
+  await page.getByRole("button", { name: "Run 120 ticks" }).click();
+  await reportHas(page, '"status": "accepted"');
+  await reportHas(page, '"tick": 56,\n      "status": "stopped",\n      "reason": "no-progress"');
+}
+
+async function checkFaceRig(page: Page): Promise<void> {
+  await page.getByText("neutral", { exact: true }).waitFor();
+  const canvas = page.getByLabel("Mannequin face preview");
+  const neutral = await canvas.screenshot();
+  await page.getByRole("button", { name: "Open jaw" }).click();
+  assert.match(await page.locator("#jawOpen").innerText(), /Found · weight 1\.00/);
+  assert.match(await page.locator("#jaw").innerText(), /Found · [1-9]\d*\.\d°/);
+  assert.notDeepEqual(await canvas.screenshot(), neutral);
+  await page.getByRole("button", { name: "Blink left" }).click();
+  assert.match(await page.locator("#eyeBlinkLeft").innerText(), /Found · weight 1\.00/);
+  assert.match(await page.locator("#eyeBlinkRight").innerText(), /Found · weight 0\.00/);
+  await page.getByRole("button", { name: "Blink right" }).click();
+  assert.match(await page.locator("#eyeBlinkLeft").innerText(), /Found · weight 0\.00/);
+  assert.match(await page.locator("#eyeBlinkRight").innerText(), /Found · weight 1\.00/);
+  await page.getByRole("button", { name: "Neutral" }).click();
+  assert.match(await page.locator("#jaw").innerText(), /Found · 0\.0°/);
 }
 
 const routes = [
@@ -138,6 +202,8 @@ async function checkPage(browser: Browser, url: URL, exercise: DemoCheck): Promi
 
 function serveBuild() {
   const files = [
+    "face-check.html",
+    "mannequin.glb",
     "HavokPhysics.wasm",
     "world-demos/index.html",
     "world-demos/review.css",
@@ -169,9 +235,13 @@ const base = publicBase ? new URL(publicBase) : new URL("canvas-ir/", server?.ur
 
 async function checkSite(baseUrl: URL): Promise<void> {
   const executablePath = process.env.CHROMIUM_PATH;
-  const browser = await chromium.launch(executablePath ? { executablePath } : {});
+  const browser = await chromium.launch({
+    ...(executablePath ? { executablePath } : {}),
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  });
   try {
     await checkPage(browser, new URL("world-demos/", baseUrl), checkIndex);
+    await checkPage(browser, new URL("face-check.html", baseUrl), checkFaceRig);
     for (const { path, exercise } of routes) {
       await checkPage(browser, new URL(path, baseUrl), exercise);
     }

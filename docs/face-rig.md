@@ -8,6 +8,11 @@ and it has `jaw`, `eye.L` and `eye.R` bones with the lower teeth, gums and tongu
 bones. Posed in the lab, `jawOpen` opens the mouth with the teeth and tongue following, the eyes look where the look
 weights say, `eyeBlinkLeft` closes its left eye, and the head turns with the face.
 
+Open the [Motion bench face rig check](https://animaticml.github.io/canvas-ir/face-check.html) to pose the mannequin
+without camera permission. Start with **Neutral**, then open the jaw and blink each eye separately. The panel shows
+the bound targets, their applied weights and the jaw bone's rotation. Load another compatible GLB to check its
+bindings. Unbound controls show **Missing**.
+
 ## What comes from the camera
 
 MediaPipe's face landmarker, run on a square cut around the head where the body tracker found it, scaled up

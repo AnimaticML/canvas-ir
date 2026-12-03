@@ -34,7 +34,10 @@ When a valid file or the interview template would replace unsaved edits,
 **Save and open** downloads the current world before switching. **Discard
 changes** switches immediately. **Cancel** keeps both the edits and undo history.
 
-The preview renders `person` and `table` with simple geometry. 3D views use
+The preview renders `person`, `table`, `movable`, `destination`, and `obstacle`
+with simple geometry. The last three kinds are also supported in the
+[World actions demo](https://animaticml.github.io/canvas-ir/world-demos/play.html).
+3D views use
 authored camera positions and targets. 2D views use a fixed orthographic frame
 centered on the target in the XY plane. Other component kinds, parameters and
 external resource references stay in the file. The editor reports them without

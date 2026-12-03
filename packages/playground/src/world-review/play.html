@@ -13,9 +13,17 @@
     </header>
     <main>
       <h1>World actions</h1>
-      <p>Send a move for the blue token. Advance the board one tick or run the next 120 ticks.</p>
+      <p>
+        Send a move for an authored object. Advance the board one tick or run the next 120 ticks.
+      </p>
       <fieldset id="review-actions" aria-label="Demo controls" disabled>
-        <button id="play-goal" type="button">Move to goal</button>
+        <label for="play-board">Open play board</label>
+        <input id="play-board" type="file" accept=".world" />
+        <label for="play-actor">Object</label>
+        <select id="play-actor"></select>
+        <label for="play-destination">Destination</label>
+        <select id="play-destination"></select>
+        <button id="play-goal" type="button">Move to destination</button>
         <button id="play-barrier" type="button">Try the obstacle as destination</button>
         <button id="play-step" type="button">Step one tick</button>
         <button id="play-run" type="button">Run 120 ticks</button>

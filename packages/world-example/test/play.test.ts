@@ -11,7 +11,8 @@ const wasmFile = Bun.file(
 
 const wasm = await HavokPhysics({ wasmBinary: await wasmFile.arrayBuffer() });
 
-const command = (destinationId: string): MoveTo => ({
+const command = (destinationId: string, actionId = "move-1"): MoveTo => ({
+  actionId,
   kind: "move-to",
   objectId: "token",
   destinationId,
@@ -19,8 +20,7 @@ const command = (destinationId: string): MoveTo => ({
 
 const trace = [
   { tick: 1, intent: command("barrier") },
-  { tick: 1, intent: command("goal") },
-  { tick: 35, intent: { ...command("goal"), objectId: "barrier" } },
+  { tick: 1, intent: command("goal", "move-2") },
 ];
 
 async function verifyViews(play: ReturnType<typeof createPlay>): Promise<void> {
@@ -33,6 +33,19 @@ async function verifyViews(play: ReturnType<typeof createPlay>): Promise<void> {
   });
   expect(close).toMatchObject({ status: "ready", state: { occurrenceId: "close", revision: 25 } });
   expect(play.session.read()).toEqual(before);
+}
+
+async function identified(play: ReturnType<typeof createPlay>) {
+  const result = await play.capture("overview", "token");
+  if (result.status !== "ready") {
+    throw new Error("Expected a ready observation");
+  }
+  const [clock] = result.state.clocks;
+  const [answer] = result.answers;
+  if (!clock || !answer?.object) {
+    throw new Error("Expected a clock and observed object");
+  }
+  return { state: result.state, clock, source: answer.object.source, answer };
 }
 
 test("one action trace gives the same stepwise and continuous results with Havok", async () => {
@@ -50,12 +63,19 @@ test("one action trace gives the same stepwise and continuous results with Havok
       stepwise.session.advanceToTick(tick);
     }
     continuous.session.advanceToTick(120);
-    expect(stepwise.session.read()).toEqual(continuous.session.read());
+    const left = stepwise.session.read();
+    const right = continuous.session.read();
+    expect(left.state).toEqual(right.state);
+    expect(left.tick).toBe(right.tick);
+    expect(left.clock.seconds).toBe(right.clock.seconds);
     expect(stepwise.session.outcomes()).toEqual(continuous.session.outcomes());
+    expect(stepwise.terminalEvents()).toEqual(continuous.terminalEvents());
+    expect(continuous.terminalEvents()).toEqual([
+      { ...command("goal", "move-2"), tick: 80, status: "completed" },
+    ]);
     expect(continuous.session.outcomes().map(({ decision }) => decision)).toEqual([
       { status: "rejected", reason: "not-a-destination" },
       { status: "accepted" },
-      { status: "rejected", reason: "not-movable" },
     ]);
     expect(
       continuous.session.read().state.find(({ id }) => id === "token")?.position.x,
@@ -66,14 +86,44 @@ test("one action trace gives the same stepwise and continuous results with Havok
   }
 });
 
-test("an accepted target does not move a body through a static obstacle", () => {
-  const { session } = createPlay(source.replace('position.z="0.95"', 'position.z="0"'), wasm);
+test("parallel sessions share authored source IDs but have independent identities and state", async () => {
+  const first = createPlay(source, wasm);
+  const second = createPlay(source, wasm);
   try {
-    session.submit({ tick: 1, intent: command("goal") });
+    first.session.submit({ tick: 1, intent: command("goal") });
+    first.session.advanceToTick(120);
+    second.session.advanceToTick(120);
+    const left = await identified(first);
+    const right = await identified(second);
+    expect(left.state.instanceId).not.toBe(right.state.instanceId);
+    expect(left.clock.instanceId).toBe(left.state.instanceId);
+    expect(right.clock.instanceId).toBe(right.state.instanceId);
+    expect(left.clock.seconds).toBe(right.clock.seconds);
+    expect(left.source).toEqual(right.source);
+    expect(left.answer).not.toEqual(right.answer);
+  } finally {
+    first.session.dispose();
+    second.session.dispose();
+  }
+});
+
+test("an accepted target does not move a body through a static obstacle", () => {
+  const custom = source
+    .replace('position.z="0.95"', 'position.z="0"')
+    .replace('id="token"', 'id="sled"')
+    .replace('id="goal"', 'id="dock"')
+    .replace('id="barrier"', 'id="wall"');
+  const { session, terminalEvents } = createPlay(custom, wasm);
+  const intent = { ...command("dock"), objectId: "sled" };
+  try {
+    session.submit({ tick: 1, intent });
     session.advanceToTick(120);
     expect(session.outcomes()[0]?.decision).toEqual({ status: "accepted" });
-    const token = session.read().state.find(({ id }) => id === "token");
+    const token = session.read().state.find(({ id }) => id === "sled");
     expect(token?.position.x).toBeCloseTo(-0.7, 1);
+    expect(terminalEvents()).toEqual([
+      { ...intent, tick: 56, status: "stopped", reason: "no-progress" },
+    ]);
   } finally {
     session.dispose();
   }

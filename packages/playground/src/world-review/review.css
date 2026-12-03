@@ -76,7 +76,8 @@ fieldset {
   padding: 0;
 }
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
   background: white;
@@ -92,7 +93,7 @@ button:not(:disabled):focus-visible,
 input:focus-visible {
   border-color: #145a4e;
 }
-input {
+input[type="number"] {
   width: 7rem;
 }
 .layout {
