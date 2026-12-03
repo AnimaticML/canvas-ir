@@ -1,8 +1,14 @@
 import { element } from "../world/controls";
 import { saveWorldFile } from "../world/files";
 import source from "./lighting.world" with { type: "text" };
-import { LightingBoard } from "./model";
+import { LightingBoard, lightLimit, pieceLimit } from "./model";
 import { LightingScene } from "./scene";
+
+function setRange(input: HTMLInputElement, limit: number): void {
+  input.min = String(-limit);
+  input.max = String(limit);
+  input.step = "any";
+}
 
 class LightingReview {
   private board = new LightingBoard(source);
@@ -25,6 +31,8 @@ class LightingReview {
   private request = 0;
 
   constructor() {
+    setRange(this.lightPosition, lightLimit);
+    setRange(this.piecePosition, pieceLimit);
     this.lamp.addEventListener("change", () => {
       this.render();
     });

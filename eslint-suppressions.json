@@ -2414,13 +2414,13 @@
   },
   "packages/playground/src/main.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 54
+      "count": 51
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 43
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 21
+      "count": 20
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
@@ -2429,7 +2429,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 16
+      "count": 13
     },
     "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 2

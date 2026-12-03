@@ -8,7 +8,9 @@ import {
   openBoardLayout,
   readLegacyLayout,
   saveBoardLayout,
+  writeMorphBlend,
 } from "../src/world/board-layout";
+import { morphWidget } from "../src/world/board-widgets";
 import { BoardStorage } from "../src/world/board-storage";
 
 test("converts a saved Playground layout to .world with stable placements and removals", () => {
@@ -146,4 +148,38 @@ test("reopening an explicit inventory ignores changes to the default collage", (
   });
   expect(readBoardComponent(reopened, "content:Star")).toBeUndefined();
   expect(readBoardComponent(reopened, "icons:graph")).toBeUndefined();
+});
+
+test("a Morph blend is authored on its icon and survives opening the World file", () => {
+  const layout = emptyLayout();
+  layout.icons.morph = { x: 1, y: 2 };
+  writeMorphBlend(layout, 0.35);
+  const reopened = openBoardLayout(saveBoardLayout(layout));
+  expect(reopened.morphBlend).toBe(0.35);
+  expect(readBoardComponent(reopened, "icons:morph")).toMatchObject({ blend: 0.35 });
+  expect(() => {
+    writeMorphBlend(reopened, 2);
+  }).toThrow("between 0 and 1");
+  expect(reopened.morphBlend).toBe(0.35);
+});
+
+test("two Morph instances keep their IDs, positions and separate parameters", () => {
+  const board = emptyLayout();
+  board.icons.morph = { x: 1, y: 2 };
+  board.widgets["widget:second"] = morphWidget("widget:second", { x: 3, y: 4 }, 0.7);
+  writeMorphBlend(board, 0.25);
+  const reopened = openBoardLayout(saveBoardLayout(board));
+  writeMorphBlend(reopened, 0.8, "widget:second");
+  expect(readBoardComponent(reopened, "icons:morph")).toMatchObject({ blend: 0.25 });
+  expect(readBoardComponent(reopened, "widget:second")).toEqual({
+    id: "widget:second",
+    kind: "widget",
+    component: "morph",
+    position: { x: 3, y: 4 },
+    blend: 0.8,
+  });
+  delete reopened.widgets["widget:second"];
+  expect(
+    readBoardComponent(openBoardLayout(saveBoardLayout(reopened)), "widget:second"),
+  ).toBeUndefined();
 });

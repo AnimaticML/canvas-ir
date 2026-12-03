@@ -8,10 +8,14 @@ import {
   worldToSource,
 } from "@canvas-ir/world-document";
 import type { WorldEntity } from "@canvas-ir/world-document";
+import { morphBlend, morphWidget } from "./board-widgets";
+import type { MorphWidget } from "./board-widgets";
 
 export interface Layout {
   version: 1;
   inventory: boolean;
+  morphBlend?: number;
+  widgets: Record<string, MorphWidget>;
   content: Record<string, Point>;
   windows: Record<string, Point>;
   icons: Record<string, Point>;
@@ -29,6 +33,7 @@ export function emptyLayout(): Layout {
   return {
     version: 1,
     inventory: false,
+    widgets: {},
     content: {},
     windows: {},
     icons: {},
@@ -71,6 +76,12 @@ function componentId(kind: string, name: string): string {
 }
 
 export function readBoardComponent(layout: Layout, id: string) {
+  if (Object.hasOwn(layout.widgets, id)) {
+    const widget = layout.widgets[id];
+    if (widget) {
+      return { ...widget, kind: "widget", position: { ...widget.position } };
+    }
+  }
   for (const kind of placementKinds) {
     const found = Object.entries(layout[kind]).find(([name]) => componentId(kind, name) === id);
     if (!found) {
@@ -80,14 +91,39 @@ export function readBoardComponent(layout: Layout, id: string) {
     if (kind === "content" && layout.removed.includes(component)) {
       return undefined;
     }
-    return { id, kind, component, position: { ...position } };
+    const { blend } = placementParameters(layout, kind, component);
+    return {
+      id,
+      kind,
+      component,
+      position: { ...position },
+      ...(blend === undefined ? {} : { blend }),
+    };
   }
+}
+
+export function writeMorphBlend(layout: Layout, blend: unknown, id = "icons:morph"): void {
+  const value = morphBlend(blend);
+  const widget = layout.widgets[id];
+  if (widget) {
+    layout.widgets[id] = { ...widget, blend: value };
+    return;
+  }
+  if (id !== "icons:morph" || !Object.hasOwn(layout.icons, "morph")) {
+    throw new Error(`The board has no Morph widget with ID ${id}`);
+  }
+  layout.morphBlend = value;
+}
+
+function placementParameters(layout: Layout, kind: PlacementKind, name: string) {
+  const blend = kind === "icons" && name === "morph" ? layout.morphBlend : undefined;
+  return { name, component: name, ...(blend === undefined ? {} : { blend }) };
 }
 
 function entry(
   kind: string,
   position: Point,
-  parameters: { name: string; document?: string; component?: string },
+  parameters: { name: string; document?: string; component?: string; blend?: number },
 ) {
   return {
     tag: "entity",
@@ -109,8 +145,11 @@ export function saveBoardLayout(layout: Layout): string {
   const origin = { x: 0, y: 0 };
   const placements = placementKinds.flatMap((kind) =>
     Object.entries(layout[kind]).map(([name, position]) =>
-      entry(kind, position, { name, component: name }),
+      entry(kind, position, placementParameters(layout, kind, name)),
     ),
+  );
+  const widgets = Object.values(layout.widgets).map(({ id, component, position, blend }) =>
+    entry("widget", position, { name: id.slice("widget:".length), component, blend }),
   );
   const removed = layout.removed.map((name) => entry("removed", origin, { name }));
   const drawings = layout.drawings?.map((drawing) =>
@@ -126,6 +165,7 @@ export function saveBoardLayout(layout: Layout): string {
       content: [
         ...(layout.inventory ? [entry("inventory", origin, { name: boardId })] : []),
         ...placements,
+        ...widgets,
         ...removed,
         ...(drawings ? [entry("drawings", origin, { name: boardId }), ...drawings] : []),
       ],
@@ -164,7 +204,10 @@ function restoreDrawing(entity: WorldEntity, name: string): IRDocument {
   return drawing;
 }
 
-function allowedParameters(kind: string): string[] {
+function allowedParameters({ id, kind }: WorldEntity): string[] {
+  if (id === "icons:morph" || kind === "widget") {
+    return ["name", "component", "blend"];
+  }
   if (isPlacement(kind)) {
     return ["name", "component"];
   }
@@ -175,17 +218,25 @@ function allowedParameters(kind: string): string[] {
 }
 
 function validateEntry(entity: WorldEntity, name: string): void {
-  if (entity.parentId || entity.relativeTo || entity.resourceId) {
+  if ([entity.parentId, entity.relativeTo, entity.resourceId].some(Boolean)) {
     throw new Error(`Unsupported references on Playground entry ${entity.id}`);
   }
   const parameters = entity.parameters ?? {};
-  const allowed = allowedParameters(entity.kind);
+  const allowed = allowedParameters(entity);
   if (Object.keys(parameters).some((key) => !allowed.includes(key))) {
     throw new Error(`Unsupported parameters on Playground entry ${entity.id}`);
   }
-  if (parameters.component !== undefined && parameters.component !== name) {
+  const component = entity.kind === "widget" ? "morph" : name;
+  if (parameters.component !== undefined && parameters.component !== component) {
     throw new Error(`Unsupported component reference on ${entity.id}`);
   }
+}
+
+function readWidget(entity: WorldEntity): MorphWidget {
+  if (entity.parameters?.component !== "morph") {
+    throw new Error(`Missing Morph component reference on ${entity.id}`);
+  }
+  return morphWidget(entity.id, entity.position, entity.parameters.blend);
 }
 
 function restoreEntry(layout: Layout, entity: WorldEntity): void {
@@ -195,6 +246,10 @@ function restoreEntry(layout: Layout, entity: WorldEntity): void {
   } = entity;
   const name = layoutName(entity);
   validateEntry(entity, name);
+  if (kind === "widget") {
+    layout.widgets[entity.id] = readWidget(entity);
+    return;
+  }
   if (isPlacement(kind)) {
     Object.defineProperty(layout[kind], name, {
       value: { x, y },
@@ -202,6 +257,10 @@ function restoreEntry(layout: Layout, entity: WorldEntity): void {
       writable: true,
       configurable: true,
     });
+    const blend = entity.parameters?.blend;
+    if (blend !== undefined) {
+      writeMorphBlend(layout, blend);
+    }
     return;
   }
   if (x !== 0 || y !== 0) {

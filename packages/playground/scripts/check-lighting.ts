@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import type { FrameLocator, Locator, Page } from "playwright-core";
+import { LightingBoard } from "../src/lighting/model";
 
 async function samplePixels(preview: Locator) {
   return preview.evaluate((canvas: HTMLCanvasElement) => {
@@ -27,17 +28,22 @@ async function setPosition(slider: Locator, value: string): Promise<void> {
   }, value);
 }
 
-async function reopen(frame: FrameLocator, page: Page): Promise<void> {
-  await setPosition(frame.getByLabel("Lamp position"), "2");
+async function saveLighting(frame: FrameLocator, page: Page): Promise<string> {
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     frame.getByRole("button", { name: "Save .world" }).click(),
   ]);
+  return Bun.file(await download.path()).text();
+}
+
+async function reopen(frame: FrameLocator, page: Page): Promise<void> {
+  await setPosition(frame.getByLabel("Lamp position"), "2");
+  const source = await saveLighting(frame, page);
   await setPosition(frame.getByLabel("Lamp position"), "-2");
   await frame.getByLabel("Open .world").setInputFiles({
     name: "lighting.world",
     mimeType: "text/plain",
-    buffer: Buffer.from(await Bun.file(await download.path()).arrayBuffer()),
+    buffer: Buffer.from(source),
   });
   const slider = frame.getByLabel("Lamp position");
   await page.waitForFunction(() => {
@@ -47,6 +53,24 @@ async function reopen(frame: FrameLocator, page: Page): Promise<void> {
     );
   });
   assert.equal(await slider.inputValue(), "2");
+}
+
+async function checkRejectedImport(frame: FrameLocator, page: Page): Promise<void> {
+  const source = await saveLighting(frame, page);
+  const invalid = source.replace('"x":2,"y":2.4', '"x":4,"y":2.4');
+  assert.notEqual(invalid, source);
+  await frame.getByLabel("Open .world").setInputFiles({
+    name: "outside.world",
+    mimeType: "text/plain",
+    buffer: Buffer.from(invalid),
+  });
+  await frame.getByText("Lamp position must be between -3 and 3").waitFor();
+  const lamp = frame.getByLabel("Lamp position");
+  assert.equal(await lamp.inputValue(), "2");
+  await lamp.press("ArrowLeft");
+  const edited = Number(await lamp.inputValue());
+  assert(edited < 2 && edited > 1.8);
+  assert.equal(new LightingBoard(await saveLighting(frame, page)).lamp.x, edited);
 }
 
 async function frameTimings(frame: FrameLocator): Promise<void> {
@@ -99,11 +123,11 @@ export async function checkLighting(page: Page): Promise<void> {
   const moved = await samplePixels(preview);
   assert.notDeepEqual(lit.sphere, moved.sphere);
   assert.deepEqual(lit.floor, moved.floor);
+  await checkRejectedImport(frame, page);
   await frameTimings(frame);
   const piece = frame.getByLabel("Piece position");
   await setPosition(piece, "1");
   assert.notDeepEqual(await samplePixels(preview), moved);
-  assert.deepEqual(await frame.locator("#lighting-error").textContent(), "");
   await page.getByRole("button", { name: "Close lighting" }).click();
   assert(await page.getByRole("dialog").isHidden());
 }

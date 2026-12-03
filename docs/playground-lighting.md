@@ -9,7 +9,9 @@ Turn **Live light** off or move the lamp to compare the two contributions.
 of the sphere and lamp. **Open .world** restores them. The preview's light
 switch belongs to the viewer and only changes the live rendering. The scene
 uses the bundled PNG, so a reopened file can resolve its bake from the same
-Playground base path.
+Playground base path. Imports are validated against the editable range
+before replacing the scene. The lamp can move from −3 to 3 and the piece
+from −2 to 2 along the x axis.
 
 The browser check compares sampled floor and sphere pixels before and after
 changing the lamp, then reopens the saved scene. It reports timing for 24

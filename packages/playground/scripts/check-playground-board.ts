@@ -100,10 +100,78 @@ async function reopenBoard(page: Page, source: string): Promise<void> {
   await page.waitForFunction(() => window.playgroundWorld?.list().includes("agent-stamp"));
 }
 
+async function verifyMorph(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Open or close Morph", exact: true }).press("Enter");
+  const blend = page.getByRole("slider", { name: "Day to night" });
+  assert.equal(await blend.getAttribute("aria-valuenow"), "35");
+  await blend.press("ArrowRight");
+  await page.waitForFunction(() => {
+    const saved = window.playgroundWorld?.readComponent("icons:morph")?.blend;
+    return saved !== undefined && Math.abs(saved - 0.4) < Number.EPSILON;
+  });
+  await page.getByRole("button", { name: "Play the morph" }).press("Enter");
+  await page.getByRole("button", { name: "Pause the morph" }).waitFor();
+  await page.getByRole("button", { name: "Play the morph" }).waitFor();
+  const afterPlayback = openBoardLayout(await exportBoard(page));
+  assert(Math.abs((afterPlayback.morphBlend ?? 0) - 0.4) < Number.EPSILON);
+}
+
+async function verifySecondMorph(page: Page): Promise<void> {
+  const second = "widget:second";
+  const archived = openBoardLayout(await exportBoard(page));
+  const widget = archived.widgets[second];
+  assert(widget);
+  assert.deepEqual(widget.position, { x: -400, y: 1100 });
+  assert.equal(widget.blend, 0.7);
+  await page
+    .getByRole("button", { name: "Open or close Morph widget:second", exact: true })
+    .press("Enter");
+  const slider = page.locator('[data-node="widget:second/preview/slider"]');
+  assert.equal(await slider.getAttribute("aria-valuenow"), "70");
+  await slider.press("ArrowLeft");
+  const authored = openBoardLayout(await exportBoard(page));
+  assert(Math.abs((authored.widgets[second]?.blend ?? 0) - 0.65) < Number.EPSILON);
+  assert(Math.abs((authored.morphBlend ?? 0) - 0.4) < Number.EPSILON);
+
+  assert(await page.evaluate((id) => window.playgroundWorld?.removeWidget(id), second));
+  await reopenBoard(page, await exportBoard(page));
+  assert.equal(
+    await page.evaluate((id) => window.playgroundWorld?.readComponent(id), second),
+    undefined,
+  );
+  assert.equal(
+    await page.getByRole("button", { name: "Open or close Morph widget:second" }).count(),
+    0,
+  );
+  assert.equal(
+    await page.getByRole("button", { name: "Open or close Morph", exact: true }).count(),
+    1,
+  );
+}
+
+async function verifyAddMorphControl(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Add Morph", exact: true }).press("Enter");
+  const added = Object.values(openBoardLayout(await exportBoard(page)).widgets);
+  assert.equal(added.length, 1);
+  assert.equal(added[0]?.component, "morph");
+}
+
+async function authorMorphs(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.playgroundWorld?.setMorphBlend(0.35);
+    window.playgroundWorld?.addMorphWidget({
+      id: "widget:second",
+      position: { x: -400, y: 1100 },
+      blend: 0.7,
+    });
+  });
+}
+
 export async function checkPlaygroundBoard(page: Page): Promise<void> {
   await stageLegacyBoard(page);
   const drawn = await drawWithTools(page);
   await editDrawing(page);
+  await authorMorphs(page);
   await page.reload();
   await page.waitForFunction(() => window.playgroundWorld?.list().includes("agent-stamp"));
   const source = await exportBoard(page);
@@ -126,12 +194,13 @@ export async function checkPlaygroundBoard(page: Page): Promise<void> {
     kind: "icons",
     component: "morph",
     position: layout.icons.morph,
+    blend: 0.35,
   });
   assert.equal(
     await page.getByRole("button", { name: "Open or close Graph", exact: true }).count(),
     0,
   );
-  await page.getByRole("button", { name: "Open or close Morph", exact: true }).press("Enter");
-  await page.getByRole("button", { name: "Play the morph" }).press("Enter");
-  await page.getByRole("button", { name: "Pause the morph" }).waitFor();
+  await verifyMorph(page);
+  await verifySecondMorph(page);
+  await verifyAddMorphControl(page);
 }

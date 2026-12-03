@@ -18,3 +18,15 @@ test("the lighting board rejects an unrecognized bake reference", () => {
     "The baked floor must refer to the bundled lighting texture",
   );
 });
+
+test("rejects imported positions outside the adjustable range", () => {
+  expect(() => new LightingBoard(source.replace('position.x="-1.5"', 'position.x="4"'))).toThrow(
+    "Lamp position must be between -3 and 3",
+  );
+  expect(
+    () =>
+      new LightingBoard(
+        source.replace('kind="movable" position.x="0"', 'kind="movable" position.x="-3"'),
+      ),
+  ).toThrow("Piece position must be between -2 and 2");
+});

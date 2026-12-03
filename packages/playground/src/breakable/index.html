@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Breakable wall · CanvasIR Playground</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          16px system-ui,
+          sans-serif;
+        background: #101b24;
+        color: #e8f0f4;
+      }
+
+      body {
+        max-width: 42rem;
+        margin: auto;
+        padding: 0.85rem 1.2rem 1.25rem;
+      }
+
+      h1 {
+        margin: 0 0 0.7rem;
+        font-size: 1.45rem;
+      }
+
+      svg {
+        width: 100%;
+        height: min(45vh, 23rem);
+        display: block;
+        background: #182a35;
+        border: 1px solid #385567;
+        border-radius: 0.4rem;
+      }
+
+      fieldset {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem;
+        border: 0;
+        padding: 0.7rem 0 0;
+      }
+
+      #result {
+        margin: 0.6rem 0 0;
+      }
+
+      output {
+        color: #a8c3d0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Breakable wall</h1>
+    <svg id="corridor" role="img" aria-label="Breakable wall and tile in a corridor"></svg>
+    <fieldset aria-label="Breakable wall controls">
+      <button type="button" id="gentle" disabled>Gentle push</button>
+      <button type="button" id="strong" disabled>Strong push</button>
+      <button type="button" id="reset">Reset board</button>
+      <button type="button" id="save-world">Save .world</button>
+      <label>Open .world <input id="world-file" type="file" accept=".world" /></label>
+    </fieldset>
+    <p id="result" role="status">Loading physics…</p>
+    <output id="impact" aria-label="Wall state and impact threshold" aria-live="off"></output>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

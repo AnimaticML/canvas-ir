@@ -11,12 +11,12 @@ authored sample and widget inventory, including unmodified placements. Files
 with unsupported resource, view, camera or component declarations are
 rejected before replacing the browser's active board.
 
-| Content                        | Current file behavior                                             | Remaining authoring work                                                |
-| ------------------------------ | ----------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Bundled samples                | Authored sample references, placements and records of deletions   | Add authoring operations for sample instances                           |
-| Desktop icons and demo windows | Authored widget references and icon and window placements         | Store component-specific parameters                                     |
-| Drawings and connectors        | Drawing groups keep their IR IDs and connector metadata           | Share more component operations through the document API                |
-| Live demos                     | Existing hosts restore interaction when their controls are opened | Add authored parameters and component references for each migrated demo |
+| Content                        | Current file behavior                                             | Remaining authoring work                                 |
+| ------------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------- |
+| Bundled samples                | Authored sample references, placements and records of deletions   | Add authoring operations for sample instances            |
+| Desktop icons and demo windows | Authored widget references and icon and window placements         | Migrate settings for widgets beyond Morph                |
+| Drawings and connectors        | Drawing groups keep their IR IDs and connector metadata           | Share more component operations through the document API |
+| Live demos                     | Existing hosts restore interaction when their controls are opened | Record authored settings for more demos                  |
 
 For authored drawing groups, `window.playgroundWorld` exposes `list()`,
 `read(id)`, `add(irDocument)`, `move(id, { x, y })` and `remove(id)`.
@@ -25,8 +25,15 @@ bounds. Use the drawing's root group ID for later operations. `add` validates
 a single-group-root Canvas IR document and returns its root ID. These
 operations use the live Toolkit board and its autosave. Use
 `readComponent("icons:morph")` to inspect a widget reference and placement
-by its stable authored ID. Live demo state,
-viewport and selection belong to their browser hosts.
+by its stable authored ID. Morph's slider authors its starting blend, which
+can also be set through `setMorphBlend(value)` with a number from zero to one.
+**Add Morph** and `addMorphWidget({ id, position, blend })` use the same
+authoring operation. New instances use IDs such as `widget:second` and share
+the `morph` component definition. Their positions and blends are independent.
+Pass the instance ID as the second argument to `setMorphBlend` or use
+`removeWidget(id)` to delete it. An existing Morph keeps its `icons:morph` ID
+on migration. Play animation, viewport and selection belong to their browser
+hosts.
 
 Run the native layout checks in `packages/playground/test/board-layout.test.ts`.
 The browser check exercises migration, programmatic edits, reload, .world

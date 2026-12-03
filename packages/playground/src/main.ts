@@ -42,7 +42,8 @@ import type { Connector } from "@canvas-ir/toolkit";
 import { datumAt } from "./charts";
 import { Devtools } from "./devtools";
 import { createEmbed, destroyEmbed } from "./embeds";
-import { MORPH_ID, dayToNight, morphControls } from "./morph-demo";
+import { MORPH_ID, morphControls } from "./morph-demo";
+import { morphInstance, morphSceneId } from "./morph-instance";
 import { PELICAN_ID, POSES_PER_TURN, Ride, rideButton } from "./pelican";
 import { PHYSICS_ID, createSandbox, sandboxButton } from "./physics-demo";
 import type { Sandbox } from "./physics-demo";
@@ -70,11 +71,14 @@ import {
   openBoardLayout,
   readBoardComponent,
   saveBoardLayout,
+  writeMorphBlend,
 } from "./world/board-layout";
 import type { Layout } from "./world/board-layout";
 import { BoardStorage } from "./world/board-storage";
+import { morphWidget } from "./world/board-widgets";
+import type { MorphWidget } from "./world/board-widgets";
 import { saveWorldFile } from "./world/files";
-import "./lighting/dialog";
+import "./world/experiment-dialogs";
 
 const stage = document.getElementById("stage")!;
 
@@ -667,35 +671,63 @@ const vectorizeSelection = (): void => {
   render();
 };
 
-// The morph demo: day and night drawn apart, blended by controls drawn on the board under them.
-const morphTo = (t: number): void => {
-  scene.replaceGroup(MORPH_ID, dayToNight().at(t));
-  render();
-};
+const defaultMorph = "icons:morph";
 
-const morphDemo = (): void => {
-  if (scene.getGroup(MORPH_ID) === undefined) {
-    morphTo(0);
-    const m = dayToNight();
-    log(
-      `morph demo: ${m.paired} ops paired by their groups' names, ${m.removed} fading out, ${m.added} fading in`,
-    );
+const morphPlayback = new Map<string, ReturnType<typeof morphControls>>();
+
+function morphName(id: string): string {
+  return id === defaultMorph ? "Morph" : `Morph ${id}`;
+}
+
+function commitMorphBlend(blend: number, id: string): void {
+  writeMorphBlend(layout, blend, id);
+  remember();
+}
+
+function setMorphBlend(blend: number, id = defaultMorph): void {
+  commitMorphBlend(blend, id);
+  morphPlayback.get(id)?.update(blend);
+}
+
+function openMorph(id: string): void {
+  const root = morphSceneId(id);
+  const authored = layout.widgets[id];
+  const initialBlend = authored?.blend ?? layout.morphBlend ?? 0;
+  const draw = (blend: number): void => {
+    scene.replaceGroup(root, morphInstance(id, blend));
+    render();
+  };
+  draw(initialBlend);
+  const playback = morphControls(draw, (control) => board.components.get(control), {
+    id: root,
+    initial: initialBlend,
+    commit: (blend) => {
+      commitMorphBlend(blend, id);
+    },
+  });
+  morphPlayback.set(id, playback);
+  for (const spec of playback.controls) {
+    board.components.mount(spec);
   }
-  const controls = morphControls(morphTo, (id) => board.components.get(id));
-  for (const spec of controls) {
-    if (!board.components.get(spec.id)) {
-      board.components.mount(spec);
-    }
-  }
+  const frame = `${root}:window`;
   frameAround(
-    MORPH_ID,
-    "Morph: day to night",
-    [MORPH_ID, ...controls.map((c) => c.id)],
-    closeMorph,
+    root,
+    `${morphName(id)} · Day to night`,
+    [root, ...playback.controls.map(({ id }) => id)],
+    () => {
+      closeMorph(id);
+    },
   );
-  const b = scene.bounds(MORPH_ID)!;
-  reveal({ ...b, height: b.height + 70 });
-};
+  const box = scene.bounds(frame, "geometry");
+  if (authored && box) {
+    const { x, y } = authored.position;
+    moveWindowBy(frame, x - box.x, y - box.y);
+  }
+  const bounds = scene.bounds(frame, "geometry");
+  if (bounds) {
+    reveal(bounds);
+  }
+}
 
 // The pelican on its bicycle: poses drawn an eighth of a pedal turn apart, morphed into every frame between.
 const PELICAN_AT = origin("pelican");
@@ -1078,6 +1110,15 @@ const WINDOW_OF: Record<string, string> = {
 
 const documentOf = (id: string): IRDocument => board.documentOf(id);
 
+function rememberWidgetPositions(): void {
+  for (const widget of Object.values(layout.widgets)) {
+    const box = scene.bounds(`${morphSceneId(widget.id)}:window`, "geometry");
+    if (box) {
+      layout.widgets[widget.id] = { ...widget, position: { x: box.x, y: box.y } };
+    }
+  }
+}
+
 /** Notes the board as it is now, and keeps it. */
 function remember(): void {
   if (!remembering) {
@@ -1104,6 +1145,7 @@ function remember(): void {
       layout.windows[key] = { x: box.x, y: box.y };
     }
   }
+  rememberWidgetPositions();
   layout.drawings = drawings.list().map(documentOf);
   try {
     storage.write(layout);
@@ -1214,6 +1256,9 @@ function openWindows(): FloorWindow[] {
     [`${PHYSICS_ID}:window`, "Physics", 40],
     [`${GRAPH_ID}:window`, "Graph", 40],
     [`${MORPH_ID}:window`, "Morph", 40],
+    ...Object.keys(layout.widgets).map(
+      (id) => [`${morphSceneId(id)}:window`, morphName(id), 40] as const,
+    ),
     [`${PAINT_ID}:window`, "Paint by numbers", 40],
     [TABLE_ID, "A million rows", 44],
     [POINTS_ID, "Ten million points", 46],
@@ -1275,15 +1320,18 @@ const closeGraph = (): void => {
   }
 };
 
-const closeMorph = (): void => {
-  unframe(MORPH_ID);
-  for (const spec of morphControls(morphTo, (id) => board.components.get(id))) {
+function closeMorph(id: string): void {
+  const root = morphSceneId(id);
+  const playback = morphPlayback.get(id);
+  unframe(root);
+  playback?.stop();
+  for (const spec of playback?.controls ?? []) {
     board.components.unmount(spec.id);
   }
-  if (scene.getGroup(MORPH_ID)) {
-    scene.remove(MORPH_ID);
-  }
-};
+  morphPlayback.delete(id);
+  scene.remove(root);
+  refreshIcons();
+}
 
 /** The ten thousand shapes' outermost ops and groups, while they're on the board. */
 let field: string[] = [];
@@ -1308,7 +1356,18 @@ const desktop = new Desktop({
   ink: "#1f2937",
   moved: layout.icons,
   onMoved: (id, at) => {
-    layout.icons[id] = at;
+    const widget = layout.widgets[id];
+    if (widget) {
+      const position = { x: at.x - morphIconOffset, y: at.y };
+      moveWindowBy(
+        `${morphSceneId(id)}:window`,
+        position.x - widget.position.x,
+        position.y - widget.position.y,
+      );
+      layout.widgets[id] = { ...widget, position };
+    } else {
+      layout.icons[id] = at;
+    }
     remember();
   },
   onToggle: (id, opened) => {
@@ -1351,6 +1410,59 @@ const icon = (
   });
 };
 
+const morphIconOffset = 560;
+
+function mountMorphWidget(widget: MorphWidget): void {
+  const { id, position } = widget;
+  desktop.add({
+    id,
+    name: morphName(id),
+    x: position.x + morphIconOffset,
+    y: position.y,
+    tint: tintOf("morph"),
+    open: () => morphPlayback.has(id),
+    show: () => {
+      openMorph(id);
+    },
+    hide: () => {
+      closeMorph(id);
+    },
+    draw: (ctx) => {
+      drawGlyph(ctx, "morph");
+    },
+  });
+}
+
+function addMorphWidget({ id, position, blend }: Omit<MorphWidget, "component">): string {
+  const widget = morphWidget(id, position, blend);
+  if (Object.hasOwn(layout.widgets, id) || board.exists(morphSceneId(id))) {
+    throw new Error(`The board already has a widget with ID ${id}`);
+  }
+  layout.widgets[id] = widget;
+  mountMorphWidget(widget);
+  refreshIcons();
+  remember();
+  render();
+  return id;
+}
+
+function removeWidget(id: string): boolean {
+  const { [id]: removed, ...widgets } = layout.widgets;
+  if (!removed) {
+    return false;
+  }
+  closeMorph(id);
+  desktop.remove(id);
+  layout.widgets = widgets;
+  remember();
+  render();
+  return true;
+}
+
+for (const widget of Object.values(layout.widgets)) {
+  mountMorphWidget(widget);
+}
+
 icon(
   "pelican",
   "Pelican",
@@ -1383,8 +1495,12 @@ icon(
   "Morph",
   "morph",
   () => scene.getGroup(MORPH_ID) !== undefined,
-  morphDemo,
-  closeMorph,
+  () => {
+    openMorph(defaultMorph);
+  },
+  () => {
+    closeMorph(defaultMorph);
+  },
 );
 
 icon(
@@ -1530,6 +1646,18 @@ new Chrome(cards, {
     },
     { text: "Fit the board", onClick: () => setView(board.home()) },
     {
+      text: "Add Morph",
+      onClick: () => {
+        const { x, y, width } = board.contentBox() ?? { x: 0, y: 0, width: 0 };
+        addMorphWidget({
+          id: `widget:${crypto.randomUUID()}`,
+          position: { x: x + width + 300, y },
+          blend: 0,
+        });
+        setView(board.home());
+      },
+    },
+    {
       text: "Save Playground .world",
       onClick: () => saveWorldFile("playground-board", saveBoardLayout(layout)),
     },
@@ -1588,7 +1716,12 @@ board.adoptConnectors();
 remembering = true;
 remember();
 Object.defineProperty(window, "playgroundWorld", {
-  value: Object.assign(drawings, { readComponent: (id: string) => readBoardComponent(layout, id) }),
+  value: Object.assign(drawings, {
+    readComponent: (id: string) => readBoardComponent(layout, id),
+    setMorphBlend,
+    addMorphWidget,
+    removeWidget,
+  }),
 });
 
 render();

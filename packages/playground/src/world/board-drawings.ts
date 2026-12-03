@@ -2,6 +2,7 @@ import { parseDocument, Scene } from "canvas-ir";
 import type { Group, IRDocument, Point } from "canvas-ir";
 import type { Board } from "@canvas-ir/toolkit";
 import type { readBoardComponent } from "./board-layout";
+import type { MorphWidget } from "./board-widgets";
 
 type DrawingBoard = Pick<
   Board,
@@ -88,6 +89,9 @@ declare global {
   interface Window {
     readonly playgroundWorld?: BoardDrawings & {
       readComponent(id: string): ReturnType<typeof readBoardComponent>;
+      setMorphBlend(blend: number, id?: string): void;
+      addMorphWidget(widget: Omit<MorphWidget, "component">): string;
+      removeWidget(id: string): boolean;
     };
   }
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
+import { checkBreakable } from "./check-breakable";
 import { checkLighting } from "./check-lighting";
 import { checkWorldEditor } from "./check-world";
 import { checkPlaygroundBoard } from "./check-playground-board";
@@ -227,6 +228,7 @@ function serveBuild() {
   const files = [
     "index.html",
     "lighting.html",
+    "breakable.html",
     "lighting-floor.png",
     "ar-vendor/opencv.js",
     "face-check.html",
@@ -269,6 +271,7 @@ async function checkSite(baseUrl: URL): Promise<void> {
   try {
     await checkPage(browser, baseUrl, checkPlaygroundBoard);
     await checkPage(browser, new URL("?lighting", baseUrl), checkLighting);
+    await checkPage(browser, new URL("?breakable", baseUrl), checkBreakable);
     await checkPage(browser, new URL("world-demos/", baseUrl), checkIndex);
     await checkPage(browser, new URL("face-check.html", baseUrl), checkFaceRig);
     await checkPage(browser, new URL("world-demos/play.html?tabletop", baseUrl), checkTabletop);

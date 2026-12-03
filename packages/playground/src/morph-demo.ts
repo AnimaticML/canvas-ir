@@ -6,9 +6,7 @@ import { origin } from "./collage";
 
 export const MORPH_ID = "morph-demo";
 
-const MORPH_AT = origin("morph");
-
-const at = MORPH_AT;
+const at = origin("morph");
 
 const scene = (
   draw: (ctx: RecordingContext, part: (name: string, body: () => void) => void) => void,
@@ -155,12 +153,13 @@ export const dayToNight = (): Morph => (prepared ??= morph(day, night, { key: ke
 export const morphControls = (
   morphTo: (t: number) => void,
   get: <S>(id: string) => ComponentHandle<S> | undefined,
-): ComponentSpec<any>[] => {
+  setting: { id: string; initial: number; commit: (blend: number) => void },
+) => {
   const y = at.y + 290;
   const X0 = at.x + 120;
   const X1 = at.x + 500;
-  const SLIDER = "morph-slider";
-  const PLAY = "morph-play";
+  const SLIDER = `${setting.id}/slider`;
+  const PLAY = `${setting.id}/play`;
   let run = 0;
   const set = (t: number): void => {
     get<{ t: number }>(SLIDER)?.setState({ t });
@@ -169,6 +168,10 @@ export const morphControls = (
   const stop = (): void => {
     run++;
     get<{ playing: boolean }>(PLAY)?.setState({ playing: false });
+  };
+  const choose = (blend: number): void => {
+    stop();
+    set(blend);
   };
   const play = (): void => {
     const from = get<{ t: number }>(SLIDER)?.state.t ?? 0;
@@ -193,8 +196,7 @@ export const morphControls = (
   };
   const slideTo = (s: ComponentHandle<{ t: number }>, worldX: number): void => {
     const local = applyToPoint(invert(s.transform) ?? s.transform, worldX, 0);
-    stop();
-    set(Math.min(1, Math.max(0, (local.x - X0) / (X1 - X0))));
+    choose(Math.min(1, Math.max(0, (local.x - X0) / (X1 - X0))));
   };
   const button: ComponentSpec<{ playing: boolean }> = {
     id: PLAY,
@@ -244,7 +246,7 @@ export const morphControls = (
   };
   const slider: ComponentSpec<{ t: number }> = {
     id: SLIDER,
-    state: { t: 0 },
+    state: { t: setting.initial },
     meta: ({ t }) => ({
       source: "morph controls",
       role: "slider",
@@ -286,6 +288,9 @@ export const morphControls = (
     },
     on: {
       down: (e, s) => slideTo(s, e.point.x),
+      up: (_event, handle) => {
+        setting.commit(handle.state.t);
+      },
       dragstart: (e) => e.stopPropagation(),
       drag: (e, s) => {
         e.stopPropagation();
@@ -302,10 +307,12 @@ export const morphControls = (
         if (step === 0) {
           return;
         }
-        stop();
-        set(Math.min(1, Math.max(0, s.state.t + step)));
+        const blend = Math.min(1, Math.max(0, s.state.t + step));
+        choose(blend);
+        setting.commit(blend);
       },
     },
   };
-  return [button, slider];
+  const controls: ComponentSpec<any>[] = [button, slider];
+  return { controls, stop, update: choose };
 };

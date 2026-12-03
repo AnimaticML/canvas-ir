@@ -4,6 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./breakable": "./src/breakable.ts",
+    "./breakable.world": "./fixtures/breakable.world",
     "./authoring": "./src/authoring.ts",
     "./cinema.world": "./fixtures/cinema.world",
     "./depth": "./src/interview-depth.ts",

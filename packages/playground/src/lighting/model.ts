@@ -9,6 +9,16 @@ function find(entities: ReadonlyMap<string, WorldEntity>, id: string, kind: stri
   return entity;
 }
 
+export const lightLimit = 3;
+
+export const pieceLimit = 2;
+
+function requireRange(x: number, limit: number, label: string): void {
+  if (!Number.isFinite(x) || Math.abs(x) > limit) {
+    throw new Error(`${label} position must be between ${String(-limit)} and ${String(limit)}`);
+  }
+}
+
 export class LightingBoard {
   private readonly document: AuthoringDocument;
 
@@ -29,8 +39,8 @@ export class LightingBoard {
     }
     this.floor = floor.position;
     this.texture = texture;
-    find(entities, "piece", "movable");
-    find(entities, "lamp", "point-light");
+    requireRange(this.piece.x, pieceLimit, "Piece");
+    requireRange(this.lamp.x, lightLimit, "Lamp");
   }
 
   get piece(): WorldPosition {
@@ -42,10 +52,12 @@ export class LightingBoard {
   }
 
   moveLamp(x: number): void {
+    requireRange(x, lightLimit, "Lamp");
     this.document.move("lamp", { ...this.lamp, x });
   }
 
   movePiece(x: number): void {
+    requireRange(x, pieceLimit, "Piece");
     this.document.move("piece", { ...this.piece, x });
   }
 

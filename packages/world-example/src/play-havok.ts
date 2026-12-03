@@ -1,16 +1,15 @@
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
-import "@babylonjs/core/Physics/joinedPhysicsEngineComponent";
 import { PhysicsShapeType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
-import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
+import type { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
 import { Scene } from "@babylonjs/core/scene";
-import type HavokPhysics from "@babylonjs/havok";
 import type { WorldEntity, WorldPosition } from "@canvas-ir/world-document";
 import { playPieces } from "./play-pieces";
 
-type Havok = Awaited<ReturnType<typeof HavokPhysics>>;
+import { fixedHavok } from "./fixed-havok";
+import type { Havok } from "./fixed-havok";
 
 function vector({ x, y, z = 0 }: WorldPosition): Vector3 {
   return new Vector3(x, y, z);
@@ -51,9 +50,7 @@ export class HavokBoard {
   private readonly targets = new Map<string, Vector3>();
 
   constructor(entities: ReadonlyMap<string, WorldEntity>, wasm: Havok) {
-    this.scene.useRightHandedSystem = true;
-    this.plugin = new HavokPlugin(true, wasm);
-    this.scene.enablePhysics(Vector3.Zero(), this.plugin);
+    this.plugin = fixedHavok(this.scene, wasm);
     for (const entity of entities.values()) {
       if (entity.kind === "movable" || entity.kind === "obstacle") {
         this.aggregates.set(entity.id, createBody(entity, this.scene));

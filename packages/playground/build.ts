@@ -109,6 +109,13 @@ await Bun.write(
   Bun.file(new URL("./src/lighting/lighting-floor.png", import.meta.url)),
 );
 
+await page(
+  "breakable/main.ts",
+  "breakable/index.html",
+  "breakable.html",
+  '<script type="module" src="./main.ts"></script>',
+);
+
 await buildWorldReview();
 
 // The motion lab's calibration worker, a file beside its page (see src/motion/rig-worker.ts).
