@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>World rules · CanvasIR Playground</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          16px system-ui,
+          sans-serif;
+        background: #101b24;
+        color: #e8f0f4;
+      }
+      body {
+        max-width: 42rem;
+        margin: auto;
+        padding: 0.85rem 1.2rem 1.25rem;
+      }
+      h1 {
+        margin: 0.7rem 0;
+        font-size: 1.45rem;
+      }
+      nav {
+        display: flex;
+        gap: 1rem;
+      }
+      a {
+        color: #96dbd7;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: min(42vh, 22rem);
+        background: #182a35;
+        border: 1px solid #385567;
+        border-radius: 0.4rem;
+      }
+      fieldset {
+        margin: 0.6rem 0;
+        border: 0;
+        padding: 0;
+      }
+      button {
+        margin: 0 0.25rem 0.25rem 0;
+      }
+      #boost {
+        touch-action: none;
+      }
+    </style>
+  </head>
+  <body>
+    <nav aria-label="Rules experiments">
+      <a href="?mode=tabletop">Tabletop</a>
+      <a href="?mode=arcade">Arcade</a>
+    </nav>
+    <h1 id="title">World rules</h1>
+    <svg id="corridor" role="img" aria-label="Wall and delivery tile"></svg>
+    <fieldset id="tabletop-rules" aria-label="Propose and confirm a turn" hidden>
+      <p>Reach the wall before trying to cross. You have two turns.</p>
+      <button type="button" id="approach">Approach</button>
+      <button type="button" id="cross">Cross</button>
+      <button type="button" id="wait">Wait</button>
+      <button type="button" id="confirm" disabled>Confirm turn</button>
+    </fieldset>
+    <fieldset id="arcade-rules" aria-label="Real-time controls" hidden>
+      <p>Cross in two seconds. Hold Boost or Space to spend boost.</p>
+      <button type="button" id="start">Start</button>
+      <button type="button" id="boost">Hold boost</button>
+    </fieldset>
+    <button type="button" id="reset" disabled>Reset challenge</button>
+    <output id="counter" aria-live="off"></output>
+    <p id="result" role="status">Loading physics…</p>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

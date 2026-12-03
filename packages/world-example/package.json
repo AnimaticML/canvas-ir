@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./challenges": "./src/challenges.ts",
     "./breakable": "./src/breakable.ts",
     "./breakable.world": "./fixtures/breakable.world",
     "./authoring": "./src/authoring.ts",

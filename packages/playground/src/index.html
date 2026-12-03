@@ -147,6 +147,7 @@
     </div>
     <button id="to3d" type="button" hidden>View in 3D</button>
     <nav class="playground-links" aria-label="Playground experiments">
+      <a id="to-rules" href="?rules=tabletop">Rules</a>
       <a id="to-breakable" href="?breakable">Breakable</a>
       <a id="to-lighting" href="?lighting">Lighting</a>
       <a id="to-world" href="./world">World editor</a>
@@ -166,6 +167,10 @@
     >
       <button type="button" id="close-breakable">Close breakable</button>
       <iframe id="breakable-embed" title="Breakable experiment"></iframe>
+    </dialog>
+    <dialog class="experiment-dialog" id="rules-dialog" aria-label="Playground rules experiments">
+      <button type="button" id="close-rules">Close rules</button>
+      <iframe id="rules-embed" title="Rules experiment"></iframe>
     </dialog>
     <script type="module" src="./main.ts"></script>
   </body>

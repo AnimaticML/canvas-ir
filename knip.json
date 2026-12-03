@@ -89,6 +89,7 @@
         "src/face-check-main.ts",
         "src/lighting/lighting.ts",
         "src/breakable/main.ts",
+        "src/rules/main.ts",
         "bench/*.ts",
         "scripts/*.ts",
         "test/**/*.test.ts"

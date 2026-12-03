@@ -1,20 +1,22 @@
 import { element } from "./controls";
 
-function mountExperiment(name: string): void {
+function mountExperiment(name: string, source: (mode: string) => string): void {
   const dialog = element(`${name}-dialog`, HTMLDialogElement);
   const frame = element(`${name}-embed`, HTMLIFrameElement);
-  const open = (): void => {
+  const open = (mode: string): void => {
     if (!dialog.open) {
-      frame.src = `./${name}.html`;
+      frame.src = source(mode);
       dialog.showModal();
     }
   };
-  element(`to-${name}`, HTMLAnchorElement).addEventListener("click", (event) => {
+  const link = element(`to-${name}`, HTMLAnchorElement);
+  link.addEventListener("click", (event) => {
     event.preventDefault();
     const url = new URL(location.href);
-    url.searchParams.set(name, "");
+    const mode = new URL(link.href).searchParams.get(name) ?? "";
+    url.searchParams.set(name, mode);
     history.replaceState(null, "", url);
-    open();
+    open(mode);
   });
   element(`close-${name}`, HTMLButtonElement).addEventListener("click", () => {
     dialog.close();
@@ -25,10 +27,15 @@ function mountExperiment(name: string): void {
     url.searchParams.delete(name);
     history.replaceState(null, "", url);
   });
-  if (new URL(location.href).searchParams.has(name)) {
-    open();
+  const mode = new URL(location.href).searchParams.get(name);
+  if (mode !== null) {
+    open(mode);
   }
 }
 
-mountExperiment("lighting");
-mountExperiment("breakable");
+mountExperiment("lighting", () => "./lighting.html");
+mountExperiment("breakable", () => "./breakable.html");
+mountExperiment(
+  "rules",
+  (mode) => `./rules.html?mode=${mode === "arcade" ? "arcade" : "tabletop"}`,
+);

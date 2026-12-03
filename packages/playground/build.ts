@@ -116,6 +116,13 @@ await page(
   '<script type="module" src="./main.ts"></script>',
 );
 
+await page(
+  "rules/main.ts",
+  "rules/index.html",
+  "rules.html",
+  '<script type="module" src="./main.ts"></script>',
+);
+
 await buildWorldReview();
 
 // The motion lab's calibration worker, a file beside its page (see src/motion/rig-worker.ts).
