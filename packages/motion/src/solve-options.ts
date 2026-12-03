@@ -43,6 +43,12 @@ export interface SolveOptions {
    * nothing is seen through one (contact.ts). Default none.
    */
   readonly world?: readonly WorldObject[];
+  /**
+   * Whether a body standing still on the floor is kept balanced: where its centre of mass is more than a few
+   * centimeters from over its feet, the upper body is turned about the hips, up to 15°, to bring it back (lean.ts).
+   * Applies with the feet locked. Default false, until real takes say whether it helps.
+   */
+  readonly balance?: boolean;
 }
 
 
@@ -53,6 +59,12 @@ const floorOf = (options: SolveOptions, setup: Setup): boolean =>
 const filterOf = (options: SolveOptions): FilterOptions | null =>
   options.filter === false ? null : (options.filter ?? FILTER_DEFAULTS);
 
+/** What the solver holds the body to: what joints can do, and balance. */
+const bodySettingsOf = (options: SolveOptions) => ({
+  limits: options.limits ?? true,
+  balance: options.balance ?? false,
+});
+
 /** The solver's settings, with their defaults filled in. */
 export const settingsOf = (options: SolveOptions, setup: Setup) => ({
   visible: options.visible ?? 0.5,
@@ -62,6 +74,6 @@ export const settingsOf = (options: SolveOptions, setup: Setup) => ({
   floor: floorOf(options, setup),
   lockFeet: floorOf(options, setup) && (options.lockFeet ?? true),
   filter: filterOf(options),
-  limits: options.limits ?? true,
+  ...bodySettingsOf(options),
 });
 

@@ -276,6 +276,7 @@ const options = (): SolveOptions => {
       : false,
     hold: Number($<HTMLInputElement>("hold").value),
     limits: $<HTMLInputElement>("limits").checked,
+    balance: $<HTMLInputElement>("balance").checked,
     ...(correction && $<HTMLInputElement>("correct").checked ? { correction } : {}),
   };
 };
@@ -772,7 +773,7 @@ sourceSelect.addEventListener("change", () => {
   }
 });
 
-for (const id of ["setup", "smooth", "minCutoff", "beta", "hold", "height", "limits"]) {
+for (const id of ["setup", "smooth", "minCutoff", "beta", "hold", "height", "limits", "balance"]) {
   $(id).addEventListener("input", () => resolve());
 }
 

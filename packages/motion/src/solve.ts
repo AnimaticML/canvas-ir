@@ -26,6 +26,7 @@ import { FootLock } from "./foot-lock";
 import { settingsOf } from "./solve-options";
 import type { SolveOptions } from "./solve-options";
 import { Contacts, standOutOf } from "./contact";
+import { Lean } from "./lean";
 import { reachHands } from "./arm-reach";
 import type { WorldObject } from "./world-objects";
 import { reachFeet } from "./leg-reach";
@@ -108,6 +109,8 @@ export class Solver {
 
   private readonly contacts = new Contacts();
 
+  private readonly lean = new Lean();
+
   /** Things the person can touch; may be changed between frames, as objects are found. */
   world: readonly WorldObject[];
 
@@ -146,6 +149,7 @@ export class Solver {
     this.feet.reset();
     this.face.reset();
     this.contacts.reset();
+    this.lean.reset();
     this.handFilters.left?.reset();
     this.handFilters.right?.reset();
     this.memory.last.clear();
@@ -199,7 +203,12 @@ export class Solver {
     }
     const ankles = { left: joints.leftAnkle, right: joints.rightAnkle };
     const held = this.feet.next(refining.t, root, ankles);
-    return { joints: reachFeet(refining, joints, held.reach), stood: held.root };
+    const reached = reachFeet(refining, joints, held.reach);
+    if (!this.settings.balance) {
+      return { joints: reached, stood: held.root };
+    }
+    const at = { t: refining.t, root: held.root };
+    return { joints: this.lean.next(at, refining, reached), stood: held.root };
   }
 
   /** The body out of the world's objects, its hands held on them where they rest (contact.ts). */
