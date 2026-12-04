@@ -85,6 +85,8 @@ import "./world/experiment-dialogs";
 
 import { BoardSamples } from "./world/board-samples";
 import { bindSampleChooser, bindSampleTextEditor } from "./world/sample-chooser";
+import { bindChartVisitsEditor } from "./world/chart-visits-editor";
+import { D3_SAMPLE } from "./sample";
 import type { SampleChoice } from "./world/sample-chooser";
 import { supportsSampleText } from "./world/sample-instance";
 import { element } from "./world/controls";
@@ -1705,6 +1707,20 @@ function editSelectedSampleText(id: string, text?: string): void {
   });
 }
 
+function editableCharts() {
+  const charts = Object.values(layout.samples).filter(({ component }) => component === D3_SAMPLE);
+  if (charts.length === 0) {
+    log("Add a D3 chart sample to edit monthly visits");
+  }
+  return charts;
+}
+
+function editChartVisits(id: string, visits: readonly number[]): void {
+  void sampleInstances.setVisits(id, visits).catch((error: unknown) => {
+    log(error instanceof Error ? error.message : String(error));
+  });
+}
+
 // The controls: the playground and inspector cards.
 new Chrome(cards, {
   board,
@@ -1769,6 +1785,7 @@ new Chrome(cards, {
   devtools,
   pasteSvg,
   editSampleText: bindSampleTextEditor(editableTextSamples, editSelectedSampleText),
+  editChartVisits: bindChartVisitsEditor(editableCharts, editChartVisits),
 });
 
 // Instantiate the authored samples. The field still opens through its widget.
@@ -1816,6 +1833,7 @@ Object.defineProperty(window, "playgroundWorld", {
     listSamples: sampleInstances.list.bind(sampleInstances),
     addSample: sampleInstances.add.bind(sampleInstances),
     setSampleText: sampleInstances.setText.bind(sampleInstances),
+    setChartVisits: sampleInstances.setVisits.bind(sampleInstances),
     moveSample: sampleInstances.move.bind(sampleInstances),
     removeSample: sampleInstances.remove.bind(sampleInstances),
   }),

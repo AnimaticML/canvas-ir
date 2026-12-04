@@ -53,6 +53,12 @@ paragraph. If the text exceeds the available space, **Text clipped** appears
 below the circle. The full text remains in the document and the editor.
 **Text block** restores its interactive link.
 The D3 and Chart.js samples show underlying data on hover after reopening.
+Each D3 chart can store its own monthly visits series. Supply `visits` when
+adding an instance, choose **Edit chart visits** in the Inspector, or call
+`setChartVisits(id, visits)` on the live board or
+`writeChartVisits(layout, id, visits)` headlessly. The series holds twelve
+integers from 0 to 110, in January-to-December order. A chart without a
+custom series uses the built-in data.
 Each HTML and 3D instance opens its own working form and spinning cube.
 The cube creates its WebGL context the first time it enters the viewport.
 If initialization fails, the cube shows **WebGL unavailable** and retries

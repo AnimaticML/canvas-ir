@@ -18,6 +18,7 @@ import { scaleBand, scaleLinear } from "d3-scale";
 import { arc, area, curveMonotoneX, line, pie } from "d3-shape";
 import { RecordingContext, RecordingPath2D, applyToPoint, invert, replayDocument } from "canvas-ir";
 import type { JsonValue, Point, Scene } from "canvas-ir";
+import { CHART_MONTHS, DEFAULT_VISITS, MAX_VISITS } from "./chart-data";
 import { CHART_JS_SAMPLE, D3_SAMPLE } from "./sample";
 import type { Sample } from "./sample";
 
@@ -33,124 +34,124 @@ Chart.register(
   Title,
 );
 
-const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-const visits = [42, 51, 48, 63, 72, 69, 81, 77, 90, 86, 98, 104];
-
 const signups = [8, 11, 9, 14, 18, 15, 21, 19, 24, 22, 27, 31];
 
 /** D3 scales and shape generators, drawing straight onto the recorder. Each point and slice is a group carrying its datum. */
-export const d3Chart = {
-  name: D3_SAMPLE,
-  draw: (ctx) => {
-    const at = { x: 40, y: 720 };
-    const width = 380;
-    const height = 200;
+export function recordD3Chart(ctx: RecordingContext, visits = DEFAULT_VISITS): void {
+  const at = { x: 40, y: 720 };
+  const width = 380;
+  const height = 200;
+  ctx.beginGroup({
+    meta: {
+      source: "D3 chart",
+      role: "figure",
+      label: "Visits by month, and signups by quarter",
+    },
+  });
+  ctx.save();
+  ctx.translate(at.x, at.y);
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#e5e7eb";
+  ctx.beginPath();
+  ctx.roundRect(0, 0, width + 200, height + 60, 8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.translate(40, 20);
+  const x = scaleBand<string>().domain(CHART_MONTHS).range([0, width]).padding(0.2);
+  const y = scaleLinear().domain([0, MAX_VISITS]).nice().range([height, 0]);
+  // Axes: tick labels and grid lines from the scales.
+  ctx.font = "10px system-ui, sans-serif";
+  ctx.fillStyle = "#6b7280";
+  ctx.strokeStyle = "#f3f4f6";
+  ctx.lineWidth = 1;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  for (const t of y.ticks(5)) {
+    ctx.beginPath();
+    ctx.moveTo(0, y(t));
+    ctx.lineTo(width, y(t));
+    ctx.stroke();
+    ctx.fillText(String(t), -6, y(t));
+  }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  for (const m of CHART_MONTHS) {
+    ctx.fillText(m, x(m)! + x.bandwidth() / 2, height + 6);
+  }
+  const cx = (i: number): number => x(CHART_MONTHS[i]!)! + x.bandwidth() / 2;
+  // The area and line through the points, from d3-shape with the recorder as their context.
+  ctx.beginPath();
+  area<number>()
+    .x((_, i) => cx(i))
+    .y0(height)
+    .y1((d) => y(d))
+    .curve(curveMonotoneX)
+    .context(ctx as unknown as CanvasRenderingContext2D)(visits);
+  ctx.fillStyle = "rgba(99, 102, 241, 0.15)";
+  ctx.fill();
+  ctx.beginPath();
+  line<number>()
+    .x((_, i) => cx(i))
+    .y((d) => y(d))
+    .curve(curveMonotoneX)
+    .context(ctx as unknown as CanvasRenderingContext2D)(visits);
+  ctx.strokeStyle = "#6366f1";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  visits.forEach((v, i) => {
     ctx.beginGroup({
       meta: {
-        source: "D3 chart",
-        role: "figure",
-        label: "Visits by month, and signups by quarter",
+        datum: { month: CHART_MONTHS[i]!, visits: v },
+        role: "img",
+        label: `${CHART_MONTHS[i]}: ${v} visits`,
       },
     });
-    ctx.save();
-    ctx.translate(at.x, at.y);
+    ctx.beginPath();
+    ctx.arc(cx(i), y(v), 4.5, 0, Math.PI * 2);
     ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = "#e5e7eb";
-    ctx.beginPath();
-    ctx.roundRect(0, 0, width + 200, height + 60, 8);
     ctx.fill();
     ctx.stroke();
-    ctx.translate(40, 20);
-    const x = scaleBand<string>().domain(months).range([0, width]).padding(0.2);
-    const y = scaleLinear().domain([0, 110]).nice().range([height, 0]);
-    // Axes: tick labels and grid lines from the scales.
-    ctx.font = "10px system-ui, sans-serif";
-    ctx.fillStyle = "#6b7280";
-    ctx.strokeStyle = "#f3f4f6";
-    ctx.lineWidth = 1;
-    ctx.textAlign = "right";
-    ctx.textBaseline = "middle";
-    for (const t of y.ticks(5)) {
-      ctx.beginPath();
-      ctx.moveTo(0, y(t));
-      ctx.lineTo(width, y(t));
-      ctx.stroke();
-      ctx.fillText(String(t), -6, y(t));
-    }
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    for (const m of months) {
-      ctx.fillText(m, x(m)! + x.bandwidth() / 2, height + 6);
-    }
-    const cx = (i: number): number => x(months[i]!)! + x.bandwidth() / 2;
-    // The area and line through the points, from d3-shape with the recorder as their context.
-    ctx.beginPath();
-    area<number>()
-      .x((_, i) => cx(i))
-      .y0(height)
-      .y1((d) => y(d))
-      .curve(curveMonotoneX)
-      .context(ctx as unknown as CanvasRenderingContext2D)(visits);
-    ctx.fillStyle = "rgba(99, 102, 241, 0.15)";
-    ctx.fill();
-    ctx.beginPath();
-    line<number>()
-      .x((_, i) => cx(i))
-      .y((d) => y(d))
-      .curve(curveMonotoneX)
-      .context(ctx as unknown as CanvasRenderingContext2D)(visits);
-    ctx.strokeStyle = "#6366f1";
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-    visits.forEach((v, i) => {
-      ctx.beginGroup({
-        meta: {
-          datum: { month: months[i]!, visits: v },
-          role: "img",
-          label: `${months[i]}: ${v} visits`,
-        },
-      });
-      ctx.beginPath();
-      ctx.arc(cx(i), y(v), 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffffff";
-      ctx.fill();
-      ctx.stroke();
-      ctx.endGroup();
-    });
-    // A donut of signups by quarter, from d3.pie and d3.arc.
-    ctx.translate(width + 90, height / 2);
-    const quarters = [0, 1, 2, 3].map((q) => ({
-      quarter: `Q${q + 1}`,
-      signups: signups.slice(q * 3, q * 3 + 3).reduce((a, b) => a + b, 0),
-    }));
-    const slices = pie<{ quarter: string; signups: number }>()
-      .value((d) => d.signups)
-      .padAngle(0.03)(quarters);
-    const ring = arc<(typeof slices)[number]>()
-      .innerRadius(36)
-      .outerRadius(64)
-      .cornerRadius(3)
-      .context(ctx as unknown as CanvasRenderingContext2D);
-    const colors = ["#a5b4fc", "#818cf8", "#6366f1", "#4338ca"];
-    slices.forEach((s, i) => {
-      ctx.beginGroup({
-        meta: { datum: s.data, role: "img", label: `${s.data.quarter}: ${s.data.signups} signups` },
-      });
-      ctx.beginPath();
-      ring(s);
-      ctx.fillStyle = colors[i]!;
-      ctx.fill();
-      ctx.endGroup();
-    });
-    ctx.fillStyle = "#374151";
-    ctx.textBaseline = "middle";
-    ctx.font = "600 13px system-ui, sans-serif";
-    ctx.fillText("Signups", 0, 0);
-    ctx.restore();
     ctx.endGroup();
+  });
+  // A donut of signups by quarter, from d3.pie and d3.arc.
+  ctx.translate(width + 90, height / 2);
+  const quarters = [0, 1, 2, 3].map((q) => ({
+    quarter: `Q${q + 1}`,
+    signups: signups.slice(q * 3, q * 3 + 3).reduce((a, b) => a + b, 0),
+  }));
+  const slices = pie<{ quarter: string; signups: number }>()
+    .value((d) => d.signups)
+    .padAngle(0.03)(quarters);
+  const ring = arc<(typeof slices)[number]>()
+    .innerRadius(36)
+    .outerRadius(64)
+    .cornerRadius(3)
+    .context(ctx as unknown as CanvasRenderingContext2D);
+  const colors = ["#a5b4fc", "#818cf8", "#6366f1", "#4338ca"];
+  slices.forEach((s, i) => {
+    ctx.beginGroup({
+      meta: { datum: s.data, role: "img", label: `${s.data.quarter}: ${s.data.signups} signups` },
+    });
+    ctx.beginPath();
+    ring(s);
+    ctx.fillStyle = colors[i]!;
+    ctx.fill();
+    ctx.endGroup();
+  });
+  ctx.fillStyle = "#374151";
+  ctx.textBaseline = "middle";
+  ctx.font = "600 13px system-ui, sans-serif";
+  ctx.fillText("Signups", 0, 0);
+  ctx.restore();
+  ctx.endGroup();
+}
+
+export const d3Chart: Sample = {
+  name: D3_SAMPLE,
+  draw(ctx) {
+    recordD3Chart(ctx);
   },
-} satisfies Sample;
+};
 
 interface RecordedChart {
   id: string;
@@ -182,12 +183,12 @@ export function recordChartJs(ctx: RecordingContext): RecordedChart {
       platform: BasicPlatform,
       type: "bar",
       data: {
-        labels: months,
+        labels: CHART_MONTHS,
         datasets: [
           {
             type: "bar",
             label: "Visits",
-            data: visits,
+            data: [...DEFAULT_VISITS],
             backgroundColor: "#c7d2fe",
             borderColor: "#6366f1",
             borderWidth: 1,
@@ -223,7 +224,7 @@ export function recordChartJs(ctx: RecordingContext): RecordedChart {
       source: CHART_JS_SAMPLE,
       chart: true,
       role: "img",
-      label: `Bar chart of visits by month, ${visits.join(", ")}, with signups as a line`,
+      label: `Bar chart of visits by month, ${DEFAULT_VISITS.join(", ")}, with signups as a line`,
     },
   });
   ctx.save();

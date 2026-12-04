@@ -1,4 +1,5 @@
 import type { Point } from "canvas-ir";
+import { validateChartVisits } from "../chart-data";
 import {
   CHART_JS_SAMPLE,
   CIRCLE_SAMPLE,
@@ -13,6 +14,7 @@ export interface SampleInstance {
   readonly component: string;
   readonly position: Point;
   readonly text?: string;
+  readonly visits?: readonly number[];
 }
 
 const components = [
@@ -57,12 +59,33 @@ export function withSampleText(sample: SampleInstance, text?: string): SampleIns
   return validateSample({ ...sample, text });
 }
 
+export function withChartVisits(
+  sample: SampleInstance,
+  visits?: readonly number[],
+): SampleInstance {
+  if (sample.component !== D3_SAMPLE) {
+    throw new Error(`Sample component ${sample.component} does not accept visits`);
+  }
+  return validateSample({ ...sample, visits });
+}
+
+function readVisits(component: string, visits: unknown): readonly number[] | undefined {
+  if (visits === undefined) {
+    return undefined;
+  }
+  if (component !== D3_SAMPLE) {
+    throw new Error(`Sample component ${component} does not accept visits`);
+  }
+  return validateChartVisits(visits);
+}
+
 export function validateSample({
   id,
   component,
   position,
   text,
-}: Omit<SampleInstance, "text"> & { text?: unknown }): SampleInstance {
+  visits,
+}: Omit<SampleInstance, "text" | "visits"> & { text?: unknown; visits?: unknown }): SampleInstance {
   if (!/^sample:[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(id)) {
     throw new Error("A sample ID must start with sample: and contain letters, digits, _ or -");
   }
@@ -74,10 +97,12 @@ export function validateSample({
     throw new Error("Sample position must contain finite coordinates");
   }
   const authored = validateSampleText(component, text);
+  const data = readVisits(component, visits);
   return {
     id,
     component,
     position: { x, y },
     ...(authored === undefined ? {} : { text: authored }),
+    ...(data === undefined ? {} : { visits: data }),
   };
 }

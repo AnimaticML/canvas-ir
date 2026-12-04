@@ -29,6 +29,9 @@ function authoredCircles(source: string): string {
 async function editHarbor(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Edit sample text", exact: true }).press("Enter");
   const dialog = page.getByRole("dialog", { name: "Edit sample text" });
+  await dialog
+    .getByRole("option", { name: "Harbor — sample:harbor", exact: true })
+    .waitFor({ state: "attached" });
   await dialog.getByRole("combobox", { name: "Circle" }).selectOption(harbor);
   const input = dialog.getByRole("textbox", { name: "Circle text (optional)" });
   assert.equal(await input.inputValue(), "Harbor");
@@ -38,6 +41,44 @@ async function editHarbor(page: Page): Promise<void> {
     (id) => window.playgroundWorld?.readComponent(id)?.text === "Marina",
     harbor,
   );
+}
+
+async function verifyEditConflicts(page: Page): Promise<void> {
+  const result = await page.evaluate(
+    async ({ harbor, wide }) => {
+      const world = window.playgroundWorld;
+      const unchanged = world?.readComponent(wide);
+      if (!world || !unchanged) {
+        throw new Error("Expected two mounted circles");
+      }
+      const edit = world.setSampleText(harbor, "Pier");
+      world.moveSample(wide, unchanged.position);
+      await edit;
+      const afterSync = world.readComponent(harbor)?.text;
+      const competing = await Promise.allSettled([
+        world.setSampleText(harbor, "Dock"),
+        world.setSampleText(harbor, "Quay"),
+      ]);
+      const pending = world.setSampleText(wide, "East");
+      world.removeSample(wide);
+      const [deleted] = await Promise.allSettled([pending]);
+      return {
+        afterSync,
+        competing: competing.map(({ status }) => status),
+        label: world.readComponent(harbor)?.text,
+        deleted: deleted.status,
+        restored: world.readComponent(wide),
+      };
+    },
+    { harbor, wide },
+  );
+  assert.deepEqual(result, {
+    afterSync: "Pier",
+    competing: ["fulfilled", "rejected"],
+    label: "Dock",
+    deleted: "rejected",
+    restored: undefined,
+  });
 }
 
 export async function checkCircleText(page: Page): Promise<void> {
@@ -60,4 +101,5 @@ export async function checkCircleText(page: Page): Promise<void> {
   assert.equal(other?.text, overflow);
   await page.evaluate((id) => window.playgroundWorld?.setSampleText(id, "West"), wide);
   await clipped.waitFor({ state: "detached" });
+  await verifyEditConflicts(page);
 }

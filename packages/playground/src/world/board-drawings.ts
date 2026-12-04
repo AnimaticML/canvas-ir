@@ -94,6 +94,7 @@ declare global {
       listSamples: BoardSamples["list"];
       addSample: BoardSamples["add"];
       setSampleText: BoardSamples["setText"];
+      setChartVisits: BoardSamples["setVisits"];
       moveSample: BoardSamples["move"];
       removeSample: BoardSamples["remove"];
     };

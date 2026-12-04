@@ -2,6 +2,7 @@ import type { IRDocument, Point } from "canvas-ir";
 import { morphBlend } from "./board-widgets";
 import type { MorphWidget } from "./board-widgets";
 import type { SampleInstance } from "./sample-instance";
+import { withChartVisits, withSampleText } from "./sample-instance";
 import { WRAPPED_SAMPLE, validateTextFlow } from "../text-flow";
 import type { TextFlow } from "../text-flow";
 
@@ -79,6 +80,7 @@ interface BoardComponent {
   margin?: number;
   fontSize?: number;
   text?: string;
+  visits?: readonly number[];
 }
 
 function readPlacement(layout: Layout, id: string): BoardComponent | undefined {
@@ -104,13 +106,35 @@ function readPlacement(layout: Layout, id: string): BoardComponent | undefined {
 export function readBoardComponent(layout: Layout, id: string): BoardComponent | undefined {
   const sample = Object.hasOwn(layout.samples, id) ? layout.samples[id] : undefined;
   if (sample) {
-    return { ...sample, kind: "sample", position: { ...sample.position } };
+    const { visits, ...rest } = sample;
+    return {
+      ...rest,
+      kind: "sample",
+      position: { ...sample.position },
+      ...(visits ? { visits: [...visits] } : {}),
+    };
   }
   const widget = Object.hasOwn(layout.widgets, id) ? layout.widgets[id] : undefined;
   if (widget) {
     return { ...widget, kind: "widget", position: { ...widget.position } };
   }
   return readPlacement(layout, id);
+}
+
+export function sampleForEdit(layout: Layout, id: string): SampleInstance {
+  const sample = Object.hasOwn(layout.samples, id) ? layout.samples[id] : undefined;
+  if (!sample) {
+    throw new Error(`The board has no sample with ID ${id}`);
+  }
+  return sample;
+}
+
+export function writeSampleText(layout: Layout, id: string, text?: string): void {
+  layout.samples[id] = withSampleText(sampleForEdit(layout, id), text);
+}
+
+export function writeChartVisits(layout: Layout, id: string, visits?: readonly number[]): void {
+  layout.samples[id] = withChartVisits(sampleForEdit(layout, id), visits);
 }
 
 export function writeMorphBlend(layout: Layout, blend: unknown, id = "icons:morph"): void {

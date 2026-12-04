@@ -2,15 +2,16 @@ import { LiveText } from "@canvas-ir/text";
 import { groupMemberId, RecordingContext, Scene } from "canvas-ir";
 import type { Point } from "canvas-ir";
 import type { Board } from "@canvas-ir/toolkit";
-import { chartJs, d3Chart, mountChart, recordChartJs } from "../charts";
+import { chartJs, mountChart, recordChartJs, recordD3Chart } from "../charts";
 import { embedSample } from "../embeds";
-import { CIRCLE_SAMPLE, TEXT_BLOCK_SAMPLE } from "../sample";
+import { CIRCLE_SAMPLE, D3_SAMPLE, TEXT_BLOCK_SAMPLE } from "../sample";
 import type { ControlHooks, LiveSpec, Sample } from "../sample";
 import { recordCircle, samples, shapesSample, textBlock } from "../samples";
 import { recordSvgSample } from "../svg-sample";
-import { addBoardSample, writeSampleText } from "./board-layout";
+import { addBoardSample } from "./board-layout";
 import type { Layout } from "./board-layout";
-import { validateSample, withSampleText } from "./sample-instance";
+import { sampleForEdit } from "./board-state";
+import { validateSample, withChartVisits, withSampleText } from "./sample-instance";
 import type { SampleInstance } from "./sample-instance";
 
 type SampleBoard = Pick<Board, "scene" | "components" | "exists" | "moveBy" | "remove" | "render">;
@@ -25,15 +26,19 @@ interface RecordedSample {
 async function record(
   recorder: RecordingContext,
   definition: Sample,
-  text?: string,
+  instance: SampleInstance,
 ): Promise<RecordedSample> {
   if (definition === chartJs) {
     return { chart: recordChartJs(recorder) };
   }
   if (definition.name === CIRCLE_SAMPLE) {
-    return { text: recordCircle(recorder, text).live };
+    return { text: recordCircle(recorder, instance.text).live };
   }
-  const drawn = [d3Chart, embedSample, shapesSample].find((sample) => sample === definition);
+  if (definition.name === D3_SAMPLE) {
+    recordD3Chart(recorder, instance.visits);
+    return {};
+  }
+  const drawn = [embedSample, shapesSample].find((sample) => sample === definition);
   if (drawn) {
     drawn.draw(recorder);
     return {};
@@ -87,10 +92,8 @@ function markOverflow(scene: Scene, root: string): void {
   scene.replaceGroup(id, recorder.getDocument(), { parent: root });
 }
 
-async function prepare(
-  { id, component, position, text: authoredText }: SampleInstance,
-  openLink: OpenLink,
-) {
+async function prepare(instance: SampleInstance, openLink: OpenLink) {
+  const { id, component, position } = instance;
   const definition = samples.find(({ name }) => name === component);
   if (!definition) {
     throw new Error(`Missing sample definition for ${component}`);
@@ -102,7 +105,7 @@ async function prepare(
       : { source: component };
   recorder.beginGroup({ id, meta });
   const note = component === TEXT_BLOCK_SAMPLE ? textBlock(id, openLink) : undefined;
-  const { chart, text = [] } = note ? {} : await record(recorder, definition, authoredText);
+  const { chart, text = [] } = note ? {} : await record(recorder, definition, instance);
   note?.draw(recorder, note.state, {
     hovered: false,
     focused: false,
@@ -151,16 +154,28 @@ export class BoardSamples {
   }
 
   async setText(id: string, text?: string): Promise<void> {
-    const current = Object.hasOwn(this.layout.samples, id) ? this.layout.samples[id] : undefined;
-    if (!current || !this.board.scene.getGroup(id)) {
+    await this.edit(id, (current) => withSampleText(current, text));
+  }
+
+  async setVisits(id: string, visits?: readonly number[]): Promise<void> {
+    await this.edit(id, (current) => withChartVisits(current, visits));
+  }
+
+  private async edit(
+    id: string,
+    update: (sample: SampleInstance) => SampleInstance,
+  ): Promise<void> {
+    const current = sampleForEdit(this.layout, id);
+    if (!this.board.scene.getGroup(id)) {
       throw new Error(`The board has no sample with ID ${id}`);
     }
-    const prepared = await prepare(withSampleText(current, text), this.host.openLink);
+    const next = update(current);
+    const prepared = await prepare(next, this.host.openLink);
     if (this.layout.samples[id] !== current || !this.board.scene.getGroup(id)) {
-      throw new Error(`Sample ${id} changed before its text could be saved`);
+      throw new Error(`Sample ${id} changed before its edit could be saved`);
     }
     this.board.scene.replaceGroup(id, prepared.drawing);
-    writeSampleText(this.layout, id, text);
+    this.layout.samples[id] = next;
     this.move(id, current.position);
   }
 
@@ -191,9 +206,14 @@ export class BoardSamples {
   sync(): void {
     const surviving = Object.values(this.layout.samples).flatMap((instance) => {
       const bounds = this.board.scene.bounds(instance.id);
-      return bounds
-        ? [[instance.id, { ...instance, position: { x: bounds.x, y: bounds.y } }] as const]
-        : [];
+      if (!bounds) {
+        return [];
+      }
+      const { x, y } = bounds;
+      const saved = instance.position;
+      const current =
+        saved.x === x && saved.y === y ? instance : { ...instance, position: { x, y } };
+      return [[instance.id, current] as const];
     });
     this.layout.samples = Object.fromEntries(surviving);
   }

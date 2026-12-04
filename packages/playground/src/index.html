@@ -140,8 +140,7 @@
         margin-left: auto;
       }
 
-      #sample-chooser,
-      #sample-text-editor {
+      .sample-dialog {
         width: min(22rem, 90vw);
         padding: 1rem;
         font:
@@ -149,25 +148,22 @@
           sans-serif;
       }
 
-      #sample-chooser select,
-      #sample-chooser textarea,
-      #sample-text-editor select,
-      #sample-text-editor textarea {
+      .sample-dialog select,
+      .sample-dialog textarea,
+      .sample-dialog input {
         display: block;
         width: 100%;
         margin: 0.4rem 0 0.9rem;
         font: inherit;
       }
 
-      #sample-chooser .dialog-actions,
-      #sample-text-editor .dialog-actions {
+      .sample-dialog .dialog-actions {
         display: flex;
         justify-content: flex-end;
         gap: 0.5rem;
       }
 
-      #sample-chooser button,
-      #sample-text-editor button {
+      .sample-dialog button {
         margin: 0;
       }
 
@@ -224,7 +220,7 @@
       <button type="button" id="close-rules">Close rules</button>
       <iframe id="rules-embed" title="Rules experiment"></iframe>
     </dialog>
-    <dialog id="sample-chooser" class="experiment-dialog" aria-label="Add sample">
+    <dialog id="sample-chooser" class="experiment-dialog sample-dialog" aria-label="Add sample">
       <form method="dialog">
         <label for="sample-component">Sample</label>
         <select id="sample-component" autofocus></select>
@@ -238,7 +234,11 @@
         </div>
       </form>
     </dialog>
-    <dialog id="sample-text-editor" class="experiment-dialog" aria-label="Edit sample text">
+    <dialog
+      id="sample-text-editor"
+      class="experiment-dialog sample-dialog"
+      aria-label="Edit sample text"
+    >
       <form method="dialog">
         <label for="edit-sample-id">Circle</label>
         <select id="edit-sample-id"></select>
@@ -246,6 +246,24 @@
         <textarea id="edit-sample-text" rows="3" autofocus></textarea>
         <div class="dialog-actions">
           <button type="submit" value="cancel">Cancel</button>
+          <button type="submit" value="save">Save</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog
+      id="chart-visits-editor"
+      class="experiment-dialog sample-dialog"
+      aria-label="Edit chart visits"
+    >
+      <form method="dialog">
+        <label for="edit-chart-id">Chart</label>
+        <select id="edit-chart-id"></select>
+        <label for="edit-chart-month">Month</label>
+        <select id="edit-chart-month"></select>
+        <label for="edit-chart-visits">Visits</label>
+        <input id="edit-chart-visits" type="number" min="0" step="1" required autofocus />
+        <div class="dialog-actions">
+          <button type="submit" value="cancel" formnovalidate>Cancel</button>
           <button type="submit" value="save">Save</button>
         </div>
       </form>

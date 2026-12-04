@@ -12,7 +12,7 @@ import { WRAPPED_SAMPLE, validateTextFlow } from "../text-flow";
 import type { TextFlow } from "../text-flow";
 import { morphWidget } from "./board-widgets";
 import type { MorphWidget } from "./board-widgets";
-import { validateSample, withSampleText } from "./sample-instance";
+import { validateSample } from "./sample-instance";
 import type { SampleInstance } from "./sample-instance";
 import { drawingRoot, validateDrawingIds } from "./drawing-root";
 
@@ -34,6 +34,8 @@ export {
   readLegacyLayout,
   writeMorphBlend,
   writeTextFlow,
+  writeSampleText,
+  writeChartVisits,
 } from "./board-state";
 
 export type { Layout } from "./board-state";
@@ -45,6 +47,7 @@ type EntryParameters = {
   document?: string;
   component?: string;
   text?: string;
+  visits?: readonly number[];
   blend?: number;
 } & Partial<TextFlow>;
 
@@ -79,14 +82,6 @@ export function addBoardSample(layout: Layout, input: SampleInstance): string {
   return id;
 }
 
-export function writeSampleText(layout: Layout, id: string, text?: string): void {
-  const current = Object.hasOwn(layout.samples, id) ? layout.samples[id] : undefined;
-  if (!current) {
-    throw new Error(`The board has no sample with ID ${id}`);
-  }
-  layout.samples[id] = withSampleText(current, text);
-}
-
 function componentEntries(layout: Layout) {
   const placements = placementKinds.flatMap((kind) =>
     Object.entries(layout[kind]).map(([name, position]) =>
@@ -96,11 +91,12 @@ function componentEntries(layout: Layout) {
   const widgets = Object.values(layout.widgets).map(({ id, component, position, blend }) =>
     entry("widget", position, { name: id.slice("widget:".length), component, blend }),
   );
-  const samples = Object.values(layout.samples).map(({ id, component, position, text }) =>
+  const samples = Object.values(layout.samples).map(({ id, component, position, text, visits }) =>
     entry("sample", position, {
       name: id.slice("sample:".length),
       component,
       ...(text === undefined ? {} : { text }),
+      ...(visits === undefined ? {} : { visits }),
     }),
   );
   return [...placements, ...widgets, ...samples];
@@ -168,7 +164,7 @@ function allowedParameters({ id, kind }: WorldEntity): string[] {
     return ["name", "component", "margin", "fontSize"];
   }
   if (kind === "sample") {
-    return ["name", "component", "text"];
+    return ["name", "component", "text", "visits"];
   }
   if (isPlacement(kind)) {
     return ["name", "component"];
@@ -215,6 +211,7 @@ function readSample(entity: WorldEntity): SampleInstance {
     position: entity.position,
     component,
     text: entity.parameters?.text,
+    visits: entity.parameters?.visits,
   });
 }
 

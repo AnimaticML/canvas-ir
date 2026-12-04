@@ -4,6 +4,14 @@ import type { SampleInstance } from "./sample-instance";
 
 export type SampleChoice = Pick<SampleInstance, "component" | "text">;
 
+type EditableSample = Pick<SampleInstance, "id" | "text">;
+
+function sampleOption({ id, text }: EditableSample): HTMLOptionElement {
+  const name = text?.replace(/\s+/gu, " ").trim() ?? "Default paragraph";
+  const label = name.length > 45 ? `${name.slice(0, 44)}…` : name;
+  return new Option(`${label} — ${id}`, id);
+}
+
 export function bindSampleChooser(add: (choice: SampleChoice) => void): () => void {
   const dialog = element("sample-chooser", HTMLDialogElement);
   const choices = element("sample-component", HTMLSelectElement);
@@ -35,7 +43,7 @@ export function bindSampleChooser(add: (choice: SampleChoice) => void): () => vo
 }
 
 export function bindSampleTextEditor(
-  list: () => readonly Pick<SampleInstance, "id" | "text">[],
+  list: () => readonly EditableSample[],
   save: (id: string, text?: string) => void,
 ): () => void {
   const dialog = element("sample-text-editor", HTMLDialogElement);
@@ -57,7 +65,7 @@ export function bindSampleTextEditor(
     if (samples.length === 0) {
       return;
     }
-    choices.replaceChildren(...samples.map(({ id }) => new Option(id, id)));
+    choices.replaceChildren(...samples.map(sampleOption));
     showSampleText();
     dialog.showModal();
   };
