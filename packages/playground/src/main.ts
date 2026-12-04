@@ -83,7 +83,7 @@ import type { MorphWidget } from "./world/board-widgets";
 import { saveWorldFile } from "./world/files";
 import "./world/experiment-dialogs";
 
-import { BoardSamples } from "./world/board-samples";
+import { BoardSamples, validateSampleDrawingIds } from "./world/board-samples";
 import { bindSampleChooser, bindSampleTextEditor } from "./world/sample-chooser";
 import { bindChartVisitsEditor } from "./world/chart-visits-editor";
 import { D3_SAMPLE } from "./sample";
@@ -1127,6 +1127,7 @@ async function replacePlaygroundBoard(file: File): Promise<void> {
   try {
     const incoming = openBoardLayout(await file.text());
     validateComponentDefinitions(incoming);
+    await validateSampleDrawingIds(incoming, hooks.openLink);
     if (request === openRequest && window.confirm("Replace the board saved in this browser?")) {
       storage.write(incoming);
       location.reload();

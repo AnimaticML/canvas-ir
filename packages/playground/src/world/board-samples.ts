@@ -9,6 +9,7 @@ import type { ControlHooks, LiveSpec, Sample } from "../sample";
 import { recordCircle, samples, shapesSample, textBlock } from "../samples";
 import { recordSvgSample } from "../svg-sample";
 import { addBoardSample } from "./board-layout";
+import { validateDrawingIds } from "./drawing-root";
 import type { Layout } from "./board-layout";
 import { listBoardSamples, removeBoardSample, sampleForEdit } from "./board-state";
 import {
@@ -136,6 +137,22 @@ async function prepare(instance: SampleInstance, openLink: OpenLink) {
 }
 
 type PreparedSample = Awaited<ReturnType<typeof prepare>>;
+
+/** Check the scene IDs samples will generate before an import replaces the current board. */
+export async function validateSampleDrawingIds(layout: Layout, openLink: OpenLink): Promise<void> {
+  if (!layout.drawings?.length || Object.keys(layout.samples).length === 0) {
+    return;
+  }
+  const ids = new Set(Object.keys(layout.works));
+  for (const sample of Object.values(layout.samples)) {
+    const { drawing, chart } = await prepare(sample, openLink);
+    chart?.chart.destroy();
+    for (const { id } of [...(drawing.groups ?? []), ...drawing.ops]) {
+      ids.add(id);
+    }
+  }
+  validateDrawingIds(layout.drawings, ids);
+}
 
 export class BoardSamples {
   private readonly mountTokens = new Map<string, symbol>();

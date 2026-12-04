@@ -1,5 +1,12 @@
 import type { Page } from "playwright-core";
 import { deserializeDocument } from "canvas-ir";
+import type { Matrix2D, Scene } from "canvas-ir";
+
+declare global {
+  interface Window {
+    readonly canvasIrFloor: { view(): Matrix2D; scene(): Scene };
+  }
+}
 
 export async function exportBoard(page: Page): Promise<string> {
   const [download] = await Promise.all([

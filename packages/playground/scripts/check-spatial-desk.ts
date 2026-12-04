@@ -1,15 +1,9 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import type { Matrix2D, Point, Scene } from "canvas-ir";
+import type { Matrix2D, Point } from "canvas-ir";
 import type { Browser, CDPSession, Page } from "playwright-core";
 import { openBoardLayout } from "../src/world/board-layout";
 import { chooseBoardFile, exportBoard } from "./check-playground-files";
-
-declare global {
-  interface Window {
-    readonly canvasIrFloor: { view(): Matrix2D; scene(): Scene };
-  }
-}
 
 const movedId = "work:ride";
 
@@ -146,7 +140,7 @@ async function checkFreshImport(browser: Browser, url: URL, source: string): Pro
     });
     await chooseBoardFile(page, source);
     await page.waitForFunction(
-      (id) => (window.canvasIrFloor.scene().bounds(id)?.x ?? 0) > 350,
+      (id) => window.playgroundWorld && (window.canvasIrFloor.scene().bounds(id)?.x ?? 0) > 350,
       movedId,
     );
     assert.deepEqual(openBoardLayout(await exportBoard(page)).works, moved.works);

@@ -21,7 +21,7 @@ export function drawingRoot(drawing: IRDocument): Group {
 
 export function validateDrawingIds(
   drawings: readonly IRDocument[],
-  componentIds: readonly string[],
+  componentIds: Iterable<string>,
 ) {
   const seen = new Set<string>();
   const components = new Set(componentIds);
