@@ -93,6 +93,7 @@ declare global {
       removeWidget(id: string): boolean;
       listSamples: BoardSamples["list"];
       addSample: BoardSamples["add"];
+      setSampleText: BoardSamples["setText"];
       moveSample: BoardSamples["move"];
       removeSample: BoardSamples["remove"];
     };

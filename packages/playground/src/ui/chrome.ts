@@ -42,6 +42,7 @@ export interface ChromeHost {
   readonly onLod: () => void;
   readonly devtools: Devtools;
   readonly pasteSvg: () => void;
+  readonly editSampleText: () => void;
 }
 
 export class Chrome {
@@ -191,6 +192,7 @@ export class Chrome {
         ]
       : [];
     return [
+      actionItems([{ text: "Edit sample text", onClick: this.host.editSampleText }]),
       {
         kind: "section",
         id: "draw-head",

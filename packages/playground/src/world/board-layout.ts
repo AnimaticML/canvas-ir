@@ -12,7 +12,7 @@ import { WRAPPED_SAMPLE, validateTextFlow } from "../text-flow";
 import type { TextFlow } from "../text-flow";
 import { morphWidget } from "./board-widgets";
 import type { MorphWidget } from "./board-widgets";
-import { validateSample } from "./sample-instance";
+import { validateSample, withSampleText } from "./sample-instance";
 import type { SampleInstance } from "./sample-instance";
 import { drawingRoot, validateDrawingIds } from "./drawing-root";
 
@@ -77,6 +77,14 @@ export function addBoardSample(layout: Layout, input: SampleInstance): string {
   }
   layout.samples[id] = instance;
   return id;
+}
+
+export function writeSampleText(layout: Layout, id: string, text?: string): void {
+  const current = Object.hasOwn(layout.samples, id) ? layout.samples[id] : undefined;
+  if (!current) {
+    throw new Error(`The board has no sample with ID ${id}`);
+  }
+  layout.samples[id] = withSampleText(current, text);
 }
 
 function componentEntries(layout: Layout) {

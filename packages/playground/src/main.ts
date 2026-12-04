@@ -84,8 +84,9 @@ import { saveWorldFile } from "./world/files";
 import "./world/experiment-dialogs";
 
 import { BoardSamples } from "./world/board-samples";
-import { bindSampleChooser } from "./world/sample-chooser";
+import { bindSampleChooser, bindSampleTextEditor } from "./world/sample-chooser";
 import type { SampleChoice } from "./world/sample-chooser";
+import { supportsSampleText } from "./world/sample-instance";
 import { element } from "./world/controls";
 import { recordSvgSample } from "./svg-sample";
 
@@ -1685,6 +1686,25 @@ function addBoardSample(choice: SampleChoice): void {
     });
 }
 
+function editableTextSamples() {
+  const samples = Object.values(layout.samples).filter(({ component }) =>
+    supportsSampleText(component),
+  );
+  if (samples.length === 0) {
+    log("Add a Text in a circle sample to edit its text");
+  }
+  const [selected] = board.selected;
+  return samples.sort(
+    (first, second) => Number(second.id === selected) - Number(first.id === selected),
+  );
+}
+
+function editSelectedSampleText(id: string, text?: string): void {
+  void sampleInstances.setText(id, text).catch((error: unknown) => {
+    log(error instanceof Error ? error.message : String(error));
+  });
+}
+
 // The controls: the playground and inspector cards.
 new Chrome(cards, {
   board,
@@ -1748,6 +1768,7 @@ new Chrome(cards, {
   onLod: () => board.resetRenderer(),
   devtools,
   pasteSvg,
+  editSampleText: bindSampleTextEditor(editableTextSamples, editSelectedSampleText),
 });
 
 // Instantiate the authored samples. The field still opens through its widget.
@@ -1794,6 +1815,7 @@ Object.defineProperty(window, "playgroundWorld", {
     removeWidget,
     listSamples: sampleInstances.list.bind(sampleInstances),
     addSample: sampleInstances.add.bind(sampleInstances),
+    setSampleText: sampleInstances.setText.bind(sampleInstances),
     moveSample: sampleInstances.move.bind(sampleInstances),
     removeSample: sampleInstances.remove.bind(sampleInstances),
   }),

@@ -8,9 +8,9 @@ import { CIRCLE_SAMPLE, TEXT_BLOCK_SAMPLE } from "../sample";
 import type { ControlHooks, LiveSpec, Sample } from "../sample";
 import { recordCircle, samples, shapesSample, textBlock } from "../samples";
 import { recordSvgSample } from "../svg-sample";
-import { addBoardSample } from "./board-layout";
+import { addBoardSample, writeSampleText } from "./board-layout";
 import type { Layout } from "./board-layout";
-import { validateSample } from "./sample-instance";
+import { validateSample, withSampleText } from "./sample-instance";
 import type { SampleInstance } from "./sample-instance";
 
 type SampleBoard = Pick<Board, "scene" | "components" | "exists" | "moveBy" | "remove" | "render">;
@@ -45,14 +45,46 @@ async function record(
   return {};
 }
 
-function layOutText(scene: Scene, root: string, text: readonly LiveSpec[]): void {
-  for (const spec of text) {
+function layOutText(scene: Scene, root: string, text: readonly LiveSpec[]): boolean {
+  const layouts = text.map((spec) =>
     new LiveText(scene, {
       ...spec,
       id: groupMemberId(root, spec.id),
       parent: groupMemberId(root, spec.parent),
-    }).update();
+    }).update(),
+  );
+  return layouts.some(({ overflow }) => overflow);
+}
+
+function stageDrawing(root: string, recorder: RecordingContext, text: readonly LiveSpec[]): Scene {
+  const staged = new Scene({ version: 1, ops: [] });
+  staged.replaceGroup(root, recorder.getDocument());
+  if (layOutText(staged, root, text)) {
+    markOverflow(staged, root);
   }
+  return staged;
+}
+
+function markOverflow(scene: Scene, root: string): void {
+  const bounds = scene.bounds(root, "geometry");
+  if (!bounds) {
+    return;
+  }
+  const id = groupMemberId(root, "text-overflow");
+  const recorder = new RecordingContext();
+  recorder.beginGroup({
+    id,
+    meta: { role: "status", label: "Circle text is clipped. Shorten the text to show it all." },
+  });
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height + 5;
+  recorder.fillStyle = "#9a3412";
+  recorder.font = "600 14px sans-serif";
+  recorder.textAlign = "center";
+  recorder.textBaseline = "top";
+  recorder.fillText("Text clipped", x, y);
+  recorder.endGroup();
+  scene.replaceGroup(id, recorder.getDocument(), { parent: root });
 }
 
 async function prepare(
@@ -78,9 +110,7 @@ async function prepare(
     hoveredParts: [],
   });
   recorder.endGroup();
-  const staged = new Scene({ version: 1, ops: [] });
-  staged.replaceGroup(id, recorder.getDocument());
-  layOutText(staged, id, text);
+  const staged = stageDrawing(id, recorder, text);
   const bounds = staged.bounds(id);
   if (!bounds) {
     throw new Error(`Sample ${component} has no bounds`);
@@ -118,6 +148,20 @@ export class BoardSamples {
     await this.install(instance, true);
     this.host.commit();
     return instance.id;
+  }
+
+  async setText(id: string, text?: string): Promise<void> {
+    const current = Object.hasOwn(this.layout.samples, id) ? this.layout.samples[id] : undefined;
+    if (!current || !this.board.scene.getGroup(id)) {
+      throw new Error(`The board has no sample with ID ${id}`);
+    }
+    const prepared = await prepare(withSampleText(current, text), this.host.openLink);
+    if (this.layout.samples[id] !== current || !this.board.scene.getGroup(id)) {
+      throw new Error(`Sample ${id} changed before its text could be saved`);
+    }
+    this.board.scene.replaceGroup(id, prepared.drawing);
+    writeSampleText(this.layout, id, text);
+    this.move(id, current.position);
   }
 
   move(id: string, position: Point): boolean {

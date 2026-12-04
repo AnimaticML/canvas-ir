@@ -10,6 +10,7 @@ import { checkChartJs } from "./check-chart-js";
 import { checkTextFlow } from "./check-text-flow";
 import { checkLazyEmbed } from "./check-lazy-embed";
 import { checkDrawnSamples } from "./check-drawn-samples";
+import { checkCircleText } from "./check-circle-text";
 import { addBoardSample, openBoardLayout, saveBoardLayout } from "../src/world/board-layout";
 
 function stamp(id: string) {
@@ -303,5 +304,6 @@ export async function checkPlaygroundBoard(page: Page): Promise<void> {
   await checkEmbedVisibility(page);
   await checkLazyEmbed(page);
   await checkDrawnSamples(page);
+  await checkCircleText(page);
   await checkInvalidDrawingImport(page);
 }

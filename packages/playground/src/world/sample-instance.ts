@@ -50,6 +50,13 @@ function validateSampleText(component: string, text: unknown): string | undefine
   return text;
 }
 
+export function withSampleText(sample: SampleInstance, text?: string): SampleInstance {
+  if (!supportsSampleText(sample.component)) {
+    throw new Error(`Sample component ${sample.component} does not accept text`);
+  }
+  return validateSample({ ...sample, text });
+}
+
 export function validateSample({
   id,
   component,

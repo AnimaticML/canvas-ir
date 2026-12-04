@@ -45,7 +45,13 @@ The chooser uses the same authoring operation as
 `Text in a circle`, `Text block` and `Canvas shapes`.
 **Text in a circle** accepts up to 240 characters of optional authored text.
 Supply it in the chooser or as `text` in the sample record. Omit it to use
-the original paragraph. **Text block** restores its interactive link.
+the original paragraph. To revise an existing circle, select it and choose
+**Edit sample text** in the Inspector, call `setSampleText(id, text)` on
+the live board, or use `writeSampleText(layout, id, text)` without a browser.
+Leave the field empty or omit the text argument to restore the original
+paragraph. If the text exceeds the available space, **Text clipped** appears
+below the circle. The full text remains in the document and the editor.
+**Text block** restores its interactive link.
 The D3 and Chart.js samples show underlying data on hover after reopening.
 Each HTML and 3D instance opens its own working form and spinning cube.
 The cube creates its WebGL context the first time it enters the viewport.

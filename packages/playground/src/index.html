@@ -140,7 +140,8 @@
         margin-left: auto;
       }
 
-      #sample-chooser {
+      #sample-chooser,
+      #sample-text-editor {
         width: min(22rem, 90vw);
         padding: 1rem;
         font:
@@ -149,20 +150,24 @@
       }
 
       #sample-chooser select,
-      #sample-chooser textarea {
+      #sample-chooser textarea,
+      #sample-text-editor select,
+      #sample-text-editor textarea {
         display: block;
         width: 100%;
         margin: 0.4rem 0 0.9rem;
         font: inherit;
       }
 
-      #sample-chooser .dialog-actions {
+      #sample-chooser .dialog-actions,
+      #sample-text-editor .dialog-actions {
         display: flex;
         justify-content: flex-end;
         gap: 0.5rem;
       }
 
-      #sample-chooser button {
+      #sample-chooser button,
+      #sample-text-editor button {
         margin: 0;
       }
 
@@ -230,6 +235,18 @@
         <div class="dialog-actions">
           <button type="submit" value="cancel">Cancel</button>
           <button type="submit" value="add">Add</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="sample-text-editor" class="experiment-dialog" aria-label="Edit sample text">
+      <form method="dialog">
+        <label for="edit-sample-id">Circle</label>
+        <select id="edit-sample-id"></select>
+        <label for="edit-sample-text">Circle text (optional)</label>
+        <textarea id="edit-sample-text" rows="3" autofocus></textarea>
+        <div class="dialog-actions">
+          <button type="submit" value="cancel">Cancel</button>
+          <button type="submit" value="save">Save</button>
         </div>
       </form>
     </dialog>
