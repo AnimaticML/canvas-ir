@@ -167,13 +167,20 @@
         transform: translateX(-50%);
         display: grid;
         gap: 5px;
-        min-width: max-content;
+        width: max-content;
+        max-width: calc(100% - 24px);
         padding: 8px;
         border: 1px solid #c8d1e3;
         border-radius: 12px;
         background: #fff;
         box-shadow: 0 3px 14px #192f4d1a;
         color-scheme: light;
+      }
+
+      #desk-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
       }
 
       #desk-selection {
@@ -195,12 +202,19 @@
         cursor: pointer;
       }
 
+      @media (max-width: 440px) {
+        #desk-controls button {
+          padding-inline: 6px;
+        }
+      }
+
       #desk-controls button:disabled {
         opacity: 0.55;
         cursor: default;
       }
 
-      #desk-controls #open-work:not(:disabled) {
+      #desk-controls #open-work:not(:disabled),
+      #desk-controls button[aria-pressed="true"] {
         background: #243c62;
         color: #fff;
       }
@@ -302,10 +316,11 @@
     </header>
     <section id="desk-controls" aria-label="Spatial desk controls" hidden>
       <span id="desk-selection" role="status">Select a work</span>
-      <div>
+      <div id="desk-actions">
         <button id="desk-overview" type="button">Overview</button>
         <button id="focus-work" type="button" disabled>Focus</button>
         <button id="open-work" type="button" disabled>Open</button>
+        <button id="desk-arrow" type="button" aria-pressed="false">Arrow</button>
         <button id="desk-save" type="button" aria-label="Save Playground .world">Save</button>
         <button id="desk-load" type="button" aria-label="Open Playground .world">Load</button>
       </div>

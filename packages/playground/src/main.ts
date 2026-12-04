@@ -95,6 +95,8 @@ import { recordSvgSample } from "./svg-sample";
 import { BoardWorks } from "./world/board-works";
 import { spatialDesk } from "./world/spatial-desk";
 
+const deskFixture = new URLSearchParams(location.search).has("desk");
+
 const stage = document.getElementById("stage")!;
 
 const canvas = document.getElementById("board") as HTMLCanvasElement;
@@ -139,6 +141,7 @@ const board: Board = new Board({
   recorder: recorderOptions,
   renderer: () => ({ images: images.resolve, ...(settings.lod ? {} : { lod: false }) }),
   snap: () => snapSettings(settings.snap),
+  ...(deskFixture ? { connectorStyle: { look: "clean" } } : {}),
   hooks: {
     bound: (s, r) => {
       devtools.attach(s);
@@ -1067,8 +1070,6 @@ const declarationDemo = (): void => {
   reveal(rights.bounds);
 };
 
-const deskFixture = new URLSearchParams(location.search).has("desk");
-
 const storage = new BoardStorage(
   () => localStorage,
   deskFixture ? { key: "canvasIrSpatialDesk", layout: spatialDesk } : undefined,
@@ -1734,9 +1735,22 @@ function editableCharts() {
   });
 }
 
+function bindDeskArrow(): void {
+  const button = element("desk-arrow", HTMLButtonElement);
+  const showTool = () => {
+    button.setAttribute("aria-pressed", String(board.tools.current === "arrow"));
+  };
+  board.on("tool", showTool);
+  button.addEventListener("click", () => {
+    board.useTool(board.tools.current === "arrow" ? "select" : "arrow");
+  });
+  showTool();
+}
+
 function mountDeskControls(): void {
   element("desk-controls", HTMLElement).hidden = false;
   boardWorks.bindControls();
+  bindDeskArrow();
   element("desk-overview", HTMLButtonElement).addEventListener("click", () => {
     board.stopFlight();
     setView(board.home());

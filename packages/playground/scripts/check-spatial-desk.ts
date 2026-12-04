@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import type { Matrix2D, Point } from "canvas-ir";
+import { fromMeta } from "@canvas-ir/toolkit";
+import type { Connector } from "@canvas-ir/toolkit";
+import type { IRDocument, Matrix2D, Point } from "canvas-ir";
 import type { Browser, CDPSession, Page } from "playwright-core";
 import { openBoardLayout } from "../src/world/board-layout";
 import { chooseBoardFile, exportBoard } from "./check-playground-files";
@@ -8,6 +10,8 @@ import { chooseBoardFile, exportBoard } from "./check-playground-files";
 const movedId = "work:ride";
 
 const otherId = "work:ride-reference";
+
+const lightingId = "work:lighting";
 
 function spot(page: Page, point: Point): Promise<Point> {
   return page.evaluate(({ x, y }) => {
@@ -75,9 +79,9 @@ async function dragTouch(touch: CDPSession, start: Point, end: Point): Promise<v
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
-async function moveRide(page: Page, touch?: CDPSession): Promise<void> {
-  const start = await spot(page, { x: 150, y: 119 });
-  const end = await spot(page, { x: 502, y: 204 });
+async function drag(page: Page, points: { from: Point; to: Point }, touch?: CDPSession) {
+  const start = await spot(page, points.from);
+  const end = await spot(page, points.to);
   if (touch) {
     await dragTouch(touch, start, end);
   } else {
@@ -86,11 +90,49 @@ async function moveRide(page: Page, touch?: CDPSession): Promise<void> {
     await page.mouse.move(end.x, end.y, { steps: 12 });
     await page.mouse.up();
   }
+}
+
+function deskArrow(drawings: readonly IRDocument[] | null): Connector {
+  const arrows = (drawings ?? []).flatMap(({ groups }) =>
+    (groups ?? []).map(({ meta }) => fromMeta(meta)).filter((item) => item?.kind === "arrow"),
+  );
+  assert.equal(arrows.length, 1);
+  const [arrow] = arrows;
+  assert(arrow);
+  assert.equal(arrow.from.key, `board:${movedId}`);
+  assert.equal(arrow.to?.key, `board:${lightingId}`);
+  return arrow;
+}
+
+async function linkWorks(page: Page, touch?: CDPSession): Promise<Connector> {
+  const arrow = page.getByRole("button", { name: "Arrow", exact: true });
+  await arrow.click();
+  assert.equal(await arrow.getAttribute("aria-pressed"), "true");
+  await drag(page, { from: { x: 150, y: 119 }, to: { x: 502, y: 119 } }, touch);
+  await arrow.click();
+  assert.equal(await arrow.getAttribute("aria-pressed"), "false");
+  return deskArrow(openBoardLayout(await exportBoard(page)).drawings);
+}
+
+async function moveRide(page: Page, touch?: CDPSession): Promise<void> {
+  await drag(page, { from: { x: 150, y: 119 }, to: { x: 502, y: 218 } }, touch);
   await page.waitForFunction(
     (id) => (window.canvasIrFloor.scene().bounds(id)?.x ?? 0) > 350,
     movedId,
   );
   await page.getByRole("status").filter({ hasText: "Pelican Ride" }).waitFor();
+}
+
+async function openViewer(page: Page, path: string): Promise<void> {
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Work viewer" });
+  await dialog.frameLocator("iframe").locator("canvas").first().waitFor();
+  assert(
+    page.frames().some((frame) => frame.url().endsWith(path)),
+    `the card opens ${path}`,
+  );
+  await dialog.getByRole("button", { name: "Return to desk" }).click();
+  await dialog.waitFor({ state: "hidden" });
 }
 
 async function openAndReturn(page: Page, device: string): Promise<void> {
@@ -112,16 +154,25 @@ async function openAndReturn(page: Page, device: string): Promise<void> {
   }, movedId);
   const focused = await view(page);
   await screenshot(page, `spatial-desk-${device}-focused`);
-  await page.getByRole("button", { name: "Open", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Work viewer" });
-  const frame = dialog.frameLocator("iframe");
-  await frame.locator("canvas").first().waitFor();
-  const document = page.frames().find((candidate) => candidate.url().endsWith("/game.html"));
-  assert(document, "the card opens the native Pelican Ride viewer");
-  await dialog.getByRole("button", { name: "Return to desk" }).click();
-  await dialog.waitFor({ state: "hidden" });
+  await openViewer(page, "/game.html");
   assert.deepEqual(await view(page), focused);
   await page.getByRole("status").filter({ hasText: "Pelican Ride" }).waitFor();
+}
+
+async function checkReopenedArrow(page: Page, source: string): Promise<void> {
+  const moved = openBoardLayout(source);
+  const reopened = openBoardLayout(await exportBoard(page));
+  assert.deepEqual(reopened.works, moved.works);
+  const arrow = deskArrow(reopened.drawings);
+  assert.deepEqual(arrow, deskArrow(moved.drawings));
+  await drag(page, { from: { x: 502, y: 218 }, to: { x: 450, y: 218 } });
+  const edited = openBoardLayout(await exportBoard(page));
+  assert.notDeepEqual(deskArrow(edited.drawings).from, arrow.from);
+  assert.deepEqual(edited.works[otherId], moved.works[otherId]);
+  await openViewer(page, "/game.html");
+  const lighting = await spot(page, { x: 502, y: 119 });
+  await page.mouse.click(lighting.x, lighting.y);
+  await openViewer(page, "/lighting.html");
 }
 
 async function checkFreshImport(browser: Browser, url: URL, source: string): Promise<void> {
@@ -143,7 +194,7 @@ async function checkFreshImport(browser: Browser, url: URL, source: string): Pro
       (id) => window.playgroundWorld && (window.canvasIrFloor.scene().bounds(id)?.x ?? 0) > 350,
       movedId,
     );
-    assert.deepEqual(openBoardLayout(await exportBoard(page)).works, moved.works);
+    await checkReopenedArrow(page, source);
   } finally {
     await page.close();
   }
@@ -159,9 +210,12 @@ async function walkDesk(page: Page, device: string, touch?: CDPSession): Promise
   assert(overview.a <= 1);
   await screenshot(page, `spatial-desk-${device}-overview`);
   await zoomToWork(page, touch);
+  const arrow = await linkWorks(page, touch);
   await moveRide(page, touch);
   await openAndReturn(page, device);
-  return exportBoard(page);
+  const source = await exportBoard(page);
+  assert.notDeepEqual(deskArrow(openBoardLayout(source).drawings).from, arrow.from);
+  return source;
 }
 
 export async function checkSpatialDesk(browser: Browser, url: URL): Promise<void> {

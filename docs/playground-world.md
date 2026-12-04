@@ -131,6 +131,12 @@ card, choose **Focus** if needed, then choose **Open** to use its native viewer.
 **Return to desk** takes you back to the selected card at the same zoom and
 position. **Overview** fits both work areas again.
 
+Choose **Arrow** and drag from Pelican Ride to Lighting Study to connect
+the two cards. Choose **Arrow** again to return to moving cards. The arrow
+follows the selected placements as you move them. The connection keeps those
+same placement IDs in the exported file, including when another card shares
+the same work target.
+
 Use **Save** to export the arrangement and **Load** to open it on another
 browser or device. The desk has its own browser autosave. Each placement in
 the exported file has a card ID, position and fixture target ID. The local
