@@ -89,6 +89,9 @@ export const mirrorFor = (board: PartsHost): AccessibilityLayer =>
       board.router.focusOn(id);
     },
     onActivate: (id) => {
+      if (board.options.hooks?.activate?.(id)) {
+        return;
+      }
       const box = board.scene.bounds(id);
       if (!box) {
         return;

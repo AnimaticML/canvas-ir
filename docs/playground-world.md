@@ -137,6 +137,16 @@ follows the selected placements as you move them. The connection keeps those
 same placement IDs in the exported file, including when another card shares
 the same work target.
 
+With a keyboard, use Tab to reach a named card and Enter to select it.
+Tab to **Open** and press Enter. Using **Return to desk** restores focus to
+**Open** with the same card selected.
+
+Choose **Add work** from the desk toolbar to place a work from the fixture
+catalog near the selected card. Each addition has its own placement ID.
+Scripts can use `window.playgroundWorld.addWork(target, { x, y })`
+to add a placement at world coordinates and get its ID. The fixture IDs
+are `pelican-ride`, `breakable-wall` and `lighting`.
+
 Use **Save** to export the arrangement and **Load** to open it on another
 browser or device. The desk has its own browser autosave. Each placement in
 the exported file has a card ID, position and fixture target ID. The local

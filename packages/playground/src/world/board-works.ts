@@ -1,16 +1,19 @@
 import type { Board } from "@canvas-ir/toolkit";
-import type { RecordingContext } from "canvas-ir";
+import type { Point, RecordingContext } from "canvas-ir";
 import { element } from "./controls";
 import { resolveFixtureWork } from "./spatial-desk";
 import type { Layout } from "./board-state";
+import { workPlacement } from "./work-placement";
 import type { WorkPlacement } from "./work-placement";
+
+const CARD_SIZE = { width: 276, height: 68 };
 
 function drawCard(context: RecordingContext, placement: WorkPlacement): void {
   const { x, y } = placement.position;
   const work = resolveFixtureWork(placement.target);
   context.fillStyle = "#eef1f8";
   context.beginPath();
-  context.roundRect(x, y, 276, 68, 9);
+  context.roundRect(x, y, CARD_SIZE.width, CARD_SIZE.height, 9);
   context.fill();
   context.fillStyle = "#172942";
   context.textBaseline = "top";
@@ -22,7 +25,18 @@ function drawCard(context: RecordingContext, placement: WorkPlacement): void {
   }
 }
 
-type WorkBoard = Pick<Board, "drawGroup" | "scene" | "selected" | "on" | "reveal" | "stopFlight">;
+type WorkBoard = Pick<
+  Board,
+  | "drawGroup"
+  | "scene"
+  | "selected"
+  | "on"
+  | "reveal"
+  | "stopFlight"
+  | "select"
+  | "render"
+  | "exists"
+>;
 
 export class BoardWorks {
   private readonly dialog = element("work-viewer", HTMLDialogElement);
@@ -34,20 +48,71 @@ export class BoardWorks {
   constructor(
     private readonly board: WorkBoard,
     private readonly layout: Layout,
+    private readonly commit: () => void,
   ) {}
 
   restore(): void {
     for (const placement of Object.values(this.layout.works)) {
-      const work = resolveFixtureWork(placement.target);
-      const label = work ? `${work.title}, ${work.type}` : "Unavailable work";
-      this.board.drawGroup(
-        placement.id,
-        (context) => {
-          drawCard(context, placement);
-        },
-        { role: "img", label, source: "work" },
-      );
+      this.mount(placement);
     }
+  }
+
+  private mount(placement: WorkPlacement): void {
+    const work = resolveFixtureWork(placement.target);
+    const label = work ? `${work.title}, ${work.type}` : "Unavailable work";
+    this.board.drawGroup(
+      placement.id,
+      (context) => {
+        drawCard(context, placement);
+      },
+      { role: "button", label, source: "work" },
+    );
+  }
+
+  activate(id: string): boolean {
+    if (!Object.hasOwn(this.layout.works, id) || !this.board.exists(id)) {
+      return false;
+    }
+    this.board.select([id]);
+    return true;
+  }
+
+  add(target: string, position: Point): string {
+    if (!resolveFixtureWork(target)) {
+      throw new Error("Choose a work from the fixture catalog");
+    }
+    const id = `work:${crypto.randomUUID()}`;
+    const placement = workPlacement(id, position, target);
+    if (this.board.exists(id)) {
+      throw new Error(`The board already contains ${id}`);
+    }
+    this.mount(placement);
+    this.layout.works[id] = placement;
+    this.commit();
+    this.board.render();
+    return id;
+  }
+
+  nearbyPosition(fallback: Point): Point {
+    const selected = this.selected();
+    if (!selected) {
+      return fallback;
+    }
+    const { x, y } = selected.position;
+    const step = CARD_SIZE.height + 12;
+    const slots = Object.values(this.layout.works);
+    for (let index = 1; index <= slots.length; index += 1) {
+      const next = y + step * index;
+      const occupied = slots.some(
+        ({ position }) =>
+          Math.abs(position.x - x) < CARD_SIZE.width &&
+          Math.abs(position.y - next) < CARD_SIZE.height,
+      );
+      if (!occupied) {
+        return { x, y: next };
+      }
+    }
+    return fallback;
   }
 
   bindControls(): void {
@@ -75,6 +140,7 @@ export class BoardWorks {
     });
     this.dialog.addEventListener("close", () => {
       this.frame.removeAttribute("src");
+      this.openButton.focus();
     });
   }
 

@@ -93,6 +93,7 @@ import { supportsSampleText } from "./world/sample-instance";
 import { element } from "./world/controls";
 import { recordSvgSample } from "./svg-sample";
 import { BoardWorks } from "./world/board-works";
+import { bindWorkPicker } from "./world/desk-work-picker";
 import { spatialDesk } from "./world/spatial-desk";
 
 const deskFixture = new URLSearchParams(location.search).has("desk");
@@ -216,6 +217,7 @@ const board: Board = new Board({
         live.update();
       }
     },
+    activate: (id) => boardWorks.activate(id),
     selected: (ids) => {
       if (ids.length === 1) {
         devtools.show(ids[0]!);
@@ -1085,7 +1087,7 @@ let controlFlow = layout.textFlow ?? DEFAULT_TEXT_FLOW;
 
 const drawings = new BoardDrawings(board, remember);
 
-const boardWorks = new BoardWorks(board, layout);
+const boardWorks = new BoardWorks(board, layout, remember);
 
 const sampleInstances = new BoardSamples(board, layout, {
   commit: remember,
@@ -1748,9 +1750,14 @@ function bindDeskArrow(): void {
 }
 
 function mountDeskControls(): void {
-  element("desk-controls", HTMLElement).hidden = false;
+  const controls = element("desk-controls", HTMLElement);
+  if (!controls.hidden) {
+    return;
+  }
+  controls.hidden = false;
   boardWorks.bindControls();
   bindDeskArrow();
+  bindWorkPicker(boardWorks, () => board.router.toWorld({ x: innerWidth / 2, y: innerHeight / 2 }));
   element("desk-overview", HTMLButtonElement).addEventListener("click", () => {
     board.stopFlight();
     setView(board.home());
@@ -1894,6 +1901,11 @@ Object.defineProperty(window, "playgroundWorld", {
     setChartVisit: sampleInstances.setVisit.bind(sampleInstances),
     moveSample: sampleInstances.move.bind(sampleInstances),
     removeSample: sampleInstances.remove.bind(sampleInstances),
+    addWork: (target: string, position: Point) => {
+      const id = boardWorks.add(target, position);
+      mountDeskControls();
+      return id;
+    },
   }),
 });
 

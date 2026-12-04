@@ -91,6 +91,8 @@ export interface BoardHooks {
   recorded?(opId: string, source: string): void;
   /** The current tool changed. */
   tool?(name: ToolName): void;
+  /** Handles accessibility activation by ID. Return true when the host handled it. */
+  activate?(id: string): boolean;
   /** The accessibility mirror's tree changed. */
   mirror?(tree: readonly AccessibleNode[]): void;
   log?(line: string): void;

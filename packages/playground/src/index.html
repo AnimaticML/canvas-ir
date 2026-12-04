@@ -203,6 +203,11 @@
       }
 
       @media (max-width: 440px) {
+        #desk-actions {
+          display: grid;
+          grid-template-columns: repeat(4, max-content);
+        }
+
         #desk-controls button {
           padding-inline: 6px;
         }
@@ -321,10 +326,21 @@
         <button id="focus-work" type="button" disabled>Focus</button>
         <button id="open-work" type="button" disabled>Open</button>
         <button id="desk-arrow" type="button" aria-pressed="false">Arrow</button>
+        <button id="desk-add-work" type="button">Add work</button>
         <button id="desk-save" type="button" aria-label="Save Playground .world">Save</button>
         <button id="desk-load" type="button" aria-label="Open Playground .world">Load</button>
       </div>
     </section>
+    <dialog id="desk-work-picker" class="experiment-dialog sample-dialog" aria-label="Add work">
+      <form method="dialog">
+        <label for="desk-work-target">Work</label>
+        <select id="desk-work-target" required autofocus></select>
+        <div class="dialog-actions">
+          <button type="submit" value="cancel" formnovalidate>Cancel</button>
+          <button type="submit" value="add">Add</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="work-viewer" class="experiment-dialog" aria-label="Work viewer">
       <button id="return-to-desk" type="button" autofocus>Return to desk</button>
       <iframe id="work-frame" title="Work"></iframe>

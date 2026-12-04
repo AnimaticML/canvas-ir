@@ -3,6 +3,7 @@ import type { Group, IRDocument, Point } from "canvas-ir";
 import type { Board } from "@canvas-ir/toolkit";
 import type { readBoardComponent } from "./board-layout";
 import type { MorphWidget } from "./board-widgets";
+import type { BoardWorks } from "./board-works";
 import type { BoardSamples } from "./board-samples";
 import { drawingRoot } from "./drawing-root";
 import type { TextFlow } from "../text-flow";
@@ -98,6 +99,7 @@ declare global {
       setChartVisit: BoardSamples["setVisit"];
       moveSample: BoardSamples["move"];
       removeSample: BoardSamples["remove"];
+      addWork: BoardWorks["add"];
     };
   }
 }

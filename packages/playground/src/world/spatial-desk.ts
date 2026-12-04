@@ -19,6 +19,10 @@ const works = new Map<string, FixtureWork>([
   ["lighting", { title: "Lighting Study", type: "3D scene", href: "./lighting.html" }],
 ]);
 
+export function fixtureWorkChoices() {
+  return Array.from(works, ([id, { title, type }]) => ({ id, title, type }));
+}
+
 export function resolveFixtureWork(target: string): FixtureWork | undefined {
   return works.get(target);
 }
