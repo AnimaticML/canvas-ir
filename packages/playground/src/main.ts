@@ -59,6 +59,8 @@ import { DECLARATION_ID, declaration } from "./declaration-demo";
 import { Reader } from "./reader";
 import { samples } from "./samples";
 import type { ControlHooks, LiveSpec, Sample } from "./sample";
+import { DEFAULT_TEXT_FLOW, FLOW_MARGIN_CONTROL, FLOW_SIZE_CONTROL } from "./text-flow";
+import type { TextFlow } from "./text-flow";
 import { Chrome } from "./ui/chrome";
 import type { Settings } from "./ui/chrome";
 import { ICON, drawGlyph, tintOf } from "./ui/features";
@@ -71,7 +73,9 @@ import {
   readBoardComponent,
   saveBoardLayout,
   writeMorphBlend,
+  writeTextFlow,
 } from "./world/board-layout";
+import { hasWrappedSample } from "./world/board-state";
 import type { Layout } from "./world/board-layout";
 import { BoardStorage } from "./world/board-storage";
 import { morphWidget } from "./world/board-widgets";
@@ -487,27 +491,41 @@ const devtools = new Devtools({
   images: images.resolve,
 });
 
-/** Texts that flow around shapes: the ones the controls change. */
-const wrapped = (): LiveText[] => liveTexts.filter((l) => (l.settings.obstacles?.length ?? 0) > 0);
+function applyTextFlow(settings: TextFlow): void {
+  controlFlow = settings;
+  for (const live of liveTexts.filter(({ settings }) => (settings.obstacles?.length ?? 0) > 0)) {
+    live.set({
+      obstacleMargin: settings.margin,
+      theme: { ...live.settings.theme, fontSize: settings.fontSize },
+    });
+  }
+  board.components
+    .get<{ value: number }>(FLOW_MARGIN_CONTROL)
+    ?.setState({ value: settings.margin / 24 });
+  board.components
+    .get<{ value: number }>(FLOW_SIZE_CONTROL)
+    ?.setState({ value: (settings.fontSize - 12) / 8 });
+  render();
+}
+
+function setTextFlow(settings: TextFlow): void {
+  applyTextFlow(writeTextFlow(layout, settings));
+  remember();
+}
 
 const hooks: ControlHooks = {
-  setMargin: (px) => {
-    for (const l of wrapped()) {
-      l.set({ obstacleMargin: px });
+  textFlow: () => controlFlow,
+  setTextFlow: (settings) => {
+    if (hasWrappedSample(layout)) {
+      setTextFlow(settings);
+    } else {
+      applyTextFlow(settings);
     }
-    render();
-  },
-  setSize: (px) => {
-    for (const l of wrapped()) {
-      l.set({ theme: { ...l.settings.theme, fontSize: px } });
-    }
-    render();
   },
   openLink: (href) => {
     log(`open link ${href}`);
     window.open(href, "_blank", "noopener");
   },
-  get: (id) => board.components.get(id),
 };
 
 /**
@@ -1036,6 +1054,8 @@ const layout = materializeBoard(storage.read(), {
   icons: ICONS,
   windows: WINDOWS,
 });
+
+let controlFlow = layout.textFlow ?? DEFAULT_TEXT_FLOW;
 
 const drawings = new BoardDrawings(board, remember);
 
@@ -1752,6 +1772,7 @@ Object.defineProperty(window, "playgroundWorld", {
   value: Object.assign(drawings, {
     readComponent: (id: string) => readBoardComponent(layout, id),
     setMorphBlend,
+    setTextFlow,
     addMorphWidget,
     removeWidget,
     listSamples: sampleInstances.list.bind(sampleInstances),

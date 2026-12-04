@@ -2408,7 +2408,7 @@
   },
   "packages/playground/src/main.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 51
+      "count": 46
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 43

@@ -5,6 +5,7 @@ import type { readBoardComponent } from "./board-layout";
 import type { MorphWidget } from "./board-widgets";
 import type { BoardSamples } from "./board-samples";
 import { drawingRoot } from "./drawing-root";
+import type { TextFlow } from "../text-flow";
 
 type DrawingBoard = Pick<
   Board,
@@ -87,6 +88,7 @@ declare global {
     readonly playgroundWorld?: BoardDrawings & {
       readComponent(id: string): ReturnType<typeof readBoardComponent>;
       setMorphBlend(blend: number, id?: string): void;
+      setTextFlow(settings: TextFlow): void;
       addMorphWidget(widget: Omit<MorphWidget, "component">): string;
       removeWidget(id: string): boolean;
       listSamples: BoardSamples["list"];

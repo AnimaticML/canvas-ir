@@ -7,6 +7,8 @@ import { checkEmbedVisibility } from "./check-embed-visibility";
 import { checkInvalidDrawingImport } from "./check-drawing-import";
 import { chooseSample } from "./check-sample-chooser";
 import { checkChartJs } from "./check-chart-js";
+import { checkTextFlow } from "./check-text-flow";
+import { checkLazyEmbed } from "./check-lazy-embed";
 import { addBoardSample, openBoardLayout, saveBoardLayout } from "../src/world/board-layout";
 
 function stamp(id: string) {
@@ -258,6 +260,7 @@ async function verifyMigratedBoard(page: Page): Promise<void> {
   await authorMorphs(page);
   await page.reload();
   await page.waitForFunction(() => window.playgroundWorld?.list().includes("agent-stamp"));
+  await checkTextFlow(page);
   const source = await exportBoard(page);
   const layout = openBoardLayout(source);
   const drawing = layout.drawings?.find((doc) => doc.groups?.[0]?.id === "agent-stamp");
@@ -297,5 +300,6 @@ export async function checkPlaygroundBoard(page: Page): Promise<void> {
   await verifyHeadlessBadge(page);
   await checkEmbedSample(page);
   await checkEmbedVisibility(page);
+  await checkLazyEmbed(page);
   await checkInvalidDrawingImport(page);
 }

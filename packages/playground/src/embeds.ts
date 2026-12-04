@@ -109,15 +109,7 @@ function playWhileVisible(draw: (elapsed: number) => void): (visible: boolean) =
 type AnimatedEmbed = HTMLElement & { setVisible?: (visible: boolean) => void };
 
 /** A spinning cube in plain WebGL, with a face per color. */
-const webgl = (): HTMLElement | null => {
-  const canvas = document.createElement("canvas");
-  canvas.width = 424;
-  canvas.height = 424;
-  canvas.style.background = "#0f172a";
-  const gl = canvas.getContext("webgl");
-  if (!gl) {
-    return null;
-  }
+function cubeRenderer(gl: WebGLRenderingContext): (time: number) => void {
   const shader = (type: number, source: string): WebGLShader => {
     const s = gl.createShader(type)!;
     gl.shaderSource(s, source);
@@ -199,7 +191,7 @@ const webgl = (): HTMLElement | null => {
   gl.vertexAttribPointer(c, 3, gl.FLOAT, false, 24, 12);
   gl.enable(gl.DEPTH_TEST);
   const m = gl.getUniformLocation(program, "m");
-  const draw = (time: number): void => {
+  return (time) => {
     const a = time / 1400;
     const b = time / 2300;
     const [ca, sa, cb, sb] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)];
@@ -222,9 +214,27 @@ const webgl = (): HTMLElement | null => {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 36);
   };
-  (canvas as AnimatedEmbed).setVisible = playWhileVisible(draw);
+}
+
+function webgl(): HTMLElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = 424;
+  canvas.height = 424;
+  canvas.style.background = "#0f172a";
+  let initialized = false;
+  let play: ((visible: boolean) => void) | undefined;
+  (canvas as AnimatedEmbed).setVisible = (visible) => {
+    if (visible && !initialized) {
+      initialized = true;
+      const context = canvas.getContext("webgl");
+      if (context) {
+        play = playWhileVisible(cubeRenderer(context));
+      }
+    }
+    play?.(visible);
+  };
   return canvas;
-};
+}
 
 function embedElement(type: unknown): HTMLElement | null {
   switch (type) {

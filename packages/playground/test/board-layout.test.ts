@@ -10,6 +10,7 @@ import {
   readLegacyLayout,
   saveBoardLayout,
   writeMorphBlend,
+  writeTextFlow,
 } from "../src/world/board-layout";
 import { morphWidget } from "../src/world/board-widgets";
 import { BoardStorage } from "../src/world/board-storage";
@@ -261,4 +262,25 @@ test("opening a Playground World rejects multiple roots within one drawing entit
   layout.drawings = [{ version: 1, groups: [{ id: "first" }, { id: "second" }], ops: [] }];
   const source = saveBoardLayout(layout);
   expect(() => openBoardLayout(source)).toThrow("one named root group");
+});
+
+test("opening a Playground World rejects a drawing ID that resolves to another drawing's child", () => {
+  const layout = emptyLayout();
+  layout.drawings = [
+    { version: 1, groups: [{ id: "a" }, { id: "part", parent: "a" }], ops: [] },
+    { version: 1, groups: [{ id: "a/part" }], ops: [] },
+  ];
+  expect(() => openBoardLayout(saveBoardLayout(layout))).toThrow("share scene ID a/part");
+});
+
+test("wrapped text settings round-trip on the sample and reject invalid edits", () => {
+  const layout = emptyLayout();
+  layout.content["Text around shapes"] = { x: 50, y: 60 };
+  const settings = { margin: 16.5, fontSize: 18 };
+  writeTextFlow(layout, settings);
+  expect(() => writeTextFlow(layout, { margin: 25, fontSize: 18 })).toThrow("margin");
+  expect(() => writeTextFlow(layout, { margin: 16, fontSize: 18.5 })).toThrow("font size");
+  const reopened = openBoardLayout(saveBoardLayout(layout));
+  expect(reopened.textFlow).toEqual(settings);
+  expect(readBoardComponent(reopened, "content:Text%20around%20shapes")).toMatchObject(settings);
 });

@@ -67,7 +67,7 @@ export type {
   TextStyle,
 } from "./types";
 
-export { SNAP_PRIORITY, Scene, transformOp } from "./geometry/scene";
+export { groupMemberId, SNAP_PRIORITY, Scene, transformOp } from "./geometry/scene";
 
 export { imageToWorld } from "./geometry/shape";
 

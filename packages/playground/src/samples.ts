@@ -5,6 +5,12 @@ import { embedSample } from "./embeds";
 import type { Sample } from "./sample";
 import { applyToPoint, invert } from "canvas-ir";
 import type { ComponentHandle, ComponentSpec, RecordingContext } from "canvas-ir";
+import {
+  DEFAULT_TEXT_FLOW,
+  FLOW_MARGIN_CONTROL,
+  FLOW_SIZE_CONTROL,
+  WRAPPED_SAMPLE,
+} from "./text-flow";
 
 let nextId = 0;
 
@@ -53,8 +59,9 @@ const sticker = (): OffscreenCanvas => {
 };
 
 const wrap: Sample = {
-  name: "Text around shapes",
-  draw: (ctx) => {
+  name: WRAPPED_SAMPLE,
+  draw: (ctx, hooks) => {
+    const { fontSize, margin } = hooks.textFlow();
     const column = ctx.beginGroup({ meta: { source: "text column" } });
     ctx.strokeStyle = "#a1a1aa";
     ctx.setLineDash([4, 4]);
@@ -84,10 +91,10 @@ const wrap: Sample = {
               { type: "paragraph", content: [prose] },
             ],
           },
-          theme: { fontSize: 14 },
+          theme: { fontSize },
           container: { x: 40, y: 258, width: 272, height: 286 },
           obstacles: [shape, image],
-          obstacleMargin: 8,
+          obstacleMargin: margin,
         },
       ],
     };
@@ -271,8 +278,7 @@ const controls: Sample = {
     ctx.font = "600 12px system-ui, sans-serif";
     ctx.fillText("The wrapped text", 352, 392);
     ctx.endGroup();
-    const knobId = unique("knob");
-    const sliderId = unique("slider");
+    const { margin, fontSize } = hooks.textFlow();
     const label = (c: RecordingContext, text: string, x: number, y: number): void => {
       c.fillStyle = "#3f3f46";
       c.font = "12px system-ui, sans-serif";
@@ -283,9 +289,9 @@ const controls: Sample = {
     const KX = 395;
     const KY = 440;
     const knob: ComponentSpec<{ value: number }> = {
-      id: knobId,
+      id: FLOW_MARGIN_CONTROL,
       parent: panel,
-      state: { value: knobValue(8) },
+      state: { value: knobValue(margin) },
       meta: ({ value }) => ({
         source: "knob",
         role: "slider",
@@ -333,8 +339,7 @@ const controls: Sample = {
           let along = (angle - 0.75 * Math.PI) / (1.5 * Math.PI);
           along = ((along % (4 / 3)) + 4 / 3) % (4 / 3);
           const value = along <= 1 ? along : along < 7 / 6 ? 1 : 0;
-          k.setState({ value });
-          hooks.setMargin(value * 24);
+          hooks.setTextFlow({ ...hooks.textFlow(), margin: value * 24 });
         },
         keydown: (e, k) => {
           const key = (e.input as { key: string }).key;
@@ -348,8 +353,7 @@ const controls: Sample = {
             return;
           }
           const value = Math.min(1, Math.max(0, k.state.value + step));
-          k.setState({ value });
-          hooks.setMargin(value * 24);
+          hooks.setTextFlow({ ...hooks.textFlow(), margin: value * 24 });
         },
       },
     };
@@ -360,13 +364,12 @@ const controls: Sample = {
     const setSlider = (s: ComponentHandle<{ value: number }>, x: number): void => {
       const local = applyToPoint(invert(s.transform) ?? s.transform, x, 0);
       const value = Math.min(1, Math.max(0, (local.x - SX0) / (SX1 - SX0)));
-      s.setState({ value });
-      hooks.setSize(sizeAt(value));
+      hooks.setTextFlow({ ...hooks.textFlow(), fontSize: sizeAt(value) });
     };
     const slider: ComponentSpec<{ value: number }> = {
-      id: sliderId,
+      id: FLOW_SIZE_CONTROL,
       parent: panel,
-      state: { value: 0.25 },
+      state: { value: (fontSize - 12) / 8 },
       meta: ({ value }) => ({
         source: "slider",
         role: "slider",
@@ -415,8 +418,7 @@ const controls: Sample = {
             return;
           }
           const value = Math.min(1, Math.max(0, s.state.value + step));
-          s.setState({ value });
-          hooks.setSize(sizeAt(value));
+          hooks.setTextFlow({ ...hooks.textFlow(), fontSize: sizeAt(value) });
         },
       },
     };
@@ -446,10 +448,7 @@ const controls: Sample = {
         click: (e, b) => {
           e.stopPropagation();
           b.setState({ resets: b.state.resets + 1 });
-          hooks.get<{ value: number }>(knobId)?.setState({ value: knobValue(8) });
-          hooks.get<{ value: number }>(sliderId)?.setState({ value: 0.25 });
-          hooks.setMargin(8);
-          hooks.setSize(14);
+          hooks.setTextFlow(DEFAULT_TEXT_FLOW);
         },
       },
     };

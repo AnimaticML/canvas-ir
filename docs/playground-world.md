@@ -11,7 +11,8 @@ authored sample and widget inventory, including unmodified placements. Files
 with unsupported resource, view, camera or component declarations are
 rejected before replacing the browser's active board.
 Each saved drawing must have one named root group containing all its
-operations. An invalid import leaves the board and its autosave in place.
+operations. Drawings with overlapping scene IDs are rejected before
+replacing the board. An invalid import leaves the board and its autosave in place.
 
 | Content                        | Current file behavior                                                             | Remaining authoring work                                 |
 | ------------------------------ | --------------------------------------------------------------------------------- | -------------------------------------------------------- |
@@ -43,7 +44,8 @@ The chooser uses the same authoring operation as
 `Badge`, `Chart`, `Star`, `D3 chart`, `Chart.js chart` and `HTML and 3D`.
 The D3 and Chart.js samples show underlying data on hover after reopening.
 Each HTML and 3D instance opens its own working form and spinning cube.
-The cube pauses outside the viewport and resumes at the previous angle
+The cube creates its WebGL context the first time it enters the viewport.
+It pauses outside the viewport and resumes at the previous angle
 when it comes back into view. Form entries and the cube's current angle
 belong to the browser session.
 Give each instance its own ID such as
@@ -52,6 +54,13 @@ reference and placement through `readComponent(id)`. Move or delete an
 instance through the ordinary board tools or use `moveSample(id, position)`
 and `removeSample(id)`. Positions describe the top-left of the sample's
 paint bounds in world coordinates.
+
+The **Margin** and **Text size** controls save their settings on the
+**Text around shapes** sample. An agent can edit both through
+`setTextFlow({ margin, fontSize })` on the live board or
+`writeTextFlow(layout, { margin, fontSize })` without a browser.
+Margins range from 0 to 24 pixels. Font sizes are integers from 12 to 20 pixels.
+Existing files without these settings open at 8 and 14 pixels.
 
 To prepare a scene without a browser, import `openBoardLayout`,
 `listSampleComponents`, `addBoardSample(layout, { id, component, position })`

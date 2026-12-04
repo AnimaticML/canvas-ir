@@ -8,11 +8,13 @@ import {
   worldToSource,
 } from "@canvas-ir/world-document";
 import type { WorldEntity } from "@canvas-ir/world-document";
+import { WRAPPED_SAMPLE, validateTextFlow } from "../text-flow";
+import type { TextFlow } from "../text-flow";
 import { morphWidget } from "./board-widgets";
 import type { MorphWidget } from "./board-widgets";
 import { validateSample } from "./sample-instance";
 import type { SampleInstance } from "./sample-instance";
-import { drawingRoot } from "./drawing-root";
+import { drawingRoot, validateDrawingIds } from "./drawing-root";
 
 export { listSampleComponents } from "./sample-instance";
 
@@ -31,17 +33,21 @@ export {
   readBoardComponent,
   readLegacyLayout,
   writeMorphBlend,
+  writeTextFlow,
 } from "./board-state";
 
 export type { Layout } from "./board-state";
 
 const boardId = "playground-board";
 
-function entry(
-  kind: string,
-  position: Point,
-  parameters: { name: string; document?: string; component?: string; blend?: number },
-) {
+type EntryParameters = {
+  name: string;
+  document?: string;
+  component?: string;
+  blend?: number;
+} & Partial<TextFlow>;
+
+function entry(kind: string, position: Point, parameters: EntryParameters) {
   return {
     tag: "entity",
     id: componentId(kind, parameters.name),
@@ -145,6 +151,9 @@ function allowedParameters({ id, kind }: WorldEntity): string[] {
   if (id === "icons:morph" || kind === "widget") {
     return ["name", "component", "blend"];
   }
+  if (id === componentId("content", WRAPPED_SAMPLE)) {
+    return ["name", "component", "margin", "fontSize"];
+  }
   if (kind === "sample" || isPlacement(kind)) {
     return ["name", "component"];
   }
@@ -188,6 +197,26 @@ function readSample(entity: WorldEntity): SampleInstance {
   return validateSample({ id: entity.id, position: entity.position, component });
 }
 
+function restorePlacement(layout: Layout, kind: PlacementKind, entity: WorldEntity): void {
+  const {
+    position: { x, y },
+    parameters,
+  } = entity;
+  Object.defineProperty(layout[kind], layoutName(entity), {
+    value: { x, y },
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+  const { blend, margin, fontSize } = parameters ?? {};
+  if (blend !== undefined) {
+    writeMorphBlend(layout, blend);
+  }
+  if (margin !== undefined || fontSize !== undefined) {
+    layout.textFlow = validateTextFlow({ margin, fontSize });
+  }
+}
+
 function restoreEntry(layout: Layout, entity: WorldEntity): void {
   const {
     kind,
@@ -204,16 +233,7 @@ function restoreEntry(layout: Layout, entity: WorldEntity): void {
     return;
   }
   if (isPlacement(kind)) {
-    Object.defineProperty(layout[kind], name, {
-      value: { x, y },
-      enumerable: true,
-      writable: true,
-      configurable: true,
-    });
-    const blend = entity.parameters?.blend;
-    if (blend !== undefined) {
-      writeMorphBlend(layout, blend);
-    }
+    restorePlacement(layout, kind, entity);
     return;
   }
   if (x !== 0 || y !== 0) {
@@ -262,11 +282,6 @@ export function openBoardLayout(source: string): Layout {
   for (const entity of openBoardEntities(source).values()) {
     restoreEntry(layout, entity);
   }
-  const collision = layout.drawings?.find((drawing) =>
-    Object.hasOwn(layout.samples, drawingId(drawing)),
-  );
-  if (collision) {
-    throw new Error(`Drawing and sample share ID ${drawingId(collision)}`);
-  }
+  validateDrawingIds(layout.drawings ?? [], Object.keys(layout.samples));
   return layout;
 }

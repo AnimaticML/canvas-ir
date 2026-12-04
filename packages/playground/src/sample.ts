@@ -1,6 +1,7 @@
 // What a sample on the board is, apart from the samples themselves, so the chart and embed samples can name it.
 import type { LiveTextOptions } from "@canvas-ir/text";
-import type { ComponentHandle, ComponentSpec, RecordingContext } from "canvas-ir";
+import type { ComponentSpec, RecordingContext } from "canvas-ir";
+import type { TextFlow } from "./text-flow";
 
 export const D3_SAMPLE = "D3 chart";
 
@@ -17,10 +18,9 @@ export type LiveSpec = LiveTextOptions & { readonly parent: string };
 
 /** What the controls sample changes on the board. */
 export interface ControlHooks {
-  setMargin(px: number): void;
-  setSize(px: number): void;
+  textFlow(): TextFlow;
+  setTextFlow(settings: TextFlow): void;
   openLink(href: string): void;
-  get<S>(id: string): ComponentHandle<S> | undefined;
 }
 
 /** What a drawn sample leaves to the board: text to keep laid out, and components to mount. */

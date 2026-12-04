@@ -121,6 +121,11 @@ interface Entry {
 
 const isTranslation = (m: Matrix2D): boolean => m.a === 1 && m.b === 0 && m.c === 0 && m.d === 1;
 
+/** The scene ID of a member inserted by Scene.replaceGroup. */
+export function groupMemberId(root: string, member: string): string {
+  return member === root || member.startsWith(`${root}/`) ? member : `${root}/${member}`;
+}
+
 /**
  * Composes `matrix` onto everything the op was drawn with, as if the drawing had
  * happened under `matrix` times its transforms. Nothing is re-recorded.
@@ -931,7 +936,7 @@ export class Scene {
         throw new Error(`op ${op.id} is not inside ${id}`);
       }
     }
-    const rename = (x: string): string => (x === id || x.startsWith(`${id}/`) ? x : `${id}/${x}`);
+    const rename = (name: string): string => groupMemberId(id, name);
     const old = this.groups.get(id);
     const firstOp = this.groups.has(id) ? (this.groupEntries(id)[0]?.z ?? -1) : -1;
     const moving = this.live.get(id);

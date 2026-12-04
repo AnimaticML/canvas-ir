@@ -2,11 +2,14 @@ import type { IRDocument, Point } from "canvas-ir";
 import { morphBlend } from "./board-widgets";
 import type { MorphWidget } from "./board-widgets";
 import type { SampleInstance } from "./sample-instance";
+import { WRAPPED_SAMPLE, validateTextFlow } from "../text-flow";
+import type { TextFlow } from "../text-flow";
 
 export interface Layout {
   version: 1;
   inventory: boolean;
   morphBlend?: number;
+  textFlow?: TextFlow;
   widgets: Record<string, MorphWidget>;
   samples: Record<string, SampleInstance>;
   content: Record<string, Point>;
@@ -73,6 +76,8 @@ interface BoardComponent {
   component: string;
   position: Point;
   blend?: number;
+  margin?: number;
+  fontSize?: number;
 }
 
 function readPlacement(layout: Layout, id: string): BoardComponent | undefined {
@@ -85,13 +90,12 @@ function readPlacement(layout: Layout, id: string): BoardComponent | undefined {
     if (kind === "content" && layout.removed.includes(component)) {
       return undefined;
     }
-    const { blend } = placementParameters(layout, kind, component);
     return {
       id,
       kind,
       component,
       position: { ...position },
-      ...(blend === undefined ? {} : { blend }),
+      ...placementSettings(layout, kind, component),
     };
   }
 }
@@ -121,7 +125,24 @@ export function writeMorphBlend(layout: Layout, blend: unknown, id = "icons:morp
   layout.morphBlend = value;
 }
 
-export function placementParameters(layout: Layout, kind: PlacementKind, name: string) {
+function placementSettings(layout: Layout, kind: PlacementKind, name: string) {
   const blend = kind === "icons" && name === "morph" ? layout.morphBlend : undefined;
-  return { name, component: name, ...(blend === undefined ? {} : { blend }) };
+  const flow = kind === "content" && name === WRAPPED_SAMPLE ? layout.textFlow : undefined;
+  return { ...(blend === undefined ? {} : { blend }), ...flow };
+}
+
+export function placementParameters(layout: Layout, kind: PlacementKind, name: string) {
+  return { name, component: name, ...placementSettings(layout, kind, name) };
+}
+
+export function hasWrappedSample(layout: Layout): boolean {
+  return Object.hasOwn(layout.content, WRAPPED_SAMPLE) && !layout.removed.includes(WRAPPED_SAMPLE);
+}
+
+export function writeTextFlow(layout: Layout, settings: TextFlow): TextFlow {
+  if (!hasWrappedSample(layout)) {
+    throw new Error("The board has no Text around shapes sample");
+  }
+  layout.textFlow = validateTextFlow(settings);
+  return layout.textFlow;
 }
