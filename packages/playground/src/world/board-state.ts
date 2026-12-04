@@ -2,7 +2,8 @@ import type { IRDocument, Point } from "canvas-ir";
 import { morphBlend } from "./board-widgets";
 import type { MorphWidget } from "./board-widgets";
 import type { SampleInstance } from "./sample-instance";
-import { withChartVisits, withSampleText } from "./sample-instance";
+import { withChartVisit, withChartVisits, withSampleText } from "./sample-instance";
+import type { ChartVisitEdit } from "../chart-data";
 import { WRAPPED_SAMPLE, validateTextFlow } from "../text-flow";
 import type { TextFlow } from "../text-flow";
 
@@ -135,6 +136,10 @@ export function writeSampleText(layout: Layout, id: string, text?: string): void
 
 export function writeChartVisits(layout: Layout, id: string, visits?: readonly number[]): void {
   layout.samples[id] = withChartVisits(sampleForEdit(layout, id), visits);
+}
+
+export function writeChartVisit(layout: Layout, id: string, edit: ChartVisitEdit): void {
+  layout.samples[id] = withChartVisit(sampleForEdit(layout, id), edit);
 }
 
 export function writeMorphBlend(layout: Layout, blend: unknown, id = "icons:morph"): void {

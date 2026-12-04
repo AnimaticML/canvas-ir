@@ -36,6 +36,7 @@ export {
   writeTextFlow,
   writeSampleText,
   writeChartVisits,
+  writeChartVisit,
 } from "./board-state";
 
 export type { Layout } from "./board-state";

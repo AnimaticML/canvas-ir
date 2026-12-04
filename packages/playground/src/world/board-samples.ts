@@ -11,7 +11,8 @@ import { recordSvgSample } from "../svg-sample";
 import { addBoardSample } from "./board-layout";
 import type { Layout } from "./board-layout";
 import { sampleForEdit } from "./board-state";
-import { validateSample, withChartVisits, withSampleText } from "./sample-instance";
+import { validateSample, withChartVisit, withChartVisits, withSampleText } from "./sample-instance";
+import type { ChartVisitEdit } from "../chart-data";
 import type { SampleInstance } from "./sample-instance";
 
 type SampleBoard = Pick<Board, "scene" | "components" | "exists" | "moveBy" | "remove" | "render">;
@@ -159,6 +160,10 @@ export class BoardSamples {
 
   async setVisits(id: string, visits?: readonly number[]): Promise<void> {
     await this.edit(id, (current) => withChartVisits(current, visits));
+  }
+
+  async setVisit(id: string, edit: ChartVisitEdit): Promise<void> {
+    await this.edit(id, (current) => withChartVisit(current, edit));
   }
 
   private async edit(

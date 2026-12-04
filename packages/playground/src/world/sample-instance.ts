@@ -1,5 +1,6 @@
 import type { Point } from "canvas-ir";
-import { validateChartVisits } from "../chart-data";
+import { editChartVisit, validateChartVisits } from "../chart-data";
+import type { ChartVisitEdit } from "../chart-data";
 import {
   CHART_JS_SAMPLE,
   CIRCLE_SAMPLE,
@@ -67,6 +68,10 @@ export function withChartVisits(
     throw new Error(`Sample component ${sample.component} does not accept visits`);
   }
   return validateSample({ ...sample, visits });
+}
+
+export function withChartVisit(sample: SampleInstance, edit: ChartVisitEdit): SampleInstance {
+  return withChartVisits(sample, editChartVisit(sample.visits, edit));
 }
 
 function readVisits(component: string, visits: unknown): readonly number[] | undefined {

@@ -88,6 +88,7 @@ import { bindSampleChooser, bindSampleTextEditor } from "./world/sample-chooser"
 import { bindChartVisitsEditor } from "./world/chart-visits-editor";
 import { D3_SAMPLE } from "./sample";
 import type { SampleChoice } from "./world/sample-chooser";
+import type { SampleInstance } from "./world/sample-instance";
 import { supportsSampleText } from "./world/sample-instance";
 import { element } from "./world/controls";
 import { recordSvgSample } from "./svg-sample";
@@ -1695,7 +1696,11 @@ function editableTextSamples() {
   if (samples.length === 0) {
     log("Add a Text in a circle sample to edit its text");
   }
-  const [selected] = board.selected;
+  return selectedSampleFirst(samples);
+}
+
+function selectedSampleFirst(samples: SampleInstance[]): SampleInstance[] {
+  const [selected] = board.selected.length === 1 ? board.selected : [];
   return samples.sort(
     (first, second) => Number(second.id === selected) - Number(first.id === selected),
   );
@@ -1712,13 +1717,7 @@ function editableCharts() {
   if (charts.length === 0) {
     log("Add a D3 chart sample to edit monthly visits");
   }
-  return charts;
-}
-
-function editChartVisits(id: string, visits: readonly number[]): void {
-  void sampleInstances.setVisits(id, visits).catch((error: unknown) => {
-    log(error instanceof Error ? error.message : String(error));
-  });
+  return selectedSampleFirst(charts);
 }
 
 // The controls: the playground and inspector cards.
@@ -1785,7 +1784,10 @@ new Chrome(cards, {
   devtools,
   pasteSvg,
   editSampleText: bindSampleTextEditor(editableTextSamples, editSelectedSampleText),
-  editChartVisits: bindChartVisitsEditor(editableCharts, editChartVisits),
+  editChartVisits: bindChartVisitsEditor(
+    editableCharts,
+    sampleInstances.setVisit.bind(sampleInstances),
+  ),
 });
 
 // Instantiate the authored samples. The field still opens through its widget.
@@ -1834,6 +1836,7 @@ Object.defineProperty(window, "playgroundWorld", {
     addSample: sampleInstances.add.bind(sampleInstances),
     setSampleText: sampleInstances.setText.bind(sampleInstances),
     setChartVisits: sampleInstances.setVisits.bind(sampleInstances),
+    setChartVisit: sampleInstances.setVisit.bind(sampleInstances),
     moveSample: sampleInstances.move.bind(sampleInstances),
     removeSample: sampleInstances.remove.bind(sampleInstances),
   }),

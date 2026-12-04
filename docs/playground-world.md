@@ -59,6 +59,12 @@ adding an instance, choose **Edit chart visits** in the Inspector, or call
 `writeChartVisits(layout, id, visits)` headlessly. The series holds twelve
 integers from 0 to 110, in January-to-December order. A chart without a
 custom series uses the built-in data.
+Select a chart on the board to open its data directly in the Inspector.
+The Inspector changes one month at a time. If that month changes while
+the editor is open, saving asks you to reopen the editor. Changes to other
+months survive. Use `setChartVisit(id, { month, expected, visits })` on the
+live board or `writeChartVisit(layout, id, edit)` headlessly for the same
+operation. January has index 0.
 Each HTML and 3D instance opens its own working form and spinning cube.
 The cube creates its WebGL context the first time it enters the viewport.
 If initialization fails, the cube shows **WebGL unavailable** and retries

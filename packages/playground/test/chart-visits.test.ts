@@ -6,6 +6,7 @@ import {
   openBoardLayout,
   readBoardComponent,
   saveBoardLayout,
+  writeChartVisit,
   writeChartVisits,
 } from "../src/world/board-layout";
 
@@ -27,4 +28,20 @@ test("D3 chart visits validate and reopen independently", () => {
     }).toThrow("visit");
   }
   expect(reopened.samples[id]?.visits).toEqual(visits);
+});
+
+test("month edits preserve intervening changes and reject a stale value for the same month", () => {
+  const layout = emptyLayout();
+  const id = "sample:monthly";
+  addBoardSample(layout, { id, component: "D3 chart", position: { x: 10, y: 20 } });
+  writeChartVisit(layout, id, { month: 1, expected: 51, visits: 61 });
+  writeChartVisit(layout, id, { month: 0, expected: 42, visits: 80 });
+  expect(() => {
+    writeChartVisit(layout, id, { month: 0, expected: 42, visits: 90 });
+  }).toThrow("Visits for Jan changed");
+  expect(openBoardLayout(saveBoardLayout(layout)).samples[id]?.visits).toEqual([
+    80,
+    61,
+    ...DEFAULT_VISITS.slice(2),
+  ]);
 });
