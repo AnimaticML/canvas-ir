@@ -1,10 +1,11 @@
-import { RecordingContext, Scene } from "canvas-ir";
+import { LiveText } from "@canvas-ir/text";
+import { groupMemberId, RecordingContext, Scene } from "canvas-ir";
 import type { Point } from "canvas-ir";
 import type { Board } from "@canvas-ir/toolkit";
 import { chartJs, d3Chart, mountChart, recordChartJs } from "../charts";
 import { embedSample } from "../embeds";
-import type { Sample } from "../sample";
-import { samples } from "../samples";
+import type { LiveSpec, Sample } from "../sample";
+import { circleSample, samples, shapesSample } from "../samples";
 import { recordSvgSample } from "../svg-sample";
 import { addBoardSample } from "./board-layout";
 import type { Layout } from "./board-layout";
@@ -13,19 +14,38 @@ import type { SampleInstance } from "./sample-instance";
 
 type SampleBoard = Pick<Board, "scene" | "exists" | "moveBy" | "remove" | "render">;
 
-async function record(recorder: RecordingContext, definition: Sample) {
+interface RecordedSample {
+  chart?: ReturnType<typeof recordChartJs>;
+  text?: readonly LiveSpec[];
+}
+
+async function record(recorder: RecordingContext, definition: Sample): Promise<RecordedSample> {
   if (definition === chartJs) {
-    return recordChartJs(recorder);
+    return { chart: recordChartJs(recorder) };
   }
-  const drawn = [d3Chart, embedSample].find((sample) => sample === definition);
+  if (definition === circleSample) {
+    return { text: circleSample.draw(recorder).live };
+  }
+  const drawn = [d3Chart, embedSample, shapesSample].find((sample) => sample === definition);
   if (drawn) {
     drawn.draw(recorder);
-    return;
+    return {};
   }
   if (!("svg" in definition)) {
     throw new Error(`Unsupported sample component ${definition.name}`);
   }
   await recordSvgSample(recorder, definition);
+  return {};
+}
+
+function layOutText(scene: Scene, root: string, text: readonly LiveSpec[]): void {
+  for (const spec of text) {
+    new LiveText(scene, {
+      ...spec,
+      id: groupMemberId(root, spec.id),
+      parent: groupMemberId(root, spec.parent),
+    }).update();
+  }
 }
 
 async function prepare({ id, component, position }: SampleInstance) {
@@ -39,10 +59,11 @@ async function prepare({ id, component, position }: SampleInstance) {
       ? { source: component, role: "img", label: component }
       : { source: component };
   recorder.beginGroup({ id, meta });
-  const chart = await record(recorder, definition);
+  const { chart, text = [] } = await record(recorder, definition);
   recorder.endGroup();
   const staged = new Scene({ version: 1, ops: [] });
   staged.replaceGroup(id, recorder.getDocument());
+  layOutText(staged, id, text);
   const bounds = staged.bounds(id);
   if (!bounds) {
     throw new Error(`Sample ${component} has no bounds`);

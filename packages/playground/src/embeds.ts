@@ -216,32 +216,40 @@ function cubeRenderer(gl: WebGLRenderingContext): (time: number) => void {
   };
 }
 
-function webgl(): HTMLElement {
+function webgl(id: string): HTMLElement {
+  const surface = document.createElement("div") as AnimatedEmbed;
   const canvas = document.createElement("canvas");
+  canvas.dataset.embedOp = id;
   canvas.width = 424;
   canvas.height = 424;
   canvas.style.background = "#0f172a";
-  let initialized = false;
+  const status = document.createElement("div");
+  status.setAttribute("role", "status");
+  status.textContent = "WebGL unavailable";
+  status.style.cssText =
+    "position:absolute;inset:40% 0 auto;text-align:center;color:#fff;font:14px system-ui,sans-serif";
+  status.hidden = true;
+  surface.append(canvas, status);
   let play: ((visible: boolean) => void) | undefined;
-  (canvas as AnimatedEmbed).setVisible = (visible) => {
-    if (visible && !initialized) {
-      initialized = true;
+  surface.setVisible = (visible) => {
+    if (visible && !play) {
       const context = canvas.getContext("webgl");
+      status.hidden = context !== null;
       if (context) {
         play = playWhileVisible(cubeRenderer(context));
       }
     }
     play?.(visible);
   };
-  return canvas;
+  return surface;
 }
 
-function embedElement(type: unknown): HTMLElement | null {
-  switch (type) {
+function embedElement(op: EmbedOp): HTMLElement | null {
+  switch (op.content["type"]) {
     case "form":
       return form();
     case "webgl":
-      return webgl();
+      return webgl(op.id);
     default:
       return null;
   }
@@ -249,7 +257,7 @@ function embedElement(type: unknown): HTMLElement | null {
 
 /** The element for an embed op on the board. */
 export const createEmbed = (op: EmbedOp): HTMLElement | null => {
-  const element = embedElement(op.content["type"]);
+  const element = embedElement(op);
   if (element) {
     element.dataset.embedOp = op.id;
   }

@@ -41,10 +41,13 @@ hosts.
 **Add sample** opens the same catalog that `listSampleComponents()` returns.
 The chooser uses the same authoring operation as
 `addSample({ id, component, position })`. The catalog includes
-`Badge`, `Chart`, `Star`, `D3 chart`, `Chart.js chart` and `HTML and 3D`.
+`Badge`, `Chart`, `Star`, `D3 chart`, `Chart.js chart`, `HTML and 3D`,
+`Text in a circle` and `Canvas shapes`.
 The D3 and Chart.js samples show underlying data on hover after reopening.
 Each HTML and 3D instance opens its own working form and spinning cube.
 The cube creates its WebGL context the first time it enters the viewport.
+If initialization fails, the cube shows **WebGL unavailable** and retries
+the next time it enters the viewport.
 It pauses outside the viewport and resumes at the previous angle
 when it comes back into view. Form entries and the cube's current angle
 belong to the browser session.
@@ -61,6 +64,7 @@ The **Margin** and **Text size** controls save their settings on the
 `writeTextFlow(layout, { margin, fontSize })` without a browser.
 Margins range from 0 to 24 pixels. Font sizes are integers from 12 to 20 pixels.
 Existing files without these settings open at 8 and 14 pixels.
+Dragging a control previews the change as it moves and saves once on release.
 
 To prepare a scene without a browser, import `openBoardLayout`,
 `listSampleComponents`, `addBoardSample(layout, { id, component, position })`

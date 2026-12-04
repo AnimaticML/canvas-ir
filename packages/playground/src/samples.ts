@@ -3,6 +3,7 @@ import type { RichText, TextRun } from "@canvas-ir/text";
 import { chartJs, d3Chart } from "./charts";
 import { embedSample } from "./embeds";
 import type { Sample } from "./sample";
+import { CIRCLE_SAMPLE, SHAPES_SAMPLE } from "./sample";
 import { applyToPoint, invert } from "canvas-ir";
 import type { ComponentHandle, ComponentSpec, RecordingContext } from "canvas-ir";
 import {
@@ -101,8 +102,8 @@ const wrap: Sample = {
   },
 };
 
-const circle: Sample = {
-  name: "Text in a circle",
+export const circleSample = {
+  name: CIRCLE_SAMPLE,
   draw: (ctx) => {
     const group = ctx.beginGroup({ meta: { source: "text in a circle" } });
     ctx.fillStyle = "#e0f2fe";
@@ -133,7 +134,7 @@ const circle: Sample = {
       ],
     };
   },
-};
+} satisfies Sample;
 
 const badge = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#059669"/></linearGradient></defs>
@@ -339,7 +340,11 @@ const controls: Sample = {
           let along = (angle - 0.75 * Math.PI) / (1.5 * Math.PI);
           along = ((along % (4 / 3)) + 4 / 3) % (4 / 3);
           const value = along <= 1 ? along : along < 7 / 6 ? 1 : 0;
-          hooks.setTextFlow({ ...hooks.textFlow(), margin: value * 24 });
+          hooks.previewTextFlow({ ...hooks.textFlow(), margin: value * 24 });
+        },
+        dragend: (event) => {
+          event.stopPropagation();
+          hooks.commitTextFlow();
         },
         keydown: (e, k) => {
           const key = (e.input as { key: string }).key;
@@ -364,7 +369,7 @@ const controls: Sample = {
     const setSlider = (s: ComponentHandle<{ value: number }>, x: number): void => {
       const local = applyToPoint(invert(s.transform) ?? s.transform, x, 0);
       const value = Math.min(1, Math.max(0, (local.x - SX0) / (SX1 - SX0)));
-      hooks.setTextFlow({ ...hooks.textFlow(), fontSize: sizeAt(value) });
+      hooks.previewTextFlow({ ...hooks.textFlow(), fontSize: sizeAt(value) });
     };
     const slider: ComponentSpec<{ value: number }> = {
       id: FLOW_SIZE_CONTROL,
@@ -401,10 +406,17 @@ const controls: Sample = {
       },
       on: {
         down: (e, s) => setSlider(s, e.point.x),
+        up: () => {
+          hooks.commitTextFlow();
+        },
         dragstart: (e) => e.stopPropagation(),
         drag: (e, s) => {
           e.stopPropagation();
           setSlider(s, e.point.x);
+        },
+        dragend: (event) => {
+          event.stopPropagation();
+          hooks.commitTextFlow();
         },
         keydown: (e, s) => {
           const key = (e.input as { key: string }).key;
@@ -456,8 +468,8 @@ const controls: Sample = {
   },
 };
 
-const shapes: Sample = {
-  name: "Canvas shapes",
+export const shapesSample = {
+  name: SHAPES_SAMPLE,
   draw: (ctx) => {
     ctx.beginGroup({ meta: { source: "canvas calls" } });
     ctx.save();
@@ -480,7 +492,7 @@ const shapes: Sample = {
     ctx.stroke();
     ctx.endGroup();
   },
-};
+} satisfies Sample;
 
 /** A stress test: 10,000 small shapes, each its own object. Zoom out to see them all. */
 const field: Sample = {
@@ -529,9 +541,9 @@ export const samples: readonly Sample[] = [
   { name: "Star", svg: star, at: { x: 200, y: 110 } },
   note,
   wrap,
-  circle,
+  circleSample,
   controls,
-  shapes,
+  shapesSample,
   d3Chart,
   chartJs,
   embedSample,

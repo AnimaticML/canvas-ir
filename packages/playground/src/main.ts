@@ -513,8 +513,21 @@ function setTextFlow(settings: TextFlow): void {
   remember();
 }
 
+function commitTextFlow(): void {
+  const saved = layout.textFlow ?? DEFAULT_TEXT_FLOW;
+  if (saved.margin === controlFlow.margin && saved.fontSize === controlFlow.fontSize) {
+    return;
+  }
+  if (hasWrappedSample(layout)) {
+    writeTextFlow(layout, controlFlow);
+    remember();
+  }
+}
+
 const hooks: ControlHooks = {
   textFlow: () => controlFlow,
+  previewTextFlow: applyTextFlow,
+  commitTextFlow,
   setTextFlow: (settings) => {
     if (hasWrappedSample(layout)) {
       setTextFlow(settings);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright-core";
+import type { FrameLocator, Page } from "playwright-core";
 import { addBoardSample, emptyLayout, saveBoardLayout } from "../src/world/board-layout";
 
 const embedPrefix = "lazy-embed-";
@@ -27,6 +27,12 @@ async function observeContexts(page: Page): Promise<void> {
       apply(target, canvas: HTMLCanvasElement, args: [string, unknown?]) {
         if (args[0] === "webgl" && canvas.dataset.embedOp?.startsWith("sample:lazy-embed-")) {
           canvas.dataset.contexts = String(Number(canvas.dataset.contexts ?? 0) + 1);
+          if (
+            canvas.dataset.embedOp.startsWith("sample:lazy-embed-3600/") &&
+            canvas.dataset.contexts === "1"
+          ) {
+            return null;
+          }
         }
         return Reflect.apply<HTMLCanvasElement, [string, unknown?], RenderingContext | null>(
           target,
@@ -52,6 +58,27 @@ async function reopenOffscreenBoard(page: Page): Promise<string | null> {
   }, offscreenBoard());
 }
 
+async function pan(frame: FrameLocator, deltaX: number): Promise<void> {
+  await frame.locator("#board").dispatchEvent("wheel", { deltaX, clientX: 400, clientY: 600 });
+}
+
+async function verifyRetry(frame: FrameLocator): Promise<void> {
+  const second = frame.locator(`canvas[data-embed-op^="sample:${embedPrefix}3600/"]`);
+  const status = second.locator("..").getByRole("status");
+  await pan(frame, 1800);
+  await status.filter({ hasText: "WebGL unavailable" }).waitFor();
+  assert.equal(await second.getAttribute("data-contexts"), "1");
+
+  await pan(frame, -1800);
+  await second.evaluate(async () => {
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  });
+  await pan(frame, 1800);
+  await status.waitFor({ state: "hidden" });
+  assert.equal(await second.getAttribute("data-contexts"), "2");
+}
+
 export async function checkLazyEmbed(page: Page): Promise<void> {
   await observeContexts(page);
   const previous = await reopenOffscreenBoard(page);
@@ -62,13 +89,12 @@ export async function checkLazyEmbed(page: Page): Promise<void> {
     assert.equal(await cubes.count(), 3);
     assert.equal(await frame.getByRole("textbox", { name: "Name" }).count(), 3);
     assert.equal(await cubes.locator("xpath=self::*[@data-contexts]").count(), 0);
-    await frame
-      .locator("#board")
-      .dispatchEvent("wheel", { deltaX: 1650, clientX: 400, clientY: 600 });
+    await pan(frame, 1650);
     await frame
       .locator(`canvas[data-embed-op^="sample:${embedPrefix}1800/"][data-contexts="1"]`)
       .waitFor();
     assert.equal(await cubes.locator("xpath=self::*[@data-contexts]").count(), 1);
+    await verifyRetry(frame);
   } finally {
     await page.evaluate((saved) => {
       document.querySelector("#lazy-embed-review")?.remove();

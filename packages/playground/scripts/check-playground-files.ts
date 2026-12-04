@@ -1,4 +1,5 @@
 import type { Page } from "playwright-core";
+import { deserializeDocument } from "canvas-ir";
 
 export async function exportBoard(page: Page): Promise<string> {
   const [download] = await Promise.all([
@@ -6,6 +7,14 @@ export async function exportBoard(page: Page): Promise<string> {
     page.getByRole("button", { name: "Save Playground .world" }).press("Enter"),
   ]);
   return Bun.file(await download.path()).text();
+}
+
+export async function exportDrawing(page: Page) {
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Export JSON", exact: true }).press("Enter"),
+  ]);
+  return deserializeDocument(await Bun.file(await download.path()).text());
 }
 
 export async function reopenBoard(page: Page, source: string): Promise<void> {

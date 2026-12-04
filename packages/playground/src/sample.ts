@@ -9,6 +9,10 @@ export const CHART_JS_SAMPLE = "Chart.js chart";
 
 export const EMBED_SAMPLE = "HTML and 3D";
 
+export const CIRCLE_SAMPLE = "Text in a circle";
+
+export const SHAPES_SAMPLE = "Canvas shapes";
+
 /**
  * Text the playground lays out again whenever an obstacle moves. Its block group
  * `id` goes inside the group `parent`, which also holds the container's outline,
@@ -19,6 +23,8 @@ export type LiveSpec = LiveTextOptions & { readonly parent: string };
 /** What the controls sample changes on the board. */
 export interface ControlHooks {
   textFlow(): TextFlow;
+  previewTextFlow(settings: TextFlow): void;
+  commitTextFlow(): void;
   setTextFlow(settings: TextFlow): void;
   openLink(href: string): void;
 }
