@@ -42,12 +42,18 @@ hosts.
 The chooser uses the same authoring operation as
 `addSample({ id, component, position })`. The catalog includes
 `Badge`, `Chart`, `Star`, `D3 chart`, `Chart.js chart`, `HTML and 3D`,
-`Text in a circle` and `Canvas shapes`.
+`Text in a circle`, `Text block` and `Canvas shapes`.
+**Text in a circle** accepts up to 240 characters of optional authored text.
+Supply it in the chooser or as `text` in the sample record. Omit it to use
+the original paragraph. **Text block** restores its interactive link.
 The D3 and Chart.js samples show underlying data on hover after reopening.
 Each HTML and 3D instance opens its own working form and spinning cube.
 The cube creates its WebGL context the first time it enters the viewport.
 If initialization fails, the cube shows **WebGL unavailable** and retries
 the next time it enters the viewport.
+If an active context is lost, the cube stops drawing and shows
+**WebGL context lost**. Rendering resumes when the context has recovered
+and the cube is visible.
 It pauses outside the viewport and resumes at the previous angle
 when it comes back into view. Form entries and the cube's current angle
 belong to the browser session.

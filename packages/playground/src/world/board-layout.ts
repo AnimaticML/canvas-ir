@@ -44,6 +44,7 @@ type EntryParameters = {
   name: string;
   document?: string;
   component?: string;
+  text?: string;
   blend?: number;
 } & Partial<TextFlow>;
 
@@ -87,8 +88,12 @@ function componentEntries(layout: Layout) {
   const widgets = Object.values(layout.widgets).map(({ id, component, position, blend }) =>
     entry("widget", position, { name: id.slice("widget:".length), component, blend }),
   );
-  const samples = Object.values(layout.samples).map(({ id, component, position }) =>
-    entry("sample", position, { name: id.slice("sample:".length), component }),
+  const samples = Object.values(layout.samples).map(({ id, component, position, text }) =>
+    entry("sample", position, {
+      name: id.slice("sample:".length),
+      component,
+      ...(text === undefined ? {} : { text }),
+    }),
   );
   return [...placements, ...widgets, ...samples];
 }
@@ -154,7 +159,10 @@ function allowedParameters({ id, kind }: WorldEntity): string[] {
   if (id === componentId("content", WRAPPED_SAMPLE)) {
     return ["name", "component", "margin", "fontSize"];
   }
-  if (kind === "sample" || isPlacement(kind)) {
+  if (kind === "sample") {
+    return ["name", "component", "text"];
+  }
+  if (isPlacement(kind)) {
     return ["name", "component"];
   }
   if (kind === "drawing") {
@@ -194,7 +202,12 @@ function readSample(entity: WorldEntity): SampleInstance {
   if (typeof component !== "string") {
     throw new Error(`Missing sample component reference on ${entity.id}`);
   }
-  return validateSample({ id: entity.id, position: entity.position, component });
+  return validateSample({
+    id: entity.id,
+    position: entity.position,
+    component,
+    text: entity.parameters?.text,
+  });
 }
 
 function restorePlacement(layout: Layout, kind: PlacementKind, entity: WorldEntity): void {

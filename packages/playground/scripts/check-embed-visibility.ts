@@ -56,6 +56,14 @@ async function addBoth(page: Page): Promise<void> {
 }
 
 async function provePanPausesCube(page: Page): Promise<void> {
+  const shift = await panLeftOut(page);
+  await waitForFrames(page, right, (await drawCount(page, right)) + 4);
+  const pausedAt = await verifyNoLeftFrames(page);
+  await pan(page, -shift);
+  await waitForFrames(page, left, pausedAt + 3);
+}
+
+async function panLeftOut(page: Page): Promise<number> {
   const box = await cube(page, left).boundingBox();
   assert(box);
   const shift = Math.ceil(box.x + box.width + 40);
@@ -66,12 +74,54 @@ async function provePanPausesCube(page: Page): Promise<void> {
         1) < 0,
     left,
   );
-  await waitForFrames(page, right, (await drawCount(page, right)) + 4);
+  return shift;
+}
+
+async function verifyNoLeftFrames(page: Page): Promise<number> {
   const pausedAt = await drawCount(page, left);
   await waitForFrames(page, right, (await drawCount(page, right)) + 6);
   assert.equal(await drawCount(page, left), pausedAt);
+  return pausedAt;
+}
+
+type LossCanvas = HTMLCanvasElement & { lossExtension?: WEBGL_lose_context };
+
+async function proveContextRestores(page: Page): Promise<void> {
+  const target = cube(page, left);
+  const status = target.locator("..").getByRole("status");
+  await target.evaluate((element) => {
+    const canvas = element as LossCanvas;
+    const extension = canvas.getContext("webgl")?.getExtension("WEBGL_lose_context");
+    canvas.addEventListener(
+      "webglcontextrestored",
+      () => {
+        canvas.dataset.restored = "true";
+      },
+      { once: true },
+    );
+    if (extension) {
+      canvas.lossExtension = extension;
+      extension.loseContext();
+    } else {
+      canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
+    }
+  });
+  await status.filter({ hasText: "WebGL context lost" }).waitFor();
+  await verifyNoLeftFrames(page);
+  const shift = await panLeftOut(page);
+  await target.evaluate((element) => {
+    const canvas = element as LossCanvas;
+    if (canvas.lossExtension) {
+      canvas.lossExtension.restoreContext();
+    } else {
+      canvas.dispatchEvent(new Event("webglcontextrestored"));
+    }
+  });
+  await target.and(page.locator('[data-restored="true"]')).waitFor();
+  const pausedAt = await verifyNoLeftFrames(page);
   await pan(page, -shift);
   await waitForFrames(page, left, pausedAt + 3);
+  await status.waitFor({ state: "hidden" });
 }
 
 export async function checkEmbedVisibility(page: Page): Promise<void> {
@@ -83,6 +133,7 @@ export async function checkEmbedVisibility(page: Page): Promise<void> {
   const name = form.getByRole("textbox", { name: "Name" });
   await name.fill("Riley");
   await provePanPausesCube(page);
+  await proveContextRestores(page);
   assert.equal(await name.inputValue(), "Riley");
   await name.press("Enter");
   await form.getByText("Hello, Riley", { exact: true }).waitFor();

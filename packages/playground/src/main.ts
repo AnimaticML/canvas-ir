@@ -85,6 +85,7 @@ import "./world/experiment-dialogs";
 
 import { BoardSamples } from "./world/board-samples";
 import { bindSampleChooser } from "./world/sample-chooser";
+import type { SampleChoice } from "./world/sample-chooser";
 import { element } from "./world/controls";
 import { recordSvgSample } from "./svg-sample";
 
@@ -1072,7 +1073,10 @@ let controlFlow = layout.textFlow ?? DEFAULT_TEXT_FLOW;
 
 const drawings = new BoardDrawings(board, remember);
 
-const sampleInstances = new BoardSamples(board, layout, remember);
+const sampleInstances = new BoardSamples(board, layout, {
+  commit: remember,
+  openLink: hooks.openLink,
+});
 
 let openRequest = 0;
 
@@ -1659,7 +1663,7 @@ if (to3dButton && window === window.top) {
   to3dButton.addEventListener("click", viewIn3d);
 }
 
-function addBoardSample(component: string): void {
+function addBoardSample(choice: SampleChoice): void {
   if (!remembering) {
     return;
   }
@@ -1667,7 +1671,7 @@ function addBoardSample(component: string): void {
   void sampleInstances
     .add({
       id: `sample:${crypto.randomUUID()}`,
-      component,
+      ...choice,
       position: { x: x + width + 100, y },
     })
     .then((id) => {

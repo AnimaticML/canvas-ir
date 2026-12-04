@@ -2,8 +2,8 @@ import { drawTextLayout, layoutText } from "@canvas-ir/text";
 import type { RichText, TextRun } from "@canvas-ir/text";
 import { chartJs, d3Chart } from "./charts";
 import { embedSample } from "./embeds";
-import type { Sample } from "./sample";
-import { CIRCLE_SAMPLE, SHAPES_SAMPLE } from "./sample";
+import type { LiveSpec, Sample } from "./sample";
+import { CIRCLE_SAMPLE, SHAPES_SAMPLE, TEXT_BLOCK_SAMPLE } from "./sample";
 import { applyToPoint, invert } from "canvas-ir";
 import type { ComponentHandle, ComponentSpec, RecordingContext } from "canvas-ir";
 import {
@@ -102,39 +102,42 @@ const wrap: Sample = {
   },
 };
 
-export const circleSample = {
-  name: CIRCLE_SAMPLE,
-  draw: (ctx) => {
-    const group = ctx.beginGroup({ meta: { source: "text in a circle" } });
-    ctx.fillStyle = "#e0f2fe";
-    ctx.beginPath();
-    ctx.arc(700, 380, 110, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.endGroup();
-    return {
-      live: [
-        {
-          id: `${group}-text`,
-          parent: group,
-          text: {
-            blocks: [
-              {
-                type: "paragraph",
-                align: "center",
-                content: [
-                  "The container is any path: here a circle. Each line gets the part of its band that is inside the circle for the line's whole height, so nothing pokes out at the curve.",
-                ],
-              },
-            ],
-          },
-          theme: { fontSize: 14 },
-          container: { rings: [circleRing(700, 380, 100)] },
-          obstacles: [],
+export function recordCircle(
+  ctx: RecordingContext,
+  text = "The container is any path: here a circle. Each line gets the part of its band that is inside the circle for the line's whole height, so nothing pokes out at the curve.",
+): { live: readonly LiveSpec[] } {
+  const group = ctx.beginGroup({ meta: { source: "text in a circle" } });
+  ctx.fillStyle = "#e0f2fe";
+  ctx.beginPath();
+  ctx.arc(700, 380, 110, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.endGroup();
+  return {
+    live: [
+      {
+        id: `${group}-text`,
+        parent: group,
+        text: {
+          blocks: [
+            {
+              type: "paragraph",
+              align: "center",
+              content: [text],
+            },
+          ],
         },
-      ],
-    };
-  },
-} satisfies Sample;
+        theme: { fontSize: 14 },
+        container: { rings: [circleRing(700, 380, 100)] },
+        obstacles: [],
+      },
+    ],
+  };
+}
+
+const circleSample: Sample = {
+  name: CIRCLE_SAMPLE,
+  draw: (ctx) => recordCircle(ctx),
+};
 
 const badge = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#059669"/></linearGradient></defs>
@@ -199,67 +202,67 @@ const hoveredHref = (
 };
 
 /** The note is a component: hovering a link draws it again with that link highlighted. */
-const note: Sample = {
-  name: "Text block",
-  draw: (_ctx, hooks) => ({
-    components: [
-      {
-        id: unique("note"),
-        state: {},
-        meta: { source: "sticky note" },
-        cursor: (_state, ui) => (hoveredHref(ui.hoveredParts) ? "pointer" : null),
-        draw: (ctx, _state, ui) => {
-          const hovered = hoveredHref(ui.hoveredParts);
-          ctx.save();
-          ctx.fillStyle = "#fef3c7";
-          ctx.shadowColor = "rgba(0, 0, 0, 0.18)";
-          ctx.shadowBlur = 8;
-          ctx.shadowOffsetY = 3;
-          ctx.beginPath();
-          ctx.roundRect(330, 40, 230, 310, 10);
-          ctx.fill();
-          ctx.restore();
-          const style = (run: TextRun): TextRun =>
-            hovered !== null && run.href === hovered ? { ...run, color: "#0842a0" } : run;
-          const text: RichText = {
-            blocks: noteText.blocks.map((b) =>
-              b.type === "paragraph"
-                ? { ...b, content: b.content.map((r) => (typeof r === "string" ? r : style(r))) }
-                : b,
-            ),
-          };
-          const layout = layoutText(text, {
-            container: { x: 346, y: 52, width: 198, height: 290 },
-            theme: { fontSize: 14 },
-          });
-          if (hovered !== null) {
-            // A tint behind every fragment of the hovered link.
-            ctx.fillStyle = "rgba(11, 87, 208, 0.12)";
-            for (const line of layout.lines) {
-              for (const f of line.fragments) {
-                if (layout.paragraphs[line.paragraph]?.runs[f.run]?.href !== hovered) {
-                  continue;
-                }
-                ctx.beginPath();
-                ctx.roundRect(f.x - 2, line.top + 1, f.width + 4, line.height - 2, 3);
-                ctx.fill();
-              }
+export function textBlock(id: string, openLink: (href: string) => void): ComponentSpec<null> {
+  return {
+    id,
+    state: null,
+    meta: { source: "sticky note" },
+    cursor: (_state, ui) => (hoveredHref(ui.hoveredParts) ? "pointer" : null),
+    draw: (ctx, _state, ui) => {
+      const hovered = hoveredHref(ui.hoveredParts);
+      ctx.save();
+      ctx.fillStyle = "#fef3c7";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.18)";
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 3;
+      ctx.beginPath();
+      ctx.roundRect(330, 40, 230, 310, 10);
+      ctx.fill();
+      ctx.restore();
+      const style = (run: TextRun): TextRun =>
+        hovered !== null && run.href === hovered ? { ...run, color: "#0842a0" } : run;
+      const text: RichText = {
+        blocks: noteText.blocks.map((b) =>
+          b.type === "paragraph"
+            ? { ...b, content: b.content.map((r) => (typeof r === "string" ? r : style(r))) }
+            : b,
+        ),
+      };
+      const layout = layoutText(text, {
+        container: { x: 346, y: 52, width: 198, height: 290 },
+        theme: { fontSize: 14 },
+      });
+      if (hovered !== null) {
+        // A tint behind every fragment of the hovered link.
+        ctx.fillStyle = "rgba(11, 87, 208, 0.12)";
+        for (const line of layout.lines) {
+          for (const f of line.fragments) {
+            if (layout.paragraphs[line.paragraph]?.runs[f.run]?.href !== hovered) {
+              continue;
             }
+            ctx.beginPath();
+            ctx.roundRect(f.x - 2, line.top + 1, f.width + 4, line.height - 2, 3);
+            ctx.fill();
           }
-          drawTextLayout(ctx, layout, { meta: { source: "sticky note text" } });
-        },
-        on: {
-          click: (e, c) => {
-            const href = hoveredHref(c.ui.hoveredParts);
-            if (href === null || ("shiftKey" in e.input && e.input.shiftKey)) {
-              return;
-            }
-            hooks.openLink(href);
-          },
-        },
+        }
+      }
+      drawTextLayout(ctx, layout, { meta: { source: "sticky note text" } });
+    },
+    on: {
+      click: (e, c) => {
+        const href = hoveredHref(c.ui.hoveredParts);
+        if (href === null || ("shiftKey" in e.input && e.input.shiftKey)) {
+          return;
+        }
+        openLink(href);
       },
-    ],
-  }),
+    },
+  };
+}
+
+const note: Sample = {
+  name: TEXT_BLOCK_SAMPLE,
+  draw: (_ctx, hooks) => ({ components: [textBlock(unique("note"), hooks.openLink)] }),
 };
 
 const knobValue = (margin: number): number => margin / 24;

@@ -78,6 +78,7 @@ interface BoardComponent {
   blend?: number;
   margin?: number;
   fontSize?: number;
+  text?: string;
 }
 
 function readPlacement(layout: Layout, id: string): BoardComponent | undefined {

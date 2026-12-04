@@ -4,27 +4,34 @@ import type { Point } from "canvas-ir";
 import type { Board } from "@canvas-ir/toolkit";
 import { chartJs, d3Chart, mountChart, recordChartJs } from "../charts";
 import { embedSample } from "../embeds";
-import type { LiveSpec, Sample } from "../sample";
-import { circleSample, samples, shapesSample } from "../samples";
+import { CIRCLE_SAMPLE, TEXT_BLOCK_SAMPLE } from "../sample";
+import type { ControlHooks, LiveSpec, Sample } from "../sample";
+import { recordCircle, samples, shapesSample, textBlock } from "../samples";
 import { recordSvgSample } from "../svg-sample";
 import { addBoardSample } from "./board-layout";
 import type { Layout } from "./board-layout";
 import { validateSample } from "./sample-instance";
 import type { SampleInstance } from "./sample-instance";
 
-type SampleBoard = Pick<Board, "scene" | "exists" | "moveBy" | "remove" | "render">;
+type SampleBoard = Pick<Board, "scene" | "components" | "exists" | "moveBy" | "remove" | "render">;
+
+type OpenLink = ControlHooks["openLink"];
 
 interface RecordedSample {
   chart?: ReturnType<typeof recordChartJs>;
   text?: readonly LiveSpec[];
 }
 
-async function record(recorder: RecordingContext, definition: Sample): Promise<RecordedSample> {
+async function record(
+  recorder: RecordingContext,
+  definition: Sample,
+  text?: string,
+): Promise<RecordedSample> {
   if (definition === chartJs) {
     return { chart: recordChartJs(recorder) };
   }
-  if (definition === circleSample) {
-    return { text: circleSample.draw(recorder).live };
+  if (definition.name === CIRCLE_SAMPLE) {
+    return { text: recordCircle(recorder, text).live };
   }
   const drawn = [d3Chart, embedSample, shapesSample].find((sample) => sample === definition);
   if (drawn) {
@@ -48,7 +55,10 @@ function layOutText(scene: Scene, root: string, text: readonly LiveSpec[]): void
   }
 }
 
-async function prepare({ id, component, position }: SampleInstance) {
+async function prepare(
+  { id, component, position, text: authoredText }: SampleInstance,
+  openLink: OpenLink,
+) {
   const definition = samples.find(({ name }) => name === component);
   if (!definition) {
     throw new Error(`Missing sample definition for ${component}`);
@@ -59,7 +69,14 @@ async function prepare({ id, component, position }: SampleInstance) {
       ? { source: component, role: "img", label: component }
       : { source: component };
   recorder.beginGroup({ id, meta });
-  const { chart, text = [] } = await record(recorder, definition);
+  const note = component === TEXT_BLOCK_SAMPLE ? textBlock(id, openLink) : undefined;
+  const { chart, text = [] } = note ? {} : await record(recorder, definition, authoredText);
+  note?.draw(recorder, note.state, {
+    hovered: false,
+    focused: false,
+    pressed: false,
+    hoveredParts: [],
+  });
   recorder.endGroup();
   const staged = new Scene({ version: 1, ops: [] });
   staged.replaceGroup(id, recorder.getDocument());
@@ -68,7 +85,13 @@ async function prepare({ id, component, position }: SampleInstance) {
   if (!bounds) {
     throw new Error(`Sample ${component} has no bounds`);
   }
-  return { drawing: staged.document, dx: position.x - bounds.x, dy: position.y - bounds.y, chart };
+  return {
+    drawing: staged.document,
+    dx: position.x - bounds.x,
+    dy: position.y - bounds.y,
+    chart,
+    note,
+  };
 }
 
 type PreparedSample = Awaited<ReturnType<typeof prepare>>;
@@ -77,7 +100,7 @@ export class BoardSamples {
   constructor(
     private readonly board: SampleBoard,
     private readonly layout: Layout,
-    private readonly commit: () => void,
+    private readonly host: { commit: () => void; openLink: OpenLink },
   ) {}
 
   list(): string[] {
@@ -93,7 +116,7 @@ export class BoardSamples {
   async add(input: SampleInstance): Promise<string> {
     const instance = validateSample(input);
     await this.install(instance, true);
-    this.commit();
+    this.host.commit();
     return instance.id;
   }
 
@@ -109,7 +132,7 @@ export class BoardSamples {
       return false;
     }
     this.board.moveBy([id], dx, dy);
-    this.commit();
+    this.host.commit();
     return true;
   }
 
@@ -142,7 +165,7 @@ export class BoardSamples {
 
   private async install(instance: SampleInstance, author: boolean): Promise<void> {
     const { id } = instance;
-    const prepared = await prepare(instance);
+    const prepared = await prepare(instance, this.host.openLink);
     try {
       this.checkCollision(prepared);
       if (author) {
@@ -155,8 +178,12 @@ export class BoardSamples {
     }
   }
 
-  private mount(id: string, { drawing, dx, dy, chart }: PreparedSample): void {
-    this.board.scene.replaceGroup(id, drawing);
+  private mount(id: string, { drawing, dx, dy, chart, note }: PreparedSample): void {
+    if (note) {
+      this.board.components.mount(note);
+    } else {
+      this.board.scene.replaceGroup(id, drawing);
+    }
     this.board.moveBy([id], dx, dy);
     if (chart) {
       mountChart(`${id}/${chart.id}`, chart);

@@ -13,6 +13,8 @@ export const CIRCLE_SAMPLE = "Text in a circle";
 
 export const SHAPES_SAMPLE = "Canvas shapes";
 
+export const TEXT_BLOCK_SAMPLE = "Text block";
+
 /**
  * Text the playground lays out again whenever an obstacle moves. Its block group
  * `id` goes inside the group `parent`, which also holds the container's outline,
@@ -26,7 +28,7 @@ export interface ControlHooks {
   previewTextFlow(settings: TextFlow): void;
   commitTextFlow(): void;
   setTextFlow(settings: TextFlow): void;
-  openLink(href: string): void;
+  openLink: (href: string) => void;
 }
 
 /** What a drawn sample leaves to the board: text to keep laid out, and components to mount. */

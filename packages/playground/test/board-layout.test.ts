@@ -284,3 +284,25 @@ test("wrapped text settings round-trip on the sample and reject invalid edits", 
   expect(reopened.textFlow).toEqual(settings);
   expect(readBoardComponent(reopened, "content:Text%20around%20shapes")).toMatchObject(settings);
 });
+
+test("independent circle text survives reopening and validates before authoring", () => {
+  const layout = emptyLayout();
+  const first = {
+    id: "sample:north",
+    component: "Text in a circle",
+    position: { x: 4, y: 10 },
+    text: "North",
+  };
+  const second = { ...first, id: "sample:south", text: "South" };
+  addBoardSample(layout, first);
+  addBoardSample(layout, second);
+  const source = saveBoardLayout(layout);
+  expect(openBoardLayout(source).samples).toEqual({ [first.id]: first, [second.id]: second });
+  const extra = { ...first, id: "sample:extra" };
+  expect(() => addBoardSample(layout, { ...extra, text: " " })).toThrow("Sample text");
+  expect(() => addBoardSample(layout, { ...extra, text: "x".repeat(241) })).toThrow("Sample text");
+  expect(() => addBoardSample(layout, { ...extra, component: "Badge" })).toThrow(
+    "does not accept text",
+  );
+  expect(saveBoardLayout(layout)).toBe(source);
+});

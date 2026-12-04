@@ -230,18 +230,54 @@ function webgl(id: string): HTMLElement {
     "position:absolute;inset:40% 0 auto;text-align:center;color:#fff;font:14px system-ui,sans-serif";
   status.hidden = true;
   surface.append(canvas, status);
-  let play: ((visible: boolean) => void) | undefined;
-  surface.setVisible = (visible) => {
-    if (visible && !play) {
-      const context = canvas.getContext("webgl");
-      status.hidden = context !== null;
-      if (context) {
-        play = playWhileVisible(cubeRenderer(context));
-      }
-    }
-    play?.(visible);
-  };
+  surface.setVisible = controlCube(canvas, status);
   return surface;
+}
+
+function controlCube(
+  canvas: HTMLCanvasElement,
+  status: HTMLElement,
+): (visibility: boolean) => void {
+  let draw: ((time: number) => void) | undefined;
+  let visible = false;
+  let lost = false;
+  const play = playWhileVisible((time) => {
+    draw?.(time);
+  });
+  const sync = (): void => {
+    if (!visible || lost) {
+      play(false);
+      return;
+    }
+    draw ??= initializeCube(canvas, status);
+    play(draw !== undefined);
+  };
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    lost = true;
+    draw = undefined;
+    status.textContent = "WebGL context lost";
+    status.hidden = false;
+    sync();
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    lost = false;
+    sync();
+  });
+  return (visibility) => {
+    visible = visibility;
+    sync();
+  };
+}
+
+function initializeCube(canvas: HTMLCanvasElement, status: HTMLElement) {
+  const context = canvas.getContext("webgl");
+  status.hidden = context !== null;
+  if (!context) {
+    status.textContent = "WebGL unavailable";
+    return undefined;
+  }
+  return cubeRenderer(context);
 }
 
 function embedElement(op: EmbedOp): HTMLElement | null {

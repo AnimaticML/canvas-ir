@@ -1,10 +1,18 @@
 import type { Point } from "canvas-ir";
-import { CHART_JS_SAMPLE, CIRCLE_SAMPLE, D3_SAMPLE, EMBED_SAMPLE, SHAPES_SAMPLE } from "../sample";
+import {
+  CHART_JS_SAMPLE,
+  CIRCLE_SAMPLE,
+  D3_SAMPLE,
+  EMBED_SAMPLE,
+  SHAPES_SAMPLE,
+  TEXT_BLOCK_SAMPLE,
+} from "../sample";
 
 export interface SampleInstance {
   readonly id: string;
   readonly component: string;
   readonly position: Point;
+  readonly text?: string;
 }
 
 const components = [
@@ -16,13 +24,38 @@ const components = [
   EMBED_SAMPLE,
   CIRCLE_SAMPLE,
   SHAPES_SAMPLE,
+  TEXT_BLOCK_SAMPLE,
 ] as const;
 
 export function listSampleComponents() {
   return components.map((component) => ({ component, label: component }));
 }
 
-export function validateSample({ id, component, position }: SampleInstance): SampleInstance {
+export const SAMPLE_TEXT_LIMIT = 240;
+
+export function supportsSampleText(component: string): boolean {
+  return component === CIRCLE_SAMPLE;
+}
+
+function validateSampleText(component: string, text: unknown): string | undefined {
+  if (text === undefined) {
+    return undefined;
+  }
+  if (!supportsSampleText(component)) {
+    throw new Error(`Sample component ${component} does not accept text`);
+  }
+  if (typeof text !== "string" || !text.trim() || text.length > SAMPLE_TEXT_LIMIT) {
+    throw new Error(`Sample text must contain 1 to ${String(SAMPLE_TEXT_LIMIT)} characters`);
+  }
+  return text;
+}
+
+export function validateSample({
+  id,
+  component,
+  position,
+  text,
+}: Omit<SampleInstance, "text"> & { text?: unknown }): SampleInstance {
   if (!/^sample:[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(id)) {
     throw new Error("A sample ID must start with sample: and contain letters, digits, _ or -");
   }
@@ -33,5 +66,11 @@ export function validateSample({ id, component, position }: SampleInstance): Sam
   if (!Number.isFinite(x) || !Number.isFinite(y)) {
     throw new Error("Sample position must contain finite coordinates");
   }
-  return { id, component, position: { x, y } };
+  const authored = validateSampleText(component, text);
+  return {
+    id,
+    component,
+    position: { x, y },
+    ...(authored === undefined ? {} : { text: authored }),
+  };
 }
