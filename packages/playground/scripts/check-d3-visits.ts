@@ -60,11 +60,16 @@ async function changeJanuary(page: Page, id: string): Promise<void> {
   assert.equal(await dialog.getByRole("combobox", { name: "Chart", exact: true }).inputValue(), id);
   const input = dialog.getByRole("spinbutton", { name: "Visits" });
   assert.equal(await input.inputValue(), "54");
+  await input.fill("80");
+  const month = dialog.getByRole("combobox", { name: "Month" });
+  await month.selectOption("Mar");
+  await input.fill("92");
   await page.evaluate(({ id, series }) => window.playgroundWorld?.setChartVisits(id, series), {
     id,
     series: [54, 70, ...DEFAULT_VISITS.slice(2)],
   });
-  await input.fill("80");
+  await month.selectOption("Jan");
+  assert.equal(await input.inputValue(), "80");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await page.waitForFunction(
     (id) => window.playgroundWorld?.readComponent(id)?.visits?.[0] === 80,
@@ -76,6 +81,10 @@ async function verifyStaleJanuary(page: Page, id: string): Promise<void> {
   const dialog = await openVisitsDialog(page, id);
   const input = dialog.getByRole("spinbutton", { name: "Visits" });
   assert.equal(await input.inputValue(), "80");
+  const month = dialog.getByRole("combobox", { name: "Month" });
+  await month.selectOption("Mar");
+  await input.fill("95");
+  await month.selectOption("Jan");
   await page.evaluate(
     (id) => window.playgroundWorld?.setChartVisit(id, { month: 0, expected: 80, visits: 85 }),
     id,
@@ -84,7 +93,38 @@ async function verifyStaleJanuary(page: Page, id: string): Promise<void> {
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await dialog.getByRole("alert").filter({ hasText: "Visits for Jan changed" }).waitFor();
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  assert.equal(openBoardLayout(await exportBoard(page)).samples[id]?.visits?.[0], 85);
+  assert.deepEqual(
+    openBoardLayout(await exportBoard(page)).samples[id]?.visits?.slice(0, 3),
+    [85, 70, 92],
+  );
+}
+
+async function verifyReplacementChart(page: Page, id: string): Promise<void> {
+  const visits = [42, 70, ...DEFAULT_VISITS.slice(2)];
+  await page.evaluate(({ id, visits }) => window.playgroundWorld?.setChartVisits(id, visits), {
+    id,
+    visits,
+  });
+  const dialog = await openVisitsDialog(page, id);
+  const input = dialog.getByRole("spinbutton", { name: "Visits" });
+  assert.equal(await input.inputValue(), "42");
+  await input.fill("80");
+  const replacement = { id, component: "D3 chart", position: { x: 1200, y: 990 }, visits };
+  await page.evaluate(async (sample) => {
+    const board = window.playgroundWorld;
+    if (!board?.removeSample(sample.id)) {
+      throw new Error("Expected the edited chart to be mounted");
+    }
+    await board.addSample(sample);
+  }, replacement);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog
+    .getByRole("alert")
+    .filter({ hasText: "This chart was removed or replaced" })
+    .waitFor();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await reopenBoard(page, await exportBoard(page));
+  assert.deepEqual(openBoardLayout(await exportBoard(page)).samples[id], replacement);
 }
 
 async function verifyEditedSeries(page: Page, id: string, other: string): Promise<void> {
@@ -94,18 +134,20 @@ async function verifyEditedSeries(page: Page, id: string, other: string): Promis
   assert.deepEqual(openBoardLayout(source).samples[id]?.visits, [
     80,
     70,
-    ...DEFAULT_VISITS.slice(2),
+    92,
+    ...DEFAULT_VISITS.slice(3),
   ]);
   await reopenBoard(page, source);
   assert.deepEqual(
-    openBoardLayout(await exportBoard(page)).samples[id]?.visits?.slice(0, 2),
-    [80, 70],
+    openBoardLayout(await exportBoard(page)).samples[id]?.visits?.slice(0, 3),
+    [80, 70, 92],
   );
   const after = new Scene(await exportDrawing(page));
   assert(januaryY(after, id, 80) < januaryY(before, id, 54));
   assert.equal(januaryY(after, other, 42), januaryY(before, other, 42));
   await verifyChartTooltip(page, id, 80);
   await verifyStaleJanuary(page, id);
+  await verifyReplacementChart(page, id);
 }
 
 async function addCharts(page: Page, charts: SampleInstance[]): Promise<void> {

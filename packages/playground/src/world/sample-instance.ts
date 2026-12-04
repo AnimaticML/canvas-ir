@@ -1,5 +1,5 @@
 import type { Point } from "canvas-ir";
-import { editChartVisit, validateChartVisits } from "../chart-data";
+import { editChartVisits, validateChartVisits } from "../chart-data";
 import type { ChartVisitEdit } from "../chart-data";
 import {
   CHART_JS_SAMPLE,
@@ -40,6 +40,20 @@ export function supportsSampleText(component: string): boolean {
   return component === CIRCLE_SAMPLE;
 }
 
+function samplePosition({ x, y }: Point): Point {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new Error("Sample position must contain finite coordinates");
+  }
+  return { x, y };
+}
+
+export function withSamplePosition(sample: SampleInstance, position: Point): SampleInstance {
+  const { x, y } = samplePosition(position);
+  return sample.position.x === x && sample.position.y === y
+    ? sample
+    : { ...sample, position: { x, y } };
+}
+
 function validateSampleText(component: string, text: unknown): string | undefined {
   if (text === undefined) {
     return undefined;
@@ -71,7 +85,14 @@ export function withChartVisits(
 }
 
 export function withChartVisit(sample: SampleInstance, edit: ChartVisitEdit): SampleInstance {
-  return withChartVisits(sample, editChartVisit(sample.visits, edit));
+  return withChartVisitEdits(sample, [edit]);
+}
+
+export function withChartVisitEdits(
+  sample: SampleInstance,
+  edits: readonly ChartVisitEdit[],
+): SampleInstance {
+  return withChartVisits(sample, editChartVisits(sample.visits, edits));
 }
 
 function readVisits(component: string, visits: unknown): readonly number[] | undefined {
@@ -97,16 +118,12 @@ export function validateSample({
   if (!components.some((name) => name === component)) {
     throw new Error(`Unsupported sample component ${component}`);
   }
-  const { x, y } = position;
-  if (!Number.isFinite(x) || !Number.isFinite(y)) {
-    throw new Error("Sample position must contain finite coordinates");
-  }
   const authored = validateSampleText(component, text);
   const data = readVisits(component, visits);
   return {
     id,
     component,
-    position: { x, y },
+    position: samplePosition(position),
     ...(authored === undefined ? {} : { text: authored }),
     ...(data === undefined ? {} : { visits: data }),
   };

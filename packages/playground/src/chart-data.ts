@@ -23,20 +23,25 @@ export interface ChartVisitEdit {
   readonly visits: number;
 }
 
-export function editChartVisit(
-  series: readonly number[] | undefined,
-  { month, expected, visits }: ChartVisitEdit,
-): readonly number[] {
+function applyVisit(series: number[], { month, expected, visits }: ChartVisitEdit): void {
   const name = CHART_MONTHS[month];
   if (!Number.isInteger(month) || name === undefined) {
     throw new Error("Choose a month from January to December");
   }
-  const current = series ?? DEFAULT_VISITS;
-  if (current[month] !== expected) {
+  if (series[month] !== expected) {
     throw new Error(`Visits for ${name} changed. Reopen the editor to see the latest value.`);
   }
-  const changed = [...current];
-  changed[month] = visits;
+  series[month] = visits;
+}
+
+export function editChartVisits(
+  series: readonly number[] | undefined,
+  edits: readonly ChartVisitEdit[],
+): readonly number[] {
+  const changed = [...(series ?? DEFAULT_VISITS)];
+  for (const edit of edits) {
+    applyVisit(changed, edit);
+  }
   return changed;
 }
 

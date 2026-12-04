@@ -7,6 +7,7 @@ import {
   readBoardComponent,
   saveBoardLayout,
   writeChartVisit,
+  writeChartVisitEdits,
   writeChartVisits,
 } from "../src/world/board-layout";
 
@@ -43,5 +44,25 @@ test("month edits preserve intervening changes and reject a stale value for the 
     80,
     61,
     ...DEFAULT_VISITS.slice(2),
+  ]);
+});
+
+test("a batch updates only its months and rejects stale drafts without a partial save", () => {
+  const layout = emptyLayout();
+  const id = "sample:monthly";
+  addBoardSample(layout, { id, component: "D3 chart", position: { x: 10, y: 20 } });
+  writeChartVisit(layout, id, { month: 1, expected: 51, visits: 70 });
+  writeChartVisitEdits(layout, id, [
+    { month: 0, expected: 42, visits: 80 },
+    { month: 2, expected: 48, visits: 92 },
+  ]);
+  expect(() => {
+    writeChartVisitEdits(layout, id, [
+      { month: 2, expected: 92, visits: 95 },
+      { month: 0, expected: 42, visits: 90 },
+    ]);
+  }).toThrow("Visits for Jan changed");
+  expect(openBoardLayout(saveBoardLayout(layout)).samples[id]?.visits?.slice(0, 3)).toEqual([
+    80, 70, 92,
   ]);
 });

@@ -1717,7 +1717,10 @@ function editableCharts() {
   if (charts.length === 0) {
     log("Add a D3 chart sample to edit monthly visits");
   }
-  return selectedSampleFirst(charts);
+  return selectedSampleFirst(charts).flatMap((chart) => {
+    const mountToken = sampleInstances.mountToken(chart.id);
+    return mountToken ? [{ ...chart, mountToken }] : [];
+  });
 }
 
 // The controls: the playground and inspector cards.
@@ -1786,7 +1789,7 @@ new Chrome(cards, {
   editSampleText: bindSampleTextEditor(editableTextSamples, editSelectedSampleText),
   editChartVisits: bindChartVisitsEditor(
     editableCharts,
-    sampleInstances.setVisit.bind(sampleInstances),
+    sampleInstances.saveChartDraft.bind(sampleInstances),
   ),
 });
 

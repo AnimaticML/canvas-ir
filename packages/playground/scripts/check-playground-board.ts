@@ -12,7 +12,13 @@ import { checkTextFlow } from "./check-text-flow";
 import { checkLazyEmbed } from "./check-lazy-embed";
 import { checkDrawnSamples } from "./check-drawn-samples";
 import { checkCircleText } from "./check-circle-text";
-import { addBoardSample, openBoardLayout, saveBoardLayout } from "../src/world/board-layout";
+import {
+  addBoardSample,
+  openBoardLayout,
+  removeBoardSample,
+  saveBoardLayout,
+  writeSamplePosition,
+} from "../src/world/board-layout";
 
 function stamp(id: string) {
   const drawing = new RecordingContext();
@@ -182,8 +188,27 @@ async function verifySamples(page: Page): Promise<void> {
 async function verifyHeadlessBadge(page: Page): Promise<void> {
   const layout = openBoardLayout(await exportBoard(page));
   const position = { x: 1350, y: 700 };
-  const id = addBoardSample(layout, { id: "sample:headless-badge", component: "Badge", position });
+  const id = addBoardSample(layout, {
+    id: "sample:headless-badge",
+    component: "Badge",
+    position: { x: 0, y: 0 },
+  });
+  const removed = addBoardSample(layout, {
+    id: "sample:headless-removed",
+    component: "Badge",
+    position,
+  });
+  writeSamplePosition(layout, id, position);
+  assert(removeBoardSample(layout, removed));
   await reopenBoard(page, saveBoardLayout(layout));
+  const authored = await page.evaluate(
+    ({ id, removed }) => ({
+      kept: window.playgroundWorld?.readComponent(id)?.position,
+      deleted: window.playgroundWorld?.listSamples().includes(removed),
+    }),
+    { id, removed },
+  );
+  assert.deepEqual(authored, { kept: position, deleted: false });
   const box = await page.locator(`[data-node="${id}"]`).boundingBox();
   assert(box, "The headlessly authored Badge is on the board");
   const x = box.x + box.width / 2;

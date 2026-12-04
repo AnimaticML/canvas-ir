@@ -2,7 +2,13 @@ import type { IRDocument, Point } from "canvas-ir";
 import { morphBlend } from "./board-widgets";
 import type { MorphWidget } from "./board-widgets";
 import type { SampleInstance } from "./sample-instance";
-import { withChartVisit, withChartVisits, withSampleText } from "./sample-instance";
+import {
+  withChartVisit,
+  withChartVisitEdits,
+  withChartVisits,
+  withSamplePosition,
+  withSampleText,
+} from "./sample-instance";
 import type { ChartVisitEdit } from "../chart-data";
 import { WRAPPED_SAMPLE, validateTextFlow } from "../text-flow";
 import type { TextFlow } from "../text-flow";
@@ -130,6 +136,21 @@ export function sampleForEdit(layout: Layout, id: string): SampleInstance {
   return sample;
 }
 
+export function listBoardSamples(layout: Layout): string[] {
+  return Object.keys(layout.samples);
+}
+
+export function writeSamplePosition(layout: Layout, id: string, position: Point): void {
+  layout.samples[id] = withSamplePosition(sampleForEdit(layout, id), position);
+}
+
+export function removeBoardSample(layout: Layout, id: string): boolean {
+  if (!Object.hasOwn(layout.samples, id)) {
+    return false;
+  }
+  return Reflect.deleteProperty(layout.samples, id);
+}
+
 export function writeSampleText(layout: Layout, id: string, text?: string): void {
   layout.samples[id] = withSampleText(sampleForEdit(layout, id), text);
 }
@@ -140,6 +161,14 @@ export function writeChartVisits(layout: Layout, id: string, visits?: readonly n
 
 export function writeChartVisit(layout: Layout, id: string, edit: ChartVisitEdit): void {
   layout.samples[id] = withChartVisit(sampleForEdit(layout, id), edit);
+}
+
+export function writeChartVisitEdits(
+  layout: Layout,
+  id: string,
+  edits: readonly ChartVisitEdit[],
+): void {
+  layout.samples[id] = withChartVisitEdits(sampleForEdit(layout, id), edits);
 }
 
 export function writeMorphBlend(layout: Layout, blend: unknown, id = "icons:morph"): void {

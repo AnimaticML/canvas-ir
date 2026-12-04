@@ -60,11 +60,13 @@ adding an instance, choose **Edit chart visits** in the Inspector, or call
 integers from 0 to 110, in January-to-December order. A chart without a
 custom series uses the built-in data.
 Select a chart on the board to open its data directly in the Inspector.
-The Inspector changes one month at a time. If that month changes while
-the editor is open, saving asks you to reopen the editor. Changes to other
-months survive. Use `setChartVisit(id, { month, expected, visits })` on the
-live board or `writeChartVisit(layout, id, edit)` headlessly for the same
-operation. January has index 0.
+The Inspector holds changes to several months until you save them together.
+Changes to untouched months survive. If an edited month changes or the
+chart is replaced while the dialog is open, the whole draft is rejected.
+Use `setChartVisit(id, { month, expected, visits })` on the live board,
+`writeChartVisit(layout, id, edit)` for one headless edit, or
+`writeChartVisitEdits(layout, id, edits)` for a headless batch.
+January has index 0.
 Each HTML and 3D instance opens its own working form and spinning cube.
 The cube creates its WebGL context the first time it enters the viewport.
 If initialization fails, the cube shows **WebGL unavailable** and retries
@@ -95,6 +97,9 @@ To prepare a scene without a browser, import `openBoardLayout`,
 and `saveBoardLayout`
 from `packages/playground/src/world/board-layout.ts`. The document operation
 uses the same IDs and component validation as the editor.
+Use `listBoardSamples(layout)` and `readBoardComponent(layout, id)` to
+inspect the inventory. Use `writeSamplePosition(layout, id, position)` to
+move an instance or `removeBoardSample(layout, id)` to remove it.
 
 Run the native layout checks in `packages/playground/test/board-layout.test.ts`.
 The browser check exercises migration, programmatic edits, reload, .world

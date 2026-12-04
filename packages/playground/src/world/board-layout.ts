@@ -37,6 +37,10 @@ export {
   writeSampleText,
   writeChartVisits,
   writeChartVisit,
+  writeChartVisitEdits,
+  listBoardSamples,
+  removeBoardSample,
+  writeSamplePosition,
 } from "./board-state";
 
 export type { Layout } from "./board-state";

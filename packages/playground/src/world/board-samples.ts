@@ -10,8 +10,15 @@ import { recordCircle, samples, shapesSample, textBlock } from "../samples";
 import { recordSvgSample } from "../svg-sample";
 import { addBoardSample } from "./board-layout";
 import type { Layout } from "./board-layout";
-import { sampleForEdit } from "./board-state";
-import { validateSample, withChartVisit, withChartVisits, withSampleText } from "./sample-instance";
+import { listBoardSamples, removeBoardSample, sampleForEdit } from "./board-state";
+import {
+  validateSample,
+  withChartVisit,
+  withChartVisitEdits,
+  withChartVisits,
+  withSamplePosition,
+  withSampleText,
+} from "./sample-instance";
 import type { ChartVisitEdit } from "../chart-data";
 import type { SampleInstance } from "./sample-instance";
 
@@ -131,6 +138,8 @@ async function prepare(instance: SampleInstance, openLink: OpenLink) {
 type PreparedSample = Awaited<ReturnType<typeof prepare>>;
 
 export class BoardSamples {
+  private readonly mountTokens = new Map<string, symbol>();
+
   constructor(
     private readonly board: SampleBoard,
     private readonly layout: Layout,
@@ -138,7 +147,7 @@ export class BoardSamples {
   ) {}
 
   list(): string[] {
-    return Object.keys(this.layout.samples);
+    return listBoardSamples(this.layout);
   }
 
   async restore(): Promise<void> {
@@ -164,6 +173,23 @@ export class BoardSamples {
 
   async setVisit(id: string, edit: ChartVisitEdit): Promise<void> {
     await this.edit(id, (current) => withChartVisit(current, edit));
+  }
+
+  mountToken(id: string): symbol | undefined {
+    return this.mountTokens.get(id);
+  }
+
+  async saveChartDraft(
+    id: string,
+    mountToken: symbol,
+    edits: readonly ChartVisitEdit[],
+  ): Promise<void> {
+    if (this.mountTokens.get(id) !== mountToken || !this.board.scene.getGroup(id)) {
+      throw new Error("This chart was removed or replaced. Reopen the editor to choose a chart.");
+    }
+    if (edits.length > 0) {
+      await this.edit(id, (current) => withChartVisitEdits(current, edits));
+    }
   }
 
   private async edit(
@@ -201,9 +227,10 @@ export class BoardSamples {
   }
 
   remove(id: string): boolean {
-    if (!Object.hasOwn(this.layout.samples, id)) {
+    if (!removeBoardSample(this.layout, id)) {
       return false;
     }
+    this.mountTokens.delete(id);
     this.board.remove([id]);
     return true;
   }
@@ -214,13 +241,14 @@ export class BoardSamples {
       if (!bounds) {
         return [];
       }
-      const { x, y } = bounds;
-      const saved = instance.position;
-      const current =
-        saved.x === x && saved.y === y ? instance : { ...instance, position: { x, y } };
-      return [[instance.id, current] as const];
+      return [[instance.id, withSamplePosition(instance, bounds)] as const];
     });
     this.layout.samples = Object.fromEntries(surviving);
+    for (const id of this.mountTokens.keys()) {
+      if (!Object.hasOwn(this.layout.samples, id)) {
+        this.mountTokens.delete(id);
+      }
+    }
   }
 
   private checkCollision({ drawing }: PreparedSample): void {
@@ -257,6 +285,7 @@ export class BoardSamples {
     if (chart) {
       mountChart(`${id}/${chart.id}`, chart);
     }
+    this.mountTokens.set(id, Symbol(id));
     this.board.render();
   }
 }
