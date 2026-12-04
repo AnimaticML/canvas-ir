@@ -113,6 +113,102 @@
           sans-serif;
         text-decoration: none;
       }
+      @media (max-width: 640px) {
+        .playground-links {
+          left: 12px;
+          right: 12px;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+        }
+
+        .playground-links a {
+          padding: 6px 9px;
+          font-size: 12px;
+        }
+      }
+
+      body[data-desk] #stage {
+        background: #f7f7fc;
+      }
+
+      body[data-desk] .playground-links,
+      #desk-controls[hidden] {
+        display: none;
+      }
+
+      #desk-heading,
+      #desk-controls {
+        position: fixed;
+        z-index: 5;
+        color: #172942;
+        font:
+          500 15px/1.4 system-ui,
+          sans-serif;
+      }
+
+      #desk-heading {
+        top: 14px;
+        left: 16px;
+        right: 16px;
+      }
+
+      #desk-heading a {
+        color: #374b70;
+      }
+
+      #desk-heading h1 {
+        margin: 4px 0 0;
+        font-size: 25px;
+      }
+
+      #desk-controls {
+        left: 50%;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        display: grid;
+        gap: 5px;
+        min-width: max-content;
+        padding: 8px;
+        border: 1px solid #c8d1e3;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 3px 14px #192f4d1a;
+        color-scheme: light;
+      }
+
+      #desk-selection {
+        margin: 0 6px;
+        font-weight: 650;
+      }
+
+      #desk-controls button,
+      #work-viewer button {
+        min-height: 36px;
+        padding: 5px 9px;
+        border: 1px solid #c8d1e3;
+        border-radius: 6px;
+        background: #f5f7fc;
+        color: #172942;
+        font:
+          600 13px system-ui,
+          sans-serif;
+        cursor: pointer;
+      }
+
+      #desk-controls button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+
+      #desk-controls #open-work:not(:disabled) {
+        background: #243c62;
+        color: #fff;
+      }
+
+      #work-viewer #return-to-desk {
+        margin-bottom: 4px;
+      }
+
       .experiment-dialog {
         width: min(52rem, 94vw);
         max-height: 90dvh;
@@ -198,7 +294,26 @@
       <a id="to-breakable" href="?breakable">Breakable</a>
       <a id="to-lighting" href="?lighting">Lighting</a>
       <a id="to-world" href="./world">World editor</a>
+      <a href="?desk">Spatial desk</a>
     </nav>
+    <header id="desk-heading" hidden>
+      <a href="./">Playground</a>
+      <h1>Spatial desk</h1>
+    </header>
+    <section id="desk-controls" aria-label="Spatial desk controls" hidden>
+      <span id="desk-selection" role="status">Select a work</span>
+      <div>
+        <button id="desk-overview" type="button">Overview</button>
+        <button id="focus-work" type="button" disabled>Focus</button>
+        <button id="open-work" type="button" disabled>Open</button>
+        <button id="desk-save" type="button" aria-label="Save Playground .world">Save</button>
+        <button id="desk-load" type="button" aria-label="Open Playground .world">Load</button>
+      </div>
+    </section>
+    <dialog id="work-viewer" class="experiment-dialog" aria-label="Work viewer">
+      <button id="return-to-desk" type="button" autofocus>Return to desk</button>
+      <iframe id="work-frame" title="Work"></iframe>
+    </dialog>
     <p id="board-open-error" role="alert" hidden></p>
     <dialog
       class="experiment-dialog"

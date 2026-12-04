@@ -1,4 +1,5 @@
 import type { IRDocument, Point } from "canvas-ir";
+import type { WorkPlacement } from "./work-placement";
 import { morphBlend } from "./board-widgets";
 import type { MorphWidget } from "./board-widgets";
 import type { SampleInstance } from "./sample-instance";
@@ -13,6 +14,8 @@ import type { ChartVisitEdit } from "../chart-data";
 import { WRAPPED_SAMPLE, validateTextFlow } from "../text-flow";
 import type { TextFlow } from "../text-flow";
 
+export const PLAYGROUND_BOARD_ID = "playground-board";
+
 export interface Layout {
   version: 1;
   inventory: boolean;
@@ -20,6 +23,7 @@ export interface Layout {
   textFlow?: TextFlow;
   widgets: Record<string, MorphWidget>;
   samples: Record<string, SampleInstance>;
+  works: Record<string, WorkPlacement>;
   content: Record<string, Point>;
   windows: Record<string, Point>;
   icons: Record<string, Point>;
@@ -37,6 +41,7 @@ export function emptyLayout(): Layout {
     inventory: false,
     widgets: {},
     samples: {},
+    works: {},
     content: {},
     windows: {},
     icons: {},

@@ -1,6 +1,14 @@
 import { groupMemberId } from "canvas-ir";
 import type { Group, IRDocument } from "canvas-ir";
 
+export function drawingId(drawing: IRDocument): string {
+  const root = drawing.groups?.find(({ parent }) => parent === undefined);
+  if (!root) {
+    throw new Error("Every Playground drawing needs a root group");
+  }
+  return root.id;
+}
+
 /** The root required when inserting a drawing as one group on the board. */
 export function drawingRoot(drawing: IRDocument): Group {
   const roots = drawing.groups?.filter(({ parent }) => parent === undefined) ?? [];
@@ -11,20 +19,25 @@ export function drawingRoot(drawing: IRDocument): Group {
   return root;
 }
 
-export function validateDrawingIds(drawings: readonly IRDocument[], sampleIds: readonly string[]) {
+export function validateDrawingIds(
+  drawings: readonly IRDocument[],
+  componentIds: readonly string[],
+) {
   const seen = new Set<string>();
-  const samples = new Set(sampleIds);
+  const components = new Set(componentIds);
   for (const drawing of drawings) {
-    registerDrawingIds(drawing, seen, samples);
+    registerDrawingIds(drawing, seen, components);
   }
 }
 
-function registerDrawingIds(drawing: IRDocument, seen: Set<string>, samples: Set<string>) {
+function registerDrawingIds(drawing: IRDocument, seen: Set<string>, components: Set<string>) {
   const { id: root } = drawingRoot(drawing);
   for (const { id } of [...(drawing.groups ?? []), ...drawing.ops]) {
     const resolved = groupMemberId(root, id);
-    if (samples.has(resolved)) {
-      throw new Error(`Drawing and sample share ID ${resolved}`);
+    if (components.has(resolved)) {
+      throw new Error(
+        `Drawing and ${resolved.startsWith("work:") ? "work" : "sample"} share ID ${resolved}`,
+      );
     }
     if (seen.has(resolved)) {
       throw new Error(`Playground drawings share scene ID ${resolved}`);

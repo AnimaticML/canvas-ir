@@ -6,6 +6,7 @@ import { checkBreakable } from "./check-breakable";
 import { checkLighting } from "./check-lighting";
 import { checkWorldEditor } from "./check-world";
 import { checkPlaygroundBoard } from "./check-playground-board";
+import { checkSpatialDesk } from "./check-spatial-desk";
 import { checkImportedTabletop, checkTabletop } from "./check-tabletop";
 
 async function reportHas(page: Page, value: string): Promise<void> {
@@ -228,6 +229,7 @@ async function checkPage(browser: Browser, url: URL, exercise: DemoCheck): Promi
 function serveBuild() {
   const files = [
     "index.html",
+    "game.html",
     "lighting.html",
     "breakable.html",
     "rules.html",
@@ -272,6 +274,7 @@ async function checkSite(baseUrl: URL): Promise<void> {
   });
   try {
     await checkPage(browser, baseUrl, checkPlaygroundBoard);
+    await checkSpatialDesk(browser, new URL("?desk", baseUrl));
     await checkPage(browser, new URL("?lighting", baseUrl), checkLighting);
     await checkPage(browser, new URL("?breakable", baseUrl), checkBreakable);
     await checkPage(browser, new URL("?rules=tabletop", baseUrl), checkTabletopRules);

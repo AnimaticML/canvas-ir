@@ -120,3 +120,18 @@ export and import, and a live demo on the main Playground.
 bun run --cwd packages/playground build
 bun run --cwd packages/playground scripts/check-world-review.ts
 ```
+
+## Spatial desk
+
+Open the [spatial desk in Playground](https://animaticml.github.io/canvas-ir/?desk).
+The desk starts with two work areas and four placements. Try moving Pelican
+Ride from Motion studies beside Lighting Study in Scene studies. Two cards
+refer to the same Pelican Ride game and can move independently. Select a
+card, choose **Focus** if needed, then choose **Open** to use its native viewer.
+**Return to desk** takes you back to the selected card at the same zoom and
+position. **Overview** fits both work areas again.
+
+Use **Save** to export the arrangement and **Load** to open it on another
+browser or device. The desk has its own browser autosave. Each placement in
+the exported file has a card ID, position and fixture target ID. The local
+fixture resolver supplies each viewer route, title and work type.

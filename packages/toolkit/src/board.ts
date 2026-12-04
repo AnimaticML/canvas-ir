@@ -331,6 +331,11 @@ export class Board {
     });
   }
 
+  /** Stops the current view animation at the displayed position. */
+  stopFlight(): void {
+    this.flights.stop();
+  }
+
   /** Flies to a world rect, fitting it on the screen at most at full size. */
   reveal(box: Rect): void {
     this.flyTo(fitView(box, this.options.stage.getBoundingClientRect(), 120));

@@ -1,28 +1,24 @@
-import { parseDocument, serializeDocument } from "canvas-ir";
-import type { IRDocument, Point } from "canvas-ir";
-import {
-  openWorldJson,
-  openWorldSource,
-  projectWorld,
-  worldSchema,
-  worldToSource,
-} from "@canvas-ir/world-document";
+import { parseDocument } from "canvas-ir";
+import type { IRDocument } from "canvas-ir";
+import { openWorldSource, projectWorld } from "@canvas-ir/world-document";
 import type { WorldEntity } from "@canvas-ir/world-document";
 import { WRAPPED_SAMPLE, validateTextFlow } from "../text-flow";
-import type { TextFlow } from "../text-flow";
 import { morphWidget } from "./board-widgets";
 import type { MorphWidget } from "./board-widgets";
 import { validateSample } from "./sample-instance";
 import type { SampleInstance } from "./sample-instance";
-import { drawingRoot, validateDrawingIds } from "./drawing-root";
+import { drawingId, drawingRoot, validateDrawingIds } from "./drawing-root";
+import { workPlacement } from "./work-placement";
 
 export { listSampleComponents } from "./sample-instance";
 
+export { saveBoardLayout } from "./board-source";
+
 import {
+  PLAYGROUND_BOARD_ID,
   componentId,
   emptyLayout,
   placementKinds,
-  placementParameters,
   writeMorphBlend,
 } from "./board-state";
 import type { Layout, PlacementKind } from "./board-state";
@@ -45,34 +41,6 @@ export {
 
 export type { Layout } from "./board-state";
 
-const boardId = "playground-board";
-
-type EntryParameters = {
-  name: string;
-  document?: string;
-  component?: string;
-  text?: string;
-  visits?: readonly number[];
-  blend?: number;
-} & Partial<TextFlow>;
-
-function entry(kind: string, position: Point, parameters: EntryParameters) {
-  return {
-    tag: "entity",
-    id: componentId(kind, parameters.name),
-    props: { kind, position, parameters },
-    content: [],
-  };
-}
-
-function drawingId(drawing: IRDocument): string {
-  const root = drawing.groups?.find(({ parent }) => parent === undefined);
-  if (!root) {
-    throw new Error("Every Playground drawing needs a root group");
-  }
-  return root.id;
-}
-
 /** Add a component reference to the authored board without mounting it. */
 export function addBoardSample(layout: Layout, input: SampleInstance): string {
   const instance = validateSample(input);
@@ -87,59 +55,12 @@ export function addBoardSample(layout: Layout, input: SampleInstance): string {
   return id;
 }
 
-function componentEntries(layout: Layout) {
-  const placements = placementKinds.flatMap((kind) =>
-    Object.entries(layout[kind]).map(([name, position]) =>
-      entry(kind, position, placementParameters(layout, kind, name)),
-    ),
-  );
-  const widgets = Object.values(layout.widgets).map(({ id, component, position, blend }) =>
-    entry("widget", position, { name: id.slice("widget:".length), component, blend }),
-  );
-  const samples = Object.values(layout.samples).map(({ id, component, position, text, visits }) =>
-    entry("sample", position, {
-      name: id.slice("sample:".length),
-      component,
-      ...(text === undefined ? {} : { text }),
-      ...(visits === undefined ? {} : { visits }),
-    }),
-  );
-  return [...placements, ...widgets, ...samples];
-}
-
-export function saveBoardLayout(layout: Layout): string {
-  const origin = { x: 0, y: 0 };
-  const removed = layout.removed.map((name) => entry("removed", origin, { name }));
-  const drawings = layout.drawings?.map((drawing) =>
-    entry("drawing", origin, { name: drawingId(drawing), document: serializeDocument(drawing) }),
-  );
-  const table = openWorldJson({
-    schemaId: worldSchema.id,
-    schemaVersion: worldSchema.version,
-    root: {
-      tag: "world",
-      id: boardId,
-      props: { version: "1", space: "2d" },
-      content: [
-        ...(layout.inventory ? [entry("inventory", origin, { name: boardId })] : []),
-        ...componentEntries(layout),
-        ...removed,
-        ...(drawings ? [entry("drawings", origin, { name: boardId }), ...drawings] : []),
-      ],
-    },
-  });
-  if (!table.ok) {
-    throw new Error(table.diagnostics.map(({ message }) => message).join("\n"));
-  }
-  return worldToSource(table.value);
-}
-
 function layoutName(entity: WorldEntity): string {
   const name = entity.parameters?.name;
   if (typeof name !== "string" || entity.id !== componentId(entity.kind, name)) {
     throw new Error(`Invalid Playground placement ${entity.id}`);
   }
-  if (["drawings", "inventory"].includes(entity.kind) && name !== boardId) {
+  if (["drawings", "inventory"].includes(entity.kind) && name !== PLAYGROUND_BOARD_ID) {
     throw new Error(`Invalid Playground marker ${entity.id}`);
   }
   return name;
@@ -162,6 +83,9 @@ function restoreDrawing(entity: WorldEntity, name: string): IRDocument {
 }
 
 function allowedParameters({ id, kind }: WorldEntity): string[] {
+  if (kind === "work") {
+    return ["name", "target"];
+  }
   if (id === "icons:morph" || kind === "widget") {
     return ["name", "component", "blend"];
   }
@@ -247,12 +171,7 @@ function restoreEntry(layout: Layout, entity: WorldEntity): void {
   } = entity;
   const name = layoutName(entity);
   validateEntry(entity, name);
-  if (kind === "sample") {
-    layout.samples[entity.id] = readSample(entity);
-    return;
-  }
-  if (kind === "widget") {
-    layout.widgets[entity.id] = readWidget(entity);
+  if (restoreComponent(layout, entity)) {
     return;
   }
   if (isPlacement(kind)) {
@@ -263,6 +182,23 @@ function restoreEntry(layout: Layout, entity: WorldEntity): void {
     throw new Error(`Unsupported position on Playground entry ${entity.id}`);
   }
   restoreRecord(layout, entity, name);
+}
+
+function restoreComponent(layout: Layout, entity: WorldEntity): boolean {
+  const { id, kind, position, parameters } = entity;
+  switch (kind) {
+    case "sample":
+      layout.samples[id] = readSample(entity);
+      return true;
+    case "widget":
+      layout.widgets[id] = readWidget(entity);
+      return true;
+    case "work":
+      layout.works[id] = workPlacement(id, position, parameters?.target);
+      return true;
+    default:
+      return false;
+  }
 }
 
 function restoreRecord(layout: Layout, entity: WorldEntity, name: string): void {
@@ -290,7 +226,7 @@ function openBoardEntities(source: string) {
     throw new Error(table.diagnostics.map(({ message }) => message).join("\n"));
   }
   const world = projectWorld(table.value);
-  if (!world.ok || world.value.space !== "2d" || world.value.id !== boardId) {
+  if (!world.ok || world.value.space !== "2d" || world.value.id !== PLAYGROUND_BOARD_ID) {
     throw new Error("Expected a 2D Playground board");
   }
   const { resources, cameras, views, entities } = world.value;
@@ -305,6 +241,9 @@ export function openBoardLayout(source: string): Layout {
   for (const entity of openBoardEntities(source).values()) {
     restoreEntry(layout, entity);
   }
-  validateDrawingIds(layout.drawings ?? [], Object.keys(layout.samples));
+  validateDrawingIds(layout.drawings ?? [], [
+    ...Object.keys(layout.samples),
+    ...Object.keys(layout.works),
+  ]);
   return layout;
 }

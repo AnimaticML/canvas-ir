@@ -92,6 +92,8 @@ import type { SampleInstance } from "./world/sample-instance";
 import { supportsSampleText } from "./world/sample-instance";
 import { element } from "./world/controls";
 import { recordSvgSample } from "./svg-sample";
+import { BoardWorks } from "./world/board-works";
+import { spatialDesk } from "./world/spatial-desk";
 
 const stage = document.getElementById("stage")!;
 
@@ -1065,7 +1067,12 @@ const declarationDemo = (): void => {
   reveal(rights.bounds);
 };
 
-const storage = new BoardStorage(() => localStorage);
+const deskFixture = new URLSearchParams(location.search).has("desk");
+
+const storage = new BoardStorage(
+  () => localStorage,
+  deskFixture ? { key: "canvasIrSpatialDesk", layout: spatialDesk } : undefined,
+);
 
 const layout = materializeBoard(storage.read(), {
   content: CONTENT_AT,
@@ -1076,6 +1083,8 @@ const layout = materializeBoard(storage.read(), {
 let controlFlow = layout.textFlow ?? DEFAULT_TEXT_FLOW;
 
 const drawings = new BoardDrawings(board, remember);
+
+const boardWorks = new BoardWorks(board, layout);
 
 const sampleInstances = new BoardSamples(board, layout, {
   commit: remember,
@@ -1195,6 +1204,7 @@ function remember(): void {
   }
   rememberWidgetPositions();
   sampleInstances.sync();
+  boardWorks.sync();
   layout.drawings = drawings.list().map(documentOf);
   try {
     storage.write(layout);
@@ -1723,8 +1733,30 @@ function editableCharts() {
   });
 }
 
+function mountDeskControls(): void {
+  element("desk-controls", HTMLElement).hidden = false;
+  boardWorks.bindControls();
+  element("desk-overview", HTMLButtonElement).addEventListener("click", () => {
+    board.stopFlight();
+    setView(board.home());
+  });
+  element("desk-save", HTMLButtonElement).addEventListener("click", () => {
+    saveWorldFile("spatial-desk", saveBoardLayout(layout));
+  });
+  element("desk-load", HTMLButtonElement).addEventListener("click", openPlaygroundBoard);
+  if (deskFixture) {
+    document.body.dataset.desk = "";
+    element("desk-heading", HTMLElement).hidden = false;
+    document.title = "Spatial desk · CanvasIR Playground";
+  }
+}
+
 // The controls: the playground and inspector cards.
-new Chrome(cards, {
+if (deskFixture || Object.keys(layout.works).length > 0) {
+  mountDeskControls();
+}
+
+const chromeOptions: ConstructorParameters<typeof Chrome>[1] = {
   board,
   feed,
   tools: TOOLS,
@@ -1791,7 +1823,11 @@ new Chrome(cards, {
     editableCharts,
     sampleInstances.saveChartDraft.bind(sampleInstances),
   ),
-});
+};
+
+if (!deskFixture) {
+  new Chrome(cards, chromeOptions);
+}
 
 // Instantiate the authored samples. The field still opens through its widget.
 for (const [name, at] of Object.entries(layout.content)) {
@@ -1824,6 +1860,7 @@ if (layout.drawings) {
   }
 }
 
+boardWorks.restore();
 board.adoptConnectors();
 
 remembering = true;
