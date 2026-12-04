@@ -1,16 +1,15 @@
 import type { Board } from "@canvas-ir/toolkit";
 import type { Point, RecordingContext } from "canvas-ir";
 import { element } from "./controls";
-import { resolveFixtureWork } from "./spatial-desk";
 import type { Layout } from "./board-state";
 import { workPlacement } from "./work-placement";
-import type { WorkPlacement } from "./work-placement";
+import type { ResolvedWork, WorkPlacement, WorkResolver } from "./work-placement";
 
 const CARD_SIZE = { width: 276, height: 68 };
 
-function drawCard(context: RecordingContext, placement: WorkPlacement): void {
-  const { x, y } = placement.position;
-  const work = resolveFixtureWork(placement.target);
+const UNAVAILABLE_WORK = "Unavailable work";
+
+function drawCard(context: RecordingContext, { x, y }: Point, work?: ResolvedWork): void {
   context.fillStyle = "#eef1f8";
   context.beginPath();
   context.roundRect(x, y, CARD_SIZE.width, CARD_SIZE.height, 9);
@@ -18,7 +17,7 @@ function drawCard(context: RecordingContext, placement: WorkPlacement): void {
   context.fillStyle = "#172942";
   context.textBaseline = "top";
   context.font = "700 21px system-ui";
-  context.fillText(work?.title ?? "Unavailable work", x + 16, y + 9);
+  context.fillText(work?.title ?? UNAVAILABLE_WORK, x + 16, y + 9);
   if (work) {
     context.font = "500 15px system-ui";
     context.fillText(work.type, x + 16, y + 38);
@@ -38,32 +37,30 @@ type WorkBoard = Pick<
   | "exists"
 >;
 
+interface WorkBoardOptions {
+  readonly resolve: WorkResolver;
+  readonly commit: () => void;
+}
+
 export class BoardWorks {
-  private readonly dialog = element("work-viewer", HTMLDialogElement);
-
-  private readonly frame = element("work-frame", HTMLIFrameElement);
-
-  private readonly openButton = element("open-work", HTMLButtonElement);
-
   constructor(
     private readonly board: WorkBoard,
     private readonly layout: Layout,
-    private readonly commit: () => void,
+    private readonly options: WorkBoardOptions,
   ) {}
 
   restore(): void {
     for (const placement of Object.values(this.layout.works)) {
-      this.mount(placement);
+      this.mount(placement, this.options.resolve(placement.target));
     }
   }
 
-  private mount(placement: WorkPlacement): void {
-    const work = resolveFixtureWork(placement.target);
-    const label = work ? `${work.title}, ${work.type}` : "Unavailable work";
+  private mount(placement: WorkPlacement, work?: ResolvedWork): void {
+    const label = work ? `${work.title}, ${work.type}` : UNAVAILABLE_WORK;
     this.board.drawGroup(
       placement.id,
       (context) => {
-        drawCard(context, placement);
+        drawCard(context, placement.position, work);
       },
       { role: "button", label, source: "work" },
     );
@@ -78,17 +75,18 @@ export class BoardWorks {
   }
 
   add(target: string, position: Point): string {
-    if (!resolveFixtureWork(target)) {
-      throw new Error("Choose a work from the fixture catalog");
+    const work = this.options.resolve(target);
+    if (!work) {
+      throw new Error(UNAVAILABLE_WORK);
     }
     const id = `work:${crypto.randomUUID()}`;
     const placement = workPlacement(id, position, target);
     if (this.board.exists(id)) {
       throw new Error(`The board already contains ${id}`);
     }
-    this.mount(placement);
+    this.mount(placement, work);
     this.layout.works[id] = placement;
-    this.commit();
+    this.options.commit();
     this.board.render();
     return id;
   }
@@ -118,12 +116,13 @@ export class BoardWorks {
   bindControls(): void {
     const selection = element("desk-selection", HTMLElement);
     const focusButton = element("focus-work", HTMLButtonElement);
+    const openButton = element("open-work", HTMLButtonElement);
     this.board.on("selected", () => {
       const placement = this.selected();
-      const work = placement && resolveFixtureWork(placement.target);
-      selection.textContent = work?.title ?? (placement ? "Unavailable work" : "Select a work");
+      const work = placement && this.options.resolve(placement.target);
+      selection.textContent = work?.title ?? (placement ? UNAVAILABLE_WORK : "Select a work");
       focusButton.disabled = !placement;
-      this.openButton.disabled = !work;
+      openButton.disabled = !work;
     });
     focusButton.addEventListener("click", () => {
       const placement = this.selected();
@@ -132,15 +131,31 @@ export class BoardWorks {
         this.board.reveal(bounds);
       }
     });
-    this.openButton.addEventListener("click", () => {
-      this.open();
+    this.bindViewer(openButton);
+  }
+
+  private bindViewer(openButton: HTMLButtonElement): void {
+    const dialog = element("work-viewer", HTMLDialogElement);
+    const frame = element("work-frame", HTMLIFrameElement);
+    const defaultTitle = frame.title;
+    openButton.addEventListener("click", () => {
+      const placement = this.selected();
+      const work = placement && this.options.resolve(placement.target);
+      if (!work) {
+        return;
+      }
+      this.board.stopFlight();
+      frame.title = work.title;
+      frame.src = work.href;
+      dialog.showModal();
     });
     element("return-to-desk", HTMLButtonElement).addEventListener("click", () => {
-      this.dialog.close();
+      dialog.close();
     });
-    this.dialog.addEventListener("close", () => {
-      this.frame.removeAttribute("src");
-      this.openButton.focus();
+    dialog.addEventListener("close", () => {
+      frame.removeAttribute("src");
+      frame.title = defaultTitle;
+      openButton.focus();
     });
   }
 
@@ -149,17 +164,6 @@ export class BoardWorks {
     return this.board.selected.length === 1 && id && Object.hasOwn(this.layout.works, id)
       ? this.layout.works[id]
       : undefined;
-  }
-
-  private open(): void {
-    const placement = this.selected();
-    const work = placement && resolveFixtureWork(placement.target);
-    if (work) {
-      this.board.stopFlight();
-      this.frame.title = work.title;
-      this.frame.src = work.href;
-      this.dialog.showModal();
-    }
   }
 
   sync(): void {

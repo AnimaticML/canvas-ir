@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import type { Browser, Locator, Page } from "playwright-core";
-import { openBoardLayout } from "../src/world/board-layout";
+import { openBoardLayout, saveBoardLayout } from "../src/world/board-layout";
+import { workPlacement } from "../src/world/work-placement";
 import { chooseBoardFile, exportBoard } from "./check-playground-files";
 
 async function tabTo(page: Page, target: Locator): Promise<void> {
@@ -85,6 +86,36 @@ async function checkAddedWorks(browser: Browser, url: URL, authored: string): Pr
   }
 }
 
+async function checkUnavailableWork(page: Page, source: string): Promise<void> {
+  const layout = openBoardLayout(source);
+  const original = layout.works["work:ride"];
+  const reference = layout.works["work:ride-reference"];
+  assert(original && reference);
+  const missing = workPlacement(original.id, original.position, "unknown-document");
+  layout.works[missing.id] = missing;
+  layout.works[reference.id] = workPlacement(reference.id, reference.position, missing.target);
+  page.once("dialog", (dialog) => {
+    void dialog.accept();
+  });
+  await chooseBoardFile(page, saveBoardLayout(layout));
+  const card = page.locator('[data-node="work:ride"][aria-label="Unavailable work"]');
+  await card.press("Enter");
+  await page.getByRole("status").filter({ hasText: "Unavailable work" }).waitFor();
+  const open = page.getByRole("button", { name: "Open", exact: true });
+  assert(await open.isDisabled());
+  assert.equal(await page.locator("#work-frame").getAttribute("src"), null);
+  assert.equal(await page.locator("#work-frame").getAttribute("title"), "Work");
+  assert.deepEqual(openBoardLayout(await exportBoard(page)).works[missing.id], missing);
+
+  const duplicate = page.locator('[data-node="work:ride-reference"][role="button"]');
+  await duplicate.press("Enter");
+  await duplicate.press("Delete");
+  await duplicate.waitFor({ state: "detached" });
+  const afterRemoval = openBoardLayout(await exportBoard(page));
+  assert.deepEqual(afterRemoval.works[missing.id], missing);
+  assert.equal(afterRemoval.works["work:ride-reference"], undefined);
+}
+
 export async function checkDeskAuthoring(browser: Browser, url: URL): Promise<void> {
   const page = await browser.newPage();
   try {
@@ -104,7 +135,8 @@ export async function checkDeskAuthoring(browser: Browser, url: URL): Promise<vo
     assert.notDeepEqual(moved.works[lighting]?.position, original.works[lighting]?.position);
     assert.deepEqual(moved.works[copy], original.works[copy]);
     await checkAddedWorks(browser, url, final);
-    console.log(`Verified keyboard selection and added work placements at ${url.href}`);
+    await checkUnavailableWork(page, final);
+    console.log(`Verified desk authoring and unavailable work at ${url.href}`);
   } finally {
     await page.close();
   }

@@ -3,14 +3,9 @@ import type { RecordingContextOptions } from "canvas-ir";
 import { emptyLayout } from "./board-state";
 import type { Layout } from "./board-state";
 import { workPlacement } from "./work-placement";
+import type { ResolvedWork, WorkResolver } from "./work-placement";
 
-interface FixtureWork {
-  readonly title: string;
-  readonly type: string;
-  readonly href: string;
-}
-
-const works = new Map<string, FixtureWork>([
+const works = new Map<string, ResolvedWork>([
   ["pelican-ride", { title: "Pelican Ride", type: "Game", href: "./game.html" }],
   [
     "breakable-wall",
@@ -23,9 +18,7 @@ export function fixtureWorkChoices() {
   return Array.from(works, ([id, { title, type }]) => ({ id, title, type }));
 }
 
-export function resolveFixtureWork(target: string): FixtureWork | undefined {
-  return works.get(target);
-}
+export const resolveFixtureWork: WorkResolver = (target) => works.get(target);
 
 const areas = [
   { id: "desk-motion", title: "Motion studies", x: 0, color: "#275b4b" },

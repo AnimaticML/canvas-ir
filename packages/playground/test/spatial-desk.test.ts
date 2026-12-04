@@ -1,24 +1,27 @@
 import assert from "node:assert/strict";
 import { expect, test } from "bun:test";
+import { RecordingContext, Scene } from "canvas-ir";
 import { openBoardLayout, saveBoardLayout } from "../src/world/board-layout";
+import { emptyLayout } from "../src/world/board-state";
+import { BoardWorks } from "../src/world/board-works";
 import { resolveFixtureWork, spatialDesk } from "../src/world/spatial-desk";
 import { workPlacement } from "../src/world/work-placement";
+import type { WorkResolver } from "../src/world/work-placement";
 
-const fixture = () =>
-  spatialDesk({
-    measureText: (text) => ({
-      width: text.length * 17,
-      actualBoundingBoxLeft: 0,
-      actualBoundingBoxRight: text.length * 17,
-      actualBoundingBoxAscent: 27,
-      actualBoundingBoxDescent: 6,
-      fontBoundingBoxAscent: 27,
-      fontBoundingBoxDescent: 6,
-    }),
-  });
+const recorder = {
+  measureText: (text: string) => ({
+    width: text.length * 17,
+    actualBoundingBoxLeft: 0,
+    actualBoundingBoxRight: text.length * 17,
+    actualBoundingBoxAscent: 27,
+    actualBoundingBoxDescent: 6,
+    fontBoundingBoxAscent: 27,
+    fontBoundingBoxDescent: 6,
+  }),
+};
 
 test("spatial desk placements round-trip independently of their work's target and metadata", () => {
-  const board = fixture();
+  const board = spatialDesk(recorder);
   const original = board.works["work:ride"];
   const reference = board.works["work:ride-reference"];
   assert(original && reference);
@@ -35,10 +38,60 @@ test("spatial desk placements round-trip independently of their work's target an
   expect(reopened.drawings).toHaveLength(2);
 });
 
-test("unknown targets keep their placement and expose no fixture work", () => {
-  const board = fixture();
-  const card = workPlacement("work:missing", { x: 9, y: 27 }, "missing");
-  board.works[card.id] = card;
-  expect(openBoardLayout(saveBoardLayout(board)).works[card.id]).toEqual(card);
-  expect(resolveFixtureWork(card.target)).toBeUndefined();
+function renderedWorks(source: string, resolve: WorkResolver) {
+  const cards: Record<string, { label: unknown; text: string[] }> = {};
+  const works = new BoardWorks(
+    {
+      scene: new Scene({ version: 1, ops: [] }),
+      selected: [],
+      on: () => () => {},
+      drawGroup(id, draw, meta) {
+        const context = new RecordingContext(recorder);
+        draw(context);
+        cards[id] = {
+          label: meta?.label,
+          text: context.getDocument().ops.flatMap((op) => (op.kind === "text" ? [op.text] : [])),
+        };
+      },
+      render() {},
+      reveal() {},
+      stopFlight() {},
+      select() {},
+      exists: () => false,
+    },
+    openBoardLayout(source),
+    { resolve, commit() {} },
+  );
+  works.restore();
+  return cards;
+}
+
+test("reopening resolves current work and masks both placements when access is lost", () => {
+  const board = emptyLayout();
+  const target = "doc:4/fc";
+  const first = workPlacement("work:first", { x: 12, y: 23 }, target);
+  const second = workPlacement("work:second", { x: 42, y: 53 }, target);
+  board.works = { [first.id]: first, [second.id]: second };
+  const documents = new Map([[target, { title: "First title", type: "Script", href: "/before" }]]);
+  const resolve: WorkResolver = (id) => documents.get(id);
+  const source = saveBoardLayout(board);
+  expect(renderedWorks(source, resolve)[first.id]?.text).toEqual(["First title", "Script"]);
+
+  documents.set(target, { title: "New title", type: "Script", href: "/after" });
+  const renamed = renderedWorks(source, resolve);
+  for (const { id, target: link } of Object.values(openBoardLayout(source).works)) {
+    expect(renamed[id]).toEqual({ label: "New title, Script", text: ["New title", "Script"] });
+    expect(resolve(link)?.href).toBe("/after");
+  }
+
+  documents.delete(target);
+  const reopened = openBoardLayout(source);
+  expect(reopened.works).toEqual(board.works);
+  expect(renderedWorks(source, resolve)).toEqual({
+    [first.id]: { label: "Unavailable work", text: ["Unavailable work"] },
+    [second.id]: { label: "Unavailable work", text: ["Unavailable work"] },
+  });
+  for (const privateValue of ["First title", "New title", "Script", "/before", "/after"]) {
+    expect(saveBoardLayout(reopened)).not.toContain(privateValue);
+  }
 });

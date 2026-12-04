@@ -94,7 +94,7 @@ import { element } from "./world/controls";
 import { recordSvgSample } from "./svg-sample";
 import { BoardWorks } from "./world/board-works";
 import { bindWorkPicker } from "./world/desk-work-picker";
-import { spatialDesk } from "./world/spatial-desk";
+import { resolveFixtureWork, spatialDesk } from "./world/spatial-desk";
 
 const deskFixture = new URLSearchParams(location.search).has("desk");
 
@@ -1087,7 +1087,7 @@ let controlFlow = layout.textFlow ?? DEFAULT_TEXT_FLOW;
 
 const drawings = new BoardDrawings(board, remember);
 
-const boardWorks = new BoardWorks(board, layout, remember);
+const boardWorks = new BoardWorks(board, layout, { commit: remember, resolve: resolveFixtureWork });
 
 const sampleInstances = new BoardSamples(board, layout, {
   commit: remember,
