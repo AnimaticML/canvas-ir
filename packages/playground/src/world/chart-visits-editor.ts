@@ -24,6 +24,8 @@ class ChartVisitsEditor {
 
   private readonly status = element("chart-visit-status", HTMLParagraphElement);
 
+  private readonly summary = element("chart-visit-draft", HTMLParagraphElement);
+
   private readonly edits = new Map<number, ChartVisitEdit>();
 
   private charts: readonly EditableChart[] = [];
@@ -57,7 +59,7 @@ class ChartVisitsEditor {
       return;
     }
     this.edits.clear();
-    this.chart.disabled = false;
+    this.showDraft();
     this.chart.replaceChildren(...this.charts.map(({ id }) => new Option(id, id)));
     this.month.selectedIndex = 0;
     this.showCount();
@@ -91,8 +93,14 @@ class ChartVisitsEditor {
     } else {
       this.edits.set(month, { month, expected, visits });
     }
-    this.chart.disabled = this.edits.size > 0;
+    this.showDraft();
     this.status.textContent = "";
+  }
+
+  private showDraft(): void {
+    const changed = CHART_MONTHS.filter((_month, index) => this.edits.has(index));
+    this.chart.disabled = changed.length > 0;
+    this.summary.textContent = changed.length > 0 ? `Unsaved months: ${changed.join(", ")}` : "";
   }
 
   private async submit(): Promise<void> {

@@ -78,10 +78,14 @@ export function withChartVisits(
   sample: SampleInstance,
   visits?: readonly number[],
 ): SampleInstance {
+  requireChart(sample);
+  return validateSample({ ...sample, visits });
+}
+
+function requireChart(sample: SampleInstance): void {
   if (sample.component !== D3_SAMPLE) {
     throw new Error(`Sample component ${sample.component} does not accept visits`);
   }
-  return validateSample({ ...sample, visits });
 }
 
 export function withChartVisit(sample: SampleInstance, edit: ChartVisitEdit): SampleInstance {
@@ -92,6 +96,10 @@ export function withChartVisitEdits(
   sample: SampleInstance,
   edits: readonly ChartVisitEdit[],
 ): SampleInstance {
+  if (edits.length === 0) {
+    requireChart(sample);
+    return sample;
+  }
   return withChartVisits(sample, editChartVisits(sample.visits, edits));
 }
 

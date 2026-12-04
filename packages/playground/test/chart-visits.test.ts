@@ -66,3 +66,14 @@ test("a batch updates only its months and rejects stale drafts without a partial
     80, 70, 92,
   ]);
 });
+
+test("an empty batch keeps default D3 visits implicit", () => {
+  const layout = emptyLayout();
+  const id = "sample:defaults";
+  addBoardSample(layout, { id, component: "D3 chart", position: { x: 10, y: 20 } });
+  const original = saveBoardLayout(layout);
+  writeChartVisitEdits(layout, id, []);
+  const saved = saveBoardLayout(layout);
+  expect(saved).toBe(original);
+  expect(openBoardLayout(saved).samples[id]?.visits).toBeUndefined();
+});

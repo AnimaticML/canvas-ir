@@ -4,6 +4,7 @@ import type { Page } from "playwright-core";
 import { DEFAULT_VISITS } from "../src/chart-data";
 import { openBoardLayout } from "../src/world/board-layout";
 import { exportBoard, exportDrawing, reopenBoard } from "./check-playground-files";
+import { checkWorldInventory } from "./check-world-inventory";
 import type { SampleInstance } from "../src/world/sample-instance";
 
 function chartPoint(page: Page, id: string, visits: number) {
@@ -64,6 +65,10 @@ async function changeJanuary(page: Page, id: string): Promise<void> {
   const month = dialog.getByRole("combobox", { name: "Month" });
   await month.selectOption("Mar");
   await input.fill("92");
+  await dialog
+    .getByRole("status")
+    .filter({ hasText: /^Unsaved months: Jan, Mar$/u })
+    .waitFor();
   await page.evaluate(({ id, series }) => window.playgroundWorld?.setChartVisits(id, series), {
     id,
     series: [54, 70, ...DEFAULT_VISITS.slice(2)],
@@ -163,7 +168,12 @@ export async function verifyCharts(page: Page): Promise<void> {
   const position = { x: 900, y: 1040 };
   const visits = [54, ...DEFAULT_VISITS.slice(1)];
   await addCharts(page, [
-    { id: "sample:visits-west", component: "D3 chart", position: { x: 1700, y: 1040 } },
+    {
+      id: "sample:visits-west",
+      component: "D3 chart",
+      position: { x: 1700, y: 1040 },
+      visits: DEFAULT_VISITS,
+    },
     { id, component: "D3 chart", position, visits },
   ]);
   const source = await exportBoard(page);
@@ -172,6 +182,7 @@ export async function verifyCharts(page: Page): Promise<void> {
   );
   assert.equal(charts.length, 2);
   await reopenBoard(page, source);
+  await checkWorldInventory(page, source);
   assert.deepEqual(await page.evaluate((id) => window.playgroundWorld?.readComponent(id), id), {
     id,
     kind: "sample",

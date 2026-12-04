@@ -101,6 +101,17 @@ Use `listBoardSamples(layout)` and `readBoardComponent(layout, id)` to
 inspect the inventory. Use `writeSamplePosition(layout, id, position)` to
 move an instance or `removeBoardSample(layout, id)` to remove it.
 
+From the repository root, inspect a saved Playground file without opening
+the browser:
+
+```sh
+bun packages/playground/scripts/inspect-world.ts path/to/board.world
+```
+
+The command prints a JSON array of authored samples, including their IDs,
+positions and any authored parameters. An unsupported file prints the
+Playground open error to standard error and exits with a nonzero status.
+
 Run the native layout checks in `packages/playground/test/board-layout.test.ts`.
 The browser check exercises migration, programmatic edits, reload, .world
 export and import, and a live demo on the main Playground.
