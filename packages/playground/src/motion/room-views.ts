@@ -10,10 +10,8 @@ import {
   unpackFrame,
 } from "@canvas-ir/motion";
 import type {
-  CameraRig,
   Frame,
   OwnCamera,
-  Movement,
   Pinhole,
   PlacedCamera,
   RigPeer,
@@ -42,24 +40,9 @@ const isShared = (
   "at" in data &&
   typeof data.at === "number";
 
-export interface ViewsStatus {
-  /** Whether another camera's views are coming in and pair with this one's. */
-  readonly pairing: boolean;
-  readonly moments: number;
-  /** The calibration with the first camera calibrated, once there is one. */
-  readonly rig: CameraRig | null;
-  /** Whether it is calibrating again because a camera moved. */
-  readonly moved: boolean;
-  /** What to ask the person to do next for the calibration, until every movement it needs has been seen. */
-  readonly next: Movement | null;
-  /** Whether the fields of view were fitted, rather than the setup's kept. */
-  readonly fitted: boolean;
-  /** How much later the other camera's views of a moment are stamped than this one's, in ms. */
-  readonly offset: number;
+export interface ViewsStatus extends PeerStatus {
   /** How many cameras give depth together, this one with them. */
   readonly cameras: number;
-  /** Whether the calibration is one kept from an earlier visit to the room. */
-  readonly restored: boolean;
 }
 
 /** The status with no other camera. */
@@ -72,6 +55,9 @@ const IDLE: PeerStatus = {
   fitted: false,
   offset: 0,
   restored: false,
+  dropped: 0,
+  why: null,
+  replaced: 0,
 };
 
 export class RoomViews {

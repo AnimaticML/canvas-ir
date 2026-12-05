@@ -69,7 +69,15 @@ export interface PeerStatus {
   readonly offset: number;
   /** Whether the calibration is one kept from an earlier visit to the room. */
   readonly restored: boolean;
+  /** How many times a calibration was dropped, and why the last one was. */
+  readonly dropped: number;
+  readonly why: Dropped | null;
+  /** How many times a calibration found later replaced the one in use. */
+  readonly replaced: number;
 }
+
+/** Why a calibration was dropped: a camera moved, or this camera's person turned out to be someone else there. */
+export type Dropped = "moved" | "someone else";
 
 interface Recording {
   readonly start: number;
@@ -127,6 +135,12 @@ export class PeerViews {
 
   /** Whether the calibration was dropped because a camera moved. */
   private moved = false;
+
+  private dropped = 0;
+
+  private why: Dropped | null = null;
+
+  private replaced = 0;
 
   private recording: Recording | null = null;
 
@@ -213,7 +227,7 @@ export class PeerViews {
     const was = this.agreed;
     this.agreed = this.people.agree(frame, { t, main: this.track.at(t) });
     if (this.agreed !== was) {
-      this.restart(false);
+      this.drop("someone else");
     }
   }
 
@@ -292,7 +306,7 @@ export class PeerViews {
     const fitting = residuals(this.rig.pair, matches).filter((error) => error * error < TOLERANCE);
     this.fit = 0.9 * this.fit + (0.1 * fitting.length) / matches.length;
     if (this.fit < MOVED) {
-      this.restart(true);
+      this.drop("moved");
     }
   }
 
@@ -319,6 +333,7 @@ export class PeerViews {
 
   private take(rig: CameraRig | null, search: boolean): void {
     if (rig && !this.corrected && (search || this.restored || this.fitsBetter(rig))) {
+      this.replaced += this.rig ? 1 : 0;
       this.onRig?.(rig);
       this.restored = false;
       this.rig = rig;
@@ -327,8 +342,9 @@ export class PeerViews {
     }
   }
 
+  /** Whether a calibration found later fits at least as well as the one in use: a worse one would move the cameras about. */
   private fitsBetter(rig: CameraRig): boolean {
-    return !this.rig || rig.inliers >= this.rig.inliers * 0.95;
+    return !this.rig || rig.inliers >= this.rig.inliers;
   }
 
   /** Whether to look for the fields of view: first, and once more when the person has moved more; then they're kept. */
@@ -352,6 +368,15 @@ export class PeerViews {
     this.focal = null;
     this.searchedLate = false;
     this.restart(false);
+  }
+
+  /** Drops the calibration in use, if any, and calibrates again; the fields of view found are kept. */
+  private drop(why: Dropped): void {
+    if (this.rig) {
+      this.dropped += 1;
+      this.why = why;
+    }
+    this.restart(why === "moved");
   }
 
   /** Calibrates again, as when a camera has moved; the fields of view found are kept. */
@@ -380,6 +405,9 @@ export class PeerViews {
       fitted: !!this.focal && (this.focal.a !== 1 || this.focal.b !== 1),
       offset: this.offsets.offset,
       restored: this.restored,
+      dropped: this.dropped,
+      why: this.why,
+      replaced: this.replaced,
     };
   }
 }

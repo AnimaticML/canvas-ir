@@ -65,6 +65,17 @@ const depthNote = (views: ViewsStatus): string => {
   return views.next ? `${apart}; to fit the fields of view, ${views.next.text}` : apart;
 };
 
+/** How often the calibration was dropped or replaced, to tell an unsteady one from a steady one; empty while never. */
+const changesNote = (views: ViewsStatus): string => {
+  const parts = [
+    views.dropped
+      ? `dropped ${String(views.dropped)}× (last: ${views.why === "moved" ? "views stopped agreeing" : "picked someone else"})`
+      : "",
+    views.replaced ? `replaced ${String(views.replaced)}×` : "",
+  ].filter(Boolean);
+  return parts.length ? ` [calibration ${parts.join(", ")}]` : "";
+};
+
 /** The status while the cameras calibrate: how far along, and what to do next. */
 const calibratingNote = (views: ViewsStatus): string => {
   const why = views.moved ? "a camera moved, calibrating again" : "calibrating the cameras";
@@ -206,14 +217,16 @@ export class RoomSync {
   private posesNote(): string {
     const views = this.views.status(this.client?.serverNow() ?? 0);
     if (views.rig) {
-      return depthNote(views);
+      return depthNote(views) + changesNote(views);
     }
     if (views.pairing) {
-      return calibratingNote(views);
+      return calibratingNote(views) + changesNote(views);
     }
     const { incoming, aligned } = this.bodies.status;
     if (incoming === 0) {
-      return "";
+      return this.peers.length
+        ? "; nothing from the other camera right now: is it tracking a person?"
+        : "";
     }
     return aligned === incoming
       ? "; showing one body from all cameras"
