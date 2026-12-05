@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import type { Browser, Locator, Page } from "playwright-core";
 import { openBoardLayout, saveBoardLayout } from "../src/world/board-layout";
 import { workPlacement } from "../src/world/work-placement";
+import { checkDeskDrawingImports } from "./check-drawing-import";
 import { chooseBoardFile, exportBoard } from "./check-playground-files";
 
 async function tabTo(page: Page, target: Locator): Promise<void> {
@@ -30,6 +31,22 @@ async function checkKeyboardViewer(page: Page): Promise<void> {
   await dialog.waitFor({ state: "hidden" });
   await page.waitForFunction(() => document.activeElement?.id === "open-work");
   await page.getByText("Pelican Ride", { exact: true }).waitFor();
+}
+
+async function checkModalKeyboard(page: Page): Promise<void> {
+  const saved = () => page.evaluate(() => localStorage.getItem("canvasIrSpatialDesk"));
+  const before = await exportBoard(page);
+  const autosave = await saved();
+  assert(autosave);
+  await page.getByRole("button", { name: "Add work", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Add work" });
+  const field = picker.getByLabel("Work", { exact: true });
+  assert(await field.evaluate((control) => control === document.activeElement));
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Backspace");
+  await picker.getByRole("button", { name: "Cancel" }).click();
+  assert.equal(await exportBoard(page), before);
+  assert.equal(await saved(), autosave);
 }
 
 async function addLighting(page: Page): Promise<string> {
@@ -122,6 +139,7 @@ export async function checkDeskAuthoring(browser: Browser, url: URL): Promise<vo
     await page.goto(url.href);
     await page.waitForFunction(() => window.playgroundWorld !== undefined);
     await checkKeyboardViewer(page);
+    await checkModalKeyboard(page);
     const lighting = await addLighting(page);
     const copy = await page.evaluate(() =>
       window.playgroundWorld?.addWork("pelican-ride", { x: 450, y: 385 }),
@@ -136,6 +154,7 @@ export async function checkDeskAuthoring(browser: Browser, url: URL): Promise<vo
     assert.deepEqual(moved.works[copy], original.works[copy]);
     await checkAddedWorks(browser, url, final);
     await checkUnavailableWork(page, final);
+    await checkDeskDrawingImports(page);
     console.log(`Verified desk authoring and unavailable work at ${url.href}`);
   } finally {
     await page.close();

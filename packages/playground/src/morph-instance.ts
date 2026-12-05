@@ -1,8 +1,9 @@
 import type { IRDocument } from "canvas-ir";
 import { MORPH_ID, dayToNight } from "./morph-demo";
+import { widgetPreviewId } from "./world/board-widgets";
 
 export function morphSceneId(id: string): string {
-  return id === "icons:morph" ? MORPH_ID : `${id}/preview`;
+  return id === "icons:morph" ? MORPH_ID : widgetPreviewId(id);
 }
 
 export function morphInstance(id: string, blend: number): IRDocument {

@@ -41,6 +41,10 @@ const modifiers = (event: MouseEvent | KeyboardEvent): Modifiers => ({
   metaKey: event.metaKey,
 });
 
+function modalOwnsKeys(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("dialog:modal") !== null;
+}
+
 export class BoardInput {
   /** Whether the keyboard goes to the cards, as after a press on one. */
   keysToCards = false;
@@ -295,7 +299,7 @@ export class BoardInput {
 
   private key(event: KeyboardEvent): void {
     // Typing in a text field goes through its hidden textarea, which keeps its keys.
-    if (this.host.text.active) {
+    if (event.defaultPrevented || this.host.text.active || modalOwnsKeys(event.target)) {
       return;
     }
     const keys = { key: event.key, ...modifiers(event) };

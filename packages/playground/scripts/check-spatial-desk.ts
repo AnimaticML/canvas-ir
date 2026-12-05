@@ -5,6 +5,7 @@ import type { Connector } from "@canvas-ir/toolkit";
 import type { IRDocument, Matrix2D, Point } from "canvas-ir";
 import type { Browser, CDPSession, Page } from "playwright-core";
 import { openBoardLayout } from "../src/world/board-layout";
+import { checkDeskFind } from "./check-desk-find";
 import { checkDeskAuthoring } from "./check-desk-authoring";
 import { chooseBoardFile, exportBoard } from "./check-playground-files";
 
@@ -235,4 +236,5 @@ export async function checkSpatialDesk(browser: Browser, url: URL): Promise<void
     }
   }
   await checkDeskAuthoring(browser, url);
+  await checkDeskFind(browser, url);
 }

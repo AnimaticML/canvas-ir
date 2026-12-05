@@ -42,6 +42,7 @@ function renderedWorks(source: string, resolve: WorkResolver) {
   const cards: Record<string, { label: unknown; text: string[] }> = {};
   const works = new BoardWorks(
     {
+      boxOf: () => null,
       scene: new Scene({ version: 1, ops: [] }),
       selected: [],
       on: () => () => {},

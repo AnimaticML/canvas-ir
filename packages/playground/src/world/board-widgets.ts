@@ -7,6 +7,10 @@ export interface MorphWidget {
   readonly blend: number;
 }
 
+export function widgetPreviewId(id: string): string {
+  return `${id}/preview`;
+}
+
 export function morphBlend(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1) {
     throw new Error("Morph blend must be between 0 and 1");

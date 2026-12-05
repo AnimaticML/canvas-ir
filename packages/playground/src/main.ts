@@ -10,7 +10,6 @@ import {
   imageToWorld,
   toSVG,
   transformOp,
-  parseDocument,
 } from "canvas-ir";
 import type {
   Matrix2D,
@@ -93,6 +92,7 @@ import { supportsSampleText } from "./world/sample-instance";
 import { element } from "./world/controls";
 import { recordSvgSample } from "./svg-sample";
 import { BoardWorks } from "./world/board-works";
+import { bindDeskFind } from "./world/desk-find";
 import { bindWorkPicker } from "./world/desk-work-picker";
 import { resolveFixtureWork, spatialDesk } from "./world/spatial-desk";
 
@@ -1757,6 +1757,7 @@ function mountDeskControls(): void {
   controls.hidden = false;
   boardWorks.bindControls();
   bindDeskArrow();
+  bindDeskFind(boardWorks);
   bindWorkPicker(boardWorks, () => board.router.toWorld({ x: innerWidth / 2, y: innerHeight / 2 }));
   element("desk-overview", HTMLButtonElement).addEventListener("click", () => {
     board.stopFlight();
@@ -1864,11 +1865,7 @@ await sampleInstances.restore();
 if (layout.drawings) {
   for (const doc of layout.drawings) {
     try {
-      const d = parseDocument(doc);
-      const root = d.groups?.find((g) => g.parent === undefined);
-      if (root && !scene.getGroup(root.id)) {
-        scene.replaceGroup(root.id, d);
-      }
+      drawings.restore(doc);
     } catch (error) {
       log(`could not draw a saved drawing: ${error}`);
     }

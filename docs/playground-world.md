@@ -111,6 +111,8 @@ bun packages/playground/scripts/inspect-world.ts path/to/board.world
 The command prints a JSON array of authored samples, including their IDs,
 positions and any authored parameters. An unsupported file prints the
 Playground open error to standard error and exits with a nonzero status.
+For work cards, use `inspect-world.ts --works path/to/board.world` to print
+each placement ID, position and stored target ID.
 
 Run the native layout checks in `packages/playground/test/board-layout.test.ts`.
 The browser check exercises migration, programmatic edits, reload, .world
@@ -129,7 +131,13 @@ Ride from Motion studies beside Lighting Study in Scene studies. Two cards
 refer to the same Pelican Ride game and can move independently. Select a
 card, choose **Focus** if needed, then choose **Open** to use its native viewer.
 **Return to desk** takes you back to the selected card at the same zoom and
-position. **Overview** fits both work areas again.
+position. **Overview** fits both work areas again. Shift-click another card
+to add it to the selection, then use **Focus** to frame both.
+
+In the [public desk](https://animaticml.github.io/canvas-ir/?desk), choose
+**Find work** and enter part of a title. Choose the result with the intended
+coordinates to select and zoom to that placement. Use **Open** to enter its
+viewer. Unavailable works do not appear in search.
 
 Choose **Arrow** and drag from Pelican Ride to Lighting Study to connect
 the two cards. Choose **Arrow** again to return to moving cards. The arrow

@@ -7,7 +7,12 @@ import { morphWidget } from "./board-widgets";
 import type { MorphWidget } from "./board-widgets";
 import { validateSample } from "./sample-instance";
 import type { SampleInstance } from "./sample-instance";
-import { drawingId, drawingRoot, validateDrawingIds } from "./drawing-root";
+import {
+  drawingId,
+  drawingRoot,
+  validateDrawingIds,
+  validateWidgetDrawingIds,
+} from "./drawing-root";
 import { workPlacement } from "./work-placement";
 
 export { listSampleComponents } from "./sample-instance";
@@ -245,5 +250,6 @@ export function openBoardLayout(source: string): Layout {
     ...Object.keys(layout.samples),
     ...Object.keys(layout.works),
   ]);
+  validateWidgetDrawingIds(layout.drawings ?? [], Object.keys(layout.widgets));
   return layout;
 }

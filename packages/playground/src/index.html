@@ -282,6 +282,22 @@
         margin: 0;
       }
 
+      #desk-find-results {
+        display: grid;
+        gap: 0.4rem;
+        max-height: min(40vh, 20rem);
+        overflow: auto;
+        padding: 0;
+        list-style: none;
+      }
+
+      #desk-find-results button {
+        width: 100%;
+        min-height: 44px;
+        padding: 0.4rem 0.6rem;
+        text-align: left;
+      }
+
       #board-open-error {
         position: fixed;
         z-index: 5;
@@ -326,6 +342,7 @@
         <button id="focus-work" type="button" disabled>Focus</button>
         <button id="open-work" type="button" disabled>Open</button>
         <button id="desk-arrow" type="button" aria-pressed="false">Arrow</button>
+        <button id="desk-find-work" type="button">Find work</button>
         <button id="desk-add-work" type="button">Add work</button>
         <button id="desk-save" type="button" aria-label="Save Playground .world">Save</button>
         <button id="desk-load" type="button" aria-label="Open Playground .world">Load</button>
@@ -339,6 +356,15 @@
           <button type="submit" value="cancel" formnovalidate>Cancel</button>
           <button type="submit" value="add">Add</button>
         </div>
+      </form>
+    </dialog>
+    <dialog id="desk-find" class="experiment-dialog sample-dialog" aria-label="Find work">
+      <label for="desk-find-query">Work title</label>
+      <input id="desk-find-query" type="search" autofocus />
+      <p id="desk-find-empty" role="status" hidden>No matching works</p>
+      <ul id="desk-find-results" aria-label="Work placements"></ul>
+      <form method="dialog" class="dialog-actions">
+        <button type="submit">Cancel</button>
       </form>
     </dialog>
     <dialog id="work-viewer" class="experiment-dialog" aria-label="Work viewer">

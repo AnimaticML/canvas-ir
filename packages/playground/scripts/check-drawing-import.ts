@@ -3,11 +3,18 @@ import type { Dialog, Page } from "playwright-core";
 import { RecordingContext } from "canvas-ir";
 import type { IRDocument } from "canvas-ir";
 import { openBoardLayout, saveBoardLayout } from "../src/world/board-layout";
+import { morphWidget } from "../src/world/board-widgets";
 import { D3_SAMPLE } from "../src/sample";
 import { chooseBoardFile, exportBoard } from "./check-playground-files";
 
 async function worldAutosave(page: Page): Promise<string | null> {
-  return page.evaluate(() => localStorage.getItem("canvasIrPlaygroundWorld"));
+  return page.evaluate(() =>
+    localStorage.getItem(
+      new URLSearchParams(location.search).has("desk")
+        ? "canvasIrSpatialDesk"
+        : "canvasIrPlaygroundWorld",
+    ),
+  );
 }
 
 export async function checkInvalidDrawingImport(page: Page): Promise<void> {
@@ -32,13 +39,20 @@ export async function checkInvalidDrawingImport(page: Page): Promise<void> {
 
 async function verifyRejectedDrawings(
   page: Page,
-  { drawings, message }: { drawings: IRDocument[]; message: string },
+  {
+    drawings,
+    message,
+    widget,
+  }: { drawings: IRDocument[]; message: string; widget?: ReturnType<typeof morphWidget> },
 ): Promise<void> {
   const activeSource = await exportBoard(page);
   const activeSave = await worldAutosave(page);
   assert(activeSave);
   const invalid = openBoardLayout(activeSource);
-  invalid.drawings = drawings;
+  invalid.drawings = widget ? [...(invalid.drawings ?? []), ...drawings] : drawings;
+  if (widget) {
+    invalid.widgets[widget.id] = widget;
+  }
   const confirmations: string[] = [];
   const unexpected = (dialog: Dialog): void => {
     confirmations.push(dialog.message());
@@ -90,4 +104,49 @@ async function checkSampleDescendantImport(page: Page): Promise<void> {
   const reopened = openBoardLayout(await exportBoard(page));
   assert(reopened.samples[sampleId]);
   assert(reopened.drawings?.some(({ groups }) => groups?.[0]?.id === neighbor));
+}
+
+function agentPlan(id: string): IRDocument {
+  const recorder = new RecordingContext();
+  recorder.beginGroup({ id });
+  recorder.fillRect(75, 260, 22, 10);
+  recorder.endGroup();
+  return recorder.getDocument();
+}
+
+export async function checkDeskDrawingImports(page: Page): Promise<void> {
+  const widget = morphWidget("widget:review-morph", { x: 730, y: 70 }, 0.5);
+  const collision = `${widget.id}/preview:window`;
+  await verifyRejectedDrawings(page, {
+    widget,
+    drawings: [agentPlan(collision)],
+    message: `Drawing and Morph widget share ID ${collision}`,
+  });
+
+  const plan = "agent-plan";
+  const incoming = openBoardLayout(await exportBoard(page));
+  incoming.widgets[widget.id] = widget;
+  incoming.drawings = [...(incoming.drawings ?? []), agentPlan(plan)];
+  page.once("dialog", (dialog) => {
+    void dialog.accept();
+  });
+  await chooseBoardFile(page, saveBoardLayout(incoming));
+  await verifyAgentPlan(page, widget);
+  await page.reload();
+  await verifyAgentPlan(page, widget);
+  assert(await page.evaluate(() => window.playgroundWorld?.move("agent-plan", { x: 95, y: 285 })));
+  const moved = await planBounds(page);
+  assert.deepEqual(moved, { x: 95, y: 285, width: 22, height: 10 });
+}
+
+function planBounds(page: Page) {
+  return page.evaluate(() => window.canvasIrFloor.scene().bounds("agent-plan", "geometry"));
+}
+
+async function verifyAgentPlan(page: Page, widget: ReturnType<typeof morphWidget>): Promise<void> {
+  await page.waitForFunction(() => window.playgroundWorld?.list().includes("agent-plan"));
+  assert.deepEqual(await planBounds(page), { x: 75, y: 260, width: 22, height: 10 });
+  const reopened = openBoardLayout(await exportBoard(page));
+  assert.deepEqual(reopened.widgets[widget.id], widget);
+  assert(reopened.drawings?.some(({ groups }) => groups?.[0]?.id === "agent-plan"));
 }

@@ -3,11 +3,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
+import { openBoardLayout } from "../src/world/board-layout";
 
 const foreign = '<world id="another-world" version="1" space="2d" />';
 
-function inspect(path: string) {
-  return Bun.spawnSync([process.execPath, join(import.meta.dir, "inspect-world.ts"), path], {
+function inspect(...args: string[]) {
+  return Bun.spawnSync([process.execPath, join(import.meta.dir, "inspect-world.ts"), ...args], {
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -35,6 +36,25 @@ export async function checkWorldInventory(page: Page, source: string): Promise<v
     assert.equal(rejected.stderr.toString().trim(), "Expected a 2D Playground board");
     assert.equal(await Bun.file(boardPath).text(), source);
     assert.equal(await Bun.file(otherPath).text(), foreign);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+export async function checkWorkInventory(source: string): Promise<void> {
+  const folder = await mkdtemp(join(tmpdir(), "canvas-ir-work-inventory-"));
+  try {
+    const path = join(folder, "desk.world");
+    await Bun.write(path, source);
+    const result = inspect("--works", path);
+    assert.equal(result.exitCode, 0, result.stderr.toString());
+    const { works } = openBoardLayout(source);
+    assert.deepEqual(JSON.parse(result.stdout.toString()), Object.values(works));
+    assert.equal(works["work:ride"]?.target, "pelican-ride");
+    assert.equal(works["work:ride-reference"]?.target, "pelican-ride");
+    assert.equal(works["work:ride-reference"].position.x, 12_000);
+    assert.equal(works["work:unavailable"]?.target, "missing-pelican-ride");
+    assert.equal(await Bun.file(path).text(), source);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

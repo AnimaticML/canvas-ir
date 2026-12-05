@@ -5,7 +5,7 @@ import type { readBoardComponent } from "./board-layout";
 import type { MorphWidget } from "./board-widgets";
 import type { BoardWorks } from "./board-works";
 import type { BoardSamples } from "./board-samples";
-import { drawingRoot } from "./drawing-root";
+import { drawingRoot, tagAuthoredDrawing } from "./drawing-root";
 import type { TextFlow } from "../text-flow";
 
 type DrawingBoard = Pick<
@@ -20,11 +20,8 @@ function isDrawing(group: Group | undefined): group is Group {
 function stageDrawing(data: unknown): { id: string; drawing: IRDocument } {
   const drawing = parseDocument(data);
   const root = drawingRoot(drawing);
-  const tagged = (drawing.groups ?? []).map((group) =>
-    group === root ? { ...group, meta: { ...group.meta, source: "drawn" } } : group,
-  );
   const staged = new Scene({ version: 1, ops: [] });
-  staged.replaceGroup(root.id, { ...drawing, groups: tagged });
+  staged.replaceGroup(root.id, tagAuthoredDrawing(drawing, root));
   return { id: root.id, drawing: staged.document };
 }
 
@@ -41,6 +38,14 @@ export class BoardDrawings {
 
   read(id: string): IRDocument | undefined {
     return this.has(id) ? structuredClone(this.board.documentOf(id)) : undefined;
+  }
+
+  restore(data: IRDocument): void {
+    const drawing = parseDocument(data);
+    const root = drawingRoot(drawing);
+    if (!this.board.exists(root.id)) {
+      this.board.scene.replaceGroup(root.id, tagAuthoredDrawing(drawing, root));
+    }
   }
 
   add(data: unknown): string {

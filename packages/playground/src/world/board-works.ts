@@ -24,10 +24,22 @@ function drawCard(context: RecordingContext, { x, y }: Point, work?: ResolvedWor
   }
 }
 
+function selectedCount(count: number): string {
+  return count === 1 ? "1 work selected" : `${String(count)} works selected`;
+}
+
+function workLabel(placement?: WorkPlacement, work?: ResolvedWork): string {
+  if (!placement) {
+    return "Select a work";
+  }
+  return work?.title ?? UNAVAILABLE_WORK;
+}
+
 type WorkBoard = Pick<
   Board,
   | "drawGroup"
   | "scene"
+  | "boxOf"
   | "selected"
   | "on"
   | "reveal"
@@ -113,6 +125,36 @@ export class BoardWorks {
     return fallback;
   }
 
+  find(query: string) {
+    const needle = query.trim().toLowerCase();
+    return Object.values(this.layout.works).flatMap(({ id, target, position }) => {
+      const work = this.options.resolve(target);
+      return work?.title.toLowerCase().includes(needle)
+        ? [{ id, position, title: work.title }]
+        : [];
+    });
+  }
+
+  locate(id: string): boolean {
+    const placement = Object.hasOwn(this.layout.works, id) && this.layout.works[id];
+    if (!placement || !this.options.resolve(placement.target) || !this.activate(id)) {
+      return false;
+    }
+    this.focus();
+    return true;
+  }
+
+  private selectedWorkIds(): string[] {
+    return this.board.selected.filter((id) => Object.hasOwn(this.layout.works, id));
+  }
+
+  private focus(): void {
+    const bounds = this.board.boxOf(this.selectedWorkIds());
+    if (bounds) {
+      this.board.reveal(bounds);
+    }
+  }
+
   bindControls(): void {
     const selection = element("desk-selection", HTMLElement);
     const focusButton = element("focus-work", HTMLButtonElement);
@@ -120,16 +162,14 @@ export class BoardWorks {
     this.board.on("selected", () => {
       const placement = this.selected();
       const work = placement && this.options.resolve(placement.target);
-      selection.textContent = work?.title ?? (placement ? UNAVAILABLE_WORK : "Select a work");
-      focusButton.disabled = !placement;
+      const count = this.selectedWorkIds().length;
+      selection.textContent =
+        count > 0 && !placement ? selectedCount(count) : workLabel(placement, work);
+      focusButton.disabled = count === 0;
       openButton.disabled = !work;
     });
     focusButton.addEventListener("click", () => {
-      const placement = this.selected();
-      const bounds = placement && this.board.scene.bounds(placement.id);
-      if (bounds) {
-        this.board.reveal(bounds);
-      }
+      this.focus();
     });
     this.bindViewer(openButton);
   }
