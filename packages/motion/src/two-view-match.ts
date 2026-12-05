@@ -32,6 +32,8 @@ export interface CameraRig {
   readonly focal: { readonly a: number; readonly b: number };
   /** How much the limbs stretch and shrink as seen with it, over their lengths: 0.03 is 3%, steady. */
   readonly stretch: number;
+  /** Whether the other camera's tracker names the person's left and right the other way round, as from behind. */
+  readonly swapped?: boolean;
   /** The person's limb lengths, in meters, once known: each joint down a limb is then put at them (two-view-lengths.ts). */
   readonly lengths?: Proportions;
 }

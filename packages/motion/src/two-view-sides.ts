@@ -49,12 +49,23 @@ export const missOf = (
   return matches.length >= 6 ? median(residuals(rig.pair, matches).map(Math.abs)) : Infinity;
 };
 
-/** The other camera's view as named or with its sides swapped, whichever meets this camera's better. */
+/**
+ * How much better the other way round must meet for one moment to be read against the camera's usual way. Seen 70°
+ * apart, a seated person's left and right points both lie near the other camera's lines through them, so moment by
+ * moment either way can meet a little better (as much as a third); a camera seeing from behind meets clearly better.
+ */
+const CLEARLY = 0.5;
+
+/**
+ * The other camera's view as its tracker names it, or with its sides swapped: the way this camera's rays meet it best
+ * over the take (`swapped` on the rig, from calibrating), unless this moment's rays clearly meet the other way better.
+ */
 export const bestSides = (
   own: View,
   other: View,
-  rig: { pair: CameraPair; focal: CameraRig["focal"] },
+  rig: { pair: CameraPair; focal: CameraRig["focal"]; swapped?: boolean | undefined },
 ): View => {
   const swapped = swappedSides(other);
-  return missOf(own, swapped, rig) < missOf(own, other, rig) ? swapped : other;
+  const [usual, unusual] = rig.swapped ? [swapped, other] : [other, swapped];
+  return missOf(own, unusual, rig) < CLEARLY * missOf(own, usual, rig) ? unusual : usual;
 };

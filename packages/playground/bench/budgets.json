@@ -81,13 +81,13 @@
   },
   "Reach and pinch / two cameras": {
     "found": 1,
-    "overall": 11.8,
-    "seen": 11.8
+    "overall": 11.1,
+    "seen": 11.1
   },
   "Joust / two cameras": {
     "found": 0.91,
-    "overall": 18.8,
-    "seen": 16.5
+    "overall": 16.4,
+    "seen": 13.9
   },
   "Squat / two cameras": {
     "found": 1,
@@ -116,8 +116,8 @@
   },
   "Squat / tilted": {
     "found": 0.95,
-    "overall": 23.9,
-    "seen": 26.4
+    "overall": 24.7,
+    "seen": 28.5
   },
   "Out of frame / tilted": {
     "found": 1,

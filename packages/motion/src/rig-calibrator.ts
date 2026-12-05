@@ -181,9 +181,18 @@ const lengthsOf = (
   return learned;
 };
 
+/** How much of the points' fit a field of view found may lose against the pinholes' own, as a share of them. */
+const FIT_LOSS = 0.03;
+
 /** Learns a CameraRig from moments both cameras saw. */
 export class CameraRigCalibrator {
   private readonly kept: CalibrationMoment[] = [];
+
+  /** The moments kept, with the other view's left and right read as calibrating found they meet best. */
+  private oriented: readonly CalibrationMoment[] = [];
+
+  /** Whether the other camera's tracker names left and right the other way round over the moments kept. */
+  private swapped = false;
 
   /** Where calibrating starts from, when it was given one. */
   private start: CameraPair | null = null;
@@ -227,7 +236,7 @@ export class CameraRigCalibrator {
   private fit(
     focal: CameraRig["focal"],
     tolerance: number | undefined,
-    moments: readonly CalibrationMoment[] = this.kept,
+    moments: readonly CalibrationMoment[] = this.oriented,
   ): Fit | null {
     const matches = moments.map((moment) => matchesOf(moment.own, moment.other, focal));
     const all = matches.flatMap((each) => [...each.values()]);
@@ -252,7 +261,20 @@ export class CameraRigCalibrator {
     const focalB = leastOf((k) => cost({ a: focalA, b: k }), near, 7);
     // Too little movement says little about the field of view: keep the pinholes' unless the limbs clearly steady.
     const found = { a: focalA, b: focalB };
-    return cost(found) < 0.85 * cost({ a: 1, b: 1 }) ? found : { a: 1, b: 1 };
+    return this.better(found, tolerance) ? found : { a: 1, b: 1 };
+  }
+
+  /**
+   * Whether focal lengths found beat the pinholes' own: the limbs clearly steadier, and the points fitting about as
+   * well. A wrong field of view can steady the limbs by shrinking the scene, while fewer of the points fit it.
+   */
+  private better(found: CameraRig["focal"], tolerance: number | undefined): boolean {
+    const [fitFound, fitUnit] = [this.fit(found, tolerance), this.fit({ a: 1, b: 1 }, tolerance)];
+    if (!fitFound || !fitUnit) {
+      return !!fitFound;
+    }
+    const steadier = fitFound.stretch < 0.85 * fitUnit.stretch;
+    return steadier && fitFound.unit.inliers >= fitUnit.unit.inliers - FIT_LOSS;
   }
 
   private focalFor(options: CalibrateOptions): CameraRig["focal"] {
@@ -271,17 +293,22 @@ export class CameraRigCalibrator {
   private orient(tolerance: number | undefined): void {
     const unit = { a: 1, b: 1 };
     const swapped = this.kept.map((moment) => withOther(moment, swappedSides(moment.other)));
-    const [named, other] = [this.fit(unit, tolerance), this.fit(unit, tolerance, swapped)];
+    const [named, other] = [
+      this.fit(unit, tolerance, this.kept),
+      this.fit(unit, tolerance, swapped),
+    ];
     const flip = (other?.unit.inliers ?? 0) > (named?.unit.inliers ?? 0);
     const rough = flip ? other : named;
+    this.swapped = flip;
     if (!rough) {
+      this.oriented = flip ? swapped : this.kept;
       return;
     }
-    const rig = { pair: rough.unit.pair, focal: unit };
-    const sided = (flip ? swapped : this.kept).map((moment) =>
+    // Each moment read the way the moments as a whole meet best, unless it clearly meets the other way.
+    const rig = { pair: rough.unit.pair, focal: unit, swapped: flip };
+    this.oriented = this.kept.map((moment) =>
       withOther(moment, bestSides(moment.own, moment.other, rig)),
     );
-    this.kept.splice(0, this.kept.length, ...sided);
   }
 
   /** The rig from what is kept, or null when it has too little or nothing fits. */
@@ -304,6 +331,7 @@ export class CameraRigCalibrator {
       focal,
       stretch: fitted.stretch,
       lengths: lengthsOf(fitted.met, baseline, options.height),
+      swapped: this.swapped,
     };
   }
 
@@ -311,7 +339,7 @@ export class CameraRigCalibrator {
   private scaleOf(fitted: Fit, height: number | undefined): number {
     const proportions = height ? proportionsFor(height) : null;
     const ratios = fitted.met.flatMap((points, moment) => {
-      const world = this.kept[moment]?.own.world ?? [];
+      const world = this.oriented[moment]?.own.world ?? [];
       return LIMBS.flatMap((limb) => ratioOf(limb, { points, world, proportions }));
     });
     return median(ratios);

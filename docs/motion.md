@@ -111,11 +111,17 @@ the Khronos validator finds no errors or warnings in it. Each finger and the thu
 - **Two cameras**: each movement is also seen by the phone stand's camera and a second one 70° round the person, both
   tracked, and the take solved from both (`bench "two cameras"`, at 15 frames a second, as calibrating needs). Each
   line gives the one-camera error beside it. On the current solver two cameras do better in four of five movements
-  (Squat 28.5° to 23.4°, Reach and pinch 15.1° to 11.8°, Out of frame 19.7° to 16.8°, Joust 19.4° to 18.8°); Wave
+  (Squat 28.3° to 22.5°, Reach and pinch 15.1° to 11.1°, Out of frame 19.6° to 15.9°, Joust 19.0° to 16.4°); Wave
   moves only the arms, too little to calibrate from, so it stays at one camera's 19.1°. Most of what is left is the
-  arms' twist, which two cameras don't see better. The bench also shows the fields of view fitted narrower than the
-  rendered camera's (about 48° for 65°), while scoring better than with the true one: a bias of the tracker's points
-  on the mannequin not yet understood.
+  arms' twist, which two cameras don't see better.
+  - **Left and right.** A tracker that sees the person from behind names their left as their right, so the second
+    camera's view is read the other way round when its rays meet better that way (`two-view-sides.ts`). Calibrating
+    decides this for the take as a whole (`CameraRig.swapped`), and a single moment is read against it only when it
+    meets clearly better, at half the miss. Decided moment by moment, the seated mannequin seen 70° apart was read
+    swapped in most frames, its hips turned 40° wrong: both ways meet about as well there.
+  - **Field of view.** A field of view found by calibrating is kept only if the limbs come out clearly steadier and
+    the points fit it about as well as the pinholes' own (no more than 3% fewer). A wrong one can steady the limbs by
+    shrinking the scene: on Reach and pinch it found a view half again as wide, with the cameras 1.3 m apart for 2.6.
 
 ### The learned correction
 
