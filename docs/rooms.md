@@ -97,7 +97,17 @@ is hidden (by a raised arm, say, as in the bench's Wave seen from 70° round) fi
 camera straight behind the first one adds little depth (its rays run nearly along the first one's); a camera further
 round than side-on works, its left and right put right (above). A camera can be moved: when the calibration stops
 fitting what the cameras see for a second or so, it is dropped and made again from the next moments, and the status
-says so. Don't move one while recording.
+says so. Don't move one while recording. A calibration found later replaces the one in use only when at least as
+many points fit it, so the other camera doesn't jump about between nearly equal fits. The status counts how often the
+calibration was dropped, and why the last time (the views stopped agreeing, or another person was picked to calibrate
+on), and how often it was replaced.
+
+A take recorded in a room keeps, beside each other camera's frames, what happened live with its calibration
+(`TakeOther.live`, `LiveEvent` in `packages/motion/src/take-live.ts`, kept by `motion/peer-record.ts`): each
+calibration used (in use at the start, found, kept from before, or put by hand) and each one turned down, each drop and
+why, each pause of over 250 ms between the other camera's views, and at every moment kept for calibrating how well the
+calibration fits, the offset between the cameras' frames, how old the other camera's newest view was, and how much
+older than wanted the view paired with the frame was. Recording on every camera gives each side's account.
 
 Each device keeps its camera's name in rooms and each calibration it made with another camera, in its own storage
 (`rig-store.ts`), by room and by the other camera's name. Joining the same room again, with the same cameras, gives

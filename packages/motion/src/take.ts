@@ -5,6 +5,7 @@ import type { FaceObservation } from "./face";
 import type { SeenObject } from "./objects";
 import type { Landmark } from "./landmarks";
 import type { SetupId } from "./setups";
+import type { LiveEvent } from "./take-live";
 import { nth } from "./nth";
 
 export interface HandObservation {
@@ -139,6 +140,8 @@ export interface TakeOther {
   readonly peer?: string;
   readonly pinhole: { readonly focalX: number; readonly aspect: number };
   readonly frames: readonly Frame[];
+  /** What happened live with its calibration while recording, oldest first, at times on this take's clock. */
+  readonly live?: readonly LiveEvent[];
 }
 
 /** What to add to a time in `other` for the same moment in `take`, when both were recorded in one room; else null. */

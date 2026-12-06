@@ -14,6 +14,7 @@ import {
 } from "@canvas-ir/motion";
 import type {
   CameraRig,
+  Dropped,
   Frame,
   Movement,
   Pairing,
@@ -25,6 +26,8 @@ import type {
   Who,
 } from "@canvas-ir/motion";
 import type { RigWorker } from "./rig-worker";
+import { PeerRecord } from "./peer-record";
+import type { SharedView } from "./peer-record";
 import { PeerPeople } from "./peer-people";
 import { RoomOffset } from "./room-offset";
 
@@ -47,9 +50,6 @@ const TOLERANCE = 1.5e-4;
 
 /** Once the share of points that fit falls below this, over a few seconds, a camera has moved: calibrate again. */
 const MOVED = 0.45;
-
-/** The other camera's frames from a little before a take's start, so its first moments have a view either side. */
-const BEFORE_START = 300;
 
 const viewOf = (frame: Frame, pinhole: Pinhole): View | null =>
   frame.pose ? { ...frame.pose, pinhole, hands: frame.hands } : null;
@@ -74,22 +74,6 @@ export interface PeerStatus {
   readonly why: Dropped | null;
   /** How many times a calibration found later replaced the one in use. */
   readonly replaced: number;
-}
-
-/** Why a calibration was dropped: a camera moved, or this camera's person turned out to be someone else there. */
-export type Dropped = "moved" | "someone else";
-
-interface Recording {
-  readonly start: number;
-  readonly frames: Frame[];
-  pinhole: Pinhole | null;
-}
-
-/** What one other camera sent, on the room's clock. */
-export interface SharedView {
-  readonly at: number;
-  readonly pinhole: Pinhole;
-  readonly frame: Frame;
 }
 
 export class PeerViews {
@@ -142,7 +126,8 @@ export class PeerViews {
 
   private replaced = 0;
 
-  private recording: Recording | null = null;
+  /** What is kept for a take while recording: the other camera's frames, and what happens with the calibration. */
+  private readonly kept = new PeerRecord();
 
   /** The person's height in meters, when given: the cameras' distance apart comes from it. */
   height: number | undefined;
@@ -158,67 +143,68 @@ export class PeerViews {
     private readonly worker: RigWorker,
   ) {}
 
-  /** Takes a view the other camera sent. */
-  receive(data: SharedView): void {
+  /** Takes a view the other camera sent, as it arrived at `arrived` on the room's clock. */
+  receive(data: SharedView, arrived: number): void {
+    this.kept.arrived(arrived);
     const view = viewOf(data.frame, data.pinhole);
     if (view) {
       this.track.add(data.at, view);
     }
     this.people.receive(data.at, data.frame, data.pinhole);
-    this.keepRecorded(data);
-  }
-
-  private keepRecorded(data: SharedView): void {
-    const frame = data.frame;
-    const recording = this.recording;
-    if (recording && data.at >= recording.start - BEFORE_START) {
-      recording.frames.push({ ...frame, t: data.at - recording.start });
-      recording.pinhole = data.pinhole;
-    }
+    this.kept.keep(data);
   }
 
   /** Starts keeping the other camera's frames, for a take that starts at `start` on the room's clock. */
   record(start: number): void {
-    this.recording = { start, frames: [], pinhole: null };
+    this.kept.record(start, this.rig);
   }
 
   /** Stops keeping them, and gives what was kept, if anything. */
   recorded(): TakeOther | undefined {
-    const recording = this.recording;
-    this.recording = null;
-    if (!recording?.pinhole || recording.frames.length === 0) {
-      return undefined;
-    }
-    return {
-      peer: this.peer,
-      pinhole: recording.pinhole,
-      frames: recording.frames,
-    };
+    return this.kept.recorded(this.peer);
   }
 
   /** The other camera, calibrated with this one, and its view at this frame's moment; null until it is calibrated. */
   see(frame: Frame, pinhole: Pinhole, at: number): Peer | null {
+    this.kept.now = at;
     this.agree(frame, at);
     const track = this.people.trackOf(this.track);
     this.offsets.note(frame, at);
     if (this.rig) {
       this.offsets.update(this.rig, { pinhole, track }, at);
     }
-    const other = track.at(this.offsets.timeFor(at, track));
+    const paired = this.offsets.timeFor(at, track);
+    const other = track.at(paired);
     if (!other) {
       return null;
     }
     this.lastPaired = at;
-    const pairing = { pinhole, other };
     if (at - this.lastKept >= KEEP_EVERY) {
       this.lastKept = at;
-      this.watch(frame, pairing);
-      if (this.calibrator.add(frame, pairing)) {
-        this.guide.add(frame);
-        this.recalibrate();
-      }
+      this.keep(frame, { pinhole, other });
+      this.logState(at, { latest: track.latest, paired });
     }
     return this.rig ? { rig: this.rig, other } : null;
+  }
+
+  /** Keeps a moment for calibrating, after checking the calibration in use still fits it. */
+  private keep(frame: Frame, pairing: Pairing): void {
+    this.watch(frame, pairing);
+    if (this.calibrator.add(frame, pairing)) {
+      this.guide.add(frame);
+      this.recalibrate();
+    }
+  }
+
+  private logState(at: number, times: { latest: number; paired: number }): void {
+    this.kept.state({
+      fit: this.fit,
+      moments: this.calibrator.moments,
+      offset: this.offsets.offset,
+      age: at - times.latest,
+      stale: at + this.offsets.offset - times.paired,
+      rig: this.rig !== null,
+    });
   }
 
   /** Finds who this camera's first person is in the other camera; someone else from before calibrates afresh. */
@@ -259,6 +245,7 @@ export class PeerViews {
    * calibration starts afresh; later ones keep its fields of view.
    */
   correct(rig: CameraRig): void {
+    this.kept.rig("corrected", rig);
     this.onRig?.(rig);
     this.rig = rig;
     this.focal = rig.focal;
@@ -285,6 +272,7 @@ export class PeerViews {
 
   /** Uses a rig kept from an earlier visit until calibrating again finds one; a camera moved since drops it. */
   restore(rig: CameraRig): void {
+    this.kept.rig("restored", rig);
     this.rig = rig;
     this.focal = rig.focal;
     this.searchedLate = true;
@@ -332,14 +320,20 @@ export class PeerViews {
   }
 
   private take(rig: CameraRig | null, search: boolean): void {
-    if (rig && !this.corrected && (search || this.restored || this.fitsBetter(rig))) {
-      this.replaced += this.rig ? 1 : 0;
-      this.onRig?.(rig);
-      this.restored = false;
-      this.rig = rig;
-      this.focal = rig.focal;
-      this.moved = false;
+    if (!rig) {
+      return;
     }
+    if (this.corrected || !(search || this.restored || this.fitsBetter(rig))) {
+      this.kept.turnedDown(rig);
+      return;
+    }
+    this.kept.rig("found", rig);
+    this.replaced += this.rig ? 1 : 0;
+    this.onRig?.(rig);
+    this.restored = false;
+    this.rig = rig;
+    this.focal = rig.focal;
+    this.moved = false;
   }
 
   /** Whether a calibration found later fits at least as well as the one in use: a worse one would move the cameras about. */
@@ -373,6 +367,7 @@ export class PeerViews {
   /** Drops the calibration in use, if any, and calibrates again; the fields of view found are kept. */
   private drop(why: Dropped): void {
     if (this.rig) {
+      this.kept.dropped(why, this.fit);
       this.dropped += 1;
       this.why = why;
     }

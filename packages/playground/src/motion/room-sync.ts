@@ -183,7 +183,8 @@ export class RoomSync {
       this.schedule(data);
     } else if (
       from &&
-      (this.views.receive(from.name, data) || this.bodies.receive(from.id, data))
+      (this.views.receive(from.name, data, this.client?.serverNow() ?? 0) ||
+        this.bodies.receive(from.id, data))
     ) {
       this.showNow();
     }

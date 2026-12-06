@@ -18,7 +18,8 @@ import type {
   TakeOther,
 } from "@canvas-ir/motion";
 import { PeerViews } from "./peer-views";
-import type { PeerStatus, SharedView } from "./peer-views";
+import type { PeerStatus } from "./peer-views";
+import type { SharedView } from "./peer-record";
 import { RigWorker } from "./rig-worker";
 import { saveRig, savedRig } from "./rig-store";
 
@@ -93,13 +94,13 @@ export class RoomViews {
     this.send({ kind: "view", at, pinhole, frame: packFrame(frame) });
   }
 
-  /** Takes a message from a peer; true when it was a view. */
-  receive(peer: string, data: unknown): boolean {
+  /** Takes a message from a peer, arrived at `now` on the room's clock; true when it was a view. */
+  receive(peer: string, data: unknown, now: number): boolean {
     if (!isShared(data)) {
       return false;
     }
     const view: SharedView = { at: data.at, pinhole: data.pinhole, frame: unpackFrame(data.frame) };
-    this.peerOf(peer).receive(view);
+    this.peerOf(peer).receive(view, now);
     return true;
   }
 

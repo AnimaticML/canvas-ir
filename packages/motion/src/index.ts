@@ -16,6 +16,8 @@ export * from "./landmarks";
 
 export * from "./take";
 
+export * from "./take-live";
+
 export * from "./take-save";
 
 export * from "./people";
