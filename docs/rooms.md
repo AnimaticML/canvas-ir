@@ -116,7 +116,13 @@ A take recorded in a room keeps, beside each other camera's frames, what happene
 calibration used (in use at the start, found, kept from before, put by hand, or sent by the other camera) and each
 one turned down, each time it was redone and why, each pause of over 250 ms between the other camera's views, and at
 every moment kept for calibrating how well the calibration fits, the offset between the cameras' frames, how old the
-other camera's newest view was, and how far past it the frame's moment was. Recording on every camera gives each side's account.
+other camera's newest view was, and how far past it the frame's moment was. Recording on every camera gives each side's account. Replayed, the lab charts it under the timeline (`motion/live-chart.ts`): the fit in green and the lag behind the
+other camera's views in orange, a tick where a calibration was taken (blue), turned down (grey) or redone (red), and a
+red band over each pause; pressing on it scrubs the take.
+
+If the room drops or can't be reached, the lab joins it again after 1 s, then twice as long each time up to 15 s, until
+it is back or Leave is pressed (`RoomSync`); the calibrations with the other cameras are kept meanwhile, so depth
+comes back as soon as their views do.
 
 Each device keeps its camera's name in rooms and each calibration it made with another camera, in its own storage
 (`rig-store.ts`), by room and by the other camera's name. Joining the same room again, with the same cameras, gives

@@ -288,6 +288,15 @@
         display: block;
         touch-action: none;
       }
+      #live-chart {
+        width: 100%;
+        height: 110px;
+        display: block;
+        touch-action: none;
+      }
+      #live-chart[hidden] {
+        display: none;
+      }
       input.label {
         display: block;
         width: calc(100% - 16px);
@@ -471,6 +480,7 @@
         placeholder="What are you doing now? Enter adds it at this moment"
       />
       <canvas id="timeline"></canvas>
+      <canvas id="live-chart" hidden></canvas>
     </footer>
     <script type="module" src="./motion-main.ts"></script>
   </body>

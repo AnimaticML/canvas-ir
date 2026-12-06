@@ -12,7 +12,7 @@ import type { Body, Frame, JointName, Landmark, TakeLabel, TakeMark } from "@can
 const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 /** A canvas kept at its element's size and the screen's pixel density, with a scene, a renderer and a router of its own. */
-class Canvas2D {
+export class Canvas2D {
   readonly scene = new Scene({ version: 1, ops: [] });
 
   readonly router: EventRouter;

@@ -84,6 +84,7 @@ import { framing, meanRoot } from "./motion/framing";
 import mannequinUrl from "./motion/mannequin.glb" with { type: "file" };
 import { Mannequin } from "./motion/mannequin";
 import { Overlay, Timeline } from "./motion/views";
+import { LiveChart } from "./motion/live-chart";
 import { RoomSync } from "./motion/room-sync";
 import { AutoSetup } from "./motion/auto-setup";
 import { Playback } from "@canvas-ir/toolkit";
@@ -430,6 +431,8 @@ clock.onChange((t, playing) => {
 
 const timeline = new Timeline($<HTMLCanvasElement>("timeline"), clock);
 
+const liveChart = new LiveChart($<HTMLCanvasElement>("live-chart"), clock);
+
 const togglePlay = (): void => {
   if (state.live || !state.take) {
     return;
@@ -467,6 +470,7 @@ const openTake = (take: Take, videoBlob: Blob | null = null): void => {
     take.frames.map((f) => f.t),
   );
   clock.play();
+  liveChart.show(take.other?.live, duration(take));
   overlay.show({
     image: { width: take.camera.width, height: take.camera.height },
     video: !!state.videoUrl,
@@ -539,6 +543,7 @@ const startLive = async (facing: "user" | "environment"): Promise<void> => {
   autoSetup = new AutoSetup(facing);
   resolve();
   timeline.setTake([], 0);
+  liveChart.show(undefined, 0);
   try {
     await capture.open(facing);
   } catch (e) {
