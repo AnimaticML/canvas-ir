@@ -8,6 +8,9 @@ const BLEND_ACROSS = 250;
 
 const PAIR_WITHIN = 40;
 
+/** A view ahead of the latest is carried on from the views this far back, in ms, so one view's noise isn't magnified. */
+const TREND_OVER = 100;
+
 const mix = (from: readonly Landmark[], to: readonly Landmark[], share: number): Landmark[] =>
   from.map((point, index) => {
     const other = to[index] ?? point;
@@ -61,6 +64,25 @@ export class ViewTrack {
     }
     const near = [before, next].find((each) => each && Math.abs(each.t - t) <= PAIR_WITHIN);
     return near?.view ?? null;
+  }
+
+  /**
+   * The view at `t`, as `at` gives it; past the latest view by at most `ahead` ms, the latest carried on the way it was
+   * going over the last 100 ms, for a view that hasn't arrived yet. Null further ahead.
+   */
+  ahead(t: number, ahead: number): View | null {
+    const last = this.views.at(-1);
+    if (!last || t <= last.t) {
+      return this.at(t);
+    }
+    if (t - last.t > ahead) {
+      return null;
+    }
+    const from = this.views[Math.max(0, this.firstFrom(last.t - TREND_OVER))];
+    if (!from || from.t >= last.t) {
+      return last.view;
+    }
+    return blend(from.view, last.view, (t - from.t) / (last.t - from.t));
   }
 
   /** The index of the first view at or after `t` (a binary search), or -1 when there is none. */

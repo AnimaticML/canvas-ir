@@ -77,8 +77,11 @@ then each moment on its own, and once calibrated each view is, keeping the way w
 Phones take different times to capture and track a frame, often 50 to 150 ms, so the other camera's view stamped at
 the same moment is of a slightly different moment. Once calibrated, each camera looks every few seconds for the offset
 at which the two cameras' rays meet best (`offsetOf` in `two-view-offset.ts`) and pairs its frames with the other's
-views that much later; the status shows it. Live, a camera can't take a view the other hasn't sent yet, so the one
-whose views come later gains most; a replayed take uses the offset either way. On a simulated take whose second camera
+views that much later; the status shows it. Views also take a while to cross the network, so live each camera holds
+its own frames until the other camera's views of their moments have come in, and only then keeps them for calibrating
+(`motion/peer-pending.ts`): pairing a frame with an older view would make a fast movement look like two cameras that
+disagree. For live depth there is no waiting: a moment past the other camera's newest view gets that view carried on
+the way it was going over the last 100 ms, up to 250 ms ahead (`ViewTrack.ahead`), and no depth from it beyond. On a simulated take whose second camera
 stamps 120 ms late, the offset is found within 2 ms and the limbs' error falls from 3.8° to 2.1°.
 
 While recording, each camera also keeps the other camera's frames, on its own take's clock, in the take's `other`.
@@ -96,18 +99,24 @@ away, each seeing the whole body and the face: the tracker finds a person by the
 is hidden (by a raised arm, say, as in the bench's Wave seen from 70° round) finds no one until it sees it again. The depth of a point is best known where its two rays cross near a right angle, so a
 camera straight behind the first one adds little depth (its rays run nearly along the first one's); a camera further
 round than side-on works, its left and right put right (above). A camera can be moved: when the calibration stops
-fitting what the cameras see for a second or so, it is dropped and made again from the next moments, and the status
-says so. Don't move one while recording. A calibration found later replaces the one in use only when at least as
+fitting what the cameras see for a second or so, it is made again from the next moments, and the status says so; the
+old one stays in use until the new one is found, so the other camera doesn't vanish from the 3D view meanwhile. Don't
+move one while recording. A calibration found later replaces the one in use only when at least as
 many points fit it, so the other camera doesn't jump about between nearly equal fits. The status counts how often the
-calibration was dropped, and why the last time (the views stopped agreeing, or another person was picked to calibrate
+calibration was redone, and why the last time (the views stopped agreeing, or another person was picked to calibrate
 on), and how often it was replaced.
+
+Of two cameras, the one whose name in the room comes first calibrates for both: it sends each calibration it takes to
+the other, and again every 5 s, and the other uses it reversed (`reversedRig` in `rig-reverse.ts`) instead of its own,
+so both devices see the cameras in the same places and give the same depth. The status says when the calibration came
+from the other camera.
 
 A take recorded in a room keeps, beside each other camera's frames, what happened live with its calibration
 (`TakeOther.live`, `LiveEvent` in `packages/motion/src/take-live.ts`, kept by `motion/peer-record.ts`): each
-calibration used (in use at the start, found, kept from before, or put by hand) and each one turned down, each drop and
-why, each pause of over 250 ms between the other camera's views, and at every moment kept for calibrating how well the
-calibration fits, the offset between the cameras' frames, how old the other camera's newest view was, and how much
-older than wanted the view paired with the frame was. Recording on every camera gives each side's account.
+calibration used (in use at the start, found, kept from before, put by hand, or sent by the other camera) and each
+one turned down, each time it was redone and why, each pause of over 250 ms between the other camera's views, and at
+every moment kept for calibrating how well the calibration fits, the offset between the cameras' frames, how old the
+other camera's newest view was, and how far past it the frame's moment was. Recording on every camera gives each side's account.
 
 Each device keeps its camera's name in rooms and each calibration it made with another camera, in its own storage
 (`rig-store.ts`), by room and by the other camera's name. Joining the same room again, with the same cameras, gives

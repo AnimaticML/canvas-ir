@@ -62,6 +62,8 @@ export * from "./two-view";
 
 export * from "./two-view-match";
 
+export * from "./rig-reverse";
+
 export * from "./rig-calibrator";
 
 export * from "./view-track";

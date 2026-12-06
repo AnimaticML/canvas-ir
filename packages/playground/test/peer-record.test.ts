@@ -20,7 +20,7 @@ describe("PeerRecord", () => {
     kept.arrived(1100);
     kept.arrived(1500);
     kept.now = 1600;
-    kept.state({ fit: 0.91234, moments: 3, offset: 12.4, age: 40.2, stale: 0, rig: true });
+    kept.state({ fit: 0.91234, moments: 3, offset: 12.4, age: 40.2, ahead: 0, rig: true });
     kept.dropped("moved", 0.4);
     const other = kept.recorded("there");
     const live = other?.live ?? [];

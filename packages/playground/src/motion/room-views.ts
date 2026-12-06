@@ -10,6 +10,7 @@ import {
   unpackFrame,
 } from "@canvas-ir/motion";
 import type {
+  CameraRig,
   Frame,
   OwnCamera,
   Pinhole,
@@ -41,6 +42,17 @@ const isShared = (
   "at" in data &&
   typeof data.at === "number";
 
+/** A calibration sent to one other camera, `to` by name, as found by the sender. */
+const isRig = (data: unknown): data is { kind: "rig"; to: string; rig: CameraRig } =>
+  typeof data === "object" &&
+  data !== null &&
+  "kind" in data &&
+  data.kind === "rig" &&
+  "to" in data &&
+  typeof data.to === "string" &&
+  "rig" in data &&
+  typeof data.rig === "object";
+
 export interface ViewsStatus extends PeerStatus {
   /** How many cameras give depth together, this one with them. */
   readonly cameras: number;
@@ -56,6 +68,8 @@ const IDLE: PeerStatus = {
   fitted: false,
   offset: 0,
   restored: false,
+  shared: false,
+  replacing: false,
   dropped: 0,
   why: null,
   replaced: 0,
@@ -74,6 +88,9 @@ export class RoomViews {
 
   /** The room the cameras are in, whose calibrations are kept on this device; null outside one. */
   room: string | null = null;
+
+  /** This camera's name in the room, once known. */
+  me: string | null = null;
 
   constructor(private readonly send: (data: unknown) => void) {}
 
@@ -94,8 +111,17 @@ export class RoomViews {
     this.send({ kind: "view", at, pinhole, frame: packFrame(frame) });
   }
 
-  /** Takes a message from a peer, arrived at `now` on the room's clock; true when it was a view. */
+  /**
+   * Takes a message from a peer, arrived at `now` on the room's clock; true when it was a view or a calibration. Of two
+   * cameras, the one whose name comes first calibrates for both: the other uses its calibration, reversed.
+   */
   receive(peer: string, data: unknown, now: number): boolean {
+    if (isRig(data)) {
+      if (data.to === this.me && peer < data.to) {
+        this.peerOf(peer).adopt(data.rig);
+      }
+      return true;
+    }
     if (!isShared(data)) {
       return false;
     }
@@ -116,7 +142,10 @@ export class RoomViews {
     if (saved) {
       peer.restore(saved);
     }
-    peer.onRig = (rig) => {
+    peer.use.onShare = (rig) => {
+      this.send({ kind: "rig", to: name, rig });
+    };
+    peer.use.onRig = (rig) => {
       if (room !== null) {
         saveRig(room, name, rig);
       }

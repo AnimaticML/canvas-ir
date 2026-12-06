@@ -100,7 +100,7 @@ export class PeerRecord {
       fit: round(state.fit),
       offset: Math.round(state.offset),
       age: Math.round(state.age),
-      stale: Math.round(state.stale),
+      ahead: Math.round(state.ahead),
     }));
   }
 

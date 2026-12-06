@@ -45,6 +45,14 @@ const isOrder = (data: unknown): data is Order =>
   "at" in data &&
   typeof data.at === "number";
 
+/** Where the calibration in use came from, when not found here just now. */
+const keptNote = (views: ViewsStatus): string => {
+  if (views.shared) {
+    return " (calibrated by the other camera)";
+  }
+  return views.restored ? " (as calibrated last time)" : "";
+};
+
 /** The status once the cameras give depth together: how far apart, how steady the body, and the fields of view. */
 const depthNote = (views: ViewsStatus): string => {
   const rig = views.rig;
@@ -57,7 +65,7 @@ const depthNote = (views: ViewsStatus): string => {
       ? `, ${String(Math.round(views.offset))} ms between their frames`
       : "";
   const which = views.cameras > 2 ? `${String(views.cameras)} cameras` : "both cameras";
-  const kept = views.restored ? " (as calibrated last time)" : "";
+  const kept = keptNote(views);
   const apart = `; depth from ${which}${kept}, ${rig.baseline.toFixed(2)} m apart${delay}, ${steady}`;
   if (views.fitted) {
     return `${apart}, fields of view fitted`;
@@ -69,9 +77,10 @@ const depthNote = (views: ViewsStatus): string => {
 const changesNote = (views: ViewsStatus): string => {
   const parts = [
     views.dropped
-      ? `dropped ${String(views.dropped)}× (last: ${views.why === "moved" ? "views stopped agreeing" : "picked someone else"})`
+      ? `redone ${String(views.dropped)}× (last: ${views.why === "moved" ? "views stopped agreeing" : "picked someone else"})`
       : "",
     views.replaced ? `replaced ${String(views.replaced)}×` : "",
+    views.replacing ? "finding a new one meanwhile" : "",
   ].filter(Boolean);
   return parts.length ? ` [calibration ${parts.join(", ")}]` : "";
 };
@@ -172,6 +181,7 @@ export class RoomSync {
   /** Who else is in the room now. */
   private meet(peers: readonly Peer[]): void {
     this.peers = peers;
+    this.views.me = this.client?.you?.name ?? null;
     this.bodies.keep(peers.map((peer) => peer.id));
     this.views.keep(peers.map((peer) => peer.name));
     this.show();
