@@ -11,6 +11,8 @@ import {
   Viewport,
   WheelGesture,
   bindGestures,
+  bindTheme,
+  systemTheme,
   mountCanvas,
   wheelZoom,
 } from "@canvas-ir/toolkit";
@@ -56,7 +58,11 @@ const scene = new Scene({ version: 1, ops: [] });
 
 scene.replaceGroup("board", record(doc));
 
-const renderer = new Renderer(scene, present(canvas.getContext("2d")), { background: "#f4f2ec" });
+const theme = systemTheme();
+
+bindTheme(document.documentElement, theme);
+
+const renderer = new Renderer(scene, present(canvas.getContext("2d")));
 
 const viewport = new Viewport({ zoom: 1, x: 40, y: 40 }, { minZoom: 0.25, maxZoom: 4 });
 
@@ -84,6 +90,7 @@ const a11y = new AccessibilityLayer(scene, stage, { onActivate: (id) => actions.
 // Its widgets call back into this page, which commits; dragging its frame moves it, committed when the drag ends.
 const layer = new CardLayer(cardCanvas, stage, {
   recorder: {},
+  theme,
   onCursor: (cursor) => (canvas.style.cursor = cursor ?? ""),
   onFocus: () => {},
 });

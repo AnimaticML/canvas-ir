@@ -157,7 +157,8 @@ The playground's `main.ts` is now a host of a `Board`. It went from 1,799 lines 
 Two things the toolkit used to find on the page, a host can now give it:
 
 - **Text input** (`TextInput`): where typing goes while a field or the text tool is being edited. The default is one shared hidden textarea (`textSink()`); a host passes its own `new TextSink(parent)` to the `CardLayer` and the `Board` (the board takes the cards' when it has none), or anything with `take`, `release` and `active`, such as an input of its own framework.
-- **Theme** (`Theme`): the cards' colors and the board's outlines. The default `systemTheme()` reads the page's CSS custom properties and follows its light or dark preference; `fixedTheme({...})` gives colors outright. Cards rebuild when a theme says its colors changed. See the [reference color pairs](color-pairs.md) for light and dark host palettes.
+- **Theme** (`Theme`): the cards' colors and the board's outlines. The default `systemTheme()` follows the browser's color scheme and honors `data-theme="light"` or `data-theme="dark"` on the root. A host can override its resolved roles with `--bg`, `--panel`, `--text`, `--muted`, `--border`, `--accent`, `--accent-fill`, `--hover` and `--hover-fill`. Pass the same `Theme` to the board and its card layer. Cards and outlines repaint on theme changes using the current widget state and view. Custom widgets read `surface.colors` in their draw callback. Pass a custom `Theme` to publish your own changes, or `fixedTheme({...})` to keep explicit colors across system switches.
+- **Color pairs** (`colorPairs` from `@canvas-ir/toolkit/theme` or the root export) expose the 16 hue families in both schemes. For example, `colorPairs.dark.teal` has `fg` and `bg`. Hosts map families to their own roles. `defaultPalette(scheme)` returns Toolkit's role mapping. `bindTheme(root, theme)` mirrors these resolved roles into `--toolkit-*` variables for DOM chrome and returns a cleanup function. See the [reference color pairs](color-pairs.md).
 
 Each part takes off the page what it put there:
 
@@ -206,11 +207,12 @@ The 3D pages feed `Gestures` the same way, in place of the finger maps each kept
 
 Its document is a plain object with a history. A drag previews as it goes and commits once, and a slider's run of changes is one step.
 
-`packages/toolkit/example/board.html` is a `Board` with a document of its own: shapes joined by arrows (one hand-drawn, one clean, dashed and in right angles with a label), the toolkit's toolbar and inspector (`boardPanels`, with Undo among its actions), and an undo history of the board's documents. Every change the board reports is one step, and undo loads the last document back, arrows and all. A picture loaded by URL through an `ImageRegistry` is drawn on it by its key. It passes in its own text input and theme, and its `dispose` takes the board, the cards and the text input off the page.
+`packages/toolkit/example/board.html` is a `Board` with a document of its own: shapes joined by arrows (one hand-drawn, one clean, dashed and in right angles with a label), the toolkit's toolbar and inspector (`boardPanels`, with Undo among its actions), and an undo history of the board's documents. Every change the board reports is one step, and undo loads the last document back, arrows and all. A picture loaded by URL through an `ImageRegistry` is drawn on it by its key. It passes in its own text input and follows the system theme. Open `board.html?fixed-theme` to exercise an explicit host palette. Its `dispose` takes the board, the cards and the text input off the page.
 
 `packages/toolkit/example/react.html` is a React app with a board from `useBoard`, which a button closes and opens again.
 
-- Run them with `bun run --cwd packages/toolkit example`.
+- Run them with `bun run --cwd packages/toolkit example`. The browser check switches the scheme on each open example and checks the resolved paints.
+- On the [public Playground](https://animaticml.github.io/canvas-ir/) and [spatial desk](https://animaticml.github.io/canvas-ir/?desk), switch the browser or OS theme with the board open. Controls, work cards and selection outlines follow the scheme. The drawing area keeps a light surface for authored ink. Saved drawing colors and board positions come from the document.
 - `bun run --cwd packages/toolkit check` builds them, opens them in Chromium and drives each of those interactions, including touch through pointer events. It runs in CI.
 
 ## Usage in Harmonica

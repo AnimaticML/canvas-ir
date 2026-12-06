@@ -18,6 +18,7 @@
     "./text-input": "./src/text-input.ts",
     "./text-fit": "./src/text-fit.ts",
     "./theme": "./src/theme.ts",
+    "./color-pairs": "./src/color-pairs.ts",
     "./behaviours": "./src/behaviours.ts",
     "./panel": "./src/panel.ts",
     "./panel-layout": "./src/panel-layout.ts",

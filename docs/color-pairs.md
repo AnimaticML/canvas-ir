@@ -10,6 +10,9 @@ The [Toolkit theme contract](toolkit.md#the-host-contract) lets the host provide
 colors for interface controls and outlines. Saved drawings and their exports retain
 their authored paints.
 
+Hosts can import the pairs as `colorPairs[scheme][family]` from `@canvas-ir/toolkit/theme`.
+The Toolkit tests compare the exported pairs with this table and check their contrast.
+
 ## Reference colors
 
 Each ratio compares the foreground with the background shown in the same cell.

@@ -8,6 +8,7 @@ import { checkControls } from "./check-controls";
 import { checkDispose } from "./check-dispose";
 import { expectations } from "./check-harness";
 import { checkReact } from "./check-react";
+import { checkTheme } from "./check-theme";
 
 const out = new URL("./dist/", import.meta.url).pathname;
 
@@ -46,7 +47,7 @@ const { expect, failures } = expectations();
 
 const check = { page, origin: `http://localhost:${String(server.port)}`, expect };
 
-for (const part of [checkCards, checkControls, checkBoard, checkDispose, checkReact]) {
+for (const part of [checkCards, checkControls, checkBoard, checkTheme, checkDispose, checkReact]) {
   await part(check);
 }
 

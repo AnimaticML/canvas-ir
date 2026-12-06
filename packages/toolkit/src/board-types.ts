@@ -129,7 +129,7 @@ export interface BoardOptions {
   readonly toolKeys?: Readonly<Record<string, ToolName>>;
   /** Where the text tool takes typing from. Default the cards' text input, or the shared `textSink()`. */
   readonly text?: TextInput;
-  /** Where the outlines' colors come from (accent and hover). Default the page's `--accent` and `--hover`. */
+  /** Where the outlines' colors come from (accent and hover). Defaults to systemTheme(). */
   readonly theme?: Theme;
   /** How the arrows the arrow tool draws look; omitted, hand-drawn. */
   readonly connectorStyle?: ConnectorStyle;

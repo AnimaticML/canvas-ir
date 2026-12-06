@@ -2,7 +2,9 @@
 // where it changed (or painted by the host), and the overlay's marks redrawn whole.
 import { Renderer, multiply } from "canvas-ir";
 import type { AccessibilityLayer, Matrix2D, RenderStats, Scene } from "canvas-ir";
-import { drawOverlay, overlayColors } from "./board-overlay";
+import { drawOverlay } from "./board-overlay";
+import { systemTheme } from "./theme";
+import type { Palette } from "./theme";
 import type { Pointing } from "./board-pointer";
 import type { BoardEvents, BoardHooks, BoardOptions, DrawPart } from "./board-types";
 import type { CardLayer } from "./cards";
@@ -59,6 +61,10 @@ export class BoardPainter {
 
   private disposed = false;
 
+  private colors: Palette;
+
+  private readonly offTheme: () => void;
+
   constructor(
     private readonly board: PainterHost,
     private readonly a11y: AccessibilityLayer,
@@ -66,6 +72,12 @@ export class BoardPainter {
     this.ctx = context2d(board.options.canvas);
     this.overlay = context2d(board.options.overlay);
     this.renderer = this.makeRenderer();
+    const theme = board.options.theme ?? systemTheme();
+    this.colors = theme.colors();
+    this.offTheme = theme.subscribe(() => {
+      this.colors = theme.colors();
+      this.render();
+    });
   }
 
   /** Makes the renderer again, for the board's scene or for new options, and draws everything at the next frame. */
@@ -90,6 +102,7 @@ export class BoardPainter {
       cancelAnimationFrame(this.frame);
     }
     this.frame = 0;
+    this.offTheme();
     this.a11y.dispose();
     this.renderer.dispose();
   }
@@ -162,7 +175,7 @@ export class BoardPainter {
       lasso: pointing.lasso,
       snapMark: pointing.snapMark,
       tip: pointing.tip,
-      colors: overlayColors(board.options.theme),
+      colors: this.colors,
       more: (ctx) => {
         board.hooks.overlay?.(ctx, frame.device, frame.view);
         board.tools.preview(ctx, frame.device, frame.view);

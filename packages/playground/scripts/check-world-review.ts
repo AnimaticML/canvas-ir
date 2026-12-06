@@ -6,6 +6,7 @@ import { checkBreakable } from "./check-breakable";
 import { checkLighting } from "./check-lighting";
 import { checkWorldEditor } from "./check-world";
 import { checkPlaygroundBoard } from "./check-playground-board";
+import { checkPlaygroundTheme } from "./check-playground-theme";
 import { checkSpatialDesk } from "./check-spatial-desk";
 import { checkImportedTabletop, checkTabletop } from "./check-tabletop";
 
@@ -274,6 +275,7 @@ async function checkSite(baseUrl: URL): Promise<void> {
   });
   try {
     await checkPage(browser, baseUrl, checkPlaygroundBoard);
+    await checkPage(browser, new URL("?desk", baseUrl), checkPlaygroundTheme);
     await checkSpatialDesk(browser, new URL("?desk", baseUrl));
     await checkPage(browser, new URL("?lighting", baseUrl), checkLighting);
     await checkPage(browser, new URL("?breakable", baseUrl), checkBreakable);

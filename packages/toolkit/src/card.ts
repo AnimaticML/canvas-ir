@@ -43,11 +43,9 @@ const drawScrollbar = (ctx: Ctx, width: number, state: FrameState) => {
   const track = state.view - 12;
   const bar = Math.max(24, (track * state.view) / state.content);
   const top = TITLE + 6 + ((track - bar) * state.scroll) / (state.content - state.view);
-  ctx.globalAlpha = 0.45;
   ctx.beginPath();
   ctx.roundRect(width - 6, top, 3, bar, 1.5);
   ctx.fill();
-  ctx.globalAlpha = 1;
 };
 
 /** A grip of dots: the frame is what moves the card. */
@@ -201,6 +199,14 @@ export class Card implements Surface {
 
   get<S>(id: string): ComponentHandle<S> | undefined {
     return this.layer.components.get<S>(this.key(id));
+  }
+
+  /** Repaints for a new palette, preserving mounted widgets and their interaction state. */
+  redraw(): void {
+    this.frame.redraw();
+    for (const id of this.children) {
+      this.layer.components.get(id)?.redraw();
+    }
   }
 
   rebuild(): void {

@@ -43,12 +43,12 @@ const drawRow = (
   const line = options.mono ? 16 : 18;
   const top = y + 6 + row.i * line;
   if (row.picked) {
-    ctx.fillStyle = k.accent;
-    ctx.globalAlpha = 0.15;
+    ctx.fillStyle = k.accentFill ?? k.panel;
     ctx.fillRect(x + 2, top, w - 4, line);
-    ctx.globalAlpha = 1;
+    ctx.fillStyle = k.accent;
+    ctx.fillRect(x + 2, top, 3, line);
   }
-  ctx.fillStyle = k.text;
+  ctx.fillStyle = row.picked && k.accentFill ? k.accent : k.text;
   ctx.fillText(fit(ctx, row.text, w - 18), x + 8, top + line / 2 + 0.5);
 };
 
@@ -61,11 +61,9 @@ const drawRowsBar = (
   const { x, y, w, h } = box;
   const bar = Math.max(16, ((h - 8) * shown.rows) / shown.lines);
   const top = y + 4 + ((h - 8 - bar) * shown.scroll) / Math.max(1, shown.lines - shown.rows);
-  ctx.globalAlpha = 0.5;
   ctx.beginPath();
   ctx.roundRect(x + w - 6, top, 3, bar, 1.5);
   ctx.fill();
-  ctx.globalAlpha = 1;
 };
 
 const drawTextBox = (
@@ -150,7 +148,7 @@ export interface TextFieldOptions {
 type FieldState = { value: string; caret: number; editing: boolean };
 
 const outlineOf = (k: Palette, state: FieldState, view: ComponentUi): string => {
-  if (state.editing) {
+  if (state.editing || view.focused) {
     return k.accent;
   }
   return view.hovered ? k.muted : k.border;
@@ -186,7 +184,7 @@ const drawField = (
   ctx.fillStyle = k.panel;
   ctx.fill();
   ctx.strokeStyle = outlineOf(k, state, paint.view);
-  ctx.lineWidth = state.editing ? 1.5 : 1;
+  ctx.lineWidth = state.editing || paint.view.focused ? 2 : 1;
   ctx.stroke();
   ctx.font = `13px ${FONT}`;
   ctx.textBaseline = "middle";

@@ -31,6 +31,10 @@ import {
   Desktop,
   ImageRegistry,
   TOOLS,
+  bindTheme,
+  colorPairs,
+  colorScheme,
+  systemTheme,
   snapControls,
   snapSettings,
   textSink,
@@ -96,6 +100,19 @@ import { bindDeskFind } from "./world/desk-find";
 import { bindWorkPicker } from "./world/desk-work-picker";
 import { resolveFixtureWork, spatialDesk } from "./world/spatial-desk";
 
+const theme = systemTheme();
+
+bindTheme(document.documentElement, theme);
+
+const updateErrorColors = (): void => {
+  const { red } = colorPairs[colorScheme()];
+  document.documentElement.style.setProperty("--error-ink", red.fg);
+  document.documentElement.style.setProperty("--error-fill", red.bg);
+};
+
+updateErrorColors();
+theme.subscribe(updateErrorColors);
+
 const deskFixture = new URLSearchParams(location.search).has("desk");
 
 const stage = document.getElementById("stage")!;
@@ -124,6 +141,7 @@ const recorderOptions: RecordingContextOptions = {
 // The playground's controls: cards in a scene of their own, drawn over the board with its view.
 const cards = new CardLayer(cardCanvas, stage, {
   recorder: recorderOptions,
+  theme,
   onCursor: (cursor) => {
     if (board.pointerOverCards) {
       canvas.style.cursor = cursor ?? "default";
@@ -139,6 +157,7 @@ const board: Board = new Board({
   canvas,
   overlay,
   cards,
+  theme,
   recorder: recorderOptions,
   renderer: () => ({ images: images.resolve, ...(settings.lod ? {} : { lod: false }) }),
   snap: () => snapSettings(settings.snap),
@@ -1087,7 +1106,11 @@ let controlFlow = layout.textFlow ?? DEFAULT_TEXT_FLOW;
 
 const drawings = new BoardDrawings(board, remember);
 
-const boardWorks = new BoardWorks(board, layout, { commit: remember, resolve: resolveFixtureWork });
+const boardWorks = new BoardWorks(board, layout, {
+  commit: remember,
+  resolve: resolveFixtureWork,
+  colors: () => cards.colors,
+});
 
 const sampleInstances = new BoardSamples(board, layout, {
   commit: remember,
@@ -1300,6 +1323,7 @@ const drawConnector = (id: string, c: Connector): void => board.drawConnector(id
 /** Frames around demos drawn straight on the board, moved with all they hold (the toolkit's `Windows`). */
 const windows = new Windows({
   board,
+  colors: () => cards.colors,
   moved: (id, dx, dy) => followMove(id, dx, dy),
   onClose: () => {
     desktop.refresh();
@@ -1881,6 +1905,13 @@ if (layout.drawings) {
 
 boardWorks.restore();
 board.adoptConnectors();
+
+theme.subscribe(() => {
+  desktop.refresh();
+  windows.refresh();
+  boardWorks.refresh();
+  render();
+});
 
 remembering = true;
 remember();

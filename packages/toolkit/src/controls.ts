@@ -50,37 +50,31 @@ export interface ButtonOptions {
   draw?: (c: RecordingContext, s: { active: boolean; text: string }, ui: ComponentUi) => void;
 }
 
-const fillOf = (options: ButtonOptions, view: ComponentUi): string => {
-  const k = options.panel.colors;
-  if (view.pressed) {
-    return k.text;
-  }
-  if (options.look !== "accent") {
-    return k.accent;
-  }
-  return view.hovered ? "#ea580c" : "#f97316";
-};
+const controlWidth = (view: ComponentUi): number => (view.hovered || view.focused ? 2 : 1);
 
-/** A filled button: the current tool, or a primary or accent one. Hovered, a plain fill lightens. */
-const fillButton = (ctx: RecordingContext, options: ButtonOptions, view: ComponentUi) => {
-  ctx.fillStyle = fillOf(options, view);
+const fillButton = (ctx: RecordingContext, options: ButtonOptions, view: ComponentUi): string => {
+  const colors = options.panel.colors;
+  const accent = options.look === "accent";
+  const ink = accent ? colors.hover : colors.accent;
+  const fill = accent ? colors.hoverFill : colors.accentFill;
+  const inverted = view.pressed || !fill;
+  ctx.fillStyle = inverted ? ink : fill;
   ctx.fill();
-  if (view.hovered && options.look !== "accent") {
-    ctx.globalAlpha = 0.15;
-    ctx.fillStyle = "#ffffff";
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = controlWidth(view);
+  ctx.stroke();
+  return inverted ? (fill ?? "#ffffff") : ink;
 };
 
-const outlineButton = (ctx: RecordingContext, k: Palette, view: ComponentUi) => {
+const outlineButton = (ctx: RecordingContext, colors: Palette, view: ComponentUi): string => {
   if (view.pressed) {
-    ctx.fillStyle = k.border;
+    ctx.fillStyle = colors.accentFill ?? colors.panel;
     ctx.fill();
   }
-  ctx.strokeStyle = view.hovered || view.focused ? k.accent : k.border;
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = view.hovered || view.focused ? colors.accent : colors.border;
+  ctx.lineWidth = controlWidth(view);
   ctx.stroke();
+  return colors.text;
 };
 
 const drawButton = (
@@ -93,13 +87,10 @@ const drawButton = (
   hitArea(ctx, options.box, k.panel);
   const filled = paint.state.active || options.look === "primary" || options.look === "accent";
   roundBox(ctx, options.box);
-  if (filled) {
-    fillButton(ctx, options, paint.view);
-  } else {
-    outlineButton(ctx, k, paint.view);
-  }
-  ctx.font = `${options.look === "accent" ? "600 " : ""}13px ${FONT}`;
-  ctx.fillStyle = filled ? "#ffffff" : k.text;
+  const ink = filled ? fillButton(ctx, options, paint.view) : outlineButton(ctx, k, paint.view);
+  const emphasized = paint.state.active || options.look === "accent";
+  ctx.font = `${emphasized ? "700 " : ""}13px ${FONT}`;
+  ctx.fillStyle = ink;
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
   ctx.fillText(paint.state.text, x + w / 2, y + h / 2 + 0.5);
@@ -134,7 +125,6 @@ export interface ToggleOptions {
 }
 
 const drawTick = (ctx: RecordingContext, x: number, y: number) => {
-  ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 2;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -156,12 +146,14 @@ const drawToggle = (
   const middle = y + h / 2;
   ctx.beginPath();
   ctx.roundRect(x + 0.5, middle - 7.5, 15, 15, 3);
-  ctx.fillStyle = paint.checked ? k.accent : k.panel;
+  ctx.fillStyle = paint.checked ? (k.accentFill ?? k.accent) : k.panel;
   ctx.fill();
-  ctx.strokeStyle = paint.checked || paint.view.hovered ? k.accent : k.muted;
-  ctx.lineWidth = 1;
+  const width = controlWidth(paint.view);
+  ctx.strokeStyle = paint.checked || width > 1 ? k.accent : k.border;
+  ctx.lineWidth = width;
   ctx.stroke();
   if (paint.checked) {
+    ctx.strokeStyle = k.accentFill ? k.accent : "#ffffff";
     drawTick(ctx, x, middle);
   }
   ctx.font = `13px ${FONT}`;

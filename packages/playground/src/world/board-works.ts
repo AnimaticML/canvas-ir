@@ -1,4 +1,4 @@
-import type { Board } from "@canvas-ir/toolkit";
+import type { Board, Palette } from "@canvas-ir/toolkit";
 import type { Point, RecordingContext } from "canvas-ir";
 import { element } from "./controls";
 import type { Layout } from "./board-state";
@@ -9,12 +9,19 @@ const CARD_SIZE = { width: 276, height: 68 };
 
 const UNAVAILABLE_WORK = "Unavailable work";
 
-function drawCard(context: RecordingContext, { x, y }: Point, work?: ResolvedWork): void {
-  context.fillStyle = "#eef1f8";
+function drawCard(
+  context: RecordingContext,
+  { x, y }: Point,
+  { work, colors }: { work: ResolvedWork | undefined; colors: Palette },
+): void {
+  const ink = work ? colors.accent : colors.muted;
+  context.fillStyle = work ? (colors.accentFill ?? colors.panel) : colors.panel;
   context.beginPath();
-  context.roundRect(x, y, CARD_SIZE.width, CARD_SIZE.height, 9);
+  context.roundRect(x + 0.5, y + 0.5, CARD_SIZE.width - 1, CARD_SIZE.height - 1, 9);
   context.fill();
-  context.fillStyle = "#172942";
+  context.fillStyle = ink;
+  context.strokeStyle = ink;
+  context.stroke();
   context.textBaseline = "top";
   context.font = "700 21px system-ui";
   context.fillText(work?.title ?? UNAVAILABLE_WORK, x + 16, y + 9);
@@ -52,6 +59,7 @@ type WorkBoard = Pick<
 interface WorkBoardOptions {
   readonly resolve: WorkResolver;
   readonly commit: () => void;
+  readonly colors: () => Palette;
 }
 
 export class BoardWorks {
@@ -67,12 +75,21 @@ export class BoardWorks {
     }
   }
 
+  refresh(): void {
+    for (const placement of Object.values(this.layout.works)) {
+      const bounds = this.board.scene.bounds(placement.id);
+      if (bounds) {
+        this.mount({ ...placement, position: bounds }, this.options.resolve(placement.target));
+      }
+    }
+  }
+
   private mount(placement: WorkPlacement, work?: ResolvedWork): void {
     const label = work ? `${work.title}, ${work.type}` : UNAVAILABLE_WORK;
     this.board.drawGroup(
       placement.id,
       (context) => {
-        drawCard(context, placement.position, work);
+        drawCard(context, placement.position, { work, colors: this.options.colors() });
       },
       { role: "button", label, source: "work" },
     );

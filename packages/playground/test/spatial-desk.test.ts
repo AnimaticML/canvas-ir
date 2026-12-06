@@ -1,3 +1,4 @@
+import { fixedTheme } from "@canvas-ir/toolkit";
 import assert from "node:assert/strict";
 import { expect, test } from "bun:test";
 import { RecordingContext, Scene } from "canvas-ir";
@@ -61,7 +62,7 @@ function renderedWorks(source: string, resolve: WorkResolver) {
       exists: () => false,
     },
     openBoardLayout(source),
-    { resolve, commit() {} },
+    { resolve, colors: () => fixedTheme().colors(), commit() {} },
   );
   works.restore();
   return cards;

@@ -119,7 +119,7 @@ const straighten = (card: Card, width: number, page: ControlsPage) => {
       ctx.arc(round.x, round.y, round.r, 0, Math.PI * 2);
       ctx.fillStyle = roundFill(card, view);
       ctx.fill();
-      ctx.strokeStyle = "#ffffff";
+      ctx.strokeStyle = card.colors.panel;
       ctx.lineWidth = 2.5;
       ctx.lineCap = "round";
       ctx.beginPath();

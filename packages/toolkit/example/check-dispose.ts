@@ -7,6 +7,7 @@ import { boardDrag } from "./check-board";
 
 const passedIn = async (check: Check) => {
   const { page, expect } = check;
+  await page.goto(`${check.origin}/board.html?fixed-theme`);
   const passed = await page.evaluate(() => {
     const { boardExample } = window;
     return {

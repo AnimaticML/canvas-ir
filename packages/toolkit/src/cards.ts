@@ -106,7 +106,7 @@ export class CardLayer implements PointerLayer, CardHost {
     this.unsubscribe = theme.subscribe(() => {
       this.colors = theme.colors();
       for (const card of this.cards) {
-        card.rebuild();
+        card.redraw();
       }
     });
   }

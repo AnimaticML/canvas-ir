@@ -6,37 +6,18 @@
     <title>CanvasIR Playground</title>
     <style>
       :root {
-        --bg: #f6f6f4;
-        --panel: #ffffff;
-        --text: #1d1d1b;
-        --muted: #6b6b66;
-        --border: #dcdcd6;
-        --accent: #2563eb;
-        --hover: #f59e0b;
         --board: #ffffff;
-        color-scheme: light;
+        color-scheme: light dark;
       }
       @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-          --bg: #171716;
-          --panel: #20201f;
-          --text: #ececea;
-          --muted: #9b9b95;
-          --border: #34342f;
-          --accent: #60a5fa;
-          --hover: #fbbf24;
           --board: #fafaf8;
-          color-scheme: dark;
         }
       }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
       :root[data-theme="dark"] {
-        --bg: #171716;
-        --panel: #20201f;
-        --text: #ececea;
-        --muted: #9b9b95;
-        --border: #34342f;
-        --accent: #60a5fa;
-        --hover: #fbbf24;
         --board: #fafaf8;
         color-scheme: dark;
       }
@@ -69,9 +50,10 @@
       #stage #overlay {
         pointer-events: none;
       }
-      .canvas-ir-a11y :focus-visible {
-        outline: 2px solid var(--accent);
+      :focus-visible {
+        outline: 2px solid var(--toolkit-accent);
         outline-offset: 3px;
+        box-shadow: 0 0 0 3px var(--toolkit-panel);
         border-radius: 4px;
       }
       #to3d {
@@ -80,11 +62,11 @@
         bottom: 16px;
         transform: translateX(-50%);
         z-index: 5;
-        border: 0;
+        border: 1px solid currentColor;
         border-radius: 999px;
         padding: 12px 20px;
-        background: #0f172a;
-        color: #fff;
+        background: var(--toolkit-accent-fill);
+        color: var(--toolkit-accent);
         font:
           600 15px/1 system-ui,
           sans-serif;
@@ -93,7 +75,7 @@
         white-space: nowrap;
       }
       #to3d:hover {
-        background: #1e293b;
+        text-decoration: underline;
       }
       .playground-links {
         position: fixed;
@@ -106,12 +88,13 @@
       .playground-links a {
         border-radius: 8px;
         padding: 8px 14px;
-        background: #142b2a;
-        color: #fff;
+        background: var(--toolkit-accent-fill);
+        color: var(--toolkit-accent);
+        border: 1px solid currentColor;
         font:
           600 14px/1.5 system-ui,
           sans-serif;
-        text-decoration: none;
+        text-decoration: underline;
       }
       @media (max-width: 640px) {
         .playground-links {
@@ -162,6 +145,7 @@
       }
 
       #desk-controls {
+        color: var(--toolkit-text);
         left: 50%;
         bottom: max(12px, env(safe-area-inset-bottom));
         transform: translateX(-50%);
@@ -170,11 +154,10 @@
         width: max-content;
         max-width: calc(100% - 24px);
         padding: 8px;
-        border: 1px solid #c8d1e3;
+        border: 1px solid var(--toolkit-border);
         border-radius: 12px;
-        background: #fff;
+        background: var(--toolkit-panel);
         box-shadow: 0 3px 14px #192f4d1a;
-        color-scheme: light;
       }
 
       #desk-actions {
@@ -192,10 +175,10 @@
       #work-viewer button {
         min-height: 36px;
         padding: 5px 9px;
-        border: 1px solid #c8d1e3;
+        border: 1px solid var(--toolkit-border);
         border-radius: 6px;
-        background: #f5f7fc;
-        color: #172942;
+        background: var(--toolkit-bg);
+        color: var(--toolkit-text);
         font:
           600 13px system-ui,
           sans-serif;
@@ -220,8 +203,13 @@
 
       #desk-controls #open-work:not(:disabled),
       #desk-controls button[aria-pressed="true"] {
-        background: #243c62;
-        color: #fff;
+        background: var(--toolkit-accent-fill);
+        color: var(--toolkit-accent);
+        border-color: currentColor;
+      }
+
+      #desk-controls button[aria-pressed="true"] {
+        box-shadow: inset 0 0 0 1px currentColor;
       }
 
       #work-viewer #return-to-desk {
@@ -233,9 +221,9 @@
         max-height: 90dvh;
         box-sizing: border-box;
         padding: 0.4rem;
-        background: #101b24;
-        color: #e8f0f4;
-        border: 1px solid #4a6774;
+        background: var(--toolkit-panel);
+        color: var(--toolkit-text);
+        border: 1px solid var(--toolkit-border);
         border-radius: 0.5rem;
       }
 
@@ -256,6 +244,9 @@
       }
 
       .sample-dialog {
+        background: var(--toolkit-panel);
+        color: var(--toolkit-text);
+        border: 1px solid var(--toolkit-border);
         width: min(22rem, 90vw);
         padding: 1rem;
         font:
@@ -309,9 +300,9 @@
         overflow-wrap: anywhere;
         margin: 0;
         padding: 0.6rem;
-        background: #fff4f0;
-        color: #791f14;
-        border: 1px solid #ad544b;
+        background: var(--error-fill);
+        color: var(--error-ink);
+        border: 1px solid currentColor;
         border-radius: 0.4rem;
         font:
           14px system-ui,

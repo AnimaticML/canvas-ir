@@ -9,7 +9,9 @@ import {
   ImageRegistry,
   TextSink,
   boardPanels,
+  bindTheme,
   fixedTheme,
+  systemTheme,
   snapControls,
   snapSettings,
 } from "@canvas-ir/toolkit";
@@ -27,7 +29,11 @@ const text = new TextSink(stage);
 // Images by key: recorded as the key, drawn from it, loaded once.
 const images = new ImageRegistry();
 
-const theme = fixedTheme({ accent: "#0d9488" });
+const theme = new URLSearchParams(location.search).has("fixed-theme")
+  ? fixedTheme({ accent: "#0d9488", hover: "#764500" })
+  : systemTheme();
+
+const offTheme = bindTheme(document.documentElement, theme);
 
 const cards = new CardLayer(document.getElementById("cards") as HTMLCanvasElement, stage, {
   recorder: {},
@@ -176,6 +182,7 @@ window.addEventListener("keydown", onKey);
 // the cards (the text input) it disposes itself.
 const dispose = (): void => {
   window.removeEventListener("keydown", onKey);
+  offTheme();
   panels.feed.detach(panels.toolbar);
   panels.feed.detach(panels.inspector);
   board.dispose();

@@ -1,9 +1,14 @@
 // The board in a React app: `useBoard` makes it when the stage mounts and disposes it when it unmounts.
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { bindTheme, systemTheme } from "@canvas-ir/toolkit/theme";
 import type { Board } from "../src/board";
 import { BoardStage, useBoard } from "../src/react";
 import { present } from "../src/nth";
+
+const theme = systemTheme();
+
+bindTheme(document.documentElement, theme);
 
 const log: string[] = [];
 
@@ -19,6 +24,8 @@ window.reactExample = handle;
 
 const Sketch = () => {
   const { refs, board } = useBoard({
+    board: { theme },
+    layer: { theme },
     setup: (board) => {
       log.push("setup");
       board.drawGroup("hello", (ctx) => {

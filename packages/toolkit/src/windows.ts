@@ -3,6 +3,7 @@
 import type { Components, Rect, Scene } from "canvas-ir";
 import { union } from "./rects";
 import { windowFrame } from "./window";
+import type { Palette } from "./theme";
 
 /** A window to frame: its title, what it holds on the board, and what closing it does. */
 export interface FramedWindow {
@@ -16,6 +17,7 @@ export interface WindowsOptions {
   readonly board: { readonly components: Components; readonly scene: Scene };
   /** Space between a frame and what it holds. Default 16. */
   readonly pad?: number;
+  readonly colors?: () => Palette;
   /** A window was closed with its frame's close button. */
   readonly onClose?: (id: string) => void;
   /** Something was moved with a window, by (dx, dy): the host keeps what follows it (arrows, a layout). */
@@ -57,6 +59,7 @@ export class Windows {
       windowFrame({
         id: frame,
         title,
+        ...(this.options.colors ? { colors: this.options.colors } : {}),
         rect: {
           x: box.x - pad,
           y: box.y - pad,
@@ -71,6 +74,13 @@ export class Windows {
       }),
     );
     this.frames.set(frame, { title, held: there });
+  }
+
+  /** Repaints the visible frames with the host's current colors. */
+  refresh(): void {
+    for (const id of this.frames.keys()) {
+      this.options.board.components.get(id)?.redraw();
+    }
   }
 
   /** Takes a window's frame off; what it held stays. */

@@ -63,7 +63,14 @@ const drawTile = (ctx: RecordingContext, icon: DesktopIcon, look: IconLook): voi
   ctx.fill();
   ctx.shadowColor = "transparent";
   if (view.hovered || view.focused) {
-    ctx.lineWidth = 3;
+    const inset = Math.min(3, size / 4);
+    const inner = size - inset * 2;
+    ctx.beginPath();
+    ctx.roundRect(inset, inset, inner, inner, Math.max(0, size * 0.19 - inset));
+    ctx.lineWidth = inset * 2;
+    ctx.strokeStyle = colors.panel;
+    ctx.stroke();
+    ctx.lineWidth = inset;
     ctx.strokeStyle = colors.accent;
     ctx.stroke();
   }
@@ -116,7 +123,7 @@ export const drawIcon = (ctx: RecordingContext, icon: DesktopIcon, look: IconLoo
   if (icon.open?.()) {
     ctx.beginPath();
     ctx.arc(size / 2, size + 30 + lines * lineHeightOf(size), 5, 0, Math.PI * 2);
-    ctx.fillStyle = look.colors.accent;
+    ctx.fillStyle = look.ink ?? look.colors.accent;
     ctx.fill();
   }
 };
