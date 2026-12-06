@@ -157,7 +157,7 @@ The playground's `main.ts` is now a host of a `Board`. It went from 1,799 lines 
 Two things the toolkit used to find on the page, a host can now give it:
 
 - **Text input** (`TextInput`): where typing goes while a field or the text tool is being edited. The default is one shared hidden textarea (`textSink()`); a host passes its own `new TextSink(parent)` to the `CardLayer` and the `Board` (the board takes the cards' when it has none), or anything with `take`, `release` and `active`, such as an input of its own framework.
-- **Theme** (`Theme`): the cards' colors and the board's outlines. The default `systemTheme()` reads the page's CSS custom properties and follows its light or dark preference; `fixedTheme({...})` gives colors outright. Cards rebuild when a theme says its colors changed.
+- **Theme** (`Theme`): the cards' colors and the board's outlines. The default `systemTheme()` reads the page's CSS custom properties and follows its light or dark preference; `fixedTheme({...})` gives colors outright. Cards rebuild when a theme says its colors changed. See the [reference color pairs](color-pairs.md) for light and dark host palettes.
 
 Each part takes off the page what it put there:
 
