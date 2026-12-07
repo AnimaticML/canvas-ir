@@ -1,4 +1,5 @@
 import { defineDocumentSchema } from "ml-collab-codec";
+import type { DocumentSchemaDefinition } from "ml-collab-codec";
 
 const id = { type: "string", minLength: 1 } as const;
 
@@ -15,7 +16,7 @@ const placement = { position, relativeTo: id };
 
 const sceneChildren = ["entity", "camera"] as const;
 
-export const worldSchema = defineDocumentSchema({
+export const worldSchemaDefinition = {
   id: "canvas-ir.world",
   version: "1",
   rootTag: "world",
@@ -79,4 +80,6 @@ export const worldSchema = defineDocumentSchema({
       },
     },
   },
-});
+} satisfies DocumentSchemaDefinition;
+
+export const worldSchema = defineDocumentSchema(worldSchemaDefinition);

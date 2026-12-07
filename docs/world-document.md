@@ -63,6 +63,8 @@ defines a table, two people, two cameras, and two shot occurrences that share th
 world. Its asset URIs illustrate external references. The example opens the tagged source, saves JSON, reopens it, moves the
 table, changes the reverse-shot camera, then undoes both edits.
 
+The [Shell provider probe](world-shell.md) uses the same saved interview and World move operation in an isolated local Shell placement.
+
 ## Schema version 1
 
 The JSON model declares `schemaId: "canvas-ir.world"` and `schemaVersion: "1"`.
