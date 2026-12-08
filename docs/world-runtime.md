@@ -239,18 +239,25 @@ are deferred until a scenario needs them.
 
 ## Private regions
 
-An entity's `owner` makes its subtree private. The card table example opens
-a World with a public `table` and one `hand` per player in a Codec
-`RestrictedAuthority`. Each participant's view and events hold only public
-elements and their own regions. The `playCard` rule moves a card from the
-player's own hand to the table, which makes it public; playing another
-player's card is refused without revealing it. A player who reconnects joins
-from a bootstrap of their current projection. The observer's export is a
-portable World with no hands, while the room's checkpoint keeps them.
+An entity's `owner` makes its subtree private. The card table example
+(`CardTable` in `@canvas-ir/world-example`) opens a World with a public
+`table` and one `hand` per player. It follows the Codec's private tabletop
+path: a plain Codec authority whose `authorize` hook re-runs the game rule
+and admits only the exact edit it produces for that actor, with
+`projectTable` giving each participant only public elements and their own
+regions.
 
-A restricted room cannot yet resume from a checkpoint with its receipts: the
-Codec's `RestrictedAuthority` starts from a table. Restart is covered for the
-full-authority room above.
+- The `playCard` rule moves a card from the player's own hand to the table,
+  which makes it public. Playing another player's card, or submitting someone
+  else's move, is refused without revealing it.
+- A player who reconnects joins from a bootstrap of their current
+  projection, not the private events they missed.
+- The room keeps each play's envelope while it is in flight. After a restart
+  from the room's checkpoint, the rule is installed again, every participant's
+  view is the same, a retried play gets its original receipt, and play
+  continues.
+- The observer's projection is a portable World with no hands. The room's
+  checkpoint keeps them and is never sent to a participant.
 
 ## Observation contract
 
