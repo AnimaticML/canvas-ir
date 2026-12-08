@@ -13,8 +13,9 @@ function outcome(decision: Decision) {
   return decision.kind === "decided" ? decision.receipt.outcome : decision.kind;
 }
 
-function play(room: CardTable, player: string, card: string, seq = 1) {
-  const envelope = room.play(player, card, { replica: `${player}-1`, seq });
+function play(room: CardTable, move: { player: string; card: string; seq?: number }) {
+  const { player, seq = 1 } = move;
+  const envelope = room.play(move, { replica: `${player}-1`, seq });
   return { envelope, ...room.submit(envelope, player) };
 }
 
@@ -49,15 +50,18 @@ test("two players and an observer each see only what their grant allows", () => 
 
 test("a card becomes public only when its owner plays it", () => {
   const room = CardTable.open("cards", source);
-  const denied = play(room, "bob", "queen-of-spades");
+  const denied = play(room, { player: "bob", card: "queen-of-spades" });
   expect(outcome(denied.decision)).toBe("rejected");
   expect(JSON.stringify(denied.seenBy("bob"))).not.toContain("spades");
   // A forged envelope with Alice's move, submitted as Bob, is refused too.
-  const forged = room.play("alice", "queen-of-spades", { replica: "bob-1", seq: 2 });
+  const forged = room.play(
+    { player: "alice", card: "queen-of-spades" },
+    { replica: "bob-1", seq: 2 },
+  );
   expect(outcome(room.submit(forged, "bob").decision)).toBe("rejected");
   expect(room.authority.getRevision()).toBe(0);
 
-  const played = play(room, "alice", "queen-of-spades");
+  const played = play(room, { player: "alice", card: "queen-of-spades" });
   expect(outcome(played.decision)).toBe("applied");
   for (const viewer of ["observer", "bob"]) {
     const seen = JSON.stringify(played.seenBy(viewer));
@@ -75,8 +79,8 @@ test("a card becomes public only when its owner plays it", () => {
 
 test("a player who reconnects gets the current projection, not the missed private events", () => {
   const room = CardTable.open("cards", source);
-  play(room, "alice", "queen-of-spades");
-  play(room, "alice", "two-of-clubs", 2);
+  play(room, { player: "alice", card: "queen-of-spades" });
+  play(room, { player: "alice", card: "two-of-clubs", seq: 2 });
   const bob = rejoin(room, "bob");
   expect(cardsOf(bob)).toEqual(["queen-of-spades", "seven-of-hearts", "two-of-clubs"]);
   expect(bob.getStatus().confirmedRevision).toBe(2);
@@ -84,7 +88,7 @@ test("a player who reconnects gets the current projection, not the missed privat
 
 test("the room resumes from its checkpoint: same views, retry is a duplicate, play continues", () => {
   const room = CardTable.open("cards", source);
-  const first = play(room, "alice", "queen-of-spades");
+  const first = play(room, { player: "alice", card: "queen-of-spades" });
   const before = viewers.map((viewer) => cardsOf(rejoin(room, viewer)));
   const saved = JSON.parse(JSON.stringify(room.checkpoint())) as CheckpointBundle;
 
@@ -96,8 +100,12 @@ test("the room resumes from its checkpoint: same views, retry is a duplicate, pl
     first.decision.kind === "decided" && first.decision.receipt,
   );
   expect(() => restored.submit(first.envelope, "bob")).toThrow();
-  expect(outcome(play(restored, "alice", "seven-of-hearts", 2).decision)).toBe("rejected");
-  expect(outcome(play(restored, "bob", "seven-of-hearts").decision)).toBe("applied");
+  expect(
+    outcome(play(restored, { player: "alice", card: "seven-of-hearts", seq: 2 }).decision),
+  ).toBe("rejected");
+  expect(outcome(play(restored, { player: "bob", card: "seven-of-hearts" }).decision)).toBe(
+    "applied",
+  );
   expect(restored.authority.getRevision()).toBe(2);
   expect(restored.visibleCards("observer")).toEqual(["queen-of-spades", "seven-of-hearts"]);
   expect(restored.visibleCards("alice")).toContain("two-of-clubs");
@@ -105,7 +113,7 @@ test("the room resumes from its checkpoint: same views, retry is a duplicate, pl
 
 test("the public export is a portable World; hands stay in the room's checkpoint", () => {
   const room = CardTable.open("cards", source);
-  play(room, "alice", "queen-of-spades");
+  play(room, { player: "alice", card: "queen-of-spades" });
   const portable = worldToSource(room.view("observer"));
   expect(openWorldSource(portable).ok).toBe(true);
   expect(portable).toContain("queen-of-spades");

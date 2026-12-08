@@ -27,8 +27,14 @@ function pileOf(table: Table) {
   return [...table.values()].find((row) => row.tag === "entity" && row.props.kind === "table");
 }
 
+/** A player's play of one card. */
+interface Play {
+  readonly player: string;
+  readonly card: string;
+}
+
 /** The rule: a player moves a card from their own hand, face up, to the public table. */
-function playCard(table: Table, player: string, card: string, builder: ChangeBuilder): boolean {
+function playCard(table: Table, { player, card }: Play, builder: ChangeBuilder): boolean {
   const row = table.get(card);
   const hand = row?.parentId ? table.get(row.parentId) : undefined;
   const pile = pileOf(table);
@@ -47,7 +53,7 @@ function authorize(actor: string, changes: readonly Change[], table: Table): boo
   }
   const draft = new ChangeBuilder(table, first.origin);
   return (
-    playCard(table, actor, first.node, draft) &&
+    playCard(table, { player: actor, card: first.node }, draft) &&
     canonicalJson(draft.changes) === canonicalJson(changes)
   );
 }
@@ -96,10 +102,10 @@ export class CardTable {
    * The room's envelope for a player's play. The room keeps it while the
    * play is in flight, so a retry sends the same bytes.
    */
-  play(player: string, card: string, request: RequestId): RequestEnvelope {
+  play(move: Play, request: RequestId): RequestEnvelope {
     const table = this.authority.getTable();
     const draft = new ChangeBuilder(table, request);
-    const changes = playCard(table, player, card, draft) ? draft.changes : [];
+    const changes = playCard(table, move, draft) ? draft.changes : [];
     return {
       profile: CONTROL_PROFILE,
       opFormat: OPERATION_FORMAT,
