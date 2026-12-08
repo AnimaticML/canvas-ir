@@ -138,15 +138,23 @@ test("a 2D placement can use an explicit coordinate origin independent of contai
   expect(unwrap(projectWorld(table)).entities.get("card")?.worldPosition).toEqual({ x: 4, y: 6 });
 });
 
-test("rejects a different tagged or JSON schema version", () => {
+test("upgrades version 1 and rejects an unknown schema version", () => {
   const table = unwrap(openWorldSource(interview));
-  const badVersion = openWorldJson({ ...worldToJson(table), schemaVersion: "2" });
+  const saved = worldToJson(table);
+  expect(saved).toMatchObject({ schemaVersion: "2", root: { props: { version: "2" } } });
+  const first = {
+    ...saved,
+    schemaVersion: "1",
+    root: { ...saved.root, props: { ...saved.root.props, version: "1" } },
+  };
+  expect(worldToJson(unwrap(openWorldJson(first)))).toEqual(saved);
+  const badVersion = openWorldJson({ ...saved, schemaVersion: "3" });
   expect(badVersion).toMatchObject({
     ok: false,
     diagnostics: [{ code: "invalidValue" }],
   });
-  expect(badVersion.diagnostics[0]?.message).toContain("expected canvas-ir.world@1");
-  expect(openWorldSource(interview.replace('version="1"', 'version="2"')).ok).toBe(false);
+  expect(badVersion.diagnostics[0]?.message).toContain("expected canvas-ir.world@2");
+  expect(openWorldSource(interview.replace('version="1"', 'version="3"')).ok).toBe(false);
 });
 
 test("diagnoses dangling or mistyped references and placement cycles", () => {

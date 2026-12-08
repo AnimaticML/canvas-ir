@@ -12,13 +12,25 @@ import {
 import type { Change, ChangeBuilder, DocumentModel, Result, Table } from "ml-collab-codec";
 import { projectValidatedTable } from "./projection";
 import type { WorldPosition, WorldSnapshot } from "./projection";
-import { worldSchema } from "./schema";
+import { worldSchema, worldSchemaV1 } from "./schema";
 
-export { worldSchema };
+export { worldSchema, worldSchemaV1 };
+
+export {
+  drawingJson,
+  insertDrawing,
+  insertDrawingGroup,
+  insertDrawingOp,
+  removeDrawingNode,
+  setDrawingGroup,
+  setDrawingOp,
+} from "./drawing";
 
 export type {
   WorldCamera,
+  WorldDrawing,
   WorldEntity,
+  WorldOpaque,
   WorldPosition,
   WorldSnapshot,
   WorldView,
@@ -33,12 +45,44 @@ function open(parsed: Result<DocumentModel>): Result<Table> {
   return projected.ok ? { ok: true, value: table, diagnostics: [] } : projected;
 }
 
-export function openWorldSource(source: string): Result<Table> {
-  return open(parseDocument(source, worldSchema));
+/** Version 1 is a subset of version 2, so upgrading only restamps the root. */
+function upgrade(parsed: Result<DocumentModel>): Result<DocumentModel> {
+  if (!parsed.ok) {
+    return parsed;
+  }
+  const { root } = parsed.value;
+  return {
+    ...parsed,
+    value: {
+      schemaId: worldSchema.id,
+      schemaVersion: worldSchema.version,
+      root: { ...root, props: { ...root.props, version: worldSchema.version } },
+    },
+  };
 }
 
+const V1_SOURCE = /^\s*<world\b[^>]*\sversion="1"/;
+
+/** Open tagged source of either version; version 1 is upgraded on read. */
+export function openWorldSource(source: string): Result<Table> {
+  return open(
+    V1_SOURCE.test(source)
+      ? upgrade(parseDocument(source, worldSchemaV1))
+      : parseDocument(source, worldSchema),
+  );
+}
+
+function isV1Json(json: unknown): boolean {
+  return (json as { schemaVersion?: unknown } | null)?.schemaVersion === worldSchemaV1.version;
+}
+
+/** Open a JSON model of either version; version 1 is upgraded on read. */
 export function openWorldJson(json: unknown): Result<Table> {
-  return open(decodeDocumentJson(json, worldSchema));
+  return open(
+    isV1Json(json)
+      ? upgrade(decodeDocumentJson(json, worldSchemaV1))
+      : decodeDocumentJson(json, worldSchema),
+  );
 }
 
 export function worldToJson(table: Table): DocumentModel {

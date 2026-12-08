@@ -19,9 +19,10 @@ bun run --cwd packages/playground dev
 ```
 
 Open **World editor** from the Playground, or go directly to `/world`.
-Choose **Interview template** or **Open .world** for a local tagged v1 file.
-Click an entity in the preview or select its ID in the inspector. Enter local
-coordinates in meters and choose **Apply position**. For a nested entity, the
+Choose **Interview template** or **Open .world** for a local tagged file of
+either schema version. Click an entity in the preview or select its ID in the
+inspector. Enter local coordinates in the world's units and choose **Apply
+position**. For a nested entity, the
 inspector names its coordinate origin.
 
 In **Virtual view**, select an occurrence, then set its **Camera**. **World
@@ -34,14 +35,20 @@ When a valid file or the interview template would replace unsaved edits,
 **Save and open** downloads the current world before switching. **Discard
 changes** switches immediately. **Cancel** keeps both the edits and undo history.
 
-The preview renders `person`, `table`, `movable`, `destination`, and `obstacle`
+A world in pixels, such as a Playground board saved with **Save Playground
+.world**, gets a 2D preview: native drawings are drawn from their operations
+and every other entity is a labeled marker at its position, so any of them can
+be moved by ID. The board opens the result again (see
+[Playground world](playground-world.md)). Other worlds use the 3D preview,
+which renders `person`, `table`, `movable`, `destination`, and `obstacle`
 with simple geometry. The last three kinds are also supported in the
 [World actions demo](https://animaticml.github.io/canvas-ir/world-demos/play.html).
 3D views use
 authored camera positions and targets. 2D views use a fixed orthographic frame
-centered on the target in the XY plane. Other component kinds, parameters and
-external resource references stay in the file. The editor reports them without
-running component behavior or loading assets. All file operations are local.
+centered on the target in the XY plane. Other component kinds, parameters,
+external resource references and elements with undeclared tags stay in the
+file. The editor reports them without running component behavior or loading
+assets. All file operations are local.
 
 Run the browser regression with
 `bun run --cwd packages/playground scripts/check-world.ts` after installing the
@@ -63,10 +70,25 @@ defines a table, two people, two cameras, and two shot occurrences that share th
 world. Its asset URIs illustrate external references. The example opens the tagged source, saves JSON, reopens it, moves the
 table, changes the reverse-shot camera, then undoes both edits.
 
-## Schema version 1
+## Schema versions
 
-The JSON model declares `schemaId: "canvas-ir.world"` and `schemaVersion: "1"`.
-The tagged source declares `version="1"` on the root. Every element has a stable
+The JSON model declares `schemaId: "canvas-ir.world"` and `schemaVersion: "2"`.
+The tagged source declares `version="2"` on the root. Version 1 files (JSON
+and tagged source) still open: version 2 only adds to version 1, so they are
+upgraded on read and saved as version 2. Version 2 adds:
+
+- `profile` on the root names the dialect a file targets, such as
+  `canvas-ir.board@1` for the Playground board. A consumer reads what it
+  supports, keeps the rest and reports it.
+- `units` (`m` or `px`) and `y` (`up` or `down`) declare the coordinate
+  convention. Without them the conventions below apply.
+- `parameters` on the root holds profile settings, such as the board's flags.
+- An entity may hold one native `drawing`: its Canvas IR groups and operations,
+  one `group` or `op` element each, in drawing order (see below).
+- Elements with tags the schema does not declare are kept as they are and
+  listed as `opaque` by `projectWorld`.
+
+Every element has a stable ID unique within the document. Every element has a stable
 ID unique within the document. The root ID identifies the authored world, and
 views each have their own occurrence IDs.
 
@@ -100,6 +122,34 @@ views each have their own occurrence IDs.
   Optional JSON `parameters` are passed as authored. The app owns the component
   registry, parameter validation and behavior.
 
+### Native drawings
+
+```html
+<entity id="drawing:note" kind="drawing" position.x="0" position.y="0">
+  <drawing id="drawing:note/ir">
+    <group id="note" />
+    <op id="note/o0" kind="fill" group="note" paint="#ffd75e">
+      <script type="application/json">
+        { "transform": …, "path": … }
+      </script>
+    </op>
+  </drawing>
+</entity>
+```
+
+A `group` carries the Canvas IR group's `parent` and `meta`. An `op` carries
+every field of the Canvas IR operation except `id`, which is the element ID.
+Element IDs are unique across the world, so the host resolves them first: the
+Playground saves each one under its root's name, as the board's scene does.
+`projectWorld` validates each drawing as a Canvas IR document and returns it in
+`drawings`. Because each operation is its own element, Codec merges concurrent
+edits to different operations, or to different fields of one, and undoes one
+edit without touching another. A drawing packed into one string parameter
+conflicts on any two concurrent edits.
+
+Drawings belong in the document while people edit their strokes one by one.
+Large or imported artwork belongs in a resource.
+
 The placement model supports translations and camera targets. Time mapping,
 runtime instance identity, render settings and temporary inspection cameras
 belong to the execution or viewing application. See the
@@ -114,7 +164,10 @@ are resolved after the whole document is available. Errors identify the schema
 version, invalid field, missing or mistyped target, or placement cycle.
 
 Call `moveEntity`, `moveCamera` or `setViewCamera` with a Codec `ChangeBuilder` to produce
-reversible operations. For local editing, apply them with `applyWorldChanges`
+reversible operations. `insertDrawing` adds a drawing to an entity.
+`insertDrawingOp`, `insertDrawingGroup`, `setDrawingOp`, `setDrawingGroup` and
+`removeDrawingNode` edit one operation or group; the setters write only the
+fields that changed. `drawingJson` builds the JSON model node of a drawing. For local editing, apply them with `applyWorldChanges`
 and use Codec's `invertChanges` to undo on the resulting table. For collaborative
 editing, use Codec's transaction and undo APIs. Register `worldSchema` and
 `validateWorldCandidate` with the trusted authority so it checks world references

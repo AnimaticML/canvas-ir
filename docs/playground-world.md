@@ -2,23 +2,47 @@
 
 The [main Playground](https://animaticml.github.io/canvas-ir/) uses its
 existing Toolkit board to restore a saved scene. **Save Playground .world**
-exports the current placements and drawing groups as Codec-backed entities.
-**Open Playground .world** validates the file before asking to replace the
-board stored in the browser. Local saves use the same Codec source. The first
-open migrates the browser's Layout v1 data and retains the original value as
-a fallback until **Reset layout** clears both saves. The file lists the
-authored sample and widget inventory, including unmodified placements. Files
-with unsupported resource, view, camera or component declarations are
-rejected before replacing the browser's active board.
-Each saved drawing must have one named root group containing all its
-operations. Drawings with overlapping scene IDs are rejected before
-replacing the board. An invalid import leaves the board and its autosave in place.
+exports the current placements and drawings as a [World document](world-document.md)
+in the `canvas-ir.board@1` profile: pixels with y down, declared on the root
+as `units="px"` and `y="down"`. **Open Playground .world** validates the file
+before asking to replace the board stored in the browser. Local saves use the
+same Codec source. The first open migrates the browser's Layout v1 data and
+retains the original value as a fallback until **Reset layout** clears both
+saves. The file lists the authored sample and widget inventory, including
+unmodified placements.
+
+Each drawing is native World data: an entity of kind `drawing` holds one
+element per Canvas IR group and operation, saved under its scene ID (the root
+group's name, a slash, the member's name). Connectors stay in their group's
+`meta` and hold their ends by key, so when another editor moves what an end
+holds, the board draws the arrow again on opening. Board flags (`inventory`,
+`drawings`) and the list of removed content are parameters on the root.
+
+The board opens any 2D World file. What is outside its profile (a resource,
+camera or view, an entity of another kind, an entity with references or
+parameters the board does not read, an element with an undeclared tag, an
+unknown root parameter) is kept as it is, written back on save, and listed
+before the board is replaced; `openBoard(source)` returns the same list as
+`notes`. A 3D World is refused. Each saved drawing must have one named root
+group containing all its operations. Drawings with overlapping scene IDs, or
+invalid board content, are rejected before replacing the board. An invalid
+import leaves the board and its autosave in place.
+
+Files saved before the profile (schema version 1, with each drawing packed
+into a `document` string parameter and the flags as marker entities) still
+open; the next save writes them in the profile. The
+[World editor](world-document.md#edit-a-local-world-in-the-playground) opens
+board files in a 2D preview and moves any entity by ID; when it moves a
+drawing, the board applies the offset to the drawing's operations.
+
+**Export Canvas IR** downloads the board's drawing as rendered, as Canvas IR
+JSON for other tools, like **Export SVG**. It does not reopen as a board.
 
 | Content                        | Current file behavior                                                             | Remaining authoring work                                 |
 | ------------------------------ | --------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Bundled samples                | Authored references and placements for SVGs, D3 charts, and HTML and 3D instances | Extend instance authoring to the remaining samples       |
 | Desktop icons and demo windows | Authored widget references and icon and window placements                         | Migrate settings for widgets beyond Morph                |
-| Drawings and connectors        | Drawing groups keep their IR IDs and connector metadata                           | Share more component operations through the document API |
+| Drawings and connectors        | Native groups and operations under their scene IDs; connectors in group metadata  | Share more component operations through the document API |
 | Live demos                     | Existing hosts restore interaction when their controls are opened                 | Record authored settings for more demos                  |
 
 For authored drawing groups, `window.playgroundWorld` exposes `list()`,
@@ -114,7 +138,10 @@ Playground open error to standard error and exits with a nonzero status.
 For work cards, use `inspect-world.ts --works path/to/board.world` to print
 each placement ID, position and stored target ID.
 
-Run the native layout checks in `packages/playground/test/board-layout.test.ts`.
+Run the native layout checks in `packages/playground/test/board-layout.test.ts`
+and the cross-editor checks on `packages/playground/fixtures/board-profile.world`
+in `packages/playground/test/board-profile.test.ts`. `scripts/board-fixture.ts`
+writes the fixture again.
 The browser check exercises migration, programmatic edits, reload, .world
 export and import, and a live demo on the main Playground.
 

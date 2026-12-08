@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { Dialog, Page } from "playwright-core";
-import { RecordingContext } from "canvas-ir";
+import { RecordingContext, serializeDocument } from "canvas-ir";
 import type { IRDocument } from "canvas-ir";
 import { openBoardLayout, saveBoardLayout } from "../src/world/board-layout";
 import { morphWidget } from "../src/world/board-widgets";
@@ -37,6 +37,23 @@ export async function checkInvalidDrawingImport(page: Page): Promise<void> {
   await checkSampleDescendantImport(page);
 }
 
+/**
+ * The board refuses to save invalid drawings, so the file is written the way
+ * version 1 boards stored them: each drawing packed into one parameter.
+ */
+function withPackedDrawings(source: string, drawings: readonly IRDocument[]): string {
+  const entities = drawings.map((drawing) => {
+    const name = drawing.groups?.find(({ parent }) => parent === undefined)?.id ?? "";
+    const props = {
+      position: { x: 0, y: 0 },
+      parameters: { name, document: serializeDocument(drawing) },
+    };
+    const id = `drawing:${encodeURIComponent(name)}`;
+    return `<entity id="${id}" kind="drawing"><script type="application/json">${JSON.stringify(props)}</script></entity>`;
+  });
+  return source.replace(/<\/world>$/, `${entities.join("")}</world>`);
+}
+
 async function verifyRejectedDrawings(
   page: Page,
   {
@@ -49,7 +66,7 @@ async function verifyRejectedDrawings(
   const activeSave = await worldAutosave(page);
   assert(activeSave);
   const invalid = openBoardLayout(activeSource);
-  invalid.drawings = widget ? [...(invalid.drawings ?? []), ...drawings] : drawings;
+  invalid.drawings = widget ? (invalid.drawings ?? []) : [];
   if (widget) {
     invalid.widgets[widget.id] = widget;
   }
@@ -60,7 +77,7 @@ async function verifyRejectedDrawings(
   };
   page.on("dialog", unexpected);
   try {
-    await chooseBoardFile(page, saveBoardLayout(invalid));
+    await chooseBoardFile(page, withPackedDrawings(saveBoardLayout(invalid), drawings));
     await page.getByRole("alert").filter({ hasText: message }).waitFor();
   } finally {
     page.off("dialog", unexpected);

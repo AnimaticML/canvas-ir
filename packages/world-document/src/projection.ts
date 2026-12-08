@@ -1,154 +1,38 @@
 import { ROOT_ID } from "ml-collab-codec";
 import type { Diagnostic, JsonObject, Result, Table, TableNode } from "ml-collab-codec";
+import { checkReferences } from "./checks";
+import { drawingFromRows } from "./drawing";
+import {
+  container,
+  diagnostic,
+  drawingsOf,
+  isDeclared,
+  isPlaced,
+  positionOf,
+  reference,
+  required,
+  requiredReference,
+} from "./model";
+import type {
+  Placement,
+  WorldCamera,
+  WorldDrawing,
+  WorldEntity,
+  WorldOpaque,
+  WorldPosition,
+  WorldSnapshot,
+  WorldView,
+} from "./model";
 
-export interface WorldPosition {
-  readonly x: number;
-  readonly y: number;
-  readonly z?: number;
-}
-
-interface Placement {
-  readonly id: string;
-  readonly parentId?: string;
-  readonly relativeTo?: string;
-  readonly position: WorldPosition;
-  readonly worldPosition: WorldPosition;
-}
-
-export interface WorldEntity extends Placement {
-  readonly kind: string;
-  readonly resourceId?: string;
-  readonly parameters?: JsonObject;
-}
-
-export interface WorldCamera extends Placement {
-  readonly targetId: string;
-}
-
-export interface WorldView {
-  readonly id: string;
-  readonly cameraId: string;
-  readonly cameraOverrideId?: string;
-}
-
-export interface WorldSnapshot {
-  readonly id: string;
-  readonly space: "2d" | "3d";
-  readonly defaultCameraId?: string;
-  readonly entities: ReadonlyMap<string, WorldEntity>;
-  readonly resources: ReadonlyMap<string, string>;
-  readonly cameras: ReadonlyMap<string, WorldCamera>;
-  readonly views: ReadonlyMap<string, WorldView>;
-}
-
-function required<T>(value: T | undefined, detail: string): T {
-  if (value === undefined) {
-    throw new Error(detail);
-  }
-  return value;
-}
-
-function reference(row: TableNode, property: string): string | undefined {
-  const value = row.props[property];
-  return typeof value === "string" ? value : undefined;
-}
-
-function requiredReference(row: TableNode, property: string): string {
-  return required(reference(row, property), `Missing ${property} on ${row.id}`);
-}
-
-function container(row: TableNode): string | undefined {
-  return row.parentId === ROOT_ID ? undefined : (row.parentId ?? undefined);
-}
-
-function positionOf(row: TableNode): WorldPosition {
-  const raw = row.props.position as unknown as WorldPosition;
-  return { x: raw.x, y: raw.y, ...(typeof raw.z === "number" ? { z: raw.z } : {}) };
-}
-
-type Issue = Pick<Diagnostic, "code" | "message">;
-
-function diagnostic(row: TableNode, property: string, issue: Issue): Diagnostic {
-  const id = row.rootId ?? row.id;
-  return { ...issue, path: `${id}.${property}`, nodeId: id };
-}
-
-function checkReferences(
-  table: Table,
-  root: TableNode,
-  space: WorldSnapshot["space"],
-): Diagnostic[] {
-  const diagnostics: Diagnostic[] = [];
-
-  function check(row: TableNode, property: string, tag: string): void {
-    const id = reference(row, property);
-    if (id !== undefined && table.get(id)?.tag !== tag) {
-      diagnostics.push(
-        diagnostic(row, property, {
-          code: "danglingReference",
-          message: `Expected a ${tag} with id "${id}"`,
-        }),
-      );
-    }
-  }
-
-  check(root, "defaultCamera", "camera");
-  for (const row of table.values()) {
-    checkRowReferences(row, check);
-    diagnostics.push(
-      ...validatePlacement(row, {
-        space,
-        hasDefaultCamera: reference(root, "defaultCamera") !== undefined,
-      }),
-    );
-  }
-  return diagnostics;
-}
-
-function checkRowReferences(
-  row: TableNode,
-  check: (row: TableNode, property: string, tag: string) => void,
-): void {
-  if (row.tag === "entity") {
-    check(row, "resource", "resource");
-  }
-  if (row.tag === "camera") {
-    check(row, "target", "entity");
-  }
-  if (row.tag === "view") {
-    check(row, "camera", "camera");
-  }
-  if (isPlaced(row)) {
-    check(row, "relativeTo", "entity");
-  }
-}
-
-function isPlaced(row: TableNode): boolean {
-  return row.tag === "entity" || row.tag === "camera";
-}
-
-function validatePlacement(
-  row: TableNode,
-  world: { space: WorldSnapshot["space"]; hasDefaultCamera: boolean },
-): Diagnostic[] {
-  if (row.tag === "view" && !world.hasDefaultCamera && reference(row, "camera") === undefined) {
-    return [
-      diagnostic(row, "camera", {
-        code: "missingRequired",
-        message: "Set a view camera or a world default camera",
-      }),
-    ];
-  }
-  if (isPlaced(row) && world.space === "2d" && positionOf(row).z !== undefined) {
-    return [
-      diagnostic(row, "position.z", {
-        code: "invalidValue",
-        message: "A 2D position has only x and y",
-      }),
-    ];
-  }
-  return [];
-}
+export type {
+  WorldCamera,
+  WorldDrawing,
+  WorldEntity,
+  WorldOpaque,
+  WorldPosition,
+  WorldSnapshot,
+  WorldView,
+} from "./model";
 
 class Placements {
   readonly rows = new Map<string, Placement>();
@@ -227,14 +111,16 @@ function resolvePositions(
   return { ok: true, value: placements.rows, diagnostics: [] };
 }
 
-function entity(row: TableNode, placement: Placement): WorldEntity {
+function entity(table: Table, row: TableNode, placement: Placement): WorldEntity {
   const resourceId = reference(row, "resource");
+  const [drawingId] = drawingsOf(table, row);
   const parameters = row.props.parameters as JsonObject | null | undefined;
   return {
     ...placement,
     kind: requiredReference(row, "kind"),
     ...(resourceId !== undefined ? { resourceId } : {}),
     ...(parameters !== undefined && parameters !== null ? { parameters } : {}),
+    ...(drawingId === undefined ? {} : { drawingId }),
   };
 }
 
@@ -247,34 +133,94 @@ function view(row: TableNode, root: TableNode): WorldView {
   };
 }
 
-function projectRows(table: Table, root: TableNode, placements: Map<string, Placement>) {
-  const entities = new Map<string, WorldEntity>();
-  const resources = new Map<string, string>();
-  const cameras = new Map<string, WorldCamera>();
-  const views = new Map<string, WorldView>();
-  for (const row of table.values()) {
+class Rows {
+  readonly entities = new Map<string, WorldEntity>();
+
+  readonly resources = new Map<string, string>();
+
+  readonly cameras = new Map<string, WorldCamera>();
+
+  readonly views = new Map<string, WorldView>();
+
+  readonly drawings = new Map<string, WorldDrawing>();
+
+  readonly opaque = new Map<string, WorldOpaque>();
+
+  constructor(
+    private readonly table: Table,
+    private readonly root: TableNode,
+    private readonly placements: Map<string, Placement>,
+  ) {}
+
+  private placement(row: TableNode): Placement {
+    return required(this.placements.get(row.id), `Missing placement for ${row.id}`);
+  }
+
+  add(row: TableNode): void {
+    const { table } = this;
     switch (row.tag) {
+      case "drawing":
+        this.drawings.set(row.id, {
+          id: row.id,
+          entityId: required(row.parentId ?? undefined, `Missing entity for ${row.id}`),
+          document: drawingFromRows(table, row),
+        });
+        return;
       case "entity":
-        entities.set(
-          row.id,
-          entity(row, required(placements.get(row.id), `Missing placement for ${row.id}`)),
-        );
-        break;
+        this.entities.set(row.id, entity(table, row, this.placement(row)));
+        return;
       case "camera":
-        cameras.set(row.id, {
-          ...required(placements.get(row.id), `Missing placement for ${row.id}`),
+        this.cameras.set(row.id, {
+          ...this.placement(row),
           targetId: requiredReference(row, "target"),
         });
-        break;
-      case "resource":
-        resources.set(row.id, requiredReference(row, "uri"));
-        break;
-      case "view":
-        views.set(row.id, view(row, root));
-        break;
+        return;
+      default:
+        this.addOther(row);
     }
   }
-  return { entities, resources, cameras, views };
+
+  private addOther(row: TableNode): void {
+    if (row.tag === "resource") {
+      this.resources.set(row.id, requiredReference(row, "uri"));
+    } else if (row.tag === "view") {
+      this.views.set(row.id, view(row, this.root));
+    } else {
+      const parent = row.parentId === null ? undefined : this.table.get(row.parentId);
+      if (!isDeclared(row.tag) && parent && isDeclared(parent.tag)) {
+        this.opaque.set(row.id, opaqueRow(row, parent));
+      }
+    }
+  }
+}
+
+function projectRows(table: Table, root: TableNode, placements: Map<string, Placement>) {
+  const rows = new Rows(table, root, placements);
+  for (const row of table.values()) {
+    rows.add(row);
+  }
+  const { entities, resources, cameras, views, drawings, opaque } = rows;
+  return { entities, resources, cameras, views, drawings, opaque };
+}
+
+function opaqueRow(row: TableNode, parent: TableNode): WorldOpaque {
+  return {
+    id: row.id,
+    tag: row.tag,
+    ...(parent.id === ROOT_ID ? {} : { parentId: parent.id }),
+  };
+}
+
+function rootFields(root: TableNode) {
+  const { profile, units, y, parameters } = root.props as Partial<
+    Pick<WorldSnapshot, "profile" | "units" | "y" | "parameters">
+  >;
+  return {
+    ...(profile === undefined ? {} : { profile }),
+    ...(units === undefined ? {} : { units }),
+    ...(y === undefined ? {} : { y }),
+    ...(parameters === undefined ? {} : { parameters }),
+  };
 }
 
 // Called after Codec has verified the row shapes.
@@ -296,6 +242,7 @@ export function projectValidatedTable(table: Table): Result<WorldSnapshot> {
     value: {
       id,
       space,
+      ...rootFields(root),
       ...(defaultCameraId === undefined ? {} : { defaultCameraId }),
       ...projectRows(table, root, resolved.value),
     },

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { Page } from "playwright-core";
 import { openBoardLayout } from "../src/world/board-layout";
 
-const foreign = '<world id="another-world" version="1" space="2d" />';
+const foreign = '<world id="another-world" version="1" space="3d" />';
 
 function inspect(...args: string[]) {
   return Bun.spawnSync([process.execPath, join(import.meta.dir, "inspect-world.ts"), ...args], {
@@ -33,7 +33,10 @@ export async function checkWorldInventory(page: Page, source: string): Promise<v
     const rejected = inspect(otherPath);
     assert.notEqual(rejected.exitCode, 0);
     assert.equal(rejected.stdout.toString(), "");
-    assert.equal(rejected.stderr.toString().trim(), "Expected a 2D Playground board");
+    assert.equal(
+      rejected.stderr.toString().trim(),
+      "Expected a 2D board; another-world is a 3D World",
+    );
     assert.equal(await Bun.file(boardPath).text(), source);
     assert.equal(await Bun.file(otherPath).text(), foreign);
   } finally {

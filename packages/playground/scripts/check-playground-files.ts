@@ -19,7 +19,7 @@ export async function exportBoard(page: Page): Promise<string> {
 export async function exportDrawing(page: Page) {
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Export JSON", exact: true }).press("Enter"),
+    page.getByRole("button", { name: "Export Canvas IR", exact: true }).press("Enter"),
   ]);
   return deserializeDocument(await Bun.file(await download.path()).text());
 }

@@ -3,6 +3,7 @@ import { basename } from "node:path";
 import { openWorldSource, projectWorld } from "@canvas-ir/world-document";
 import { chromium } from "playwright-core";
 import type { Page } from "playwright-core";
+import { openBoard } from "../src/world/board-layout";
 
 const fixture = `
 <world id="atrium" version="1" space="3d" default-camera="entry-lens">
@@ -168,6 +169,29 @@ async function openAfterUndoToSavedState(page: Page): Promise<void> {
   await page.getByText("interview · 3D · Interview template").waitFor();
 }
 
+async function openBoardProfile(page: Page): Promise<void> {
+  const board = await Bun.file(new URL("../fixtures/board-profile.world", import.meta.url)).text();
+  await upload(page, "board-profile.world", board);
+  await page.getByText("playground-board · 2D · board-profile.world").waitFor();
+  const painted = await page.locator("#scene canvas").evaluate((canvas: HTMLCanvasElement) => {
+    const pixels = canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
+    return pixels ? pixels.filter((value, index) => index % 4 === 3 && value > 0).length : 0;
+  });
+  assert(painted > 1000, "The board preview draws its drawings and markers");
+  assert.match(await page.locator("#notice").innerText(), /External resources are kept/);
+  await page.getByLabel("Entity").selectOption("sample:visits");
+  await page.getByRole("spinbutton", { name: "X", exact: true }).fill("300");
+  await page.getByRole("spinbutton", { name: "Y", exact: true }).fill("420");
+  await page.getByRole("button", { name: "Apply position" }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Save .world", exact: true }).click(),
+  ]);
+  const { layout, notes } = openBoard(await Bun.file(await download.path()).text());
+  assert.deepEqual(layout.samples["sample:visits"]?.position, { x: 300, y: 420 });
+  assert.equal(notes.length, 2);
+}
+
 export async function checkWorldEditor(page: Page): Promise<void> {
   await page.getByText("interview · 3D · Interview template").waitFor();
   await openFixture(page);
@@ -178,6 +202,7 @@ export async function checkWorldEditor(page: Page): Promise<void> {
   await saveBeforeOpeningTemplate(page);
   await openFlatWorld(page);
   await openAfterUndoToSavedState(page);
+  await openBoardProfile(page);
 }
 
 async function runLocalCheck(url: URL): Promise<void> {
@@ -192,7 +217,7 @@ async function runLocalCheck(url: URL): Promise<void> {
     await checkWorldEditor(page);
     assert.deepEqual(errors, []);
     console.log(
-      "World editor: edit and reopen files, preserve invalid imports, and save, discard, or cancel replacements",
+      "World editor: edit and reopen files, preserve invalid imports, save, discard, or cancel replacements, and edit a Playground board",
     );
   } finally {
     await browser.close();

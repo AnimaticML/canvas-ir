@@ -12,6 +12,7 @@ import { checkTextFlow } from "./check-text-flow";
 import { checkLazyEmbed } from "./check-lazy-embed";
 import { checkDrawnSamples } from "./check-drawn-samples";
 import { checkCircleText } from "./check-circle-text";
+import { checkBoardProfile } from "./check-board-profile";
 import {
   addBoardSample,
   openBoardLayout,
@@ -274,4 +275,5 @@ export async function checkPlaygroundBoard(page: Page): Promise<void> {
   await checkDrawnSamples(page);
   await checkCircleText(page);
   await checkInvalidDrawingImport(page);
+  await checkBoardProfile(page);
 }

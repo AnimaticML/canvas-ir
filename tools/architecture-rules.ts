@@ -6,7 +6,7 @@ import type { IForbiddenRuleType } from "dependency-cruiser";
 const LAYERS: Readonly<Record<string, readonly string[]>> = {
   core: [],
   motion: [],
-  "world-document": [],
+  "world-document": ["core"],
   runtime: ["core", "physics"],
   observation: ["core"],
   "world-example": ["core", "physics", "runtime", "observation", "world-document", "three"],

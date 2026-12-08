@@ -5,6 +5,7 @@ import {
   addBoardSample,
   emptyLayout,
   materializeBoard,
+  openBoard,
   readBoardComponent,
   openBoardLayout,
   readLegacyLayout,
@@ -47,12 +48,6 @@ test("converts a saved Playground layout to .world with stable placements and re
 test("preserves the state before a board has saved its own drawings", () => {
   const clean = emptyLayout();
   expect(openBoardLayout(saveBoardLayout(clean))).toEqual(clean);
-});
-
-test("rejects files intended for another World host", () => {
-  expect(() => openBoardLayout('<world id="other" version="1" space="2d" />')).toThrow(
-    "Expected a 2D Playground board",
-  );
 });
 
 test("preserves drawn groups and connector references through Codec source", () => {
@@ -111,19 +106,20 @@ test("an unreadable World autosave leaves the legacy board available", () => {
   expect(new BoardStorage(() => storage).read()).toEqual(legacy);
 });
 
-test("reports a valid resource declaration before the host replaces its autosave", () => {
+test("keeps a resource declaration it does not read through autosave", () => {
   const memory = browserStorage();
   const storage = new BoardStorage(() => memory);
-  const current = emptyLayout();
-  current.removed.push("Star");
-  storage.write(current);
   const source =
     '<world id="playground-board" version="1" space="2d"><resource id="asset" uri="assets/demo.glb" /></world>';
-  expect(openWorldSource(source).ok).toBe(true);
-  expect(() => {
-    storage.write(openBoardLayout(source));
-  }).toThrow("cannot open resource");
-  expect(storage.read()).toEqual(current);
+  const { layout, notes } = openBoard(source);
+  expect(notes).toEqual([
+    { id: "asset", tag: "resource", reason: "<resource> is not a board element" },
+  ]);
+  storage.write(layout);
+  expect(memory.getItem("canvasIrPlaygroundWorld")).toContain(
+    '<resource id="asset" uri="assets/demo.glb" />',
+  );
+  expect(storage.read()).toEqual(layout);
 });
 
 test("reopening an explicit inventory ignores changes to the default collage", () => {
@@ -257,11 +253,10 @@ test("an authored HTML and 3D sample reopens as a component reference", () => {
   expect(opened.drawings).toBeNull();
 });
 
-test("opening a Playground World rejects multiple roots within one drawing entity", () => {
+test("a Playground World refuses multiple roots within one drawing", () => {
   const layout = emptyLayout();
   layout.drawings = [{ version: 1, groups: [{ id: "first" }, { id: "second" }], ops: [] }];
-  const source = saveBoardLayout(layout);
-  expect(() => openBoardLayout(source)).toThrow("one named root group");
+  expect(() => saveBoardLayout(layout)).toThrow("one named root group");
 });
 
 test("opening a Playground World rejects a drawing ID that resolves to another drawing's child", () => {

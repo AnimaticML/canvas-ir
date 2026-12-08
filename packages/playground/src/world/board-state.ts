@@ -16,6 +16,26 @@ import type { TextFlow } from "../text-flow";
 
 export const PLAYGROUND_BOARD_ID = "playground-board";
 
+/** The World profile the board reads and writes: pixels, y down, native drawings. */
+export const BOARD_PROFILE = "canvas-ir.board@1";
+
+/** A World element as it is saved, kept verbatim when the board does not support it. */
+export interface WorldNode {
+  readonly tag: string;
+  readonly id?: string;
+  readonly props: { readonly [key: string]: unknown };
+  readonly content?: readonly unknown[];
+}
+
+/** What an opened file held outside the board profile, written back unchanged on save. */
+export interface PreservedBoard {
+  /** The file's root ID when it is not the Playground board's. */
+  rootId?: string;
+  /** Root parameters the board does not read. */
+  parameters?: { [key: string]: unknown };
+  nodes: WorldNode[];
+}
+
 export interface Layout {
   version: 1;
   inventory: boolean;
@@ -29,6 +49,7 @@ export interface Layout {
   icons: Record<string, Point>;
   removed: string[];
   drawings: IRDocument[] | null;
+  preserved?: PreservedBoard;
 }
 
 export const placementKinds = ["content", "windows", "icons"] as const;

@@ -1,7 +1,6 @@
 import { AuthoringDocument } from "@canvas-ir/world-example/authoring";
-import { WorldPreview, worldViewport } from "@canvas-ir/world-example/preview";
-import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
 import { PlacementForm, element, options } from "./controls";
+import { createPreview } from "./preview";
 import { saveWorldFile } from "./files";
 
 interface OpenedWorld {
@@ -10,7 +9,7 @@ interface OpenedWorld {
 }
 
 function openWorld({ authoring, name }: OpenedWorld) {
-  const preview = new WorldPreview(authoring.world);
+  const preview = createPreview(authoring.world);
   return { authoring, preview, name, savedSource: authoring.exportSource() };
 }
 
@@ -20,8 +19,12 @@ function previewNotice({ authoring, preview }: ReturnType<typeof openWorld>): st
   if (missing.length) {
     notes.push(`Unsupported preview components: ${missing.join(", ")}.`);
   }
+  const opaque = [...authoring.world.opaque.values()].map(({ id, tag }) => `<${tag}> ${id}`);
+  if (opaque.length) {
+    notes.push(`Kept without editing: ${opaque.join(", ")}.`);
+  }
   if (authoring.world.resources.size) {
-    notes.push("External resources are kept in the file. The preview uses proxies.");
+    notes.push("External resources are kept in the file. The preview shows placeholders.");
   }
   if ([...authoring.world.entities.values()].some((entity) => entity.parameters !== undefined)) {
     notes.push("Component parameters are kept in the file.");
@@ -41,8 +44,6 @@ export class WorldEditor {
   private pending: OpenedWorld | undefined;
 
   private readonly replacement = element("replace-world", HTMLDialogElement);
-
-  private readonly renderer = new SVGRenderer();
 
   private readonly viewport = element("scene", HTMLDivElement);
 
@@ -64,15 +65,14 @@ export class WorldEditor {
 
   private readonly placement = new PlacementForm();
 
-  private frame: ReturnType<WorldPreview["frame"]> | undefined;
+  private cameraId: string | undefined;
 
   constructor(private readonly template: string) {
     this.current = openWorld({
       authoring: new AuthoringDocument(template),
       name: "Interview template",
     });
-    this.renderer.setSize(worldViewport.width, worldViewport.height);
-    this.viewport.append(this.renderer.domElement);
+    this.viewport.replaceChildren(this.current.preview.element);
     this.wireFiles();
     this.wireEditor();
     this.showDocument();
@@ -194,6 +194,7 @@ export class WorldEditor {
     const next = openWorld(file);
     this.current.preview.dispose();
     this.current = next;
+    this.viewport.replaceChildren(next.preview.element);
     this.showDocument();
   }
 
@@ -213,7 +214,7 @@ export class WorldEditor {
   }
 
   private showView(): void {
-    const { authoring, preview } = this.current;
+    const { authoring } = this.current;
     const world = authoring.world;
     const view = world.views.get(this.viewId);
     this.cameras.disabled = view === undefined;
@@ -222,7 +223,7 @@ export class WorldEditor {
       : undefined;
     options(this.cameras, view ? world.cameras.keys() : [], view ? defaultLabel : "Overview");
     this.cameras.value = view?.cameraOverrideId ?? "";
-    this.frame = preview.frame(world, view?.cameraId);
+    this.cameraId = view?.cameraId;
     this.undo.disabled = !authoring.canUndo;
     this.draw();
   }
@@ -232,7 +233,7 @@ export class WorldEditor {
     const entity = world.entities.get(this.selectedId);
     this.entities.value = this.selectedId;
     this.detail.textContent = entity?.kind ?? "";
-    this.placement.show(world.space, entity);
+    this.placement.show(world, entity);
   }
 
   private select(id: string): void {
@@ -242,21 +243,11 @@ export class WorldEditor {
   }
 
   private pick(event: MouseEvent): void {
-    const rectangle = this.renderer.domElement.getBoundingClientRect();
-    const point = {
-      x: ((event.clientX - rectangle.left) / rectangle.width) * worldViewport.width,
-      y: ((event.clientY - rectangle.top) / rectangle.height) * worldViewport.height,
-    };
-    this.select(this.frame?.picker.hit(point)?.named?.name ?? "");
+    this.select(this.current.preview.pick(event));
   }
 
   private draw(): void {
-    if (this.frame) {
-      const { scene, camera } = this.frame;
-      this.current.preview.highlight(this.selectedId);
-      this.renderer.render(scene, camera);
-      this.renderer.domElement.style.removeProperty("background-color");
-    }
+    this.current.preview.show(this.current.authoring.world, this.cameraId, this.selectedId);
   }
 
   private edit(change: (authoring: AuthoringDocument) => void): void {
@@ -264,7 +255,8 @@ export class WorldEditor {
       const { authoring } = this.current;
       change(authoring);
       this.current.preview.dispose();
-      this.current.preview = new WorldPreview(authoring.world);
+      this.current.preview = createPreview(authoring.world);
+      this.viewport.replaceChildren(this.current.preview.element);
       this.showEntity();
       this.showView();
     });

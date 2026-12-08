@@ -1,19 +1,19 @@
-import { serializeDocument } from "canvas-ir";
-import type { Point } from "canvas-ir";
-import { openWorldJson, worldSchema, worldToSource } from "@canvas-ir/world-document";
+import { groupMemberId } from "canvas-ir";
+import type { IRDocument, Point } from "canvas-ir";
+import { drawingJson, openWorldJson, worldSchema, worldToSource } from "@canvas-ir/world-document";
 import type { TextFlow } from "../text-flow";
 import {
+  BOARD_PROFILE,
   PLAYGROUND_BOARD_ID,
   componentId,
   placementKinds,
   placementParameters,
 } from "./board-state";
 import type { Layout } from "./board-state";
-import { drawingId } from "./drawing-root";
+import { drawingId, validateDrawingIds } from "./drawing-root";
 
 type EntryParameters = {
   name: string;
-  document?: string;
   component?: string;
   text?: string;
   target?: string;
@@ -26,8 +26,53 @@ function entry(kind: string, position: Point, parameters: EntryParameters) {
     tag: "entity",
     id: componentId(kind, parameters.name),
     props: { kind, position, parameters },
-    content: [],
+    content: [] as unknown[],
   };
+}
+
+/**
+ * World element IDs are unique across the file, so each group and operation
+ * is saved under its scene ID: its root's name, a slash, its own name.
+ */
+export function resolveDrawing(drawing: IRDocument): IRDocument {
+  const root = drawingId(drawing);
+  const resolve = (id: string) => groupMemberId(root, id);
+  return {
+    ...drawing,
+    ...(drawing.groups
+      ? {
+          groups: drawing.groups.map((group) => ({
+            ...group,
+            id: resolve(group.id),
+            ...(group.parent === undefined ? {} : { parent: resolve(group.parent) }),
+          })),
+        }
+      : {}),
+    ops: drawing.ops.map((op) => ({
+      ...op,
+      id: resolve(op.id),
+      ...(op.group === undefined ? {} : { group: resolve(op.group) }),
+    })),
+  };
+}
+
+function drawingEntry(drawing: IRDocument) {
+  const name = drawingId(drawing);
+  const id = componentId("drawing", name);
+  return {
+    ...entry("drawing", { x: 0, y: 0 }, { name }),
+    content: [drawingJson(`${id}/ir`, resolveDrawing(drawing))],
+  };
+}
+
+function rootParameters(layout: Layout) {
+  const parameters = {
+    ...layout.preserved?.parameters,
+    ...(layout.inventory ? { inventory: true } : {}),
+    ...(layout.drawings ? { drawings: true } : {}),
+    ...(layout.removed.length ? { removed: layout.removed } : {}),
+  };
+  return Object.keys(parameters).length ? { parameters } : {};
 }
 
 function componentEntries(layout: Layout) {
@@ -54,28 +99,26 @@ function componentEntries(layout: Layout) {
 }
 
 export function saveBoardLayout(layout: Layout): string {
-  const origin = { x: 0, y: 0 };
-  const removed = layout.removed.map((name) => entry("removed", origin, { name }));
-  const drawings = layout.drawings?.map((drawing) =>
-    entry("drawing", origin, {
-      name: drawingId(drawing),
-      document: serializeDocument(drawing),
-    }),
-  );
+  const drawings = layout.drawings ?? [];
+  validateDrawingIds(drawings, [...Object.keys(layout.samples), ...Object.keys(layout.works)]);
   const table = openWorldJson({
     schemaId: worldSchema.id,
     schemaVersion: worldSchema.version,
     root: {
       tag: "world",
-      id: PLAYGROUND_BOARD_ID,
-      props: { version: "1", space: "2d" },
+      id: layout.preserved?.rootId ?? PLAYGROUND_BOARD_ID,
+      props: {
+        version: worldSchema.version,
+        space: "2d",
+        profile: BOARD_PROFILE,
+        units: "px",
+        y: "down",
+        ...rootParameters(layout),
+      },
       content: [
-        ...(layout.inventory ? [entry("inventory", origin, { name: PLAYGROUND_BOARD_ID })] : []),
         ...componentEntries(layout),
-        ...removed,
-        ...(drawings
-          ? [entry("drawings", origin, { name: PLAYGROUND_BOARD_ID }), ...drawings]
-          : []),
+        ...drawings.map(drawingEntry),
+        ...(layout.preserved?.nodes ?? []),
       ],
     },
   });

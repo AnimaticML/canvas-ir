@@ -72,7 +72,7 @@ import { CONNECTORS, CONTENT as CONTENT_AT, DRAWINGS, ICONS, WINDOWS, origin } f
 import { BoardDrawings } from "./world/board-drawings";
 import {
   materializeBoard,
-  openBoardLayout,
+  openBoard,
   readBoardComponent,
   saveBoardLayout,
   writeMorphBlend,
@@ -1151,10 +1151,17 @@ function validateComponentDefinitions(incoming: Layout): void {
 async function replacePlaygroundBoard(file: File): Promise<void> {
   const request = ++openRequest;
   try {
-    const incoming = openBoardLayout(await file.text());
+    const { layout: incoming, notes } = openBoard(await file.text());
     validateComponentDefinitions(incoming);
     await validateSampleDrawingIds(incoming, hooks.openLink);
-    if (request === openRequest && window.confirm("Replace the board saved in this browser?")) {
+    const kept = notes.map(({ id, tag, reason }) => `${id ?? tag}: ${reason}`);
+    for (const line of kept) {
+      log(`Kept, not shown: ${line}`);
+    }
+    const question = kept.length
+      ? `Replace the board saved in this browser? It also keeps ${String(kept.length)} element(s) the board does not show:\n${kept.join("\n")}`
+      : "Replace the board saved in this browser?";
+    if (request === openRequest && window.confirm(question)) {
       storage.write(incoming);
       location.reload();
     }
@@ -1825,8 +1832,9 @@ const chromeOptions: ConstructorParameters<typeof Chrome>[1] = {
     },
     { text: "Export SVG", onClick: exportSvg },
     {
-      text: "Export JSON",
-      onClick: () => download("board.json", "application/json", serializeDocument(scene.document)),
+      text: "Export Canvas IR",
+      onClick: () =>
+        download("board.canvas-ir.json", "application/json", serializeDocument(scene.document)),
     },
     { text: "Fit the board", onClick: () => setView(board.home()) },
     { text: "Add sample", onClick: bindSampleChooser(addBoardSample) },

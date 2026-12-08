@@ -31,7 +31,11 @@ export class PlacementForm {
 
   private readonly zLabel = element("position-z-label", HTMLLabelElement);
 
-  show(space: WorldSnapshot["space"], entity?: WorldEntity): void {
+  private readonly units = element("position-units", HTMLSpanElement);
+
+  show(world: Pick<WorldSnapshot, "space" | "units">, entity?: WorldEntity): void {
+    const { space } = world;
+    this.units.textContent = world.units ?? "m";
     this.zLabel.hidden = space === "2d";
     this.z.disabled = this.zLabel.hidden;
     this.fields.disabled = entity === undefined;

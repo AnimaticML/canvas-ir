@@ -175,6 +175,7 @@
       "name": "@canvas-ir/world-document",
       "version": "0.0.0",
       "dependencies": {
+        "canvas-ir": "workspace:*",
         "ml-collab-codec": "file:../../.vendor/ml-collab-codec/dist-package",
       },
     },

@@ -9,6 +9,7 @@
     "./interview.world": "./fixtures/interview.world"
   },
   "dependencies": {
+    "canvas-ir": "workspace:*",
     "ml-collab-codec": "file:../../.vendor/ml-collab-codec/dist-package"
   }
 }
