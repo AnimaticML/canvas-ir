@@ -2,7 +2,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-codec_commit=62c1eb2eeca84da4b3ae6aaa776dd4e9445abca5
+codec_commit=6e63b0ae64744bee271762ed5d2e7037f314d64d
 codec_path=.vendor/ml-collab-codec
 
 if [[ ! -d "$codec_path/.git" ]]; then
