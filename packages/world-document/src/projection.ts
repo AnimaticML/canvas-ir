@@ -117,6 +117,7 @@ function entity(table: Table, row: TableNode, placement: Placement): WorldEntity
   const resourceId = reference(row, "resource");
   const [drawingId] = drawingsOf(table, row);
   const componentId = reference(row, "component");
+  const owner = reference(row, "owner");
   const parameters = row.props.parameters as JsonObject | null | undefined;
   return {
     ...placement,
@@ -125,6 +126,7 @@ function entity(table: Table, row: TableNode, placement: Placement): WorldEntity
     ...(parameters !== undefined && parameters !== null ? { parameters } : {}),
     ...(componentId === undefined ? {} : { componentId }),
     ...(drawingId === undefined ? {} : { drawingId }),
+    ...(owner === undefined ? {} : { owner }),
   };
 }
 

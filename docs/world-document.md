@@ -87,9 +87,12 @@ upgraded on read and saved as version 2. Version 2 adds:
   one `group` or `op` element each, in drawing order (see below).
 - Elements with tags the schema does not declare are kept as they are and
   listed as `opaque` by `projectWorld`.
+- An entity's optional `owner` names the participant whose private region its
+  subtree is. A plain authority ignores it. A restricted room shows that
+  subtree only to its owner (see
+  [private regions](world-runtime.md#private-regions)).
 
-Every element has a stable ID unique within the document. Every element has a stable
-ID unique within the document. The root ID identifies the authored world, and
+Every element has a stable ID unique within the document. The root ID identifies the authored world, and
 views each have their own occurrence IDs.
 
 ```html

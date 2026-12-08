@@ -72,8 +72,9 @@ export const worldSchemaV1 = defineDocumentSchema({
  * targets, declared `units` and `y` direction, profile `parameters` on the
  * root, native Canvas IR drawings (`drawing` with ordered `group` and `op`
  * children) inside an entity, component pins (`component`, referenced by an
- * entity's `component`), resource revisions, and opaque preservation of
- * undeclared tags.
+ * entity's `component`), resource revisions, an entity `owner` that makes
+ * its subtree private to that participant under a restricted authority, and
+ * opaque preservation of undeclared tags.
  */
 export const worldSchema = defineDocumentSchema({
   id: "canvas-ir.world",
@@ -102,9 +103,17 @@ export const worldSchema = defineDocumentSchema({
     entity: {
       identity: "stable",
       content: { mode: "element" },
+      regionOwner: "owner",
       props: {
         type: "object",
-        properties: { ...placement, kind: id, resource: id, component: id, parameters: json },
+        properties: {
+          ...placement,
+          kind: id,
+          resource: id,
+          component: id,
+          owner: id,
+          parameters: json,
+        },
         required: ["position", "kind"],
         additionalProperties: false,
       },

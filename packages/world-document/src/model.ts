@@ -22,6 +22,8 @@ export interface WorldEntity extends Placement {
   readonly parameters?: JsonObject;
   /** The ID of the `component` pin the entity is an instance of, when it has one. */
   readonly componentId?: string;
+  /** The participant whose private region this entity's subtree is, when it has one. */
+  readonly owner?: string;
   /** The ID of the entity's native drawing, when it has one. */
   readonly drawingId?: string;
 }

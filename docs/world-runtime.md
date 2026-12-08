@@ -190,6 +190,58 @@ is a useful precedent for seeking without running scripts. The Planck example
 calls the existing adapter once per scheduled tick. The current Havok machine
 continues to configure its engine's own substeps. [Godot physics interpolation](https://docs.godotengine.org/en/stable/tutorials/physics/interpolation/physics_interpolation_introduction.html) · [Canvas IR Player](../packages/core/src/timeline.ts) · [Planck adapter](../packages/physics/src/index.ts) · [Havok machine](../packages/playground/src/machine.ts)
 
+## Commit, retry and restart
+
+A room holds the World as the Codec authority and orders every edit, from
+editors and from runtime sessions alike. It does not run the simulation.
+`WorldRoom` and `PlaySession` in `@canvas-ir/world-example` show the contract
+on the breakable wall and the tabletop challenge.
+
+- A run starts from one World revision and steps physics on its own. It writes
+  back only through a commit: one Codec transaction, here `commitBreak`, which
+  sets the wall's `broken` and moves its pin to 1.1.
+- Provenance. The request's `baseRevision` is the revision the run read. The
+  room records the run's tick beside the request ID and the committed revision.
+- Retry identity. A commit is a Codec request with a replica and sequence
+  number. A retry sends the same bytes. The room answers a request it already
+  decided with the stored receipt and changes nothing.
+- A changed target. The commit carries guards on what the run read: the wall's
+  authored parameters at the base revision. If an editor changes them during
+  the run, the room rejects the commit as stale and the run's result stays
+  runtime state. A run that already has the edit does not author the commit.
+  Edits to other elements are rebased and kept.
+- Checkpoint. The room's private checkpoint holds the World's authority state
+  (rows, retained transitions, receipts, so the pinned components and
+  resources come with it), the provenance log, and each run's resume record:
+  base revision, confirmed turns, tick, and its client session with any commit
+  in flight. A viewer joins from a bootstrap instead.
+- Restart. The room restores from its checkpoint. A run rebuilds its board
+  from the base revision, replays its confirmed turns to the same tick and
+  state, and resends its commit. The commit applies once whether or not it
+  reached the room before the restart.
+- Undo. Undoing the commit reverts `broken` and the pin in one step and keeps
+  other edits. It does not rewind the run: elapsed ticks, the broken wall in
+  the running board and the challenge result stay. Replay means a new run from
+  a revision and its inputs.
+
+Hot-apply of authored edits into a running simulation and client prediction
+are deferred until a scenario needs them.
+
+## Private regions
+
+An entity's `owner` makes its subtree private. The card table example opens
+a World with a public `table` and one `hand` per player in a Codec
+`RestrictedAuthority`. Each participant's view and events hold only public
+elements and their own regions. The `playCard` rule moves a card from the
+player's own hand to the table, which makes it public; playing another
+player's card is refused without revealing it. A player who reconnects joins
+from a bootstrap of their current projection. The observer's export is a
+portable World with no hands, while the room's checkpoint keeps them.
+
+A restricted room cannot yet resume from a checkpoint with its receipts: the
+Codec's `RestrictedAuthority` starts from a table. Restart is covered for the
+full-authority room above.
+
 ## Observation contract
 
 Register the scene's source identities when it is built. The observer resolves a

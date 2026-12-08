@@ -65,6 +65,8 @@ export class BreakableBoard {
 
   private impulse = 0;
 
+  private stepped = 0;
+
   private constructor(
     private readonly spec: BoardSpec,
     wasm: Havok,
@@ -93,7 +95,13 @@ export class BreakableBoard {
     return new BreakableBoard(breakableSpec(source), wasm);
   }
 
+  /** Fixed physics steps run since the board opened. */
+  get ticks(): number {
+    return this.stepped;
+  }
+
   step(speed: number): void {
+    this.stepped += 1;
     const end = this.finishZ;
     const remaining = end - position(this.tile).z;
     this.tile.body.setLinearVelocity(
