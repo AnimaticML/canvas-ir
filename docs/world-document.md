@@ -122,6 +122,51 @@ views each have their own occurrence IDs.
   Optional JSON `parameters` are passed as authored. The app owns the component
   registry, parameter validation and behavior.
 
+### Component pins
+
+```html
+<component id="breakable" name="canvas-ir.breakable" declaration="1.1.0" implementation="1.1.0" />
+<entity id="clay-screen" kind="breakable" component="breakable" position.x="0" position.y="0">
+  <script type="application/json">
+    { "parameters": { "width": 3, "opening": 1.3, "broken": true } }
+  </script>
+</entity>
+<resource id="brick" uri="assets/brick.glb" revision="sha256-…" />
+```
+
+A `component` element pins a component: its `name`, the `declaration`
+version its authored data follows and, optionally, the `implementation`
+version that wrote it. An entity names its pin in `component`; its
+`parameters` are then the component's authored properties. A resource's
+optional `revision` pins the content it was authored against. Pins carry no
+code. Four things are separate:
+
+| Concern                                | Where it lives                                                |
+| -------------------------------------- | ------------------------------------------------------------- |
+| Which dialect the file targets         | The root `profile`, checked by the consumer                   |
+| Which data version an instance follows | The `component` pin's `declaration`                           |
+| Which code may run for it              | The host's installed catalog and its admission policy (Shell) |
+| Which asset content it uses            | The resource's `revision`                                     |
+
+The host passes its installed `ComponentDeclaration`s to `componentStatus`.
+An installed declaration reads data of the same major version and an equal or
+older minor version; a newer minor version only adds optional properties.
+Each pinned instance is `supported`, `invalid` (its data fails validation),
+`missing` (not installed) or `incompatible` (saved with a newer or other major
+version). `checkComponentWrites` refuses a candidate that changes the
+parameters or pin of an instance the host cannot read, before the saved
+document is replaced; its placement and every other element stay editable,
+and its data is kept as it is. `pinComponent` adds a pin or moves it to an
+installed version, in the same transaction as the edit that needs it, so one
+undo reverts both. Migration across major versions, replacement of a
+component with existing history, and loading code are out of scope here.
+
+Runtime state is rebuilt by the host from authored properties. The
+[breakable wall](playground-breakable.md) is the worked example: version 1.0
+holds its size, passage and threshold; version 1.1 adds `broken`, written
+only by the commit action. Damage during play is not saved until it is
+committed.
+
 ### Native drawings
 
 ```html

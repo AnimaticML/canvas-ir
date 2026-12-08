@@ -13,7 +13,8 @@
     "./depth": "./src/interview-depth.ts",
     "./play": "./src/play.ts",
     "./play.world": "./fixtures/play.world",
-    "./preview": "./src/world-preview.ts"
+    "./preview": "./src/world-preview.ts",
+    "./breakable-component": "./src/breakable-component.ts"
   },
   "dependencies": {
     "@babylonjs/core": "9.31.3",

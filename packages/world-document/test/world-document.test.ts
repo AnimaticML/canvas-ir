@@ -191,3 +191,29 @@ test("diagnoses dangling or mistyped references and placement cycles", () => {
   });
   expect(cycle.diagnostics[0]?.message).toContain("host → table");
 });
+
+test("version 2 pins components and resource revisions", () => {
+  const source = `<world id="pins" version="2" space="3d">
+    <component id="wall-pin" name="demo.wall" declaration="1.2.0" implementation="1.2.3" />
+    <resource id="brick" uri="assets/brick.glb" revision="sha256-abc" />
+    <entity id="wall" kind="wall" component="wall-pin" resource="brick" position.x="0" position.y="0" />
+  </world>`;
+  const world = unwrap(projectWorld(unwrap(openWorldSource(source))));
+  expect(world.entities.get("wall")?.componentId).toBe("wall-pin");
+  expect(world.components.get("wall-pin")).toEqual({
+    id: "wall-pin",
+    name: "demo.wall",
+    declaration: "1.2.0",
+    implementation: "1.2.3",
+  });
+  expect(world.resourceRevisions.get("brick")).toBe("sha256-abc");
+  expect(
+    openWorldSource(source.replace('component="wall-pin"', 'component="brick"')),
+  ).toMatchObject({
+    ok: false,
+    diagnostics: [{ code: "danglingReference", path: "wall.component" }],
+  });
+  expect(openWorldSource(source.replace('declaration="1.2.0"', 'declaration="latest"')).ok).toBe(
+    false,
+  );
+});

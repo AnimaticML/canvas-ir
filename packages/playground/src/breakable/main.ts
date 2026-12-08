@@ -1,5 +1,7 @@
 import HavokPhysics from "@babylonjs/havok";
 import { BreakableBoard } from "@canvas-ir/world-example/breakable";
+import { AuthoringDocument } from "@canvas-ir/world-example/authoring";
+import { breakableCatalog, commitBreak } from "@canvas-ir/world-example/breakable-component";
 import bundled from "@canvas-ir/world-example/breakable.world" with { type: "text" };
 import { element } from "../world/controls";
 import { saveWorldFile } from "../world/files";
@@ -36,6 +38,8 @@ class BreakableReview {
     element("strong", HTMLButtonElement),
   ] as const;
 
+  private readonly keepOpen = element("keep-open", HTMLButtonElement);
+
   constructor(private readonly wasm: Havok) {
     this.board = BreakableBoard.open(this.source, wasm);
     this.buttons[0].addEventListener("click", () => {
@@ -47,6 +51,9 @@ class BreakableReview {
     element("reset", HTMLButtonElement).addEventListener("click", () => {
       this.cancelImport();
       this.replace(this.source);
+    });
+    this.keepOpen.addEventListener("click", () => {
+      this.commit();
     });
     element("save-world", HTMLButtonElement).addEventListener("click", () => {
       saveWorldFile("breakable-board", this.source);
@@ -60,6 +67,18 @@ class BreakableReview {
     this.enablePush(true);
   }
 
+  /** Write the break into the document, so reopening or resetting starts with the passage open. */
+  private commit(): void {
+    const authoring = new AuthoringDocument(this.source, breakableCatalog);
+    const { wall } = this.board.read();
+    authoring.change((builder, world) => {
+      commitBreak(builder, world, wall.id);
+    });
+    this.source = authoring.exportSource();
+    this.keepOpen.disabled = true;
+    this.status.textContent = "Saved in the document: the passage stays open";
+  }
+
   private replace(source: string): void {
     const next = BreakableBoard.open(source, this.wasm);
     cancelAnimationFrame(this.frame);
@@ -68,6 +87,7 @@ class BreakableReview {
     this.board = next;
     this.show("Ready");
     this.enablePush(true);
+    this.keepOpen.disabled = true;
   }
 
   private enablePush(enabled: boolean): void {
@@ -92,6 +112,8 @@ class BreakableReview {
       }
       const crossed = this.board.crossed();
       this.show(crossed ? "Tile reached the other side" : "Tile stopped at the wall");
+      const { wall } = this.board.read();
+      this.keepOpen.disabled = wall.state !== "broken" || wall.broken;
     };
     this.frame = requestAnimationFrame(step);
   }

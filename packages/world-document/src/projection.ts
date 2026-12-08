@@ -16,6 +16,7 @@ import {
 import type {
   Placement,
   WorldCamera,
+  WorldComponent,
   WorldDrawing,
   WorldEntity,
   WorldOpaque,
@@ -26,6 +27,7 @@ import type {
 
 export type {
   WorldCamera,
+  WorldComponent,
   WorldDrawing,
   WorldEntity,
   WorldOpaque,
@@ -114,12 +116,14 @@ function resolvePositions(
 function entity(table: Table, row: TableNode, placement: Placement): WorldEntity {
   const resourceId = reference(row, "resource");
   const [drawingId] = drawingsOf(table, row);
+  const componentId = reference(row, "component");
   const parameters = row.props.parameters as JsonObject | null | undefined;
   return {
     ...placement,
     kind: requiredReference(row, "kind"),
     ...(resourceId !== undefined ? { resourceId } : {}),
     ...(parameters !== undefined && parameters !== null ? { parameters } : {}),
+    ...(componentId === undefined ? {} : { componentId }),
     ...(drawingId === undefined ? {} : { drawingId }),
   };
 }
@@ -137,6 +141,10 @@ class Rows {
   readonly entities = new Map<string, WorldEntity>();
 
   readonly resources = new Map<string, string>();
+
+  readonly resourceRevisions = new Map<string, string>();
+
+  readonly components = new Map<string, WorldComponent>();
 
   readonly cameras = new Map<string, WorldCamera>();
 
@@ -180,9 +188,19 @@ class Rows {
     }
   }
 
+  private addResource(row: TableNode): void {
+    this.resources.set(row.id, requiredReference(row, "uri"));
+    const revision = reference(row, "revision");
+    if (revision !== undefined) {
+      this.resourceRevisions.set(row.id, revision);
+    }
+  }
+
   private addOther(row: TableNode): void {
     if (row.tag === "resource") {
-      this.resources.set(row.id, requiredReference(row, "uri"));
+      this.addResource(row);
+    } else if (row.tag === "component") {
+      this.components.set(row.id, componentOf(row));
     } else if (row.tag === "view") {
       this.views.set(row.id, view(row, this.root));
     } else {
@@ -199,8 +217,19 @@ function projectRows(table: Table, root: TableNode, placements: Map<string, Plac
   for (const row of table.values()) {
     rows.add(row);
   }
-  const { entities, resources, cameras, views, drawings, opaque } = rows;
-  return { entities, resources, cameras, views, drawings, opaque };
+  const { entities, resources, resourceRevisions, components, cameras, views, drawings, opaque } =
+    rows;
+  return { entities, resources, resourceRevisions, components, cameras, views, drawings, opaque };
+}
+
+function componentOf(row: TableNode): WorldComponent {
+  const implementation = reference(row, "implementation");
+  return {
+    id: row.id,
+    name: requiredReference(row, "name"),
+    declaration: requiredReference(row, "declaration"),
+    ...(implementation === undefined ? {} : { implementation }),
+  };
 }
 
 function opaqueRow(row: TableNode, parent: TableNode): WorldOpaque {

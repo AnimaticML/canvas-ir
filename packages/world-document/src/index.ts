@@ -16,6 +16,10 @@ import { worldSchema, worldSchemaV1 } from "./schema";
 
 export { worldSchema, worldSchemaV1 };
 
+export { checkComponentWrites, componentStatus, pinComponent, readsVersion } from "./components";
+
+export type { ComponentDeclaration, ComponentStatus } from "./components";
+
 export {
   drawingJson,
   insertDrawing,
@@ -28,6 +32,7 @@ export {
 
 export type {
   WorldCamera,
+  WorldComponent,
   WorldDrawing,
   WorldEntity,
   WorldOpaque,

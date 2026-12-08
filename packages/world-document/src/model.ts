@@ -20,8 +20,22 @@ export interface WorldEntity extends Placement {
   readonly kind: string;
   readonly resourceId?: string;
   readonly parameters?: JsonObject;
+  /** The ID of the `component` pin the entity is an instance of, when it has one. */
+  readonly componentId?: string;
   /** The ID of the entity's native drawing, when it has one. */
   readonly drawingId?: string;
+}
+
+/**
+ * A dependency pin: the component's name, the declaration version its
+ * authored data follows, and optionally the implementation version that
+ * wrote it. It carries no code; the host gives the pin meaning.
+ */
+export interface WorldComponent {
+  readonly id: string;
+  readonly name: string;
+  readonly declaration: string;
+  readonly implementation?: string;
 }
 
 export interface WorldDrawing {
@@ -58,6 +72,9 @@ export interface WorldSnapshot {
   readonly defaultCameraId?: string;
   readonly entities: ReadonlyMap<string, WorldEntity>;
   readonly resources: ReadonlyMap<string, string>;
+  /** The revision each pinned resource was authored against, by resource ID. */
+  readonly resourceRevisions: ReadonlyMap<string, string>;
+  readonly components: ReadonlyMap<string, WorldComponent>;
   readonly cameras: ReadonlyMap<string, WorldCamera>;
   readonly views: ReadonlyMap<string, WorldView>;
   readonly drawings: ReadonlyMap<string, WorldDrawing>;
@@ -70,6 +87,7 @@ export const PARENTS: Readonly<Record<string, readonly string[]>> = {
   camera: ["world", "entity"],
   resource: ["world"],
   view: ["world"],
+  component: ["world"],
   drawing: ["entity"],
   group: ["drawing"],
   op: ["drawing"],

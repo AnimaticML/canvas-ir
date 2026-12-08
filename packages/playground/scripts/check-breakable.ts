@@ -27,6 +27,20 @@ async function checkReinforced(frame: FrameLocator): Promise<void> {
   assert((await tileZ(frame)) < -0.3);
 }
 
+/** A committed break is authored state: resetting starts with the passage open. */
+async function checkCommittedBreak(frame: FrameLocator): Promise<void> {
+  const keep = frame.getByRole("button", { name: "Keep the passage open" });
+  assert(await keep.isDisabled());
+  await frame.getByRole("button", { name: "Strong push" }).click();
+  await frame.getByText("Tile reached the other side", { exact: true }).waitFor();
+  await keep.click();
+  await frame.getByText("Saved in the document: the passage stays open").waitFor();
+  await frame.getByRole("button", { name: "Reset board" }).click();
+  await waitBoard(frame, "broken");
+  assert(Math.abs((await tileZ(frame)) + 2.4) < 0.001);
+  assert(await keep.isDisabled());
+}
+
 export async function checkBreakable(page: Page): Promise<void> {
   const demo = page.frameLocator("#breakable-embed");
   const reset = demo.getByRole("button", { name: "Reset board" });
@@ -44,6 +58,8 @@ export async function checkBreakable(page: Page): Promise<void> {
   await reset.click();
   await waitBoard(demo, "intact");
   assert(Math.abs((await tileZ(demo)) + 2.4) < 0.001);
+
+  await checkCommittedBreak(demo);
 
   await checkReinforced(demo);
   await page.getByRole("button", { name: "Close breakable" }).click();

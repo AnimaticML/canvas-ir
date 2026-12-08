@@ -72,7 +72,10 @@ export class BreakableBoard {
     this.plugin = fixedHavok(this.scene, wasm);
     const { wall, tile } = spec;
     this.walls = [-1, 1].map((sign) => createBox(this.scene, side(wall, sign), 0));
-    this.center = createBox(this.scene, { ...wall, width: wall.opening }, 0);
+    // A break committed to the document opens the passage from the start.
+    this.center = wall.broken
+      ? undefined
+      : createBox(this.scene, { ...wall, width: wall.opening }, 0);
     this.tile = createBox(
       this.scene,
       { ...tile, width: tileSize, height: tileSize, depth: tileSize },

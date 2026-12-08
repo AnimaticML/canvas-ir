@@ -13,7 +13,12 @@ of a deeper wall by enough distance for the full tile to clear the passage.
 
 **Save .world** exports the authored board. The tile's current position and
 damage are runtime state. **Open .world** and **Reset board** both start with
-the intact authored wall.
+the authored wall. After a strong push, **Keep the passage open** commits the
+break to the document: it sets the wall's `broken` property and pins the wall
+at `canvas-ir.breakable` 1.1, so reset, save and reopen start with the passage
+open. A host that installs only version 1.0 reports the newer pin, keeps the
+data and refuses to change the wall, while other edits still work (see
+[component pins](world-document.md#component-pins)).
 
 The [headless Havok test](../packages/world-example/test/breakable.test.ts)
 checks both impacts, a changed authored threshold, a real crossing and reset.

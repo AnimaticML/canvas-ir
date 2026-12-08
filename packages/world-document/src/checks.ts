@@ -76,6 +76,7 @@ function checkRowReferences(
 ): void {
   if (row.tag === "entity") {
     check(row, "resource", "resource");
+    check(row, "component", "component");
   }
   if (row.tag === "camera") {
     check(row, "target", "entity");

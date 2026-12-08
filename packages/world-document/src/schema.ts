@@ -18,6 +18,8 @@ const sceneChildren = ["entity", "camera"] as const;
 
 const json = { type: "object", additionalProperties: true } as const;
 
+const semver = { type: "string", pattern: "^\\d+\\.\\d+\\.\\d+$" } as const;
+
 const leaf = (properties: Readonly<Record<string, JsonSchema>>, required: readonly string[] = []) =>
   ({
     identity: "stable",
@@ -69,7 +71,9 @@ export const worldSchemaV1 = defineDocumentSchema({
  * Version 2 adds, over version 1: a `profile` naming the dialect a file
  * targets, declared `units` and `y` direction, profile `parameters` on the
  * root, native Canvas IR drawings (`drawing` with ordered `group` and `op`
- * children) inside an entity, and opaque preservation of undeclared tags.
+ * children) inside an entity, component pins (`component`, referenced by an
+ * entity's `component`), resource revisions, and opaque preservation of
+ * undeclared tags.
  */
 export const worldSchema = defineDocumentSchema({
   id: "canvas-ir.world",
@@ -100,11 +104,15 @@ export const worldSchema = defineDocumentSchema({
       content: { mode: "element" },
       props: {
         type: "object",
-        properties: { ...placement, kind: id, resource: id, parameters: json },
+        properties: { ...placement, kind: id, resource: id, component: id, parameters: json },
         required: ["position", "kind"],
         additionalProperties: false,
       },
     },
+    component: leaf({ name: id, declaration: semver, implementation: semver }, [
+      "name",
+      "declaration",
+    ]),
     drawing: {
       identity: "stable",
       content: { mode: "element", allowedTags: ["group", "op"] },
@@ -125,5 +133,6 @@ export const worldSchema = defineDocumentSchema({
       },
     },
     ...common,
+    resource: leaf({ uri: id, revision: id }, ["uri"]),
   },
 });

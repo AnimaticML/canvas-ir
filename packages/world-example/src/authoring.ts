@@ -1,5 +1,6 @@
 import {
   applyWorldChanges,
+  checkComponentWrites,
   moveCamera,
   moveEntity,
   openWorldJson,
@@ -9,7 +10,7 @@ import {
   worldToJson,
   worldToSource,
 } from "@canvas-ir/world-document";
-import type { WorldPosition, WorldSnapshot } from "@canvas-ir/world-document";
+import type { ComponentDeclaration, WorldPosition, WorldSnapshot } from "@canvas-ir/world-document";
 import { ChangeBuilder, DiagnosticError, invertChanges } from "ml-collab-codec";
 import type { Change, Result, Table } from "ml-collab-codec";
 
@@ -31,7 +32,15 @@ export class AuthoringDocument {
 
   private readonly history: (readonly Change[])[] = [];
 
-  constructor(source: string) {
+  /**
+   * `catalog` lists the component declarations this host installed. Edits to
+   * the parameters or pin of a component it cannot read are refused; the
+   * rest of the world stays editable.
+   */
+  constructor(
+    source: string,
+    private readonly catalog: readonly ComponentDeclaration[] = [],
+  ) {
     this.table = unwrap(openWorldSource(source));
     this.snapshot = unwrap(projectWorld(this.table));
   }
@@ -57,7 +66,7 @@ export class AuthoringDocument {
   }
 
   reopen(saved: unknown): void {
-    this.replace(unwrap(openWorldJson(saved)));
+    this.replace(unwrap(openWorldJson(saved)), false);
     this.history.length = 0;
   }
 
@@ -79,6 +88,13 @@ export class AuthoringDocument {
     });
   }
 
+  /** One undoable transaction of any World edits, such as a component action. */
+  change(write: (builder: ChangeBuilder, world: WorldSnapshot) => void): void {
+    this.edit((builder) => {
+      write(builder, this.snapshot);
+    });
+  }
+
   undo(): void {
     const last = this.history.at(-1);
     if (last) {
@@ -87,8 +103,11 @@ export class AuthoringDocument {
     }
   }
 
-  private replace(next: Table): void {
+  private replace(next: Table, guard = true): void {
     const projected = unwrap(projectWorld(next));
+    if (guard) {
+      checkComponentWrites(this.snapshot, projected, this.catalog);
+    }
     this.table = next;
     this.snapshot = projected;
     this.changeNumber += 1;
