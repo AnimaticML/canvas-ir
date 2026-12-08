@@ -1,4 +1,5 @@
 import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
+import { openSequenceSource } from "../src/sequence";
 import { DepthInterview, interviewViewport } from "../src/interview-depth";
 
 const shots = [
@@ -30,11 +31,20 @@ function showPair(interview: DepthInterview, id: string): void {
   }
 }
 
-const source = await fetch("/interview.world");
-if (!source.ok) {
-  throw new Error(`Unable to load the interview document (${String(source.status)})`);
+async function load(path: string): Promise<string> {
+  const response = await fetch(path);
+  if (!response.ok) {
+    throw new Error(`Unable to load ${path} (${String(response.status)})`);
+  }
+  return response.text();
 }
-const interview = new DepthInterview(await source.text());
+
+const [world, sequence] = await Promise.all([
+  load("/interview.world"),
+  load("/interview.sequence"),
+]);
+
+const interview = new DepthInterview(world, openSequenceSource(sequence));
 try {
   interview.execution.advanceTo(0.6);
   showPair(interview, "before");

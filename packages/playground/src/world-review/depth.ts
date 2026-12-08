@@ -1,5 +1,7 @@
 import interviewSource from "@canvas-ir/world-document/interview.world" with { type: "text" };
+import sequenceSource from "@canvas-ir/world-example/interview.sequence" with { type: "text" };
 import { DepthInterview, interviewViewport } from "@canvas-ir/world-example/depth";
+import { openSequenceSource } from "@canvas-ir/world-example/sequence";
 import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
 import { bindReview, figure, frames, report } from "./ui";
 
@@ -9,7 +11,7 @@ const shots = [
 ] as const;
 
 export function mountDepth(): void {
-  const interview = new DepthInterview(interviewSource);
+  const interview = new DepthInterview(interviewSource, openSequenceSource(sequenceSource));
   const renderer = new SVGRenderer();
   renderer.setSize(interviewViewport.width, interviewViewport.height);
   interview.execution.advanceTo(0.6);

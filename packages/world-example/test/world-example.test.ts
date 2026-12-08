@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { expect, test } from "bun:test";
 import type { Observation } from "@canvas-ir/observation";
-import { createCinema, createInterview } from "../src";
+import { createCinema, createInterview, openSequenceSource } from "../src";
 
-const [interviewSource, cinemaSource] = await Promise.all([
+const [interviewSource, cinemaSource, sequenceSource] = await Promise.all([
   Bun.file(new URL("../../world-document/fixtures/interview.world", import.meta.url)).text(),
   Bun.file(new URL("../fixtures/cinema.world", import.meta.url)).text(),
+  Bun.file(new URL("../fixtures/interview.sequence", import.meta.url)).text(),
 ]);
+
+const sequence = openSequenceSource(sequenceSource);
 
 function captured(result: Observation) {
   if (result.status !== "ready") {
@@ -48,7 +51,7 @@ function expectSameGuest(
 }
 
 test("two placements observe the same authored character at the same world instant", async () => {
-  const interview = createInterview(interviewSource);
+  const interview = createInterview(interviewSource, sequence);
   interview.reopen(JSON.parse(JSON.stringify(interview.save())));
   const original = interview.save();
   interview.execution.advanceTo(1);
@@ -75,7 +78,7 @@ test("two placements observe the same authored character at the same world insta
 });
 
 test("fractional parent times can capture the same established source instant", async () => {
-  const interview = createInterview(interviewSource);
+  const interview = createInterview(interviewSource, sequence);
   interview.execution.advanceTo(0.6);
   const before = interview.execution.readClock();
   const [left, right] = await Promise.all([

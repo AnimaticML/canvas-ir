@@ -6,6 +6,7 @@ import { RecordingContext, Scene } from "canvas-ir";
 import type { Point } from "canvas-ir";
 import { AuthoringDocument } from "./authoring";
 import { isInterviewInstant } from "./interview-time";
+import type { Sequence } from "./sequence";
 import { sources } from "./sources";
 
 const point = ({ x, y }: WorldPosition): Point => ({ x: 180 + x * 50, y: 175 - y * 50 });
@@ -74,16 +75,18 @@ class Interview {
 
   private sceneRevision: number;
 
-  constructor(source: string) {
+  constructor(
+    source: string,
+    private readonly sequence: Sequence,
+  ) {
     this.document = new AuthoringDocument(source);
     this.scene = interviewScene(this.document.world);
     this.sceneRevision = this.document.revision;
   }
 
   async capture(shot: ShotRequest): Promise<Observation> {
-    if (
-      !isInterviewInstant(shot.occurrenceId, shot.parentSeconds, this.execution.readClock().seconds)
-    ) {
+    const cut = { sequence: this.sequence, world: this.document.world };
+    if (!isInterviewInstant(cut, shot, this.execution.readClock().seconds)) {
       return { status: "unsupported", capability: "historical-state" };
     }
     const observer = this.observer(shot.occurrenceId);
@@ -141,6 +144,7 @@ class Interview {
   }
 }
 
-export function createInterview(source: string) {
-  return new Interview(source);
+/** An interview World cut by a sequence document. */
+export function createInterview(source: string, sequence: Sequence) {
+  return new Interview(source, sequence);
 }

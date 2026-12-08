@@ -23,3 +23,8 @@ declare module "*.world" {
   const source: string;
   export default source;
 }
+
+declare module "*.sequence" {
+  const source: string;
+  export default source;
+}

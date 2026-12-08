@@ -1,9 +1,14 @@
 import { expect, test } from "bun:test";
 import { DepthInterview } from "../src/interview-depth";
+import { openSequenceSource } from "../src/sequence";
 
 const source = await Bun.file(
   new URL("../../world-document/fixtures/interview.world", import.meta.url),
 ).text();
+
+const sequence = openSequenceSource(
+  await Bun.file(new URL("../fixtures/interview.sequence", import.meta.url)).text(),
+);
 
 const shot = { occurrenceId: "shot", parentSeconds: 0.6, entityId: "guest" };
 
@@ -37,7 +42,7 @@ function expectSameSource(left: ReturnType<typeof ready>, right: ReturnType<type
 }
 
 test("two virtual cameras pick one authored subject and only the edited camera changes projection", () => {
-  const interview = new DepthInterview(source);
+  const interview = new DepthInterview(source, sequence);
   let steps = 0;
   interview.execution.registerSimulation("test-physics", {
     hz: 60,

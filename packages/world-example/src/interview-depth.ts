@@ -5,6 +5,7 @@ import { Box3, Vector3 } from "three";
 import type { Camera, Scene } from "three";
 import { AuthoringDocument } from "./authoring";
 import { isInterviewInstant } from "./interview-time";
+import type { Sequence } from "./sequence";
 import { sources } from "./sources";
 import { WorldPreview, worldViewport } from "./world-preview";
 
@@ -50,7 +51,11 @@ export class DepthInterview {
 
   private readonly entitySources;
 
-  constructor(source: string) {
+  /** `sequence` is the host document that places each view on the time line. */
+  constructor(
+    source: string,
+    private readonly sequence: Sequence,
+  ) {
     this.document = new AuthoringDocument(source);
     if (this.document.world.space !== "3d") {
       throw new Error("Expected a 3D interview document");
@@ -77,7 +82,8 @@ export class DepthInterview {
 
   capture(shot: DepthShot, render?: RenderView) {
     const clock = this.execution.readClock();
-    if (!isInterviewInstant(shot.occurrenceId, shot.parentSeconds, clock.seconds)) {
+    const cut = { sequence: this.sequence, world: this.document.world };
+    if (!isInterviewInstant(cut, shot, clock.seconds)) {
       return { status: "unsupported", capability: "historical-state" } as const;
     }
     const snapshot = this.document.world;

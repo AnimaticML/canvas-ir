@@ -1,11 +1,12 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { createCinema, createInterview } from "../src";
+import { createCinema, createInterview, openSequenceSource } from "../src";
 import type { Observation } from "@canvas-ir/observation";
 
-const [interviewSource, cinemaSource] = await Promise.all([
+const [interviewSource, cinemaSource, sequenceSource] = await Promise.all([
   Bun.file(new URL("../../world-document/fixtures/interview.world", import.meta.url)).text(),
   Bun.file(new URL("../fixtures/cinema.world", import.meta.url)).text(),
+  Bun.file(new URL("../fixtures/interview.sequence", import.meta.url)).text(),
 ]);
 
 const output = Bun.argv[2];
@@ -33,7 +34,7 @@ async function show(
   return result;
 }
 
-const interview = createInterview(interviewSource);
+const interview = createInterview(interviewSource, openSequenceSource(sequenceSource));
 try {
   interview.reopen(JSON.parse(JSON.stringify(interview.save())));
   interview.execution.advanceTo(1);

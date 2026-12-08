@@ -1,20 +1,27 @@
 import { sourceTime } from "@canvas-ir/runtime";
-import type { SourceRange } from "@canvas-ir/runtime";
+import type { WorldSnapshot } from "@canvas-ir/world-document";
+import { shotRanges } from "./sequence";
+import type { Sequence } from "./sequence";
 
-const shotRanges = new Map<string, SourceRange>([
-  ["shot", { parentStart: 0, sourceStart: 0, duration: 2 }],
-  ["reverse-shot", { parentStart: 5, sourceStart: 0.5, duration: 2 }],
-]);
+interface ShotInstant {
+  readonly occurrenceId: string;
+  readonly parentSeconds: number;
+}
 
+/**
+ * Whether a shot's parent time maps to the instant the world has reached,
+ * using the time ranges the sequence document gives each view.
+ */
 export function isInterviewInstant(
-  occurrenceId: string,
-  parentSeconds: number,
+  cut: { readonly sequence: Sequence; readonly world: WorldSnapshot },
+  shot: ShotInstant,
   establishedSeconds: number,
 ): boolean {
-  const range = shotRanges.get(occurrenceId);
+  const range = shotRanges(cut.sequence, cut.world).get(shot.occurrenceId);
   if (!range) {
-    throw new Error(`Unknown occurrence "${occurrenceId}"`);
+    throw new Error(`No shot places occurrence "${shot.occurrenceId}"`);
   }
+  const { parentSeconds } = shot;
   const mapped = sourceTime(range, parentSeconds);
   if (mapped === undefined) {
     return false;

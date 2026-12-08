@@ -1,0 +1,4 @@
+<sequence id="interview-cut" version="1" world="interview">
+  <shot id="opening" view="shot" parent-start="0" source-start="0" duration="2" />
+  <shot id="answer" view="reverse-shot" parent-start="5" source-start="0.5" duration="2" />
+</sequence>

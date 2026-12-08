@@ -37,7 +37,17 @@ The last example prints observation metadata and writes SVGs to the supplied
 directory. The interview uses the authoring fixture with a front-elevation
 projection and simple shapes. The two shots reuse the scene at overlapping
 source times. They have individual camera crops and another crop for temporary
-inspection. The cinema uses a Planck-driven visitor and a procedural color reel
+inspection.
+
+The shot ranges live in a host document,
+[`interview.sequence`](../packages/world-example/fixtures/interview.sequence)
+(schema `canvas-ir.sequence` version 1). It names the World it cuts by
+document ID, and each `shot` places one of the World's views (an occurrence)
+with a parent start, source start, duration and optional rate. The World does
+not reference the sequence. Opening it against a World reports a different
+World, a missing view, or a view placed twice. A reprise is a second view in
+the World. The sequence reopens from its JSON or tagged source with the same
+shot and occurrence IDs, and captures keep their authored sources. The cinema uses a Planck-driven visitor and a procedural color reel
 as the sampled media provider.
 
 ### Interview cameras in 3D

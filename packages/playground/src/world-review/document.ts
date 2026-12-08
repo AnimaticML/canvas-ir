@@ -1,5 +1,6 @@
 import interviewSource from "@canvas-ir/world-document/interview.world" with { type: "text" };
-import { createInterview } from "@canvas-ir/world-example";
+import sequenceSource from "@canvas-ir/world-example/interview.sequence" with { type: "text" };
+import { createInterview, openSequenceSource } from "@canvas-ir/world-example";
 import { bindReview, frames, report, svgFrames } from "./ui";
 
 type Interview = ReturnType<typeof createInterview>;
@@ -22,7 +23,7 @@ async function renderDocument(interview: Interview, roundTrip: string): Promise<
 }
 
 export function mountDocument(): void {
-  const interview = createInterview(interviewSource);
+  const interview = createInterview(interviewSource, openSequenceSource(sequenceSource));
   interview.execution.advanceTo(1);
   let roundTrip = "Ready to save and reopen";
 
