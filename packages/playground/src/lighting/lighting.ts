@@ -13,10 +13,7 @@ function setRange(input: HTMLInputElement, limit: number): void {
 class LightingReview {
   private board = new LightingBoard(source);
 
-  private readonly scene = new LightingScene(
-    element("lighting-preview", HTMLCanvasElement),
-    this.board.texture,
-  );
+  private readonly scene = new LightingScene(element("lighting-preview", HTMLCanvasElement));
 
   private readonly lamp = element("live-light", HTMLInputElement);
 

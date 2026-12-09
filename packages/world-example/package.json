@@ -17,7 +17,9 @@
     "./breakable-component": "./src/breakable-component.ts",
     "./body": "./src/body-component.ts",
     "./interview.sequence": "./fixtures/interview.sequence",
-    "./sequence": "./src/sequence.ts"
+    "./sequence": "./src/sequence.ts",
+    "./room": "./src/room-components.ts",
+    "./room-babylon": "./src/room-babylon.ts"
   },
   "dependencies": {
     "@babylonjs/core": "9.31.3",

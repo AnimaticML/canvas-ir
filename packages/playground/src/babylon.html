@@ -83,7 +83,8 @@
         display: flex;
         gap: 8px;
       }
-      .controls button {
+      .controls button,
+      .controls .file {
         border: 0;
         border-radius: 999px;
         padding: 12px 20px;
@@ -95,6 +96,12 @@
         box-shadow: 0 4px 16px rgba(15, 23, 42, 0.25);
         cursor: pointer;
         white-space: nowrap;
+      }
+      .controls .file[hidden] {
+        display: none;
+      }
+      .controls .file input {
+        display: none;
       }
       .controls button:hover {
         background: #1e293b;
@@ -253,6 +260,10 @@
     <div class="controls">
       <button id="fly" type="button" aria-pressed="false" hidden>Fly</button>
       <button id="head" type="button" aria-pressed="false" hidden>Look with your head</button>
+      <button id="save-room" type="button" hidden>Save room</button>
+      <label id="open-room" class="file" hidden
+        >Open room <input id="room-file" type="file" accept=".world"
+      /></label>
       <button id="toggle" type="button">View in 3D</button>
     </div>
     <script type="module" src="./babylon-main.ts"></script>

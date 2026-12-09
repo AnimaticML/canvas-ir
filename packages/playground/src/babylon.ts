@@ -6,9 +6,6 @@
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { Engine } from "@babylonjs/core/Engines/engine";
-import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
-import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
-import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
@@ -38,6 +35,8 @@ import type { FloorPage, FloorThing, FloorWindow } from "./floor";
 import { Hands, meshHandSurface } from "./hands";
 import type { HandOptions, HandSurface } from "./hands";
 import { Tablet } from "./tablet";
+import { readRoom, roomSource } from "./room-scene";
+import { addBodies, buildRoom } from "@canvas-ir/world-example/room-babylon";
 import { FaceTracker } from "./face";
 import { LAPTOP_DEFAULTS, setUpLaptop } from "./laptop-setup";
 import { screenGeometry, screenMeters, throughWindow } from "./viewer";
@@ -140,6 +139,10 @@ export interface BabylonRuntime {
   toCanvas: (at: Vector3) => Point;
   /** The Goldberg machine on the table, on the 3D page (not in AR). */
   machine: Machine | null;
+  /** The room as a World file: its lights, its stand, and each lifted window as a surface referencing the board. */
+  saveRoom: () => string;
+  /** Opens a room file's tablets; resolves with the windows it lists that are not open on the board. */
+  openRoom: (source: string) => Promise<string[]>;
 }
 
 export const startBabylon = async (options: {
@@ -186,39 +189,27 @@ export const startBabylon = async (options: {
   camera.lowerBetaLimit = 0.0001;
   camera.minZ = 0.05;
   camera.fov = 0.9;
-  const hemi = new HemisphericLight("sky", new Vector3(0, 1, 0), scene);
-  hemi.intensity = 0.65;
-  hemi.groundColor = new Color3(0.55, 0.6, 0.68);
-  const sun = new DirectionalLight("sun", new Vector3(-0.4, -1, 0.5), scene);
-  sun.position = new Vector3(6, 14, -8);
-  sun.intensity = 0.75;
-  const shadows = new ShadowGenerator(2048, sun);
-  shadows.useBlurExponentialShadowMap = true;
-  shadows.blurKernel = 16;
+  // The lights and the panel's stand are the room's World file (room-scene.ts); the panel's drawing stays the page's.
+  const roomFile = readRoom(roomSource());
+  const built = buildRoom(scene, roomFile.room);
+  const [shadows] = built.shadows;
+  if (!shadows) {
+    throw new Error("The room's sun must cast shadows");
+  }
+  addBodies(scene, built, roomFile.bodies);
+  // Presses go through the stand's back to the panel in front of it.
+  const standBack = built.meshes.get("stand/back");
+  if (standBack) {
+    standBack.isPickable = false;
+  }
 
-  // The panel on its stand: a drawing on a plane, facing the camera, and a thin box behind it that the crates bounce off.
+  // The panel: a drawing on a plane, facing the camera, in front of the stand's back.
   const stand = new TransformNode("stand", scene);
   stand.position.set(0, 0, 3);
-  const pole = CreateCylinder("", { height: 1.0, diameter: 0.08 }, scene);
-  pole.parent = stand;
-  pole.position.y = 0.5;
-  const poleMaterial = new StandardMaterial("pole", scene);
-  poleMaterial.diffuseColor = Color3.FromHexString("#64748b");
-  pole.material = poleMaterial;
   const panel = CreatePlane("panel", { width: 2.88, height: 1.8 }, scene);
   panel.parent = stand;
   panel.position.y = 1.9;
   panel.material = new StandardMaterial("panel", scene);
-  const back = CreateBox("", { width: 2.88, height: 1.8, depth: 0.04 }, scene);
-  back.parent = stand;
-  back.position.set(0, 1.9, 0.03);
-  back.material = poleMaterial;
-  back.isPickable = false;
-  for (const m of [pole, back]) {
-    shadows.addShadowCaster(m);
-  }
-  new PhysicsAggregate(back, PhysicsShapeType.BOX, { mass: 0, restitution: 0.4 }, scene);
-  new PhysicsAggregate(pole, PhysicsShapeType.CYLINDER, { mass: 0 }, scene);
 
   const size = { width: canvas.clientWidth || 1, height: canvas.clientHeight || 1 };
   const world = new World({ scene, size: () => size });
@@ -846,7 +837,8 @@ export const startBabylon = async (options: {
     const d = camera.globalPosition.subtract(at);
     return Math.atan2(-d.x, -d.z);
   };
-  const liftWindow = (w: FloorWindow): void => {
+  /** Lifts a window as a tablet; it stands facing the camera, or where and as `to` says. */
+  const liftWindow = (w: FloorWindow, to?: { at: Vector3; yaw: number }): void => {
     if (tablets.has(w.id)) {
       return;
     }
@@ -857,7 +849,9 @@ export const startBabylon = async (options: {
     tablet.draw();
     holes();
     log(`${w.title} lifted off the table`);
-    void tablet.glide({ up: 1, yaw: facing(at) }, 700).then(() => tablet.solid(true));
+    void tablet
+      .glide({ up: 1, at: to?.at ?? at, yaw: to?.yaw ?? facing(at) }, 700)
+      .then(() => tablet.solid(true));
   };
   const layDown = async (tablet: Tablet, ms = 600): Promise<void> => {
     tablet.solid(false);
@@ -871,6 +865,33 @@ export const startBabylon = async (options: {
     tablet.dispose();
     holes();
     log(`${r.title} laid down on the table`);
+  };
+  // The room as a World file: its lights and stand, and each lifted window as a surface referencing the board.
+  const saveRoom = (): string =>
+    roomSource(
+      [...tablets.values()].map(({ id, pose, rect }) => ({
+        window: id,
+        at: { x: pose.at.x, y: pose.at.y, z: pose.at.z },
+        yaw: pose.yaw,
+        width: rect.width / UNITS,
+        height: rect.height / UNITS,
+      })),
+    );
+  /** Opens a room file's tablets: windows it lists are lifted where it says, the others laid down. Returns the windows not open on the board. */
+  const openRoom = async (source: string): Promise<string[]> => {
+    const wanted = readRoom(source).tablets;
+    const listed = new Set(wanted.map(({ window }) => window));
+    await Promise.all(
+      [...tablets.values()].filter(({ id }) => !listed.has(id)).map((t) => layDown(t)),
+    );
+    const open = new Map(page.windows().map((w) => [w.id, w]));
+    for (const { window, at, yaw } of wanted) {
+      const w = open.get(window);
+      if (w) {
+        liftWindow(w, { at: new Vector3(at.x, at.y, at.z), yaw });
+      }
+    }
+    return wanted.filter(({ window }) => !open.has(window)).map(({ window }) => window);
   };
   /** A tablet held by its title bar: carried over the table, or turned. */
   let carrying: {
@@ -2028,6 +2049,8 @@ export const startBabylon = async (options: {
     { metersPerUnit: 1, ...(options.hands ?? {}) },
   );
   const runtime: BabylonRuntime = {
+    saveRoom,
+    openRoom,
     press,
     pressAt,
     hands,
@@ -2094,8 +2117,11 @@ export const startBabylon = async (options: {
     );
     panel.rotation.x = Math.PI / 2;
     stand.setEnabled(false);
-    back.physicsBody?.dispose();
-    pole.physicsBody?.dispose();
+    const standParts = [...built.meshes].filter(([id]) => id.startsWith("stand/"));
+    for (const [, mesh] of standParts) {
+      mesh.setEnabled(false);
+      mesh.physicsBody?.dispose();
+    }
   }
   engine.runRenderLoop(() => {
     if (options.ar && !runtime.visible) {
@@ -2139,6 +2165,8 @@ export const startBabylon = async (options: {
     floor,
     page,
     tablets,
+    saveRoom,
+    openRoom,
     layDown: (id: string) => {
       const t = tablets.get(id);
       return t ? layDown(t) : Promise.resolve();

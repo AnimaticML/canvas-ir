@@ -277,6 +277,25 @@ of one `size`. `bodiesOf(world)` reads every body for a physics host,
 and refuses one it cannot read rather than guessing. Other consumers keep
 bodies as authored.
 
+#### Meshes, lights and surfaces
+
+`@canvas-ir/world-example/room` declares three components for 3D rooms, each
+an element placed and turned like any other. A `mesh` (`canvas-ir.mesh`,
+`meshV1`) is a `box` with an `extent`, a `sphere` with a `radius`, a
+`cylinder` with a `radius` and `height`, or flat `ground` with an `extent`;
+it has a `color`, a texture by its element's `resource`, and `unlit` to show
+either as it is. A `light` (`canvas-ir.light`, `lightV1`) is `ambient` along a
+`direction` with a `ground` color, `directional` along a `direction`, or a
+`point` at its position, with a `color`, an `intensity` and `shadows`. A
+`surface` (`canvas-ir.surface`, `surfaceV1`) is `width` by `height` meters and
+shows the document its element references; `window` names the part it shows.
+`roomOf(world)` reads them and refuses one it cannot read, by version or data,
+or a surface without a document reference. `buildRoom(scene, room, resources)`
+in `@canvas-ir/world-example/room-babylon` builds the meshes and lights in
+Babylon.js, `addBodies` makes meshes with a `body` physical, and `moveRoom`
+follows edits. The Playground's lighting page and its 3D room are built this
+way.
+
 ### References and resources
 
 ```html

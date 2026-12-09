@@ -117,6 +117,18 @@ and `readMachine(source)` write and read it, and `buildMachine` takes a design
 and turns its frame onto the table. A machine read from its file runs exactly
 as the one designed in code. The bundled machine is `fixtures/machine.world`.
 
+The 3D page's room is a World file too (profile `canvas-ir.room@1`, meters
+with y up, `src/room-scene.ts`). Its sky and sun are `light` elements, and the
+panel's stand is `mesh` elements with `body` children. Each window lifted off
+the table as a tablet is a `surface` element: it references the board as a
+`document` (format `canvas-ir.world`, target `playground-board`), names the
+window it shows in `window`, and stands where its position and yaw rotation
+say. The board stays its own document; the room only refers to it. **Save
+room** writes the room with its tablets, and **Open room** lifts the windows
+it lists where it says and lays the others down; a window not open on the
+board is reported. `roomSource(tablets)` and `readRoom(source)` write and read
+it. The bundled example with one tablet is `fixtures/room.world`.
+
 **Add sample** opens the same catalog that `listSampleComponents()` returns.
 The chooser uses the same authoring operation as
 `addSample({ id, component, position })`. The catalog includes
