@@ -49,6 +49,8 @@ import { morphInstance, morphSceneId } from "./morph-instance";
 import { PELICAN_ID, POSES_PER_TURN, Ride, rideButton } from "./pelican";
 import { PHYSICS_ID, createSandbox, sandboxButton } from "./physics-demo";
 import type { Sandbox } from "./physics-demo";
+import { readSandbox, sandboxSource } from "./physics-scene";
+import type { SandboxPiece } from "./physics-scene";
 import { GRAPH_ID, createGraph, graphButton } from "./graph-demo";
 import type { ForceGraph } from "./graph-demo";
 import { PAINT_ID, paintComponent, paintingSource, pictureSource } from "./paint-demo";
@@ -889,12 +891,10 @@ const runPhysics = (): void => {
   requestAnimationFrame(frame);
 };
 
-const physicsDemo = (): void => {
-  if (!sandbox || !scene.getGroup(PHYSICS_ID)) {
-    if (sandbox) {
-      sandbox = null;
-    }
-    sandbox = createSandbox(scene);
+/** Opens the sandbox; with saved pieces, replaces what it holds by them. */
+const physicsDemo = (saved?: readonly SandboxPiece[]): void => {
+  if (saved || !sandbox || !scene.getGroup(PHYSICS_ID)) {
+    sandbox = createSandbox(scene, saved);
     log(
       `physics: ${sandbox.physics.bodies.length} bodies, colliders read off their drawings (boxes, circles, hulls, outlines)`,
     );
@@ -1571,7 +1571,9 @@ icon(
   "Physics",
   "physics",
   () => scene.getGroup(PHYSICS_ID) !== undefined,
-  physicsDemo,
+  () => {
+    physicsDemo();
+  },
   closePhysics,
 );
 
@@ -1937,6 +1939,10 @@ Object.defineProperty(window, "playgroundWorld", {
     setChartVisit: sampleInstances.setVisit.bind(sampleInstances),
     moveSample: sampleInstances.move.bind(sampleInstances),
     removeSample: sampleInstances.remove.bind(sampleInstances),
+    saveSandbox: () => (sandbox ? sandboxSource(sandbox.pieces()) : undefined),
+    openSandbox: (source: string) => {
+      physicsDemo(readSandbox(source));
+    },
     addWork: (target: string, position: Point) => {
       const id = boardWorks.add(target, position);
       mountDeskControls();

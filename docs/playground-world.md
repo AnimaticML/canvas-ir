@@ -89,6 +89,16 @@ Pass the instance ID as the second argument to `setMorphBlend` or use
 on migration. Play animation, viewport and selection belong to their browser
 hosts.
 
+The physics sandbox saves its scene as its own World file (profile
+`canvas-ir.sandbox@1`, pixels with y down). Each crate, ball and star is an
+element of its component (`canvas-ir.sandbox.crate` and so on: `size`,
+`color`, `angle`) with a [`body`](world-document.md#bodies) child that holds
+its mass, friction, bounciness and collider (a box, a sphere, or the drawn
+hull, from body version 1.1). `saveSandbox()` returns the pieces as they are
+now, and `openSandbox(source)` opens the sandbox with them. The sandbox turns
+mass into the density planck.js simulates with. Its stage (walls, ramps and
+pegs) belongs to the sandbox and is not saved.
+
 **Add sample** opens the same catalog that `listSampleComponents()` returns.
 The chooser uses the same authoring operation as
 `addSample({ id, component, position })`. The catalog includes

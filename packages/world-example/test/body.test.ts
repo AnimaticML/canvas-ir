@@ -43,7 +43,7 @@ test("a body with invalid data is refused, not guessed", () => {
   const capsule = source.replace('"shape":"box","size":0.4', '"shape":"capsule","radius":0.2');
   expect(() => bodiesOf(world(capsule))).toThrow("A capsule collider needs height");
   const newer = source.replace('declaration="1.0.0"', 'declaration="2.0.0"');
-  expect(() => bodiesOf(world(newer))).toThrow("installed 1.0.0 cannot read it");
+  expect(() => bodiesOf(world(newer))).toThrow("installed 1.0.0, 1.1.0 cannot read it");
 });
 
 function travel(text: string): number {

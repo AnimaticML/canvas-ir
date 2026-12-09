@@ -105,6 +105,10 @@ declare global {
       moveSample: BoardSamples["move"];
       removeSample: BoardSamples["remove"];
       addWork: BoardWorks["add"];
+      /** The physics sandbox's pieces as a World file, when it is open. */
+      saveSandbox(): string | undefined;
+      /** Opens the physics sandbox with the pieces of a World file. */
+      openSandbox(source: string): void;
     };
   }
 }

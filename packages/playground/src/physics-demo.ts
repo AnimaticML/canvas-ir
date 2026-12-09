@@ -5,6 +5,8 @@ import { RecordingContext } from "canvas-ir";
 import type { ComponentSpec, IRDocument, Scene } from "canvas-ir";
 import { Physics } from "@canvas-ir/physics";
 import { origin } from "./collage";
+import { densityOf, pieceBody } from "./physics-scene";
+import type { PieceKind, SandboxPiece } from "./physics-scene";
 
 export const PHYSICS_ID = "physics";
 
@@ -16,7 +18,7 @@ const H = 420;
 
 const PALETTE = ["#f97316", "#0ea5e9", "#22c55e", "#e11d48", "#a855f7", "#eab308"];
 
-type Kind = "crate" | "ball" | "star";
+type Kind = PieceKind;
 
 /** One body's drawing, in its own group, around (x, y). */
 const drawBody = (
@@ -116,6 +118,8 @@ export interface Sandbox {
   readonly physics: Physics;
   /** Drops more bodies in from the top; returns the ids. */
   drop(count: number): string[];
+  /** Each piece as it is now: where it is and how far it has turned. */
+  pieces(): SandboxPiece[];
 }
 
 let made = 0;
@@ -125,8 +129,26 @@ const random = (() => {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 })();
 
-/** Draws the sandbox onto the scene and gives its parts bodies. */
-export const createSandbox = (scene: Scene): Sandbox => {
+const COLLIDERS = { crate: "box", ball: "circle", star: "hull" } as const;
+
+/** A new piece in from the top, with the density and bounciness the sandbox gives its kind. */
+const newPiece = (): SandboxPiece => {
+  const kinds: Kind[] = ["crate", "ball", "star"];
+  const kind = kinds[made % 3]!;
+  const id = `${PHYSICS_ID}/body ${made++}`;
+  const size = 22 + Math.floor(random() * 18);
+  const x = PHYSICS_AT.x + 40 + random() * (W - 80);
+  const y = PHYSICS_AT.y + 50 + random() * 40;
+  const color = PALETTE[made % PALETTE.length]!;
+  const physical = {
+    restitution: kind === "ball" ? 0.45 : 0.1,
+    density: kind === "crate" ? 1.5 : 1,
+  };
+  return { id, kind, x, y, angle: 0, size, color, body: pieceBody({ kind, size }, physical) };
+};
+
+/** Draws the sandbox onto the scene and gives its parts bodies: the saved pieces, or 18 new ones. */
+export const createSandbox = (scene: Scene, saved?: readonly SandboxPiece[]): Sandbox => {
   const ctx = new RecordingContext();
   ctx.beginGroup({ id: PHYSICS_ID, meta: { source: "physics sandbox" } });
   drawStage(ctx);
@@ -143,32 +165,48 @@ export const createSandbox = (scene: Scene): Sandbox => {
   ]) {
     physics.add(`${PHYSICS_ID}/${id}`, { collider: "outline" });
   }
-  const drop = (count: number): string[] => {
-    const ids: string[] = [];
-    for (let i = 0; i < count; i++) {
-      const kinds: Kind[] = ["crate", "ball", "star"];
-      const kind = kinds[made % 3]!;
-      const id = `${PHYSICS_ID}/body ${made++}`;
-      const size = 22 + Math.floor(random() * 18);
-      const x = PHYSICS_AT.x + 40 + random() * (W - 80);
-      const y = PHYSICS_AT.y + 50 + random() * 40;
-      const one = new RecordingContext();
-      drawBody(one, id, kind, x, y, size, PALETTE[made % PALETTE.length]!);
-      const doc: IRDocument = one.getDocument();
-      // The scene the bodies are on now: the board may have been replayed into a new one.
-      physics.scene.replaceGroup(id, doc, { parent: PHYSICS_ID });
-      physics.add(id, {
-        collider: kind === "crate" ? "box" : kind === "ball" ? "circle" : "hull",
-        restitution: kind === "ball" ? 0.45 : 0.1,
-        density: kind === "crate" ? 1.5 : 1,
-        velocity: { x: (random() - 0.5) * 200, y: 0 },
-      });
-      ids.push(id);
-    }
-    return ids;
+  const placed = new Map<string, SandboxPiece>();
+  const add = (piece: SandboxPiece, velocity = { x: 0, y: 0 }): void => {
+    const { id, kind, x, y, size, color, body } = piece;
+    const one = new RecordingContext();
+    drawBody(one, id, kind, x, y, size, color);
+    const doc: IRDocument = one.getDocument();
+    // The scene the bodies are on now: the board may have been replayed into a new one.
+    physics.scene.replaceGroup(id, doc, { parent: PHYSICS_ID });
+    physics
+      .add(id, {
+        collider: COLLIDERS[kind],
+        restitution: body.restitution,
+        friction: body.friction,
+        density: densityOf(piece),
+        velocity,
+      })
+      .setAngle(piece.angle);
+    placed.set(id, piece);
   };
-  drop(18);
-  return { physics, drop };
+  const drop = (count: number): string[] =>
+    Array.from({ length: count }, () => {
+      const piece = newPiece();
+      add(piece, { x: (random() - 0.5) * 200, y: 0 });
+      return piece.id;
+    });
+  const pieces = (): SandboxPiece[] =>
+    [...placed.values()].map((piece) => {
+      const at = physics.where(piece.id);
+      return at ? { ...piece, ...at } : piece;
+    });
+  if (saved) {
+    // New pieces are numbered after the saved ones.
+    const numbers = saved.map(({ id }) => Number(/body (\d+)$/.exec(id)?.[1] ?? -1));
+    made = Math.max(made, ...numbers.map((n) => n + 1));
+    for (const piece of saved) {
+      add(piece);
+    }
+    physics.sync();
+  } else {
+    drop(18);
+  }
+  return { physics, drop, pieces };
 };
 
 /** The sandbox's controls, drawn on the board: drop more, and a count. */

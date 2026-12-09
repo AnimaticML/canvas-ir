@@ -254,7 +254,9 @@ element holds each added component. A `body` child (`canvas-ir.body`,
 `bodyV1` in `@canvas-ir/world-example/body`) makes its parent physical, with a
 typed `mass` (0 is static), `friction`, `restitution` and `collider` (a `box`
 with an edge `size`, a `sphere` with a `radius`, or a `capsule` with a
-`radius` and `height`). `bodiesOf(world)` reads every body for a physics host,
+`radius` and `height`). Version 1.1 (`bodyV11`) adds colliders read off the
+thing's drawing, for 2D hosts: its convex `hull`, and its `outline` for static
+ground. `bodiesOf(world)` reads every body for a physics host,
 and refuses one it cannot read rather than guessing. Other consumers keep
 bodies as authored.
 

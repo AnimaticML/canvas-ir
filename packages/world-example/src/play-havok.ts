@@ -35,6 +35,9 @@ const SHAPES = {
   box: PhysicsShapeType.BOX,
   sphere: PhysicsShapeType.SPHERE,
   capsule: PhysicsShapeType.CAPSULE,
+  // A 3D host has no drawing to read these off; it uses the mesh it made.
+  hull: PhysicsShapeType.CONVEX_HULL,
+  outline: PhysicsShapeType.MESH,
 } as const;
 
 function createBody(entity: WorldEntity, body: Body, scene: Scene): PhysicsAggregate {

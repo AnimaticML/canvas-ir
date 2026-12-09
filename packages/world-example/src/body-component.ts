@@ -12,10 +12,12 @@ export const BODY = "canvas-ir.body";
 
 /**
  * A rigid body's collider: a box with an edge `size`, a sphere or a capsule
- * with a `radius`, and a capsule's `height` end to end.
+ * with a `radius`, and a capsule's `height` end to end. Version 1.1 adds two
+ * shapes read off the thing's drawing: its convex `hull`, and its `outline`
+ * for static ground of any shape.
  */
 export interface Collider {
-  readonly shape: "box" | "sphere" | "capsule";
+  readonly shape: "box" | "sphere" | "capsule" | "hull" | "outline";
   readonly size?: number;
   readonly radius?: number;
   readonly height?: number;
@@ -31,22 +33,26 @@ export interface Body {
 
 const positive = { type: "number", exclusiveMinimum: 0 } as const;
 
-const collider: JsonSchema = {
-  type: "object",
-  properties: {
-    shape: { enum: ["box", "sphere", "capsule"] },
-    size: positive,
-    radius: positive,
-    height: positive,
-  },
-  required: ["shape"],
-  additionalProperties: false,
-};
+function colliderSchema(shapes: readonly Collider["shape"][]): JsonSchema {
+  return {
+    type: "object",
+    properties: {
+      shape: { enum: [...shapes] },
+      size: positive,
+      radius: positive,
+      height: positive,
+    },
+    required: ["shape"],
+    additionalProperties: false,
+  };
+}
 
 const NEEDS: Readonly<Record<Collider["shape"], readonly (keyof Collider)[]>> = {
   box: ["size"],
   sphere: ["radius"],
   capsule: ["radius", "height"],
+  hull: [],
+  outline: [],
 };
 
 function colliderProblems(parameters: Readonly<Record<string, unknown>>): string[] {
@@ -55,6 +61,20 @@ function colliderProblems(parameters: Readonly<Record<string, unknown>>): string
   return needs
     .filter((field) => value?.[field] === undefined)
     .map((field) => `A ${String(value?.shape)} collider needs ${field}`);
+}
+
+function bodySchema(shapes: readonly Collider["shape"][]): JsonSchema {
+  return {
+    type: "object",
+    properties: {
+      mass: { type: "number", minimum: 0 },
+      friction: { type: "number", minimum: 0 },
+      restitution: { type: "number", minimum: 0, maximum: 1 },
+      collider: colliderSchema(shapes),
+    },
+    required: ["mass", "friction", "restitution", "collider"],
+    additionalProperties: false,
+  };
 }
 
 /**
@@ -66,18 +86,16 @@ export const bodyV1: ComponentDeclaration = {
   name: BODY,
   declaration: "1.0.0",
   implementation: "1.0.0",
-  properties: {
-    type: "object",
-    properties: {
-      mass: { type: "number", minimum: 0 },
-      friction: { type: "number", minimum: 0 },
-      restitution: { type: "number", minimum: 0, maximum: 1 },
-      collider,
-    },
-    required: ["mass", "friction", "restitution", "collider"],
-    additionalProperties: false,
-  },
+  properties: bodySchema(["box", "sphere", "capsule"]),
   validate: colliderProblems,
+};
+
+/** Version 1.1 adds the drawn colliders, `hull` and `outline`, for 2D hosts. */
+export const bodyV11: ComponentDeclaration = {
+  ...bodyV1,
+  declaration: "1.1.0",
+  implementation: "1.1.0",
+  properties: bodySchema(["box", "sphere", "capsule", "hull", "outline"]),
 };
 
 /** Whether an entity is a body attached to its parent. */
@@ -114,7 +132,7 @@ function authoredBody(entity: WorldEntity, status: ComponentStatus | undefined):
  * whose data is invalid or whose version is unknown is an error, not a guess.
  */
 export function bodiesOf(world: WorldSnapshot): Map<string, Body> {
-  const statuses = componentStatus(world, [bodyV1]);
+  const statuses = componentStatus(world, [bodyV1, bodyV11]);
   const bodies = new Map<string, Body>();
   for (const entity of world.entities.values()) {
     if (entity.parentId !== undefined && isBody(entity)) {
