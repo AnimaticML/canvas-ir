@@ -3,7 +3,7 @@
 The [main Playground](https://animaticml.github.io/canvas-ir/) uses its
 existing Toolkit board to restore a saved scene. **Save Playground .world**
 exports the current placements and drawings as a [World document](world-document.md)
-in the `canvas-ir.board@1` profile: pixels with y down, declared on the root
+in the `canvas-ir.board@2` profile: pixels with y down, declared on the root
 as `units="px"` and `y="down"`. **Open Playground .world** validates the file
 before asking to replace the board stored in the browser. Local saves use the
 same Codec source. The first open migrates the browser's Layout v1 data and
@@ -11,12 +11,37 @@ retains the original value as a fallback until **Reset layout** clears both
 saves. The file lists the authored sample and widget inventory, including
 unmodified placements.
 
+Each saved element is an instance of a typed board component. Its `kind`
+names the component and its `component` attribute names the pin
+(`pin:<kind>`, name `canvas-ir.board.<kind>`, declaration `1.0.0`) written
+once per kind before the elements. The ID's prefix says where the element sits
+on the board:
+
+| ID prefix  | `kind`                                                               | Parameters                                                      |
+| ---------- | -------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `content:` | the sample's component, such as `badge` or `text-block`, else `card` | `margin` and `fontSize` for text flow                           |
+| `sample:`  | the sample's component, such as `d3-chart`                           | `text` (`text-circle`), `visits` (`d3-chart`)                   |
+| `windows:` | `window`                                                             | `demo`                                                          |
+| `icons:`   | `icon`                                                               | `demo`, and `blend` for Morph's icon                            |
+| `widget:`  | `morph`                                                              | `blend`                                                         |
+| `work:`    | `work`                                                               | `target`                                                        |
+| `drawing:` | `drawing`                                                            | none                                                            |
+| `link:`    | `link`                                                               | `shape`, `from`, `to`, `bend`, `color`, `word`, `seed`, `style` |
+
+`BOARD_COMPONENTS` in `src/world/board-components.ts` declares each
+component's properties as a JSON Schema, so any host can check an instance with
+`componentStatus`. The board reads an element only when its pin is one it
+installed and its data is valid; otherwise the element is kept, written back
+and reported, as for any other content it does not read.
+
 Each drawing is native World data: an entity of kind `drawing` holds one
 element per Canvas IR group and operation, saved under its scene ID (the root
-group's name, a slash, the member's name). Connectors stay in their group's
-`meta` and hold their ends by key, so when another editor moves what an end
-holds, the board draws the arrow again on opening. Board flags (`inventory`,
-`drawings`) and the list of removed content are parameters on the root.
+group's name, a slash, the member's name). A connector is a `link` element:
+its ends name the World elements they hold in `target` (a drawing's group, or
+`icons:`, `content:` or `windows:` elements), and its drawn arrow is a native
+drawing inside it. When another editor moves what an end holds, the board
+draws the arrow again on opening. Board flags (`inventory`, `drawings`) and the
+list of removed content are parameters on the root.
 
 The board opens any 2D World file. What is outside its profile (a resource,
 camera or view, an entity of another kind, an entity with references or
@@ -28,9 +53,11 @@ group containing all its operations. Drawings with overlapping scene IDs, or
 invalid board content, are rejected before replacing the board. An invalid
 import leaves the board and its autosave in place.
 
-Files saved before the profile (schema version 1, with each drawing packed
+Files in the `canvas-ir.board@1` profile (`kind` holds the category, the
+component sits in `parameters.component`, connectors in their group's `meta`)
+and files saved before any profile (schema version 1, with each drawing packed
 into a `document` string parameter and the flags as marker entities) still
-open; the next save writes them in the profile. The
+open; the next save writes them in profile 2. The
 [World editor](world-document.md#edit-a-local-world-in-the-playground) opens
 board files in a 2D preview and moves any entity by ID; when it moves a
 drawing, the board applies the offset to the drawing's operations.
@@ -42,7 +69,7 @@ JSON for other tools, like **Export SVG**. It does not reopen as a board.
 | ------------------------------ | --------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Bundled samples                | Authored references and placements for SVGs, D3 charts, and HTML and 3D instances | Extend instance authoring to the remaining samples       |
 | Desktop icons and demo windows | Authored widget references and icon and window placements                         | Migrate settings for widgets beyond Morph                |
-| Drawings and connectors        | Native groups and operations under their scene IDs; connectors in group metadata  | Share more component operations through the document API |
+| Drawings and connectors        | Native groups and operations under their scene IDs; connectors as `link` elements | Share more component operations through the document API |
 | Live demos                     | Existing hosts restore interaction when their controls are opened                 | Record authored settings for more demos                  |
 
 For authored drawing groups, `window.playgroundWorld` exposes `list()`,

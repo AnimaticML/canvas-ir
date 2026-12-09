@@ -3,7 +3,13 @@ import { serializeDocument } from "canvas-ir";
 import type { IRDocument } from "canvas-ir";
 import { AuthoringDocument } from "@canvas-ir/world-example/authoring";
 import { WorldPreview } from "@canvas-ir/world-example/preview";
-import { openWorldSource, projectWorld, worldToSource } from "@canvas-ir/world-document";
+import {
+  componentStatus,
+  openWorldSource,
+  projectWorld,
+  worldToSource,
+} from "@canvas-ir/world-document";
+import { BOARD_COMPONENTS } from "../src/world/board-components";
 import {
   emptyLayout,
   openBoard,
@@ -47,7 +53,7 @@ test("the board reads its profile and reports what it keeps without showing", ()
 
 test("drawings are World elements: one per group and operation, with stable IDs", () => {
   const world = unwrap(projectWorld(unwrap(openWorldSource(fixture))));
-  expect(world).toMatchObject({ profile: "canvas-ir.board@1", units: "px", y: "down" });
+  expect(world).toMatchObject({ profile: "canvas-ir.board@2", units: "px", y: "down" });
   expect(world.entities.get("drawing:note")?.drawingId).toBe("drawing:note/ir");
   expect(fixture).toContain('<op id="ink/o0" kind="stroke" group="ink"');
   expect(world.resources.get("photo")).toBe("assets/missing-photo.png");
@@ -96,7 +102,7 @@ test("a version 1 board file with a packed drawing and marker entities still ope
   expect(notes).toEqual([]);
   expect(layout).toMatchObject({ inventory: true, removed: ["Star"], drawings: [sketch] });
   const upgraded = saveBoardLayout(layout);
-  expect(upgraded).toContain('profile="canvas-ir.board@1"');
+  expect(upgraded).toContain('profile="canvas-ir.board@2"');
   expect(upgraded).not.toContain("serializeDocument");
   const reopened = openBoard(upgraded).layout;
   expect(reopened.drawings).toEqual([resolveDrawing(sketch)]);
@@ -126,8 +132,68 @@ test("opens another 2D World, keeping and reporting what the board does not read
   const world = projectWorld(saved.value);
   expect(world.ok && world.value.id).toBe("cinema");
   expect(world.ok && world.value.entities.get("visitor")?.position).toEqual({ x: 1.6, y: 2.6 });
-  expect(world.ok && world.value.profile).toBe("canvas-ir.board@1");
+  expect(world.ok && world.value.profile).toBe("canvas-ir.board@2");
   expect(() => openBoardLayout('<world id="other" version="2" space="3d" />')).toThrow(
     "Expected a 2D board",
   );
+});
+
+const legacyFixture = await Bun.file(
+  new URL("../fixtures/board-profile-v1.world", import.meta.url),
+).text();
+
+test("a profile 1 board opens as the same layout and saves in profile 2", () => {
+  const old = openBoard(legacyFixture);
+  expect(old.layout).toEqual(openBoard(fixture).layout);
+  expect(old.notes).toEqual(openBoard(fixture).notes);
+  expect(saveBoardLayout(old.layout)).toBe(fixture);
+});
+
+test("kind names the component, every instance is pinned and connectors are links", () => {
+  const world = unwrap(projectWorld(unwrap(openWorldSource(fixture))));
+  const statuses = componentStatus(world, BOARD_COMPONENTS);
+  const states = [...statuses.values()].map(({ state }) => state);
+  expect(states).toEqual(["supported", "supported", "supported", "supported", "supported"]);
+  expect(world.entities.get("content:Badge")).toMatchObject({ kind: "badge" });
+  expect(world.entities.get("sample:visits")).toMatchObject({ kind: "d3-chart" });
+  const link = world.entities.get("link:link");
+  expect(link?.parameters ?? {}).toMatchObject({ from: { target: "note" }, to: { target: "ink" } });
+  // The ends are World element IDs: the drawings' root groups.
+  expect(world.drawings.get("drawing:note/ir")?.document.groups?.[0]?.id).toBe("note");
+});
+
+test("an instance pinned at a version the board cannot read is kept and reported", () => {
+  const newer = fixture.replace(
+    'id="pin:badge" name="canvas-ir.board.badge" declaration="1.0.0"',
+    'id="pin:badge" name="canvas-ir.board.badge" declaration="2.0.0"',
+  );
+  const { layout, notes } = openBoard(newer);
+  expect(layout.content.Badge).toBeUndefined();
+  expect(notes).toContainEqual({
+    id: "content:Badge",
+    tag: "entity",
+    reason: "canvas-ir.board.badge 2.0.0 was saved; installed 1.0.0 cannot read it",
+  });
+  const saved = saveBoardLayout(layout);
+  expect(saved).toContain('declaration="2.0.0"');
+  expect(openBoard(saved).layout).toEqual(layout);
+});
+
+function rootMeta(layout: { drawings: IRDocument[] | null }) {
+  return drawing(layout, "link").groups?.[0]?.meta ?? {};
+}
+
+test("a link to an icon, content or window names its element", () => {
+  const layout = openBoard(fixture).layout;
+  const meta = rootMeta(layout);
+  const connector = meta.connector as { from: object; to: object };
+  connector.from = { key: "icon:map", x: 1, y: 2 };
+  connector.to = { key: "content:Text block", x: 3, y: 4 };
+  const source = saveBoardLayout(layout);
+  const saved = unwrap(projectWorld(unwrap(openWorldSource(source))));
+  expect(saved.entities.get("link:link")?.parameters ?? {}).toMatchObject({
+    from: { target: "icons:map" },
+    to: { target: "content:Text%20block" },
+  });
+  expect(rootMeta(openBoard(source).layout)).toEqual(meta);
 });

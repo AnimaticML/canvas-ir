@@ -78,7 +78,7 @@ and tagged source) still open: version 2 only adds to version 1, so they are
 upgraded on read and saved as version 2. Version 2 adds:
 
 - `profile` on the root names the dialect a file targets, such as
-  `canvas-ir.board@1` for the Playground board. A consumer reads what it
+  `canvas-ir.board@2` for the Playground board. A consumer reads what it
   supports, keeps the rest and reports it.
 - `units` (`m` or `px`) and `y` (`up` or `down`) declare the coordinate
   convention. Without them the conventions below apply.

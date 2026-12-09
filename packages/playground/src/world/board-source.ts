@@ -7,27 +7,51 @@ import {
   PLAYGROUND_BOARD_ID,
   componentId,
   placementKinds,
-  placementParameters,
+  placementSettings,
 } from "./board-state";
 import type { Layout } from "./board-state";
 import { drawingId, validateDrawingIds } from "./drawing-root";
+import { boardPin, pinId, sampleKind } from "./board-components";
+import { connectorOf, toLink } from "./board-links";
+import type { LinkParameters } from "./board-links";
+import { placedKind } from "./board-typed";
 
 type EntryParameters = {
-  name: string;
-  component?: string;
   text?: string;
   target?: string;
   visits?: readonly number[];
   blend?: number;
+  demo?: string;
 } & Partial<TextFlow>;
 
-function entry(kind: string, position: Point, parameters: EntryParameters) {
+/** An element saved under the component it is: `kind` and its pin name it, the ID places it. */
+interface Entry {
+  readonly id: string;
+  readonly kind: string;
+  readonly position: Point;
+  readonly parameters?: EntryParameters | LinkParameters;
+}
+
+function entry({ id, kind, position, parameters = {} }: Entry) {
   return {
     tag: "entity",
-    id: componentId(kind, parameters.name),
-    props: { kind, position, parameters },
+    id,
+    props: {
+      kind,
+      component: pinId(kind),
+      position,
+      ...(Object.keys(parameters).length ? { parameters } : {}),
+    },
     content: [] as unknown[],
   };
+}
+
+function placed(category: string, name: string, rest: Omit<Entry, "id" | "kind">) {
+  const kind = placedKind(category, name);
+  if (kind === undefined) {
+    throw new Error(`The board cannot save ${category} ${name}`);
+  }
+  return entry({ id: componentId(category, name), kind, ...rest });
 }
 
 /**
@@ -58,10 +82,13 @@ export function resolveDrawing(drawing: IRDocument): IRDocument {
 
 function drawingEntry(drawing: IRDocument) {
   const name = drawingId(drawing);
-  const id = componentId("drawing", name);
+  const connector = connectorOf(drawing);
+  const link = connector ? toLink(drawing, connector) : undefined;
+  const category = link ? "link" : "drawing";
+  const id = componentId(category, name);
   return {
-    ...entry("drawing", { x: 0, y: 0 }, { name }),
-    content: [drawingJson(`${id}/ir`, resolveDrawing(drawing))],
+    ...entry({ id, kind: category, position: { x: 0, y: 0 }, parameters: link?.parameters ?? {} }),
+    content: [drawingJson(`${id}/ir`, resolveDrawing(link?.drawing ?? drawing))],
   };
 }
 
@@ -75,32 +102,47 @@ function rootParameters(layout: Layout) {
   return Object.keys(parameters).length ? { parameters } : {};
 }
 
-function componentEntries(layout: Layout) {
-  const placements = placementKinds.flatMap((kind) =>
-    Object.entries(layout[kind]).map(([name, position]) =>
-      entry(kind, position, placementParameters(layout, kind, name)),
-    ),
+function placementEntries(layout: Layout) {
+  return placementKinds.flatMap((category) =>
+    Object.entries(layout[category]).map(([name, position]) => {
+      const demo = category === "content" ? {} : { demo: name };
+      const settings = placementSettings(layout, category, name);
+      return placed(category, name, { position, parameters: { ...demo, ...settings } });
+    }),
   );
-  const widgets = Object.values(layout.widgets).map(({ id, component, position, blend }) =>
-    entry("widget", position, { name: id.slice("widget:".length), component, blend }),
+}
+
+function componentEntries(layout: Layout) {
+  const widgets = Object.values(layout.widgets).map(({ id, position, blend }) =>
+    entry({ id, kind: "morph", position, parameters: { blend } }),
   );
   const samples = Object.values(layout.samples).map(({ id, component, position, text, visits }) =>
-    entry("sample", position, {
-      name: id.slice("sample:".length),
-      component,
-      ...(text === undefined ? {} : { text }),
-      ...(visits === undefined ? {} : { visits }),
+    entry({
+      id,
+      kind: sampleKind(component) ?? component,
+      position,
+      parameters: {
+        ...(text === undefined ? {} : { text }),
+        ...(visits === undefined ? {} : { visits }),
+      },
     }),
   );
   const works = Object.values(layout.works).map(({ id, position, target }) =>
-    entry("work", position, { name: id.slice("work:".length), target }),
+    entry({ id, kind: "work", position, parameters: { target } }),
   );
-  return [...placements, ...widgets, ...samples, ...works];
+  return [...placementEntries(layout), ...widgets, ...samples, ...works];
+}
+
+/** One pin for each component the saved elements use, before them. */
+function pins(entries: readonly { props: { kind: string } }[]) {
+  const kinds = new Set(entries.map(({ props }) => props.kind));
+  return [...kinds].sort().map(boardPin);
 }
 
 export function saveBoardLayout(layout: Layout): string {
   const drawings = layout.drawings ?? [];
   validateDrawingIds(drawings, [...Object.keys(layout.samples), ...Object.keys(layout.works)]);
+  const entries = [...componentEntries(layout), ...drawings.map(drawingEntry)];
   const table = openWorldJson({
     schemaId: worldSchema.id,
     schemaVersion: worldSchema.version,
@@ -115,11 +157,7 @@ export function saveBoardLayout(layout: Layout): string {
         y: "down",
         ...rootParameters(layout),
       },
-      content: [
-        ...componentEntries(layout),
-        ...drawings.map(drawingEntry),
-        ...(layout.preserved?.nodes ?? []),
-      ],
+      content: [...pins(entries), ...entries, ...(layout.preserved?.nodes ?? [])],
     },
   });
   if (!table.ok) {

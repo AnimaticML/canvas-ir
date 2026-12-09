@@ -5,12 +5,16 @@ import { validateSample } from "./sample-instance";
 import type { SampleInstance } from "./sample-instance";
 import { drawingId, validateDrawingIds, validateWidgetDrawingIds } from "./drawing-root";
 import { outsideProfile, restoreEntry } from "./board-restore";
+import { BOARD_COMPONENTS, isBoardPin } from "./board-components";
+import { readTyped } from "./board-typed";
+import { componentStatus } from "@canvas-ir/world-document";
+import type { ComponentStatus, WorldEntity } from "@canvas-ir/world-document";
 
 export { listSampleComponents } from "./sample-instance";
 
 export { saveBoardLayout } from "./board-source";
 
-import { BOARD_PROFILE, PLAYGROUND_BOARD_ID, emptyLayout } from "./board-state";
+import { BOARD_PROFILE, BOARD_PROFILE_V1, PLAYGROUND_BOARD_ID, emptyLayout } from "./board-state";
 import type { Layout, PreservedBoard, WorldNode } from "./board-state";
 
 export {
@@ -80,7 +84,10 @@ class BoardReader {
 
   readonly preserved: PreservedBoard = { nodes: [] };
 
+  private readonly statuses: ReadonlyMap<string, ComponentStatus>;
+
   constructor(private readonly world: WorldSnapshot) {
+    this.statuses = componentStatus(world, BOARD_COMPONENTS);
     if (world.id !== PLAYGROUND_BOARD_ID) {
       this.preserved.rootId = world.id;
     }
@@ -88,7 +95,7 @@ class BoardReader {
 
   readRoot(): void {
     const { profile, units, y } = this.world;
-    if (profile !== undefined && profile !== BOARD_PROFILE) {
+    if (profile !== undefined && profile !== BOARD_PROFILE && profile !== BOARD_PROFILE_V1) {
       this.notes.push({ tag: "world", reason: `profile ${profile} is read as ${BOARD_PROFILE}` });
     }
     if (units === "m" || y === "up") {
@@ -129,6 +136,10 @@ class BoardReader {
   }
 
   readNode(node: WorldNode): void {
+    // The board writes the pins of the components it saves again.
+    if (node.tag === "component" && isBoardPin(node)) {
+      return;
+    }
     const reason = this.read(node);
     if (reason !== undefined) {
       this.preserved.nodes.push(node);
@@ -141,15 +152,33 @@ class BoardReader {
     if (!entity) {
       return `<${node.tag}> is not a board element`;
     }
-    const reason = outsideProfile(entity, node);
+    const drawing = this.drawingOf(entity);
+    const read =
+      entity.componentId === undefined ? { entity, drawing } : this.typed(entity, drawing);
+    if (typeof read === "string") {
+      return read;
+    }
+    const reason = outsideProfile(read.entity, node);
     if (reason === undefined) {
-      const drawing: IRDocument | undefined =
-        entity.drawingId === undefined
-          ? undefined
-          : this.world.drawings.get(entity.drawingId)?.document;
-      restoreEntry(this.layout, entity, drawing);
+      restoreEntry(this.layout, read.entity, read.drawing);
     }
     return reason;
+  }
+
+  private drawingOf({ drawingId }: WorldEntity): IRDocument | undefined {
+    return drawingId === undefined ? undefined : this.world.drawings.get(drawingId)?.document;
+  }
+
+  /** A profile 2 element, read when its pinned component is installed and its data is valid. */
+  private typed(entity: WorldEntity, drawing?: IRDocument) {
+    const status = this.statuses.get(entity.id);
+    if (status?.state === "invalid") {
+      return `its ${status.pin.name} data is invalid: ${status.problems.join("; ")}`;
+    }
+    if (status && status.state !== "supported") {
+      return status.reason;
+    }
+    return readTyped(entity, status?.pin.name, drawing);
   }
 
   finish(): OpenedBoard {

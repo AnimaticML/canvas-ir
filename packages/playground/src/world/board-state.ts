@@ -17,7 +17,10 @@ import type { TextFlow } from "../text-flow";
 export const PLAYGROUND_BOARD_ID = "playground-board";
 
 /** The World profile the board reads and writes: pixels, y down, native drawings. */
-export const BOARD_PROFILE = "canvas-ir.board@1";
+export const BOARD_PROFILE = "canvas-ir.board@2";
+
+/** The first board profile: category kinds, the component in `parameters`. Still read. */
+export const BOARD_PROFILE_V1 = "canvas-ir.board@1";
 
 /** A World element as it is saved, kept verbatim when the board does not support it. */
 export interface WorldNode {
@@ -210,14 +213,10 @@ export function writeMorphBlend(layout: Layout, blend: unknown, id = "icons:morp
   layout.morphBlend = value;
 }
 
-function placementSettings(layout: Layout, kind: PlacementKind, name: string) {
+export function placementSettings(layout: Layout, kind: PlacementKind, name: string) {
   const blend = kind === "icons" && name === "morph" ? layout.morphBlend : undefined;
   const flow = kind === "content" && name === WRAPPED_SAMPLE ? layout.textFlow : undefined;
   return { ...(blend === undefined ? {} : { blend }), ...flow };
-}
-
-export function placementParameters(layout: Layout, kind: PlacementKind, name: string) {
-  return { name, component: name, ...placementSettings(layout, kind, name) };
 }
 
 export function hasWrappedSample(layout: Layout): boolean {

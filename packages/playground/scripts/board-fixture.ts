@@ -1,4 +1,4 @@
-// Writes fixtures/board-profile.world: a small board in the canvas-ir.board@1
+// Writes fixtures/board-profile.world: a small board in the canvas-ir.board@2
 // profile used by the cross-editor tests. Run: bun scripts/board-fixture.ts
 import { RecordingContext } from "canvas-ir";
 import type { IRDocument } from "canvas-ir";
