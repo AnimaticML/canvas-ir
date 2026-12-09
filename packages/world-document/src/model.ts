@@ -22,6 +22,8 @@ export interface WorldEntity extends Placement {
   readonly parameters?: JsonObject;
   /** The ID of the `component` pin the entity is an instance of, when it has one. */
   readonly componentId?: string;
+  /** The ID of the `document` reference the entity shows, when it has one. */
+  readonly documentId?: string;
   /** The participant whose private region this entity's subtree is, when it has one. */
   readonly owner?: string;
   /** The ID of the entity's native drawing, when it has one. */
@@ -38,6 +40,30 @@ export interface WorldComponent {
   readonly name: string;
   readonly declaration: string;
   readonly implementation?: string;
+}
+
+/** An external resource: where it is, its media type, and the content it was authored against. */
+export interface WorldResource {
+  readonly id: string;
+  readonly uri: string;
+  readonly type?: string;
+  /** `sha256-` and the base64 SHA-256 of the content. */
+  readonly digest?: string;
+  readonly revision?: string;
+}
+
+/**
+ * A reference to another document: its format and the document's ID, and
+ * optionally the revision it was authored against. Without a revision it
+ * follows the latest. Only the reference is stored here; the other document
+ * keeps its own authority, history and permissions.
+ */
+export interface WorldDocumentRef {
+  readonly id: string;
+  readonly format: string;
+  readonly formatVersion?: string;
+  readonly target: string;
+  readonly revision?: number;
 }
 
 export interface WorldDrawing {
@@ -76,6 +102,9 @@ export interface WorldSnapshot {
   readonly resources: ReadonlyMap<string, string>;
   /** The revision each pinned resource was authored against, by resource ID. */
   readonly resourceRevisions: ReadonlyMap<string, string>;
+  /** Each resource with its media type and digest, by resource ID. */
+  readonly resourceEntries: ReadonlyMap<string, WorldResource>;
+  readonly documents: ReadonlyMap<string, WorldDocumentRef>;
   readonly components: ReadonlyMap<string, WorldComponent>;
   readonly cameras: ReadonlyMap<string, WorldCamera>;
   readonly views: ReadonlyMap<string, WorldView>;
@@ -88,6 +117,7 @@ export const PARENTS: Readonly<Record<string, readonly string[]>> = {
   entity: ["world", "entity"],
   camera: ["world", "entity"],
   resource: ["world"],
+  document: ["world"],
   view: ["world"],
   component: ["world"],
   drawing: ["entity"],

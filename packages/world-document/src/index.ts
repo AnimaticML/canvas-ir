@@ -49,10 +49,12 @@ export {
 export type {
   WorldCamera,
   WorldComponent,
+  WorldDocumentRef,
   WorldDrawing,
   WorldEntity,
   WorldOpaque,
   WorldPosition,
+  WorldResource,
   WorldSnapshot,
   WorldView,
 } from "./projection";
@@ -183,3 +185,13 @@ function requireTag(builder: ChangeBuilder, id: string, tag: string): void {
     ]);
   }
 }
+
+export { digestOf, ResourceLoader, resolveDocument } from "./resources";
+
+export type {
+  DocumentReadiness,
+  DocumentSource,
+  OpenedDocument,
+  ResourceFetch,
+  ResourceReadiness,
+} from "./resources";

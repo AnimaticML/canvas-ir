@@ -87,6 +87,11 @@ upgraded on read and saved as version 2. Version 2 adds:
   one `group` or `op` element each, in drawing order (see below).
 - Elements with tags the schema does not declare are kept as they are and
   listed as `opaque` by `projectWorld`.
+- A resource may declare its media `type` and a `digest` (`sha256-` and the
+  base64 SHA-256 of its content). A `document` element references another
+  document by `format`, `format-version`, `target` (its document ID) and an
+  optional `revision`; an entity names it in `document` (see
+  [references and resources](#references-and-resources)).
 - An entity's optional `owner` names the participant whose private region its
   subtree is. A plain authority ignores it. A restricted room shows that
   subtree only to its owner (see
@@ -223,6 +228,44 @@ Runtime state is rebuilt by the host from authored properties. The
 holds its size, passage and threshold; version 1.1 adds `broken`, written
 only by the commit action. Damage during play is not saved until it is
 committed.
+
+### References and resources
+
+```html
+<document
+  id="sketch-board"
+  format="canvas-ir.world"
+  format-version="2"
+  target="board"
+  revision="1"
+/>
+<document id="live-board" format="canvas-ir.world" format-version="2" target="board" />
+<resource id="badge" uri="samples/badge.svg" type="image/svg+xml" digest="sha256-qv09…" />
+<entity
+  id="tablet"
+  kind="surface"
+  document="sketch-board"
+  position.x="0"
+  position.y="1"
+  position.z="0"
+/>
+```
+
+A `document` element stores a reference, not the other document's content.
+The referenced document keeps its own authority, history and permissions,
+and no transaction spans both. With a `revision` the reference shows that
+revision; without one it follows the latest. `resolveDocument(ref, source,
+reads)` opens it through the host's `DocumentSource`, under the viewer's own
+grants, and reports `ready`, `missing`, `forbidden`, `unavailable` (the
+revision is no longer kept) or `unsupported` (another format, or a format
+version this host cannot read).
+
+A `ResourceLoader` loads resources through the host's fetch and reports each
+as `loading`, `ready`, `missing`, `forbidden` or `mismatch`; content that
+fails its `digest` is not used. `digestOf(bytes)` computes a digest to store.
+The worked example is `packages/world-example/test/references.test.ts`: a
+tablet World shows a board at a pinned revision and another view of it at
+the latest, and loads an SVG sample by digest.
 
 ### Native drawings
 

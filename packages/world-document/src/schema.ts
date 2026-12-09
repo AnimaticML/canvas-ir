@@ -73,8 +73,10 @@ export const worldSchemaV1 = defineDocumentSchema({
  * root, native Canvas IR drawings (`drawing` with ordered `group` and `op`
  * children) inside an entity, component pins (`component`, referenced by an
  * entity's `component`), resource revisions, an entity `owner` that makes
- * its subtree private to that participant under a restricted authority, and
- * opaque preservation of undeclared tags.
+ * its subtree private to that participant under a restricted authority,
+ * resource media types and digests, references to other documents
+ * (`document`, named by an entity's `document`), and opaque preservation of
+ * undeclared tags.
  */
 export const worldSchema = defineDocumentSchema({
   id: "canvas-ir.world",
@@ -111,6 +113,7 @@ export const worldSchema = defineDocumentSchema({
           kind: id,
           resource: id,
           component: id,
+          document: id,
           owner: id,
           parameters: json,
         },
@@ -142,6 +145,23 @@ export const worldSchema = defineDocumentSchema({
       },
     },
     ...common,
-    resource: leaf({ uri: id, revision: id }, ["uri"]),
+    resource: leaf(
+      {
+        uri: id,
+        revision: id,
+        type: { type: "string", pattern: "^[a-z]+/[a-zA-Z0-9.+-]+$" },
+        digest: { type: "string", pattern: "^sha256-[A-Za-z0-9+/]+={0,2}$" },
+      },
+      ["uri"],
+    ),
+    document: leaf(
+      {
+        format: id,
+        formatVersion: id,
+        target: id,
+        revision: { type: "integer", minimum: 0 },
+      },
+      ["format", "target"],
+    ),
   },
 });

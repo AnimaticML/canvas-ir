@@ -1,0 +1,8 @@
+<world id="tablet-room" version="2" space="3d" units="m" y="up">
+  <document id="sketch-board" format="canvas-ir.world" format-version="2" target="board" revision="1" />
+  <document id="live-board" format="canvas-ir.world" format-version="2" target="board" />
+  <resource id="badge" uri="samples/badge.svg" type="image/svg+xml" digest="sha256-qv09If9kHpLmJ6W+XyZ/adBK8XeNNt/Bw3SCOFMny/w=" />
+  <entity id="tablet" kind="surface" document="sketch-board" position.x="0" position.y="1" position.z="0" />
+  <entity id="wall-screen" kind="surface" document="live-board" position.x="2" position.y="1.5" position.z="0" />
+  <entity id="poster" kind="sample" resource="badge" position.x="-2" position.y="1.5" position.z="0" />
+</world>

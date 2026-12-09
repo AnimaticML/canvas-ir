@@ -2,6 +2,7 @@ import { ROOT_ID } from "ml-collab-codec";
 import type { Diagnostic, JsonObject, Result, Table, TableNode } from "ml-collab-codec";
 import { checkReferences } from "./checks";
 import { drawingFromRows } from "./drawing";
+import { componentOf, documentOf, opaqueRow, resourceOf } from "./leaves";
 import {
   container,
   diagnostic,
@@ -17,10 +18,12 @@ import type {
   Placement,
   WorldCamera,
   WorldComponent,
+  WorldDocumentRef,
   WorldDrawing,
   WorldEntity,
   WorldOpaque,
   WorldPosition,
+  WorldResource,
   WorldSnapshot,
   WorldView,
 } from "./model";
@@ -28,10 +31,12 @@ import type {
 export type {
   WorldCamera,
   WorldComponent,
+  WorldDocumentRef,
   WorldDrawing,
   WorldEntity,
   WorldOpaque,
   WorldPosition,
+  WorldResource,
   WorldSnapshot,
   WorldView,
 } from "./model";
@@ -118,6 +123,7 @@ function entity(table: Table, row: TableNode, placement: Placement): WorldEntity
   const [drawingId] = drawingsOf(table, row);
   const componentId = reference(row, "component");
   const owner = reference(row, "owner");
+  const documentId = reference(row, "document");
   const parameters = row.props.parameters as JsonObject | null | undefined;
   return {
     ...placement,
@@ -127,6 +133,7 @@ function entity(table: Table, row: TableNode, placement: Placement): WorldEntity
     ...(componentId === undefined ? {} : { componentId }),
     ...(drawingId === undefined ? {} : { drawingId }),
     ...(owner === undefined ? {} : { owner }),
+    ...(documentId === undefined ? {} : { documentId }),
   };
 }
 
@@ -145,6 +152,10 @@ class Rows {
   readonly resources = new Map<string, string>();
 
   readonly resourceRevisions = new Map<string, string>();
+
+  readonly resourceEntries = new Map<string, WorldResource>();
+
+  readonly documents = new Map<string, WorldDocumentRef>();
 
   readonly components = new Map<string, WorldComponent>();
 
@@ -191,19 +202,37 @@ class Rows {
   }
 
   private addResource(row: TableNode): void {
-    this.resources.set(row.id, requiredReference(row, "uri"));
+    const uri = requiredReference(row, "uri");
+    this.resources.set(row.id, uri);
     const revision = reference(row, "revision");
     if (revision !== undefined) {
       this.resourceRevisions.set(row.id, revision);
     }
+    this.resourceEntries.set(row.id, resourceOf(row));
+  }
+
+  /** Root-level declarations without placement; false for any other tag. */
+  private addLeaf(row: TableNode): boolean {
+    switch (row.tag) {
+      case "resource":
+        this.addResource(row);
+        return true;
+      case "document":
+        this.documents.set(row.id, documentOf(row));
+        return true;
+      case "component":
+        this.components.set(row.id, componentOf(row));
+        return true;
+      default:
+        return false;
+    }
   }
 
   private addOther(row: TableNode): void {
-    if (row.tag === "resource") {
-      this.addResource(row);
-    } else if (row.tag === "component") {
-      this.components.set(row.id, componentOf(row));
-    } else if (row.tag === "view") {
+    if (this.addLeaf(row)) {
+      return;
+    }
+    if (row.tag === "view") {
       this.views.set(row.id, view(row, this.root));
     } else {
       const parent = row.parentId === null ? undefined : this.table.get(row.parentId);
@@ -219,26 +248,19 @@ function projectRows(table: Table, root: TableNode, placements: Map<string, Plac
   for (const row of table.values()) {
     rows.add(row);
   }
-  const { entities, resources, resourceRevisions, components, cameras, views, drawings, opaque } =
-    rows;
-  return { entities, resources, resourceRevisions, components, cameras, views, drawings, opaque };
-}
-
-function componentOf(row: TableNode): WorldComponent {
-  const implementation = reference(row, "implementation");
+  const { entities, resources, resourceRevisions, resourceEntries, documents, components } = rows;
+  const { cameras, views, drawings, opaque } = rows;
   return {
-    id: row.id,
-    name: requiredReference(row, "name"),
-    declaration: requiredReference(row, "declaration"),
-    ...(implementation === undefined ? {} : { implementation }),
-  };
-}
-
-function opaqueRow(row: TableNode, parent: TableNode): WorldOpaque {
-  return {
-    id: row.id,
-    tag: row.tag,
-    ...(parent.id === ROOT_ID ? {} : { parentId: parent.id }),
+    entities,
+    resources,
+    resourceRevisions,
+    resourceEntries,
+    documents,
+    components,
+    cameras,
+    views,
+    drawings,
+    opaque,
   };
 }
 
