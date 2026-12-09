@@ -98,6 +98,7 @@
         "d3-force": "3.0.0",
         "d3-scale": "4.0.2",
         "d3-shape": "3.2.0",
+        "ml-collab-codec": "file:../../.vendor/ml-collab-codec/dist-package",
         "planck": "1.5.0",
         "three": "0.170.0",
       },
@@ -1018,6 +1019,8 @@
     "@babel/core/semver": ["semver@6.3.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
 
     "@babel/helper-compilation-targets/semver": ["semver@6.3.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
+
+    "@canvas-ir/playground/ml-collab-codec": ["ml-collab-codec@file:.vendor/ml-collab-codec/dist-package", { "dependencies": { "@cfworker/json-schema": "4.1.1" } }],
 
     "@canvas-ir/world-document/ml-collab-codec": ["ml-collab-codec@file:.vendor/ml-collab-codec/dist-package", { "dependencies": { "@cfworker/json-schema": "4.1.1" } }],
 

@@ -16,6 +16,8 @@ import { worldSchema, worldSchemaV1, worldSchemaV2 } from "./schema";
 
 export { worldSchema, worldSchemaV1, worldSchemaV2 };
 
+export { worldSchemaDefinition } from "./schema";
+
 export {
   checkComponentWrites,
   componentStatus,

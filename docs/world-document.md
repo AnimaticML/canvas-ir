@@ -6,6 +6,24 @@ Codec tree. Applications turn the authored data into engine objects and own
 resource loading, component behavior, and simulation. The drawing IR in
 `packages/core` has no dependency on this package.
 
+## Build the isolated Animanta editor
+
+Use the repository's pinned Bun and Codec, with the target Shell checkout
+prepared using its frozen dependencies. Run this from the Canvas IR root.
+
+```sh
+bun packages/playground/scripts/build-shell-world.ts "$shell_checkout" \
+  1.0.0 https://animanta.com /absolute/path/world-1.0.0
+```
+
+Build the second release with version `1.0.1` and a separate output directory.
+Supply `release.json` and each exact asset listed in its manifest to Shell.
+The editor uses the Playground preview and saves entity or camera position
+changes through the Shell document authority. It retains authored World IDs,
+view assignments and resource references. The preview uses supported geometry
+and placeholders for external models. Shell owns import, sharing, revision
+history and renderer selection.
+
 ## Edit a local world in the Playground
 
 Open the [World editor](https://animaticml.github.io/canvas-ir/world/) or try

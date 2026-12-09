@@ -1,5 +1,5 @@
 import { defineDocumentSchema } from "ml-collab-codec";
-import type { JsonSchema } from "ml-collab-codec";
+import type { DocumentSchemaDefinition, JsonSchema } from "ml-collab-codec";
 
 const id = { type: "string", minLength: 1 } as const;
 
@@ -165,8 +165,8 @@ const references = {
   ),
 };
 
-function defineWorld(version: "2" | "3", entityProps: Readonly<Record<string, JsonSchema>>) {
-  return defineDocumentSchema({
+function worldDefinition(version: "2" | "3", entityProps: Readonly<Record<string, JsonSchema>>) {
+  return {
     id: "canvas-ir.world",
     version,
     rootTag: "world",
@@ -178,21 +178,23 @@ function defineWorld(version: "2" | "3", entityProps: Readonly<Record<string, Js
       ...common,
       ...references,
     },
-  });
+  } satisfies DocumentSchemaDefinition;
 }
 
 /** Version 2, kept so its files still open; they are upgraded on read. */
-export const worldSchemaV2 = defineWorld("2", {});
+export const worldSchemaV2 = defineDocumentSchema(worldDefinition("2", {}));
 
 /**
  * Version 3 adds an entity `rotation`: an `angle` in 2D, a quaternion
  * (`x`, `y`, `z`, `w`) in 3D. A child is placed and turned in its parent's
  * turned frame.
  */
-export const worldSchema = defineWorld("3", {
+export const worldSchemaDefinition = worldDefinition("3", {
   rotation: {
     type: "object",
     properties: { angle: coordinate, x: coordinate, y: coordinate, z: coordinate, w: coordinate },
     additionalProperties: false,
   },
 });
+
+export const worldSchema = defineDocumentSchema(worldSchemaDefinition);
