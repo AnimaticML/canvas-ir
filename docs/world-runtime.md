@@ -97,8 +97,10 @@ independent copies, and the tick rate is fixed when the session is created.
 If a rule disposes its own session, its returned decision is still recorded.
 Later commands are discarded and the backend does not step for that tick.
 
-The prototype binds movable and obstacle entities to Babylon/Havok bodies by
-authored ID. Its host rules reject non-movable sources and non-destination
+The prototype binds each entity that has a `body` to a Babylon/Havok body by
+authored ID (see [bodies](world-document.md#bodies)). Files without bodies keep
+the physics their kind implied before: `movable` is a box of mass 1 and
+`obstacle` a static box. Its host rules reject non-movable sources and non-destination
 targets. The engine interface lives in the adapter. Codec is used to load the
 initial document, while actions, outcomes and body transforms live in one
 disposable session. The observation provider draws detached top-down views

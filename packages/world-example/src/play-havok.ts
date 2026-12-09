@@ -1,12 +1,16 @@
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { CreateCapsule } from "@babylonjs/core/Meshes/Builders/capsuleBuilder";
+import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { PhysicsShapeType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import type { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
 import { Scene } from "@babylonjs/core/scene";
-import type { WorldEntity, WorldPosition } from "@canvas-ir/world-document";
-import { playPieces } from "./play-pieces";
+import type { WorldEntity, WorldPosition, WorldSnapshot } from "@canvas-ir/world-document";
+import { bodiesOf } from "./body-component";
+import type { Body, Collider } from "./body-component";
 
 import { fixedHavok } from "./fixed-havok";
 import type { Havok } from "./fixed-havok";
@@ -15,14 +19,32 @@ function vector({ x, y, z = 0 }: WorldPosition): Vector3 {
   return new Vector3(x, y, z);
 }
 
-function createBody(entity: WorldEntity, scene: Scene): PhysicsAggregate {
-  const movable = entity.kind === "movable";
-  const mesh = CreateBox(entity.id, { size: playPieces.get(entity.kind)?.size ?? 1 }, scene);
+function colliderMesh(id: string, collider: Collider, scene: Scene): Mesh {
+  const { radius = 0.5, height = 1, size = 1 } = collider;
+  switch (collider.shape) {
+    case "sphere":
+      return CreateSphere(id, { diameter: radius * 2 }, scene);
+    case "capsule":
+      return CreateCapsule(id, { radius, height }, scene);
+    default:
+      return CreateBox(id, { size }, scene);
+  }
+}
+
+const SHAPES = {
+  box: PhysicsShapeType.BOX,
+  sphere: PhysicsShapeType.SPHERE,
+  capsule: PhysicsShapeType.CAPSULE,
+} as const;
+
+function createBody(entity: WorldEntity, body: Body, scene: Scene): PhysicsAggregate {
+  const mesh = colliderMesh(entity.id, body.collider, scene);
   mesh.position.copyFrom(vector(entity.worldPosition));
+  const { mass, friction, restitution } = body;
   return new PhysicsAggregate(
     mesh,
-    PhysicsShapeType.BOX,
-    { mass: movable ? 1 : 0, friction: 0, restitution: 0 },
+    SHAPES[body.collider.shape],
+    { mass, friction, restitution },
     scene,
   );
 }
@@ -49,11 +71,13 @@ export class HavokBoard {
 
   private readonly targets = new Map<string, Vector3>();
 
-  constructor(entities: ReadonlyMap<string, WorldEntity>, wasm: Havok) {
+  /** Each thing with a body (authored, or implied by its kind in older files) becomes physical. */
+  constructor(world: WorldSnapshot, wasm: Havok) {
     this.plugin = fixedHavok(this.scene, wasm);
-    for (const entity of entities.values()) {
-      if (entity.kind === "movable" || entity.kind === "obstacle") {
-        this.aggregates.set(entity.id, createBody(entity, this.scene));
+    for (const [id, body] of bodiesOf(world)) {
+      const entity = world.entities.get(id);
+      if (entity) {
+        this.aggregates.set(id, createBody(entity, body, this.scene));
       }
     }
   }

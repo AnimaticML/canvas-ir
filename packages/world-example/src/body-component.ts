@@ -1,0 +1,131 @@
+import { componentStatus } from "@canvas-ir/world-document";
+import type {
+  ComponentDeclaration,
+  ComponentStatus,
+  WorldEntity,
+  WorldSnapshot,
+} from "@canvas-ir/world-document";
+import type { JsonSchema } from "ml-collab-codec";
+import { playPieces } from "./play-pieces";
+
+export const BODY = "canvas-ir.body";
+
+/**
+ * A rigid body's collider: a box with an edge `size`, a sphere or a capsule
+ * with a `radius`, and a capsule's `height` end to end.
+ */
+export interface Collider {
+  readonly shape: "box" | "sphere" | "capsule";
+  readonly size?: number;
+  readonly radius?: number;
+  readonly height?: number;
+}
+
+/** The physical properties of a thing; a mass of 0 makes it static. */
+export interface Body {
+  readonly mass: number;
+  readonly friction: number;
+  readonly restitution: number;
+  readonly collider: Collider;
+}
+
+const positive = { type: "number", exclusiveMinimum: 0 } as const;
+
+const collider: JsonSchema = {
+  type: "object",
+  properties: {
+    shape: { enum: ["box", "sphere", "capsule"] },
+    size: positive,
+    radius: positive,
+    height: positive,
+  },
+  required: ["shape"],
+  additionalProperties: false,
+};
+
+const NEEDS: Readonly<Record<Collider["shape"], readonly (keyof Collider)[]>> = {
+  box: ["size"],
+  sphere: ["radius"],
+  capsule: ["radius", "height"],
+};
+
+function colliderProblems(parameters: Readonly<Record<string, unknown>>): string[] {
+  const value = parameters.collider as Collider | undefined;
+  const needs = value ? NEEDS[value.shape] : [];
+  return needs
+    .filter((field) => value?.[field] === undefined)
+    .map((field) => `A ${String(value?.shape)} collider needs ${field}`);
+}
+
+/**
+ * A `body` is its own element, a child of the thing it makes physical, so a
+ * thing keeps its own component and gains physics by composition. Physics
+ * hosts read it; other consumers keep it as authored.
+ */
+export const bodyV1: ComponentDeclaration = {
+  name: BODY,
+  declaration: "1.0.0",
+  implementation: "1.0.0",
+  properties: {
+    type: "object",
+    properties: {
+      mass: { type: "number", minimum: 0 },
+      friction: { type: "number", minimum: 0 },
+      restitution: { type: "number", minimum: 0, maximum: 1 },
+      collider,
+    },
+    required: ["mass", "friction", "restitution", "collider"],
+    additionalProperties: false,
+  },
+  validate: colliderProblems,
+};
+
+/** Whether an entity is a body attached to its parent. */
+export function isBody(entity: WorldEntity): boolean {
+  return entity.kind === "body" && entity.parentId !== undefined;
+}
+
+/**
+ * Before bodies were authored, play pieces took their physics from `kind`.
+ * Files without a body keep that behavior.
+ */
+function inferredBody(entity: WorldEntity): Body | undefined {
+  const size = playPieces.get(entity.kind)?.size ?? 1;
+  const box = { shape: "box", size } as const;
+  if (entity.kind === "movable") {
+    return { mass: 1, friction: 0, restitution: 0, collider: box };
+  }
+  return entity.kind === "obstacle"
+    ? { mass: 0, friction: 0, restitution: 0, collider: box }
+    : undefined;
+}
+
+function authoredBody(entity: WorldEntity, status: ComponentStatus | undefined): Body {
+  if (status?.state === "supported") {
+    return entity.parameters as unknown as Body;
+  }
+  const reason = status?.state === "invalid" ? status.problems.join("; ") : status?.reason;
+  throw new Error(`Body ${entity.id} cannot be read: ${reason ?? "it pins no component"}`);
+}
+
+/**
+ * The body of each thing that has one: its authored `body` child when the
+ * pinned declaration reads it, otherwise the body its kind implied. A body
+ * whose data is invalid or whose version is unknown is an error, not a guess.
+ */
+export function bodiesOf(world: WorldSnapshot): Map<string, Body> {
+  const statuses = componentStatus(world, [bodyV1]);
+  const bodies = new Map<string, Body>();
+  for (const entity of world.entities.values()) {
+    if (entity.parentId !== undefined && isBody(entity)) {
+      bodies.set(entity.parentId, authoredBody(entity, statuses.get(entity.id)));
+    }
+  }
+  for (const entity of world.entities.values()) {
+    const inferred = bodies.has(entity.id) || isBody(entity) ? undefined : inferredBody(entity);
+    if (inferred) {
+      bodies.set(entity.id, inferred);
+    }
+  }
+  return bodies;
+}

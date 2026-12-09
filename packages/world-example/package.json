@@ -15,6 +15,7 @@
     "./play.world": "./fixtures/play.world",
     "./preview": "./src/world-preview.ts",
     "./breakable-component": "./src/breakable-component.ts",
+    "./body": "./src/body-component.ts",
     "./interview.sequence": "./fixtures/interview.sequence",
     "./sequence": "./src/sequence.ts"
   },

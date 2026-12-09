@@ -1,6 +1,7 @@
 import { SceneObserver } from "@canvas-ir/observation";
 import { ActionSession } from "@canvas-ir/runtime/actions";
-import type { WorldEntity, WorldPosition } from "@canvas-ir/world-document";
+import type { WorldEntity, WorldPosition, WorldSnapshot } from "@canvas-ir/world-document";
+import { isBody } from "./body-component";
 import { RecordingContext, Scene } from "canvas-ir";
 import { AuthoringDocument } from "./authoring";
 import { MoveRules } from "./move-rules";
@@ -62,7 +63,7 @@ type PlaySession = ActionSession<MoveTo, Piece[], Rejection>;
 
 function createCapture(session: PlaySession, authoring: AuthoringDocument) {
   const ids = sources(authoring.world);
-  const layout = boardLayout(authoring.world.entities);
+  const layout = boardLayout(pieceEntities(authoring.world));
   return async (view: PlayView, objectId: string) => {
     const { state } = session.read();
     const observer = new SceneObserver(drawBoard(state, layout), {
@@ -93,7 +94,7 @@ function piecesFor(authoring: AuthoringDocument) {
   if (authoring.world.space !== "3d") {
     throw new Error("Play boards require a 3D world");
   }
-  const definitions = [...authoring.world.entities.values()];
+  const definitions = [...pieceEntities(authoring.world).values()];
   const idsOf = (kind: string) =>
     definitions.filter((entity) => entity.kind === kind).map(({ id }) => id);
   const unsupported = definitions.find(({ kind }) => !playPieces.has(kind));
@@ -108,11 +109,17 @@ function piecesFor(authoring: AuthoringDocument) {
   return { actors, destinations, obstacles: idsOf("obstacle") };
 }
 
+/** The play pieces: every entity but the bodies attached to them. */
+function pieceEntities(world: WorldSnapshot): ReadonlyMap<string, WorldEntity> {
+  return new Map([...world.entities].filter(([, entity]) => !isBody(entity)));
+}
+
 export function createPlay(source: string, wasm: ConstructorParameters<typeof HavokBoard>[1]) {
   const authoring = new AuthoringDocument(source);
   const pieces = piecesFor(authoring);
-  const { entities, id } = authoring.world;
-  const board = new HavokBoard(entities, wasm);
+  const { id } = authoring.world;
+  const entities = pieceEntities(authoring.world);
+  const board = new HavokBoard(authoring.world, wasm);
   const rules = new MoveRules(entities, board);
   const session = new ActionSession<MoveTo, Piece[], Rejection>({
     id: `${id}/${crypto.getRandomValues(new Uint32Array(4)).join("-")}`,

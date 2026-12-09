@@ -229,6 +229,35 @@ holds its size, passage and threshold; version 1.1 adds `broken`, written
 only by the commit action. Damage during play is not saved until it is
 committed.
 
+#### Bodies
+
+```html
+<component id="body" name="canvas-ir.body" declaration="1.0.0" implementation="1.0.0" />
+<entity id="token" kind="movable" position.x="-2" position.y="0" position.z="0">
+  <entity id="token-body" kind="body" component="body" position.x="0" position.y="0" position.z="0">
+    <script type="application/json">
+      {
+        "parameters": {
+          "mass": 1,
+          "friction": 0,
+          "restitution": 0,
+          "collider": { "shape": "box", "size": 0.4 }
+        }
+      }
+    </script>
+  </entity>
+</entity>
+```
+
+An entity has one component. A thing gains more by composition: a child
+element holds each added component. A `body` child (`canvas-ir.body`,
+`bodyV1` in `@canvas-ir/world-example/body`) makes its parent physical, with a
+typed `mass` (0 is static), `friction`, `restitution` and `collider` (a `box`
+with an edge `size`, a `sphere` with a `radius`, or a `capsule` with a
+`radius` and `height`). `bodiesOf(world)` reads every body for a physics host,
+and refuses one it cannot read rather than guessing. Other consumers keep
+bodies as authored.
+
 ### References and resources
 
 ```html

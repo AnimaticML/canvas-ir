@@ -1,5 +1,14 @@
-<world id="delivery-board" version="1" space="3d">
-  <entity id="token" kind="movable" position.x="-2" position.y="0" position.z="0" />
+<world id="delivery-board" version="2" space="3d">
+  <component id="body" name="canvas-ir.body" declaration="1.0.0" implementation="1.0.0" />
+  <entity id="token" kind="movable" position.x="-2" position.y="0" position.z="0">
+    <entity id="token-body" kind="body" component="body" position.x="0" position.y="0" position.z="0">
+      <script type="application/json">{"parameters":{"mass":1,"friction":0,"restitution":0,"collider":{"shape":"box","size":0.4}}}</script>
+    </entity>
+  </entity>
   <entity id="goal" kind="destination" position.x="2" position.y="0" position.z="0" />
-  <entity id="barrier" kind="obstacle" position.x="0" position.y="0" position.z="0.95" />
+  <entity id="barrier" kind="obstacle" position.x="0" position.y="0" position.z="0.95">
+    <entity id="barrier-body" kind="body" component="body" position.x="0" position.y="0" position.z="0">
+      <script type="application/json">{"parameters":{"mass":0,"friction":0,"restitution":0,"collider":{"shape":"box","size":1}}}</script>
+    </entity>
+  </entity>
 </world>
