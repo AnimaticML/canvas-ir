@@ -107,6 +107,16 @@ a `terrain` element with the base height and its features (smooth `bump`s and
 `readCourse(source)` reads one; `startGame(ui, course)` rides it. The bundled
 course is `fixtures/pelican.course.world`.
 
+The Goldberg machine on the 3D page is built from World data in its own frame
+(profile `canvas-ir.machine@1`, meters with y up): each ramp board, rail, post,
+wall, domino, ball and the gate is a `box`, `ball`, `post` or `gate` element,
+placed and turned with a schema version 3 `rotation`, with a `body` child for
+what is physical (body version 1.2, whose boxes have three edges, `extent`).
+A `target` element names the ball that must reach it. `machineSource(design)`
+and `readMachine(source)` write and read it, and `buildMachine` takes a design
+and turns its frame onto the table. A machine read from its file runs exactly
+as the one designed in code. The bundled machine is `fixtures/machine.world`.
+
 **Add sample** opens the same catalog that `listSampleComponents()` returns.
 The chooser uses the same authoring operation as
 `addSample({ id, component, position })`. The catalog includes

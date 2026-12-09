@@ -21,13 +21,14 @@ function vector({ x, y, z = 0 }: WorldPosition): Vector3 {
 
 function colliderMesh(id: string, collider: Collider, scene: Scene): Mesh {
   const { radius = 0.5, height = 1, size = 1 } = collider;
+  const { x: width, y: tall, z: depth } = collider.extent ?? { x: size, y: size, z: size };
   switch (collider.shape) {
     case "sphere":
       return CreateSphere(id, { diameter: radius * 2 }, scene);
     case "capsule":
       return CreateCapsule(id, { radius, height }, scene);
     default:
-      return CreateBox(id, { size }, scene);
+      return CreateBox(id, { width, height: tall, depth }, scene);
   }
 }
 

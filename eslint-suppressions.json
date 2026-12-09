@@ -2382,28 +2382,22 @@
   },
   "packages/playground/src/machine.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 27
+      "count": 9
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 2
     },
     "@typescript-eslint/no-unsafe-class-instance-assignment": {
       "count": 1
     },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
-    },
     "complexity": {
       "count": 1
     },
-    "max-lines": {
+    "max-lines-per-function": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 3
-    },
     "max-params": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/playground/src/main.ts": {
