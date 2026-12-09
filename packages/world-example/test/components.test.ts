@@ -124,5 +124,5 @@ test("a 1.0 wall with a property only 1.1 knows is invalid under 1.0", () => {
   const source = pinned.replace('"threshold":2.2', '"threshold":2.2,"broken":true');
   expect(
     componentStatus(new AuthoringDocument(source).world, [breakableV1]).get("clay-screen"),
-  ).toMatchObject({ state: "invalid", problems: ["Unknown breakable broken"] });
+  ).toMatchObject({ state: "invalid", problems: ['broken: unknown property "broken"'] });
 });

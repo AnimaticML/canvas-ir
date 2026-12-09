@@ -1,6 +1,10 @@
 import { pinComponent } from "@canvas-ir/world-document";
-import type { ComponentDeclaration, WorldSnapshot } from "@canvas-ir/world-document";
-import type { ChangeBuilder } from "ml-collab-codec";
+import type {
+  ComponentDeclaration,
+  ComponentImplementation,
+  WorldSnapshot,
+} from "@canvas-ir/world-document";
+import type { ChangeBuilder, JsonSchema } from "ml-collab-codec";
 
 export const BREAKABLE = "canvas-ir.breakable";
 
@@ -9,26 +13,24 @@ export const tileSize = 0.55;
 
 const sizes = ["width", "height", "depth", "opening", "threshold"] as const;
 
-function wallProblems(parameters: Readonly<Record<string, unknown>>, allowed: readonly string[]) {
-  const problems = sizes
-    .filter((field) => {
-      const value = parameters[field];
-      return typeof value !== "number" || !Number.isFinite(value) || value <= 0;
-    })
-    .map((field) => `Expected a positive breakable ${field}`);
-  const { width, opening } = parameters;
-  if (
-    typeof width === "number" &&
+const positive = { type: "number", exclusiveMinimum: 0 } as const;
+
+function wallSchema(extra: Readonly<Record<string, JsonSchema>> = {}): JsonSchema {
+  return {
+    type: "object",
+    properties: { ...Object.fromEntries(sizes.map((field) => [field, positive])), ...extra },
+    required: sizes,
+    additionalProperties: false,
+  };
+}
+
+/** The passage must let the tile through and leave wall on both sides. */
+function passageProblems({ width, opening }: Readonly<Record<string, unknown>>) {
+  return typeof width === "number" &&
     typeof opening === "number" &&
     (opening >= width || opening <= tileSize)
-  ) {
-    problems.push("The opening must be wider than the tile and narrower than the wall");
-  }
-  const extra = Object.keys(parameters).filter((key) => !allowed.includes(key));
-  if (extra.length) {
-    problems.push(`Unknown breakable ${extra.join(", ")}`);
-  }
-  return problems;
+    ? ["The opening must be wider than the tile and narrower than the wall"]
+    : [];
 }
 
 /** Version 1.0: the wall's authored size, passage and impact threshold. */
@@ -36,24 +38,35 @@ export const breakableV1: ComponentDeclaration = {
   name: BREAKABLE,
   declaration: "1.0.0",
   implementation: "1.0.0",
-  validate: (parameters) => wallProblems(parameters, sizes),
+  properties: wallSchema(),
+  validate: passageProblems,
 };
 
 /**
  * Version 1.1 adds one optional property, `broken`: a break committed to the
  * document by the "keep the passage open" action. Damage during play stays
- * runtime state until it is committed.
+ * runtime state until it is committed. A player may run the action; it
+ * writes only `broken`.
  */
 export const breakableV11: ComponentDeclaration = {
   name: BREAKABLE,
   declaration: "1.1.0",
   implementation: "1.1.0",
-  validate: (parameters) => [
-    ...wallProblems(parameters, [...sizes, "broken"]),
-    ...(parameters.broken === undefined || typeof parameters.broken === "boolean"
-      ? []
-      : ["Expected broken to be true or false"]),
-  ],
+  properties: wallSchema({ broken: { type: "boolean" } }),
+  actions: { keepOpen: { role: "player", writes: ["broken"] } },
+  events: { broke: { payload: { type: "object", properties: { impulse: { type: "number" } } } } },
+  validate: passageProblems,
+};
+
+/** The code behind version 1.1's actions. */
+export const breakableCode: ComponentImplementation = {
+  name: BREAKABLE,
+  implementation: "1.1.0",
+  actions: {
+    keepOpen: (builder, { entity }) => {
+      builder.set(entity.id, ["parameters", "broken"], true);
+    },
+  },
 };
 
 /** What this build installs. */

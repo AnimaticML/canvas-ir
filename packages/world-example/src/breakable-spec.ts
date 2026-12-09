@@ -1,4 +1,4 @@
-import { componentStatus } from "@canvas-ir/world-document";
+import { componentStatus, parameterProblems } from "@canvas-ir/world-document";
 import type { ComponentDeclaration, WorldEntity, WorldSnapshot } from "@canvas-ir/world-document";
 import { AuthoringDocument } from "./authoring";
 import { BREAKABLE, breakableCatalog, breakableV1 } from "./breakable-component";
@@ -36,7 +36,7 @@ function checkWall(
   catalog: readonly ComponentDeclaration[],
 ) {
   if (wall.componentId === undefined) {
-    const problems = breakableV1.validate(wall.parameters ?? {});
+    const problems = parameterProblems(breakableV1, wall.parameters ?? {});
     if (problems.length) {
       throw new Error(problems.join("; "));
     }

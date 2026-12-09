@@ -16,9 +16,25 @@ import { worldSchema, worldSchemaV1 } from "./schema";
 
 export { worldSchema, worldSchemaV1 };
 
-export { checkComponentWrites, componentStatus, pinComponent, readsVersion } from "./components";
+export {
+  checkComponentWrites,
+  componentStatus,
+  parameterProblems,
+  pinComponent,
+  readsVersion,
+} from "./components";
 
-export type { ComponentDeclaration, ComponentStatus } from "./components";
+export type {
+  ActionDeclaration,
+  ActionRole,
+  ComponentDeclaration,
+  ComponentStatus,
+  EventDeclaration,
+} from "./components";
+
+export { ComponentCatalog, mayRun, runAction, undeclaredWrites } from "./actions";
+
+export type { ActionCall, ActionHandler, ActionRequest, ComponentImplementation } from "./actions";
 
 export {
   drawingJson,

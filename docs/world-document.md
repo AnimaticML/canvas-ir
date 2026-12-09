@@ -164,6 +164,60 @@ installed version, in the same transaction as the edit that needs it, so one
 undo reverts both. Migration across major versions, replacement of a
 component with existing history, and loading code are out of scope here.
 
+#### Declarations, actions and the catalog
+
+A `ComponentDeclaration` is plain data: the component's `name`, its
+`declaration` and `implementation` versions, a JSON Schema of an instance's
+`parameters` (`properties`), its `actions` and its `events`. An optional
+`validate` adds invariants across parameters that a schema cannot state.
+`parameterProblems` checks an instance against both. Each action declares
+the role that may run it (`author`, `player` or `system`), the schema of its
+parameters, and the instance parameters it `writes`. The code is separate: a
+`ComponentImplementation` gives a handler per action for one implementation
+version.
+
+```ts
+const chartV1: ComponentDeclaration = {
+  name: "canvas-ir.chart",
+  declaration: "1.0.0",
+  implementation: "1.0.0",
+  properties: {
+    type: "object",
+    properties: { kind: { enum: ["bar", "line"] }, series: { type: "array" } },
+  },
+  actions: { addPoint: { role: "author", params: point, writes: ["series"] } },
+  events: { picked: { payload: point } },
+};
+catalog.install(chartV1, chartCode);
+client.transact((builder) => {
+  runAction(builder, world, {
+    catalog,
+    request: {
+      entityId: "visits",
+      action: "addPoint",
+      role: "author",
+      params: { label: "Tue", value: 5 },
+    },
+  });
+});
+```
+
+A `ComponentCatalog` holds what a host has installed, and `install` adds
+entries while documents are open. `runAction` runs an action in one
+transaction. It refuses an instance whose component is not supported, an
+undeclared action, the wrong role, invalid parameters, a missing
+implementation and any write outside the action's `writes`. The host maps
+people and agents to roles, and agents use the same actions as people.
+
+A room admits a candidate only if it is a valid World. It may not write an
+instance the catalog cannot read, leave a written instance invalid, or add an
+instance of a component that is not installed. A player may only make the
+writes a player action declares. The room reads its catalog at each decision,
+so a component installed while people edit applies from then on, and their
+other edits go through. The room and its clients must install the same
+entries; deciding who may install them, and distributing them, is the
+Shell's job.
+
 Runtime state is rebuilt by the host from authored properties. The
 [breakable wall](playground-breakable.md) is the worked example: version 1.0
 holds its size, passage and threshold; version 1.1 adds `broken`, written

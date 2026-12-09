@@ -1,19 +1,76 @@
-import { DiagnosticError } from "ml-collab-codec";
-import type { ChangeBuilder, JsonObject } from "ml-collab-codec";
+import { defineDocumentSchema, DiagnosticError, validateDocument } from "ml-collab-codec";
+import type { ChangeBuilder, JsonObject, JsonSchema, SchemaProfile } from "ml-collab-codec";
 import type { WorldComponent, WorldEntity, WorldSnapshot } from "./model";
+
+/** Who may run an action. The host maps people and agents to a role. */
+export type ActionRole = "author" | "player" | "system";
+
+/** A named operation on one instance: who may run it, its parameters, and what it may write. */
+export interface ActionDeclaration {
+  readonly role: ActionRole;
+  readonly params?: JsonSchema;
+  /** The instance parameters the action may change. */
+  readonly writes: readonly string[];
+}
+
+/** Something an instance reports while it runs, such as a contact or a completed run. */
+export interface EventDeclaration {
+  readonly payload?: JsonSchema;
+}
 
 /**
  * A component declaration the host installed: its name, the version of the
- * authored data it reads and writes, the implementation version, and the
- * validation of an instance's parameters. Installing and admitting it is the
- * host's job; the document only pins it.
+ * authored data it reads and writes, the implementation version, the schema
+ * of an instance's parameters, and its actions and events. It is plain data;
+ * the code that runs actions is the implementation's. Installing and
+ * admitting it is the host's job; the document only pins it.
  */
 export interface ComponentDeclaration {
   readonly name: string;
   readonly declaration: string;
   readonly implementation: string;
-  /** Problems with an instance's parameters; empty when they are valid. */
-  validate(parameters: JsonObject): readonly string[];
+  /** JSON Schema of an instance's `parameters`, checked by the Codec. */
+  readonly properties?: JsonSchema;
+  readonly actions?: Readonly<Record<string, ActionDeclaration>>;
+  readonly events?: Readonly<Record<string, EventDeclaration>>;
+  /** Invariants across parameters that the schema cannot state. */
+  validate?(parameters: JsonObject): readonly string[];
+}
+
+const compiled = new WeakMap<ComponentDeclaration, SchemaProfile>();
+
+function profileOf(declaration: ComponentDeclaration, properties: JsonSchema): SchemaProfile {
+  let profile = compiled.get(declaration);
+  if (!profile) {
+    profile = defineDocumentSchema({
+      id: declaration.name,
+      version: declaration.declaration,
+      rootTag: "parameters",
+      components: {
+        parameters: { identity: "none", content: { mode: "none" }, props: properties },
+      },
+    });
+    compiled.set(declaration, profile);
+  }
+  return profile;
+}
+
+/** Problems with an instance's parameters under a declaration; empty when they are valid. */
+export function parameterProblems(
+  declaration: ComponentDeclaration,
+  parameters: JsonObject,
+): readonly string[] {
+  const { properties } = declaration;
+  const schema = properties
+    ? validateDocument({ tag: "parameters", props: parameters }, profileOf(declaration, properties))
+    : [];
+  return [
+    ...schema.map(({ path, message }) => {
+      const field = path.replace(/^\$\.props\.?/, "");
+      return field ? `${field}: ${message}` : message;
+    }),
+    ...(declaration.validate?.(parameters) ?? []),
+  ];
 }
 
 export type ComponentStatus =
@@ -67,7 +124,7 @@ function statusOf(
     const reason = `${pin.name} ${pin.declaration} was saved; installed ${versions} cannot read it`;
     return { state: "incompatible", pin, reason };
   }
-  const problems = declaration.validate(entity.parameters ?? {});
+  const problems = parameterProblems(declaration, entity.parameters ?? {});
   if (problems.length) {
     return { state: "invalid", pin, problems };
   }
@@ -110,23 +167,61 @@ function writes(
   );
 }
 
+function why(status: Exclude<ComponentStatus, { state: "supported" }>): string {
+  return status.state === "invalid" ? status.problems.join("; ") : status.reason;
+}
+
+/** Instances the host cannot read whose parameters or pin the candidate changes. */
+function unreadableWrites(
+  before: WorldSnapshot,
+  after: WorldSnapshot,
+  catalog: readonly ComponentDeclaration[],
+): string[] {
+  const problems: string[] = [];
+  for (const [id, status] of componentStatus(before, catalog)) {
+    if (status.state !== "supported" && writes(before, after, { id, pin: status.pin })) {
+      problems.push(`${id} cannot be changed: ${why(status)}`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * Instances a candidate adds or writes that it leaves unreadable: invalid
+ * data, or a component that is not installed or cannot read the pin.
+ */
+function unreadableResults(
+  before: WorldSnapshot,
+  after: WorldSnapshot,
+  catalog: readonly ComponentDeclaration[],
+): string[] {
+  const earlier = componentStatus(before, catalog);
+  const problems: string[] = [];
+  for (const [id, status] of componentStatus(after, catalog)) {
+    const was = earlier.get(id);
+    const touched = !was || writes(before, after, { id, pin: was.pin });
+    if (status.state !== "supported" && touched && was?.state !== status.state) {
+      problems.push(`${id} cannot be written: ${why(status)}`);
+    }
+  }
+  return problems;
+}
+
 /**
  * Refuse a candidate that changes the authored parameters or pin of a
- * component the host cannot read. Placement and every other element stay
- * editable. Call it before replacing the saved document.
+ * component the host cannot read, or that leaves an instance it writes
+ * unreadable. Placement and every other element stay editable. Call it
+ * before replacing the saved document.
  */
 export function checkComponentWrites(
   before: WorldSnapshot,
   after: WorldSnapshot,
   catalog: readonly ComponentDeclaration[],
 ): void {
-  const problems: string[] = [];
-  for (const [id, status] of componentStatus(before, catalog)) {
-    if (status.state !== "supported" && writes(before, after, { id, pin: status.pin })) {
-      const why = status.state === "invalid" ? status.problems.join("; ") : status.reason;
-      problems.push(`${id} cannot be changed: ${why}`);
-    }
-  }
+  const problems = [
+    ...unreadableWrites(before, after, catalog),
+    ...unreadableResults(before, after, catalog),
+  ];
   if (problems.length) {
     throw new DiagnosticError(
       problems.map((message) => ({ code: "invalidValue", path: "component", message })),

@@ -1,12 +1,5 @@
-import {
-  applyWorldChanges,
-  checkComponentWrites,
-  openWorldSource,
-  projectWorld,
-  validateWorldCandidate,
-  worldSchema,
-} from "@canvas-ir/world-document";
-import type { ComponentDeclaration } from "@canvas-ir/world-document";
+import { applyWorldChanges, openWorldSource, worldSchema } from "@canvas-ir/world-document";
+import type { ActionRole } from "@canvas-ir/world-document";
 import {
   Authority,
   DiagnosticError,
@@ -18,8 +11,9 @@ import {
   requestKey,
   restoreAuthority,
 } from "ml-collab-codec";
+import { admission, catalogOf } from "./world-admission";
+import type { CatalogInput } from "./world-admission";
 import type {
-  CandidateValidator,
   CheckpointBundle,
   Client,
   ClientSession,
@@ -57,31 +51,8 @@ export interface Participant {
 export interface RoomCheckpoint<Run> {
   readonly world: CheckpointBundle;
   readonly provenance: readonly Provenance[];
+  readonly roles: readonly (readonly [string, ActionRole])[];
   readonly runs: readonly Run[];
-}
-
-function written(before: Table, candidate: Table, catalog: readonly ComponentDeclaration[]) {
-  const from = projectWorld(before);
-  const to = projectWorld(candidate);
-  if (!from.ok || !to.ok) {
-    return null;
-  }
-  try {
-    checkComponentWrites(from.value, to.value, catalog);
-    return null;
-  } catch (error) {
-    if (error instanceof DiagnosticError) {
-      return error.message;
-    }
-    throw error;
-  }
-}
-
-function validators(catalog: readonly ComponentDeclaration[]): CandidateValidator[] {
-  return [
-    (candidate) => validateWorldCandidate(candidate),
-    (candidate, _changes, before) => written(before, candidate, catalog),
-  ];
 }
 
 /**
@@ -94,37 +65,37 @@ export class WorldRoom {
   private constructor(
     readonly authority: Authority,
     provenance: readonly Provenance[],
+    private readonly roles: Map<string, ActionRole>,
   ) {
     for (const entry of provenance) {
       this.accepted.set(requestKey(entry.request), entry);
     }
   }
 
-  static open(
-    documentId: string,
-    source: string,
-    catalog: readonly ComponentDeclaration[] = [],
-  ): WorldRoom {
+  /**
+   * Open a room on a World source. `catalog` is what the room has installed;
+   * pass a `ComponentCatalog` to install more while the room runs.
+   */
+  static open(documentId: string, source: string, catalog: CatalogInput = []): WorldRoom {
     const opened = openWorldSource(source);
     if (!opened.ok) {
       throw new DiagnosticError(opened.diagnostics);
     }
-    const authority = Authority.create(documentId, "epoch-1", opened.value, {
-      schema: worldSchema,
-      validators: validators(catalog),
-    });
-    return new WorldRoom(authority, []);
+    const roles = new Map<string, ActionRole>();
+    const options = admission(catalogOf(catalog), (actor) => roles.get(actor) ?? "author");
+    return new WorldRoom(Authority.create(documentId, "epoch-1", opened.value, options), [], roles);
   }
 
-  static restore<Run>(
-    checkpoint: RoomCheckpoint<Run>,
-    catalog: readonly ComponentDeclaration[] = [],
-  ): WorldRoom {
-    const authority = restoreAuthority(checkpoint.world, [], worldSchema, {
-      schema: worldSchema,
-      validators: validators(catalog),
-    });
-    return new WorldRoom(authority, checkpoint.provenance);
+  static restore<Run>(checkpoint: RoomCheckpoint<Run>, catalog: CatalogInput = []): WorldRoom {
+    const roles = new Map<string, ActionRole>(checkpoint.roles);
+    const options = admission(catalogOf(catalog), (actor) => roles.get(actor) ?? "author");
+    const authority = restoreAuthority(checkpoint.world, [], worldSchema, options);
+    return new WorldRoom(authority, checkpoint.provenance, roles);
+  }
+
+  /** Give an actor a role. Actors without one are authors. */
+  grant(actor: string, role: ActionRole): void {
+    this.roles.set(actor, role);
   }
 
   get revision(): number {
@@ -198,6 +169,7 @@ export class WorldRoom {
     return structuredClone({
       world: exportCheckpoint(this.authority, worldSchemaRef, retain),
       provenance: [...this.accepted.values()],
+      roles: [...this.roles],
       runs,
     });
   }
