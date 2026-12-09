@@ -4,7 +4,6 @@ import {
   openWorldJson,
   openWorldSource,
   projectWorld,
-  readsVersion,
   ResourceLoader,
   resolveDocument,
   worldToJson,
@@ -38,8 +37,9 @@ function tablet(): WorldSnapshot {
   return world(opened.value);
 }
 
+// World versions only add to the ones before, so this reader opens versions 1 to 3.
 const readsWorld = (format: string, version: string) =>
-  format === "canvas-ir.world" && readsVersion(`${version}.0.0`, "2.0.0");
+  format === "canvas-ir.world" && Number(version) <= 3;
 
 /** A board room at revision 2: the note moved once, then once more. */
 function library() {

@@ -138,23 +138,29 @@ test("a 2D placement can use an explicit coordinate origin independent of contai
   expect(unwrap(projectWorld(table)).entities.get("card")?.worldPosition).toEqual({ x: 4, y: 6 });
 });
 
-test("upgrades version 1 and rejects an unknown schema version", () => {
+test("upgrades versions 1 and 2 and rejects an unknown schema version", () => {
   const table = unwrap(openWorldSource(interview));
   const saved = worldToJson(table);
-  expect(saved).toMatchObject({ schemaVersion: "2", root: { props: { version: "2" } } });
+  expect(saved).toMatchObject({ schemaVersion: "3", root: { props: { version: "3" } } });
   const first = {
     ...saved,
     schemaVersion: "1",
     root: { ...saved.root, props: { ...saved.root.props, version: "1" } },
   };
   expect(worldToJson(unwrap(openWorldJson(first)))).toEqual(saved);
-  const badVersion = openWorldJson({ ...saved, schemaVersion: "3" });
+  const second = {
+    ...saved,
+    schemaVersion: "2",
+    root: { ...saved.root, props: { ...saved.root.props, version: "2" } },
+  };
+  expect(worldToJson(unwrap(openWorldJson(second)))).toEqual(saved);
+  const badVersion = openWorldJson({ ...saved, schemaVersion: "4" });
   expect(badVersion).toMatchObject({
     ok: false,
     diagnostics: [{ code: "invalidValue" }],
   });
-  expect(badVersion.diagnostics[0]?.message).toContain("expected canvas-ir.world@2");
-  expect(openWorldSource(interview.replace('version="1"', 'version="3"')).ok).toBe(false);
+  expect(badVersion.diagnostics[0]?.message).toContain("expected canvas-ir.world@3");
+  expect(openWorldSource(interview.replace('version="1"', 'version="4"')).ok).toBe(false);
 });
 
 test("diagnoses dangling or mistyped references and placement cycles", () => {

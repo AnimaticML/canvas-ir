@@ -92,7 +92,8 @@ hosts.
 The physics sandbox saves its scene as its own World file (profile
 `canvas-ir.sandbox@1`, pixels with y down). Each crate, ball and star is an
 element of its component (`canvas-ir.sandbox.crate` and so on: `size`,
-`color`, `angle`) with a [`body`](world-document.md#bodies) child that holds
+`color`), turned by its placement `rotation`, with a
+[`body`](world-document.md#bodies) child that holds
 its mass, friction, bounciness and collider (a box, a sphere, or the drawn
 hull, from body version 1.1). `saveSandbox()` returns the pieces as they are
 now, and `openSandbox(source)` opens the sandbox with them. The sandbox turns

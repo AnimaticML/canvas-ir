@@ -72,10 +72,26 @@ table, changes the reverse-shot camera, then undoes both edits.
 
 ## Schema versions
 
-The JSON model declares `schemaId: "canvas-ir.world"` and `schemaVersion: "2"`.
-The tagged source declares `version="2"` on the root. Version 1 files (JSON
-and tagged source) still open: version 2 only adds to version 1, so they are
-upgraded on read and saved as version 2. Version 2 adds:
+The JSON model declares `schemaId: "canvas-ir.world"` and `schemaVersion: "3"`.
+The tagged source declares `version="3"` on the root. Version 1 and 2 files
+(JSON and tagged source) still open: each version only adds to the one before,
+so they are upgraded on read and saved as version 3.
+
+Version 3 adds an entity `rotation`: how it is turned in its parent's frame.
+In 2D it is an `angle` in radians that turns +x toward +y (clockwise on screen
+when y is down); in 3D a quaternion `x`, `y`, `z`, `w` (normalized when used).
+A child is placed and turned in its parent's turned frame: `projectWorld`
+gives each entity its authored `rotation`, and `worldPosition` and
+`worldRotation` in the world. A rotation of the wrong shape for the space is
+diagnosed.
+
+```html
+<entity id="arm" kind="arm" position.x="10" position.y="0" rotation.angle="1.5708">
+  <entity id="hand" kind="hand" position.x="5" position.y="0" />
+</entity>
+```
+
+Version 2 adds:
 
 - `profile` on the root names the dialect a file targets, such as
   `canvas-ir.board@2` for the Playground board. A consumer reads what it

@@ -60,7 +60,7 @@ function board(drawing: IRDocument, packed = false): Table {
       root: {
         tag: "world",
         id: "board",
-        props: { version: "2", space: "2d", units: "px", y: "down" },
+        props: { version: "3", space: "2d", units: "px", y: "down" },
         content: [
           {
             tag: "entity",

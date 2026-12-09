@@ -82,9 +82,8 @@ function declare(kind: PieceKind): ComponentDeclaration {
       properties: {
         size: { type: "number", exclusiveMinimum: 0 },
         color: { type: "string", minLength: 1 },
-        angle: { type: "number" },
       },
-      required: ["size", "color", "angle"],
+      required: ["size", "color"],
       additionalProperties: false,
     },
   };
@@ -103,8 +102,9 @@ function pieceNode({ id, kind, x, y, angle, size, color, body }: SandboxPiece) {
     props: { kind: "body", component: "pin:body", position: { x: 0, y: 0 }, parameters: body },
     content: [],
   };
-  const parameters = { size, color, angle };
-  const props = { kind, component: `pin:${kind}`, position: { x, y }, parameters };
+  const parameters = { size, color };
+  const position = { x, y };
+  const props = { kind, component: `pin:${kind}`, position, rotation: { angle }, parameters };
   return { tag: "entity", id, props, content: [bodyNode] };
 }
 
@@ -157,10 +157,10 @@ function readPiece(entity: WorldEntity & { kind: PieceKind }, body: Body | undef
   if (!body) {
     throw new Error(`${entity.id} has no ${BODY} body`);
   }
-  const { size, color, angle } = entity.parameters as {
+  const angle = entity.rotation && "angle" in entity.rotation ? entity.rotation.angle : 0;
+  const { size, color } = entity.parameters as {
     size: number;
     color: string;
-    angle: number;
   };
   const { x, y } = entity.position;
   return { id: entity.id, kind: entity.kind, x, y, angle, size, color, body };

@@ -12,9 +12,9 @@ import {
 import type { Change, ChangeBuilder, DocumentModel, Result, Table } from "ml-collab-codec";
 import { projectValidatedTable } from "./projection";
 import type { WorldPosition, WorldSnapshot } from "./projection";
-import { worldSchema, worldSchemaV1 } from "./schema";
+import { worldSchema, worldSchemaV1, worldSchemaV2 } from "./schema";
 
-export { worldSchema, worldSchemaV1 };
+export { worldSchema, worldSchemaV1, worldSchemaV2 };
 
 export {
   checkComponentWrites,
@@ -68,7 +68,7 @@ function open(parsed: Result<DocumentModel>): Result<Table> {
   return projected.ok ? { ok: true, value: table, diagnostics: [] } : projected;
 }
 
-/** Version 1 is a subset of version 2, so upgrading only restamps the root. */
+/** Each version is a subset of the next, so upgrading only restamps the root. */
 function upgrade(parsed: Result<DocumentModel>): Result<DocumentModel> {
   if (!parsed.ok) {
     return parsed;
@@ -84,27 +84,29 @@ function upgrade(parsed: Result<DocumentModel>): Result<DocumentModel> {
   };
 }
 
-const V1_SOURCE = /^\s*<world\b[^>]*\sversion="1"/;
+const OLDER = [worldSchemaV1, worldSchemaV2];
 
-/** Open tagged source of either version; version 1 is upgraded on read. */
+function olderSource(source: string) {
+  const version = /^\s*<world\b[^>]*\sversion="(\d+)"/.exec(source)?.[1];
+  return OLDER.find((schema) => schema.version === version);
+}
+
+/** Open tagged source of any version; older versions are upgraded on read. */
 export function openWorldSource(source: string): Result<Table> {
-  return open(
-    V1_SOURCE.test(source)
-      ? upgrade(parseDocument(source, worldSchemaV1))
-      : parseDocument(source, worldSchema),
-  );
+  const older = olderSource(source);
+  return open(older ? upgrade(parseDocument(source, older)) : parseDocument(source, worldSchema));
 }
 
-function isV1Json(json: unknown): boolean {
-  return (json as { schemaVersion?: unknown } | null)?.schemaVersion === worldSchemaV1.version;
+function olderJson(json: unknown) {
+  const version = (json as { schemaVersion?: unknown } | null)?.schemaVersion;
+  return OLDER.find((schema) => schema.version === version);
 }
 
-/** Open a JSON model of either version; version 1 is upgraded on read. */
+/** Open a JSON model of any version; older versions are upgraded on read. */
 export function openWorldJson(json: unknown): Result<Table> {
+  const older = olderJson(json);
   return open(
-    isV1Json(json)
-      ? upgrade(decodeDocumentJson(json, worldSchemaV1))
-      : decodeDocumentJson(json, worldSchema),
+    older ? upgrade(decodeDocumentJson(json, older)) : decodeDocumentJson(json, worldSchema),
   );
 }
 

@@ -8,12 +8,25 @@ export interface WorldPosition {
   readonly z?: number;
 }
 
+/**
+ * How an entity is turned in its parent's frame. In 2D an `angle` in radians,
+ * turning +x toward +y (clockwise on screen when y is down). In 3D a unit
+ * quaternion; one that is not unit length is normalized.
+ */
+export type WorldRotation =
+  | { readonly angle: number }
+  | { readonly x: number; readonly y: number; readonly z: number; readonly w: number };
+
 export interface Placement {
   readonly id: string;
   readonly parentId?: string;
   readonly relativeTo?: string;
   readonly position: WorldPosition;
   readonly worldPosition: WorldPosition;
+  /** How it is turned in its parent's frame (schema version 3), when authored. */
+  readonly rotation?: WorldRotation;
+  /** How it is turned in the world: its own rotation composed with its parents'. */
+  readonly worldRotation?: WorldRotation;
 }
 
 export interface WorldEntity extends Placement {

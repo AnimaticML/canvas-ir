@@ -3,6 +3,7 @@ import type { Diagnostic, JsonObject, Result, Table, TableNode } from "ml-collab
 import { checkReferences } from "./checks";
 import { drawingFromRows } from "./drawing";
 import { componentOf, documentOf, opaqueRow, resourceOf } from "./leaves";
+import { compose, rotate, rotationOf } from "./rotation";
 import {
   container,
   diagnostic,
@@ -29,6 +30,7 @@ import type {
 } from "./model";
 
 export type {
+  WorldRotation,
   WorldCamera,
   WorldComponent,
   WorldDocumentRef,
@@ -40,6 +42,9 @@ export type {
   WorldSnapshot,
   WorldView,
 } from "./model";
+
+/** Where a parent is and how it is turned: the frame its children are placed in. */
+type Frame = Pick<Placement, "worldPosition" | "worldRotation">;
 
 class Placements {
   readonly rows = new Map<string, Placement>();
@@ -63,36 +68,54 @@ class Placements {
       const parent: string | undefined = reference(cursor, "relativeTo") ?? container(cursor);
       cursor = parent === undefined ? undefined : this.table.get(parent);
     }
-    const origin = cursor === undefined ? undefined : this.rows.get(cursor.id)?.worldPosition;
+    const origin = cursor === undefined ? undefined : this.rows.get(cursor.id);
     return this.place([...chain.values()].reverse(), origin);
   }
 
-  private place(chain: readonly TableNode[], initial?: WorldPosition): Diagnostic | undefined {
+  private place(chain: readonly TableNode[], initial?: Frame): Diagnostic | undefined {
     let origin = initial;
     for (const node of chain) {
-      const position = positionOf(node);
-      const worldPosition = this.offset(position, origin);
-      if (!Object.values(worldPosition).every(Number.isFinite)) {
-        return diagnostic(node, "position", {
-          code: "invalidValue",
-          message: "World position exceeds finite coordinate range",
-        });
+      const placed = this.placeOne(node, origin);
+      if (!("worldPosition" in placed)) {
+        return placed;
       }
-      const relativeTo = reference(node, "relativeTo");
-      const parentId = container(node);
-      this.rows.set(node.id, {
-        id: node.id,
-        ...(parentId === undefined ? {} : { parentId }),
-        ...(relativeTo === undefined ? {} : { relativeTo }),
-        position,
-        worldPosition,
-      });
-      origin = worldPosition;
+      this.rows.set(node.id, placed);
+      origin = placed;
     }
     return undefined;
   }
 
-  private offset(position: WorldPosition, origin: WorldPosition = { x: 0, y: 0 }): WorldPosition {
+  /** One element in its parent's frame, or the issue with its placement. */
+  private placeOne(node: TableNode, origin?: Frame): Placement | Diagnostic {
+    const position = positionOf(node);
+    const { rotation, issue } = rotationOf(node, this.space);
+    if (issue) {
+      return issue;
+    }
+    const worldPosition = this.offset(position, origin);
+    if (!Object.values(worldPosition).every(Number.isFinite)) {
+      return diagnostic(node, "position", {
+        code: "invalidValue",
+        message: "World position exceeds finite coordinate range",
+      });
+    }
+    const worldRotation = compose(origin?.worldRotation, rotation);
+    const relativeTo = reference(node, "relativeTo");
+    const parentId = container(node);
+    return {
+      id: node.id,
+      ...(parentId === undefined ? {} : { parentId }),
+      ...(relativeTo === undefined ? {} : { relativeTo }),
+      position,
+      worldPosition,
+      ...(rotation === undefined ? {} : { rotation }),
+      ...(worldRotation === undefined ? {} : { worldRotation }),
+    };
+  }
+
+  private offset(local: WorldPosition, frame?: Frame): WorldPosition {
+    const origin = frame?.worldPosition ?? { x: 0, y: 0 };
+    const position = rotate(local, frame?.worldRotation);
     return {
       x: origin.x + position.x,
       y: origin.y + position.y,
