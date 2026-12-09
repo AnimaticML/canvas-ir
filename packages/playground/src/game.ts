@@ -10,6 +10,9 @@ import { Box, Circle, WheelJoint } from "planck";
 import type { Body, Contact, Fixture } from "planck";
 import { PELICAN_GEOMETRY, drawPelican, drawWheel, drawWing } from "./pelican";
 import type { WingPose } from "./pelican";
+import { crateDensity, groundY, inLake } from "./game-course";
+import type { Course } from "./game-course";
+import { PELICAN_COURSE } from "./pelican-course";
 
 // --- The course ---
 
@@ -24,65 +27,6 @@ const AXLES = {
 };
 
 const HALF_BASE = ((PELICAN_GEOMETRY.front.x - PELICAN_GEOMETRY.rear.x) / 2) * K;
-
-const BASE = 420;
-
-const END = 7000;
-
-/** Lakes: no ground between their ends, water below. */
-const LAKES = [
-  { from: 1880, to: 2180 },
-  { from: 4100, to: 4720 },
-];
-
-const smooth = (t: number): number => t * t * (3 - 2 * t);
-
-const bump = (x: number, at: number, width: number, height: number): number => {
-  const d = Math.abs(x - at) / width;
-  return d >= 1 ? 0 : -height * smooth(1 - d);
-};
-
-const rampUp = (x: number, from: number, to: number, height: number): number =>
-  x <= from ? 0 : x >= to ? -height : -height * smooth((x - from) / (to - from));
-
-/** The ground's height at x (smaller is higher). */
-const groundY = (x: number): number =>
-  BASE +
-  // Rolling hills.
-  bump(x, 900, 260, 60) +
-  bump(x, 1350, 200, 34) +
-  // A kicker before the first lake: up a ramp that ends at the water.
-  (x <= 1880 ? rampUp(x, 1560, 1880, 110) : 0) +
-  // Bumps, a crate wall at 2600, a big hill.
-  bump(x, 2350, 70, 22) +
-  bump(x, 2470, 70, 22) +
-  bump(x, 3150, 330, 150) +
-  // The long jump: a long ramp to the second lake, which only flight crosses.
-  (x <= 4100 ? rampUp(x, 3600, 4100, 160) : 0) +
-  // Down to the finish over two humps.
-  bump(x, 5200, 160, 50) +
-  bump(x, 5600, 120, 40) +
-  bump(x, 6300, 400, -60);
-
-const inLake = (x: number): boolean => LAKES.some((l) => x > l.from && x < l.to);
-
-/** Fish to catch: over the lakes, where only a flight reaches, and a few on the hills. */
-const FISH: { x: number; y: number }[] = [
-  ...[0.2, 0.4, 0.6, 0.8].map((t) => ({
-    x: LAKES[0]!.from + t * (LAKES[0]!.to - LAKES[0]!.from),
-    y: BASE - 200 - Math.sin(t * Math.PI) * 60,
-  })),
-  ...[0.12, 0.3, 0.5, 0.7, 0.88].map((t) => ({
-    x: LAKES[1]!.from + t * (LAKES[1]!.to - LAKES[1]!.from),
-    y: BASE - 290 - Math.sin(t * Math.PI) * 70,
-  })),
-  { x: 900, y: groundY(900) - 50 },
-  { x: 3150, y: groundY(3150) - 60 },
-  { x: 5200, y: groundY(5200) - 60 },
-];
-
-/** Where a fall puts the bike back: flat ground after each hard part. */
-const CHECKPOINTS = [120, 1180, 2280, 3540, 4860];
 
 const C = {
   grass: "#4ade80",
@@ -136,7 +80,12 @@ const drawCloud = (ctx: RecordingContext, x: number, y: number, s: number): void
 };
 
 /** The scenery, the ground in chunks, the lakes and the flag: drawn once. */
-const drawCourse = (ctx: RecordingContext): { chunks: string[]; lakes: string[] } => {
+const drawCourse = (
+  ctx: RecordingContext,
+  course: Course,
+): { chunks: string[]; lakes: string[] } => {
+  const { base: BASE, end: END, lakes: LAKES } = course;
+  const ground = (x: number): number => groundY(course, x);
   ctx.beginGroup({ id: "sky", meta: { name: "sky" } });
   for (let x = 200, i = 0; x < END + 600; x += 520 + ((i * 137) % 300), i++) {
     drawCloud(ctx, x, 90 + ((i * 53) % 110), 0.7 + ((i * 29) % 50) / 100);
@@ -185,10 +134,10 @@ const drawCourse = (ctx: RecordingContext): { chunks: string[]; lakes: string[] 
       ctx.beginGroup({ id, meta: { name: "ground" } });
       const top: { x: number; y: number }[] = [];
       for (let x = x0; x <= x1; x += 10) {
-        top.push({ x, y: groundY(x) });
+        top.push({ x, y: ground(x) });
       }
       if (top.at(-1)!.x !== x1) {
-        top.push({ x: x1, y: groundY(x1) });
+        top.push({ x: x1, y: ground(x1) });
       }
       ctx.fillStyle = C.dirt;
       ctx.beginPath();
@@ -221,7 +170,7 @@ const drawCourse = (ctx: RecordingContext): { chunks: string[]; lakes: string[] 
 
   ctx.beginGroup({ id: "flag", meta: { name: "finish" } });
   const fx = END - 300;
-  const fy = groundY(fx);
+  const fy = ground(fx);
   ctx.fillStyle = "#334155";
   ctx.fillRect(fx - 3, fy - 150, 6, 150);
   for (let r = 0; r < 4; r++) {
@@ -237,7 +186,7 @@ const drawCourse = (ctx: RecordingContext): { chunks: string[]; lakes: string[] 
 
   ctx.beginGroup({ id: "signs", meta: { name: "signs" } });
   const sign = (x: number, text: string): void => {
-    const y = groundY(x);
+    const y = ground(x);
     ctx.fillStyle = "#78350f";
     ctx.fillRect(x - 2, y - 70, 4, 70);
     ctx.fillStyle = "#fef3c7";
@@ -255,10 +204,9 @@ const drawCourse = (ctx: RecordingContext): { chunks: string[]; lakes: string[] 
     ctx.textAlign = "start";
     ctx.textBaseline = "alphabetic";
   };
-  sign(260, "→ to pedal, ← to brake");
-  sign(1500, "Space to flap!");
-  sign(2470, "Crates! Flap to hop");
-  sign(3560, "Fish refill your wings");
+  for (const { x, text } of course.signs) {
+    sign(x, text);
+  }
   ctx.endGroup();
   return { chunks, lakes };
 };
@@ -331,9 +279,14 @@ export interface GameUi {
 /** Which keys or touch buttons are held. */
 export const input = { right: false, left: false, flap: false };
 
-export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => {
+export const startGame = (
+  ui: GameUi,
+  course: Course = PELICAN_COURSE,
+): { restart: () => void; scene: Scene } => {
+  const { base: BASE, end: END, fish: FISH, checkpoints: CHECKPOINTS } = course;
+  const ground = (x: number): number => groundY(course, x);
   const record = new RecordingContext();
-  const { chunks, lakes } = drawCourse(record);
+  const { chunks, lakes } = drawCourse(record, course);
   const scene = new Scene(record.getDocument());
   const physics = new Physics(scene, { gravity: { x: 0, y: 900 } });
   for (const id of chunks) {
@@ -345,7 +298,8 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
 
   // Crates: a wall to push through or hop over, and a stack on the big hill.
   const crates: string[] = [];
-  const crate = (x: number, y: number, size: number): void => {
+  const crate = (held: Course["crates"][number]): void => {
+    const { x, y, size } = held;
     const id = `crate ${crates.length}`;
     crates.push(id);
     scene.replaceGroup(
@@ -362,15 +316,11 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
         ctx.stroke();
       }),
     );
-    physics.add(id, { density: 1.2, friction: 0.7 });
+    const { friction, restitution } = held.body;
+    physics.add(id, { density: crateDensity(held), friction, restitution });
   };
-  for (let r = 0; r < 2; r++) {
-    for (let c = 0; c < 2 - r; c++) {
-      crate(2620 + c * 34 + r * 17, groundY(2620) - 17 - r * 34, 32);
-    }
-  }
-  for (let r = 0; r < 2; r++) {
-    crate(5850, groundY(5850) - 17 - r * 34, 32);
+  for (const held of course.crates) {
+    crate(held);
   }
 
   const fish = FISH.map((_, i) => `fish ${i}`);
@@ -407,7 +357,7 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
 
   const world = physics.world;
   const spawn = CHECKPOINTS[0]!;
-  const start = physics.meters({ x: spawn, y: groundY(spawn) - WHEEL_R - 4 });
+  const start = physics.meters({ x: spawn, y: ground(spawn) - WHEEL_R - 4 });
   const chassis = world.createBody({ type: "dynamic", position: start, angularDamping: 2 });
   const m = (px: number): number => px / physics.scale;
   // Fixtures in px around the axle midpoint: the frame low between the wheels, the body above it, the head as a sensor.
@@ -500,15 +450,15 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
   let checkpoint = 0;
   let wing: { mode: "grip" | "unfold" | "flap" | "fold"; t: number } = { mode: "grip", t: 0 };
   let crank = -1;
-  let cam = { x: start.x * physics.scale - 300, y: groundY(spawn) - 360 };
+  let cam = { x: start.x * physics.scale - 300, y: ground(spawn) - 360 };
   let dead: number | null = null;
   let stuck = 0;
   let hinted = false;
 
   const place = (x: number): void => {
     // Each wheel just above the ground under it, the frame tilted to match.
-    const back = groundY(x - HALF_BASE) - WHEEL_R - 6;
-    const ahead = groundY(x + HALF_BASE) - WHEEL_R - 6;
+    const back = ground(x - HALF_BASE) - WHEEL_R - 6;
+    const ahead = ground(x + HALF_BASE) - WHEEL_R - 6;
     const tilt = Math.atan2(ahead - back, 2 * HALF_BASE);
     for (const [body, dx, y] of [
       [chassis, 0, (back + ahead) / 2],
@@ -644,7 +594,7 @@ export const startGame = (ui: GameUi): { restart: () => void; scene: Scene } => 
     while (
       checkpoint + 1 < CHECKPOINTS.length &&
       x > CHECKPOINTS[checkpoint + 1]! + 60 &&
-      !inLake(x)
+      !inLake(course, x)
     ) {
       checkpoint++;
     }

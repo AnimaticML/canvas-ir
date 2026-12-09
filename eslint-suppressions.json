@@ -2281,13 +2281,13 @@
   },
   "packages/playground/src/game.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 37
+      "count": 32
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 18
+      "count": 12
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 6
@@ -2302,10 +2302,10 @@
       "count": 3
     },
     "max-params": {
-      "count": 3
+      "count": 1
     },
     "no-nested-ternary": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/playground/src/graph-demo.ts": {

@@ -99,6 +99,13 @@ now, and `openSandbox(source)` opens the sandbox with them. The sandbox turns
 mass into the density planck.js simulates with. Its stage (walls, ramps and
 pegs) belongs to the sandbox and is not saved.
 
+Pelican Ride reads its course from World data (profile `canvas-ir.course@1`):
+a `terrain` element with the base height and its features (smooth `bump`s and
+`ramp`s), `lake`, `fish`, `checkpoint`, `sign` and `finish` elements, and
+`crate`s, each with a `body`. `courseSource(course)` writes a course and
+`readCourse(source)` reads one; `startGame(ui, course)` rides it. The bundled
+course is `fixtures/pelican.course.world`.
+
 **Add sample** opens the same catalog that `listSampleComponents()` returns.
 The chooser uses the same authoring operation as
 `addSample({ id, component, position })`. The catalog includes
