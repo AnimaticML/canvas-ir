@@ -353,6 +353,13 @@
           <button id="save" class="light">Save take</button>
           <button id="open" class="light">Open take…</button>
         </div>
+        <p>A scene is the character, the take it plays and the face, as a World file.</p>
+        <div class="row">
+          <button id="save-scene" class="light">Save scene</button>
+          <button id="open-scene" class="light">Open scene…</button>
+        </div>
+        <output id="scene-status" role="status"></output>
+        <input id="scene-files" type="file" accept=".world,.json,video/*" multiple hidden />
         <p>Export the solved movement for Blender, Maya, Unity or Unreal.</p>
         <div class="row">
           <button id="export-bvh" class="light">Export BVH</button>

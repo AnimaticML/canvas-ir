@@ -19,7 +19,8 @@
     "./interview.sequence": "./fixtures/interview.sequence",
     "./sequence": "./src/sequence.ts",
     "./room": "./src/room-components.ts",
-    "./room-babylon": "./src/room-babylon.ts"
+    "./room-babylon": "./src/room-babylon.ts",
+    "./character": "./src/character-components.ts"
   },
   "dependencies": {
     "@babylonjs/core": "9.31.3",

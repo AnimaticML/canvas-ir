@@ -96,6 +96,16 @@ Y; three.js's BVH loader plays it back to the clip's own joint places within a h
 (`gltf.ts`) writes one self-contained .gltf, in meters, with a skin over the joints so tools build an armature from it;
 the Khronos validator finds no errors or warnings in it. Each finger and the thumb export as three joints under the hand (`leftIndex1` to `leftIndex3` and so on, `clip-fingers.ts`): their rest is an open hand at the person's hand size, and each frame turns them the way the solved hand's points run, so played back they point within 2° of it; a hand that wasn't seen keeps its fingers as at rest. A take of several people exports everyone: glTF as one file with a skeleton each, all in one animation (`toGltfCast`), BVH as a file each (`-person-2`, `-person-3`…); every clip's hips are from where the take's own person began (`clipOf`'s `from`), so they stand where they did relative to one another.
 
+## Scenes
+
+Settings, Save scene writes the lab's scene as a [World file](world-document.md) in the `canvas-ir.motion-scene@1`
+profile (`src/motion/scene-file.ts`): the character shown (the mannequin or the robot) as a `character` element whose
+resource is its model, a `motion` child whose resource is the open take, and a `face` child when Face is on. The take is
+saved beside the scene, and the scene names it with its media type and the SHA-256 digest of its content. Open scene
+takes the scene with its take (and its video, if any), checks the take against the digest, and refuses one that differs
+or is missing; then it replays the take on that character, at the saved height, with the face as saved.
+`fixtures/motion-scene.world` is an example.
+
 ## The bench
 
 `motion-bench.html` tests the whole chain against a known truth. A rigged human model (the mannequin in `playground/src/motion`, or another opened from a file) is posed by each scripted movement through retargeting, rendered through the camera of a setup (desk webcam, phone on a stand, selfie), and every rendered frame goes through MediaPipe and the solver.

@@ -79,6 +79,7 @@ import { characterFaceNote, faceNote } from "./motion/face-note";
 import { ObjectPanel } from "./motion/object-panel";
 import { Capture } from "./motion/capture";
 import { Character, ROBOT, mannequinSpec } from "./motion/character";
+import { sceneControls } from "./motion/scene-controls";
 import { Crowd } from "./motion/crowd";
 import { framing, meanRoot } from "./motion/framing";
 import mannequinUrl from "./motion/mannequin.glb" with { type: "file" };
@@ -1082,6 +1083,35 @@ for (const b of figureButtons) {
     }
   });
 }
+
+// Save scene and Open scene: the character, its take and its face as a World file (motion/scene-file.ts).
+const sceneFiles = $<HTMLInputElement>("scene-files");
+
+$<HTMLButtonElement>("open-scene").addEventListener("click", () => {
+  sceneFiles.click();
+});
+
+sceneControls(
+  {
+    take: () => (state.take ? { name: state.take.name, text: saveTake(state.take) } : null),
+    figure: () => (showing === "robot" ? "robot" : "mannequin"),
+    setFigure: (figure) => {
+      figureButtons.find((button) => button.dataset.figure === figure)?.click();
+    },
+    height: heightInput,
+    face: faceToggle,
+    openTake: (text, video) => {
+      sourceSelect.value = "replay";
+      openTake(loadTake(text), video);
+    },
+    download,
+    tell: (text) => {
+      $<HTMLOutputElement>("scene-status").textContent = text;
+    },
+  },
+  $<HTMLButtonElement>("save-scene"),
+  sceneFiles,
+);
 
 // Each frame: the clock, the mannequins, the overlay, the timeline.
 let last = performance.now();

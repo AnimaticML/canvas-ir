@@ -314,6 +314,20 @@ Babylon.js, `addBodies` makes meshes with a `body` physical, and `moveRoom`
 follows edits. The Playground's lighting page and its 3D room are built this
 way.
 
+#### Characters
+
+`@canvas-ir/world-example/character` declares a `character`
+(`canvas-ir.character`, `characterV1`): a rigged model named by its element's
+`resource` (a glTF), with an optional standing `height` in meters. It gains
+more as child elements. A `motion` (`canvas-ir.motion`, `motionV1`) plays a
+recorded take named by its own `resource`, from `start` seconds, at `rate`,
+looping or not, optionally for another `person` the take saw. A `face`
+(`canvas-ir.face`, `faceV1`) says what drives the face, the `motion` or a
+live `camera`, with expression `weights` held on top. Takes and models stay
+resources with a media type and a digest. `charactersOf(world)` reads them,
+and refuses a part it cannot read, a part without its resource, or a motion
+or face outside a character.
+
 ### References and resources
 
 ```html
