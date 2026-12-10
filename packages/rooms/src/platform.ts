@@ -13,6 +13,11 @@ export interface DurableObjectState {
   /** Takes a socket in a way that lets the object sleep between messages. */
   acceptWebSocket(socket: Socket): void;
   getWebSockets(): Socket[];
+  /** The object's own store, kept across restarts and hibernation. */
+  readonly storage: {
+    get(key: string): Promise<unknown>;
+    put(key: string, value: unknown): Promise<void>;
+  };
 }
 
 interface DurableObjectStub {

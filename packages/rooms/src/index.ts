@@ -3,7 +3,7 @@ export { estimate } from "./clock";
 
 export type { Estimate, Sample } from "./clock";
 
-export { ROOM_NAME, parse } from "./protocol";
+export { ROOM, ROOM_NAME, parse } from "./protocol";
 
 export type { ClientMessage, Peer, ServerMessage } from "./protocol";
 

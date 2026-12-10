@@ -10,7 +10,15 @@ export interface Peer {
 
 export type ClientMessage =
   | { readonly type: "ping"; readonly sent: number }
-  | { readonly type: "send"; readonly data: unknown; readonly to?: string };
+  | { readonly type: "send"; readonly data: unknown; readonly to?: string }
+  /** For the World the room itself holds (world.ts); the room answers as the peer `ROOM`. */
+  | { readonly type: "world"; readonly data: unknown };
+
+/**
+ * The room itself, when it speaks for the World it holds. Peer IDs are eight
+ * hexadecimal digits, so no one else can be it.
+ */
+export const ROOM: Peer = { id: "room", name: "Room", role: "room" };
 
 export type ServerMessage =
   | {
@@ -54,6 +62,24 @@ export const peerOf = (search: URLSearchParams, id: string): Peer => ({
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
+const read = (value: Record<string, unknown>): ClientMessage | null => {
+  if (value.type === "ping") {
+    return typeof value.sent === "number" ? { type: "ping", sent: value.sent } : null;
+  }
+  if (!("data" in value)) {
+    return null;
+  }
+  if (value.type === "world") {
+    return { type: "world", data: value.data };
+  }
+  if (value.type !== "send") {
+    return null;
+  }
+  return typeof value.to === "string"
+    ? { type: "send", data: value.data, to: value.to }
+    : { type: "send", data: value.data };
+};
+
 /** A message a person sent, or null when it is not one the room knows. */
 export const parse = (text: string): ClientMessage | null => {
   let value: unknown;
@@ -62,18 +88,7 @@ export const parse = (text: string): ClientMessage | null => {
   } catch {
     return null;
   }
-  if (!isRecord(value)) {
-    return null;
-  }
-  if (value.type === "ping" && typeof value.sent === "number") {
-    return { type: "ping", sent: value.sent };
-  }
-  if (value.type === "send" && "data" in value) {
-    return typeof value.to === "string"
-      ? { type: "send", data: value.data, to: value.to }
-      : { type: "send", data: value.data };
-  }
-  return null;
+  return isRecord(value) ? read(value) : null;
 };
 
 /** A peer arrives: it is welcomed with everyone already there, and they are told. */
@@ -98,6 +113,10 @@ export const respond = (
   }
   if (message.type === "ping") {
     return [{ to: from.id, message: { type: "pong", sent: message.sent, server: room.now } }];
+  }
+  if (message.type === "world") {
+    // The worker answers these from the World it holds.
+    return [];
   }
   const relayed = { type: "message", from: from.id, data: message.data, server: room.now } as const;
   const to =

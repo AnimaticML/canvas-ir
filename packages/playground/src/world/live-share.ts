@@ -1,28 +1,26 @@
 // Sharing the World editor's document live, in a room (packages/rooms). The
-// first person in the room hosts the World (LiveWorldHost) from what they have
-// open; whoever joins later edits the host's World (LiveWorldGuest). Each
-// person's selection is shared as live state, not saved. When the host leaves,
-// everyone keeps the World as it was and can share it again.
-import { RoomClient, roomUrl } from "@canvas-ir/rooms";
+// room holds the World (its Durable Object is the Codec authority): the first
+// person to share offers what they have open, and everyone, them included,
+// edits the room's World (LiveWorldGuest). It stays in the room when people
+// leave. Each person's selection is shared as live state, not saved.
+import { ROOM, RoomClient, roomUrl } from "@canvas-ir/rooms";
 import type { Peer, RoomHandlers } from "@canvas-ir/rooms";
-import { LiveState, LiveWorldGuest, LiveWorldHost } from "@canvas-ir/world-example/live";
+import { LiveState, LiveWorldGuest } from "@canvas-ir/world-example/live";
 import type { LiveChannel } from "@canvas-ir/world-example/live";
 import type { ChangeBuilder, Table } from "ml-collab-codec";
 import { element } from "./controls";
 
-const HOST = "world-host";
-
-const GUEST = "world";
+const ROLE = "world";
 
 /** What the editor gives the share. */
 export interface ShareHooks {
-  /** The open World's ID and source, for hosting it. */
+  /** The open World's ID and source, for the room to hold if it holds none yet. */
   open(): { readonly id: string; readonly source: string };
   /** The shared World changed. */
   shared(table: Table): void;
   /** Says who is in the room and what they have selected. */
   status(text: string): void;
-  /** Sharing ended without this person leaving: the host left, or the room closed. */
+  /** Sharing ended without this person leaving: the room closed or refused the World. */
   ended(): void;
 }
 
@@ -30,24 +28,27 @@ export interface ShareHooks {
 export type Connect = (
   url: string,
   handlers: RoomHandlers,
-) => Pick<RoomClient, "send" | "leave" | "you" | "peers">;
+) => Pick<RoomClient, "send" | "world" | "leave" | "you" | "peers">;
 
 const browserConnect: Connect = (url, handlers) => new RoomClient(url, handlers);
 
-type World = LiveWorldHost | LiveWorldGuest;
+/** What the room says when it cannot give a World. */
+function refusal(data: unknown): string | null {
+  const { kind, reason } = (data ?? {}) as { kind?: unknown; reason?: unknown };
+  if (kind === "world.error") {
+    return typeof reason === "string" ? reason : "The room refused the World";
+  }
+  return kind === "world.empty" ? "The room holds no World" : null;
+}
 
 export class LiveShare {
   private client: ReturnType<Connect> | null = null;
 
-  private world: World | null = null;
+  private world: LiveWorldGuest | null = null;
 
   private presence: LiveState | null = null;
 
   private room = "";
-
-  private role = GUEST;
-
-  private channel: LiveChannel = { send: () => undefined };
 
   private readonly name = `Editor ${String(Math.floor(Math.random() * 900) + 100)}`;
 
@@ -60,13 +61,38 @@ export class LiveShare {
 
   /** Whether edits go through the room. */
   get active(): boolean {
-    return this.world !== null && (!(this.world instanceof LiveWorldGuest) || this.world.ready);
+    return this.world?.ready ?? false;
   }
 
   join(room: string): void {
     this.leave();
     this.room = room;
-    this.open(GUEST);
+    const channel: LiveChannel = {
+      send: (data, to) => {
+        if (to === ROOM.id) {
+          this.client?.world(data);
+        } else {
+          this.client?.send(data, to);
+        }
+      },
+    };
+    this.presence = new LiveState(channel, () => {
+      this.show();
+    });
+    const client = this.connect(roomUrl(room, { name: this.name, role: ROLE }, this.base), {
+      peers: (peers) => {
+        this.met(peers, channel);
+      },
+      message: (data, from) => {
+        this.heard(data, from);
+      },
+      closed: () => {
+        if (this.client === client) {
+          this.end(`Left ${this.room}`);
+        }
+      },
+    });
+    this.client = client;
   }
 
   leave(): void {
@@ -91,61 +117,43 @@ export class LiveShare {
     this.presence?.set("selection", id);
   }
 
-  private open(role: string): void {
-    this.role = role;
-    const channel: LiveChannel = {
-      send: (data, to) => {
-        this.client?.send(data, to);
-      },
-    };
-    this.channel = channel;
-    this.presence = new LiveState(channel, () => {
-      this.show();
-    });
-    const client = this.connect(roomUrl(this.room, { name: this.name, role }, this.base), {
-      peers: (peers) => {
-        this.met(peers);
-      },
-      message: (data, from) => {
-        if (from) {
-          this.world?.receive(data, from.id);
-          this.presence?.receive(data, from.id);
-        }
-      },
-      closed: () => {
-        if (this.client === client) {
-          this.leave();
-          this.hooks.ended();
-          this.hooks.status(`Left ${this.room}`);
-        }
-      },
-    });
-    this.client = client;
+  private heard(data: unknown, from: Peer | undefined): void {
+    if (from?.id === ROOM.id) {
+      const refused = refusal(data);
+      if (refused) {
+        this.end(`${refused}. Your World stays as it was.`);
+        return;
+      }
+      this.world?.receive(data, from.id);
+    } else if (from) {
+      this.presence?.receive(data, from.id);
+    }
   }
 
-  /** Who is here: on arriving, host or join whoever hosts; later, notice the host leaving. */
-  private met(peers: readonly Peer[]): void {
+  /** Who is here: on arriving, ask the room for its World (offering this one); later, forget who left. */
+  private met(peers: readonly Peer[], channel: LiveChannel): void {
     const you = this.client?.you;
     if (!you) {
       return;
     }
-    const host = peers.find((peer) => peer.role === HOST);
     if (this.world === null) {
-      this.begin(host, you.id);
-    } else if (this.world instanceof LiveWorldGuest && !host) {
-      this.hostLeft();
-      return;
+      this.world = new LiveWorldGuest(ROOM.id, {
+        channel,
+        actor: you.id,
+        onChange: () => {
+          this.changed();
+        },
+      });
+      this.client?.world({ kind: "world.open", world: this.hooks.open() });
     }
     this.forgetGone(peers);
     this.show();
   }
 
-  private hostLeft(): void {
+  private end(status: string): void {
     this.leave();
     this.hooks.ended();
-    this.hooks.status(
-      `The host left ${this.room}. Your World stays as it was; share it again to host it.`,
-    );
+    this.hooks.status(status);
   }
 
   private forgetGone(peers: readonly Peer[]): void {
@@ -153,27 +161,6 @@ export class LiveShare {
       if (!peers.some((peer) => peer.id === id)) {
         this.presence?.forget(id);
       }
-    }
-  }
-
-  private begin(host: Peer | undefined, you: string): void {
-    const seat = {
-      channel: this.channel,
-      actor: you,
-      onChange: () => {
-        this.changed();
-      },
-    };
-    if (host) {
-      const guest = new LiveWorldGuest(host.id, seat);
-      this.world = guest;
-      guest.start();
-    } else if (this.role === GUEST) {
-      // No one hosts yet: come back as the host.
-      this.client?.leave();
-      this.open(HOST);
-    } else {
-      this.world = LiveWorldHost.open(this.hooks.open(), seat);
     }
   }
 
@@ -191,7 +178,7 @@ export class LiveShare {
       const selected = selections.get(peer.id);
       return typeof selected === "string" && selected ? `${peer.name} (on ${selected})` : peer.name;
     });
-    const what = this.world instanceof LiveWorldHost ? "Hosting" : "Editing live in";
+    const what = this.active ? "Editing live in" : "Joining";
     this.hooks.status(
       `${what} ${this.room} as ${this.name}${others.length ? ` with ${others.join(", ")}` : ", alone so far"}`,
     );

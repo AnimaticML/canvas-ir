@@ -3,6 +3,7 @@
 // stand in for both.
 import { estimate } from "./clock";
 import type { Estimate, Sample } from "./clock";
+import { ROOM } from "./protocol";
 import type { Peer, ServerMessage } from "./protocol";
 
 /** What the client needs of a WebSocket. */
@@ -126,6 +127,11 @@ export class RoomClient {
     );
   }
 
+  /** Sends `data` to the World the room holds; its answers come from the peer `ROOM`. */
+  world(data: unknown): void {
+    this.socket.send(JSON.stringify({ type: "world", data }));
+  }
+
   ping(): void {
     this.socket.send(JSON.stringify({ type: "ping", sent: this.now() }));
   }
@@ -152,10 +158,14 @@ export class RoomClient {
         this.pong(message.sent, message.server);
         return;
       case "message":
-        this.handlers.message?.(message.data, this.others.get(message.from), message.server);
+        this.handlers.message?.(message.data, this.sender(message.from), message.server);
         return;
       default:
     }
+  }
+
+  private sender(id: string): Peer | undefined {
+    return id === ROOM.id ? ROOM : this.others.get(id);
   }
 
   private welcome(you: Peer, peers: readonly Peer[]): void {

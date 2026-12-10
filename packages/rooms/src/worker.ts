@@ -1,10 +1,12 @@
 // The Cloudflare worker: the playground's static files, and /rooms/<name> opened as a WebSocket to that room's
 // Durable Object. The room keeps who is in it on the sockets themselves, so it can hibernate between messages, and
-// leaves what to say to protocol.ts.
-import { arrive, leave, peerOf, respond, ROOM_NAME } from "./protocol";
+// leaves what to say to protocol.ts. A World shared in the room lives here too (world.ts), kept in the object's storage.
+import { arrive, leave, parse, peerOf, respond, ROOM_NAME } from "./protocol";
 import type { Outgoing, Peer } from "./protocol";
 import { socketPair, upgraded } from "./platform";
 import type { DurableObjectNamespace, DurableObjectState, Fetcher, Socket } from "./platform";
+import { RoomWorld } from "./world";
+import type { LiveCheckpoint } from "@canvas-ir/world-example/live";
 
 interface Env {
   readonly ROOMS: DurableObjectNamespace;
@@ -27,8 +29,20 @@ export default {
 const isPeer = (value: unknown): value is Peer =>
   typeof value === "object" && value !== null && "id" in value && typeof value.id === "string";
 
+const WORLD_KEY = "world";
+
 export class Room {
-  constructor(private readonly state: DurableObjectState) {}
+  private readonly world: RoomWorld;
+
+  /** World messages are answered one at a time, in the order they came. */
+  private queue: Promise<void> = Promise.resolve();
+
+  constructor(private readonly state: DurableObjectState) {
+    this.world = new RoomWorld({
+      load: async () => (await state.storage.get(WORLD_KEY)) as LiveCheckpoint | undefined,
+      save: (checkpoint) => state.storage.put(WORLD_KEY, checkpoint),
+    });
+  }
 
   /** Everyone in the room, by their socket. */
   private peers(): Map<Socket, Peer> {
@@ -59,14 +73,32 @@ export class Room {
     return upgraded(client);
   }
 
-  webSocketMessage(socket: Socket, data: string | ArrayBuffer): void {
+  webSocketMessage(socket: Socket, data: string | ArrayBuffer): Promise<void> | undefined {
     const peers = this.peers();
     const from = peers.get(socket);
     if (!from || typeof data !== "string") {
-      return;
+      return undefined;
+    }
+    const message = parse(data);
+    if (message?.type === "world") {
+      this.queue = this.queue.then(() => this.answerWorld(from, message.data));
+      return this.queue;
     }
     const others = [...peers.values()].filter((peer) => peer.id !== from.id);
     this.deliver(respond({ others, now: Date.now() }, from, data));
+    return undefined;
+  }
+
+  private async answerWorld(from: Peer, data: unknown): Promise<void> {
+    const now = Date.now();
+    try {
+      this.deliver(await this.world.handle(from, data, { peers: [...this.peers().values()], now }));
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.deliver([
+        { to: from.id, message: { type: "error", reason: `The room's World: ${reason}` } },
+      ]);
+    }
   }
 
   webSocketClose(socket: Socket): void {

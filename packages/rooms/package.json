@@ -2,9 +2,16 @@
   "name": "@canvas-ir/rooms",
   "version": "0.0.0",
   "private": true,
-  "description": "Rooms on Cloudflare: a Durable Object per room relays messages between the people in it and tells each the server's time, so cameras on different devices can share one clock",
+  "description": "Rooms on Cloudflare: a Durable Object per room relays messages between the people in it, tells each the server's time so cameras on different devices can share one clock, and can hold a World they edit together",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@canvas-ir/world-example": "workspace:*"
+  },
+  "devDependencies": {
+    "@canvas-ir/world-document": "workspace:*",
+    "ml-collab-codec": "file:../../.vendor/ml-collab-codec/dist-package"
   }
 }

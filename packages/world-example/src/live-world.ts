@@ -1,5 +1,6 @@
-// A World shared live between the people in a room. One of them hosts: it
-// holds the World as the Codec authority (WorldRoom) and orders every edit.
+// A World shared live between the people in a room. One party hosts (a room
+// in packages/rooms does): it holds the World as the Codec authority
+// (WorldRoom) and orders every edit.
 // The others are guests: each joins from the host's snapshot with a Codec
 // client, sends its edits as requests, and takes in what the host accepted.
 // The transport is anything that relays a message to everyone, or to one, and
@@ -15,6 +16,10 @@ import { SequenceAllocator, captureBootstrap, decodeRequest, joinClient } from "
 import type { ChangeBuilder, Client, Table } from "ml-collab-codec";
 import { readReceipt, readTransition } from "./live-wire";
 import { WorldRoom, worldSchemaRef } from "./world-room";
+import type { RoomCheckpoint } from "./world-room";
+
+/** What a store keeps of a hosted World: its authority state, without runs. */
+export type LiveCheckpoint = RoomCheckpoint<never>;
 
 /** Relays a message to everyone else, or to one peer by ID. */
 export interface LiveChannel {
@@ -75,6 +80,16 @@ export class LiveWorldHost implements Editor {
   /** Hosts a World from its source, as document `documentId`. */
   static open(world: { readonly id: string; readonly source: string }, seat: Seat): LiveWorldHost {
     return new LiveWorldHost(WorldRoom.open(world.id, world.source), seat);
+  }
+
+  /** Hosts a World again from what a store kept of it. */
+  static restore(checkpoint: LiveCheckpoint, seat: Seat): LiveWorldHost {
+    return new LiveWorldHost(WorldRoom.restore(checkpoint), seat);
+  }
+
+  /** What a store keeps to host this World again, with the last `retain` transitions for guests catching up. */
+  checkpoint(retain = 64): LiveCheckpoint {
+    return this.room.checkpoint<never>([], retain);
   }
 
   get table(): Table {

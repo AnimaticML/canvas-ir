@@ -1,7 +1,8 @@
 # Rooms
 
 `packages/rooms` puts the playground on Cloudflare Workers and adds rooms: `/rooms/<name>` opened as a WebSocket joins
-that room, one Durable Object per room. It is what lets two cameras on different devices record against one clock.
+that room, one Durable Object per room. It is what lets two cameras on different devices record against one clock, and
+it holds a World that people edit together.
 
 ## Joining
 
@@ -32,21 +33,28 @@ playground build.
 
 ## Editing a World together
 
-The [World editor](https://animaticml.github.io/canvas-ir/world/) has a Room field. Share live joins that room: the
-first person there hosts the World they have open, and whoever joins later edits the host's World. The host holds it as
-the Codec authority (`LiveWorldHost` in `@canvas-ir/world-example/live`, over `WorldRoom`) and orders every edit, its own
-included. A guest (`LiveWorldGuest`) asks the host for a snapshot, joins it with a Codec client, sends each edit as a
-request, and takes in the transitions the host accepted and the receipt for its own. Edits show at once and settle when
-the host's answer arrives; edits made at the same time by several people end the same for everyone, and undo goes
-through the host too. The host names who made an edit by the room's own sender ID, never by what a message claims, and a
-guest hears the World only from the host; what arrives is read fail-closed (`live-wire.ts`) before a client sees it.
-Rooms carry these as ordinary `send` messages, so the worker needs nothing new.
+The [World editor](https://animaticml.github.io/canvas-ir/world/) has a Room field. Share live joins that room. The room
+holds the World: the first person to share offers the World they have open, and from then on everyone, them included,
+edits the room's World, which stays there when they leave. The Durable Object holds it as the Codec authority
+(`RoomWorld` in `src/world.ts`, over `LiveWorldHost` in `@canvas-ir/world-example/live` and `WorldRoom`) and orders
+every edit. Each person (`LiveWorldGuest`) asks the room for a snapshot, joins it with a Codec client, sends each edit as
+a request, and takes in the transitions the room accepted and the receipt for its own. Edits show at once and settle
+when the room's answer arrives; edits made at the same time by several people end the same for everyone, and undo goes
+through the room too. The room names who made an edit by the socket it came on, never by what a message claims, and
+what arrives from it is read fail-closed (`live-wire.ts`) before a client sees it.
 
-What is live but not saved goes beside the document (`LiveState`): each person's own values, such as what they have
-selected, newest first, gone when they leave. The editor shows who is in the room and what each has selected.
+These go as `{type: "world", data}`, answered as `{type: "message", from: "room", data, server}`, where `room` is the
+peer `ROOM` (peer IDs are eight hex digits, so no one else can be it). `data.kind` is `world.open` with
+`world: {id, source}` (opens it if the room holds none, then answers as `world.join` does), `world.join` (the snapshot),
+or `world.request`. A room with no World answers `world.empty`, and one it cannot open, or a source over 1 MB,
+`world.error`. After each change the room keeps a checkpoint (the authority state and the last 64 transitions) in its
+storage, so the World survives the room hibernating, restarting or being redeployed. A World stays in its room until
+something clears it; nothing does yet.
 
-When the host leaves, the others keep the World as it was and can share it again to host it; edits not yet answered
-then stay local. Only full participants join; private regions (restricted views) are not shared live yet.
+What is live but not saved goes beside the document (`LiveState`), as ordinary `send` messages between people: each
+person's own values, such as what they have selected, newest first, gone when they leave. The editor shows who is in the
+room and what each has selected. Only full participants join; private regions (restricted views) are not shared live
+yet.
 
 ## Recording with two cameras
 

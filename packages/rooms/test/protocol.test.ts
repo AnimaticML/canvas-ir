@@ -59,3 +59,12 @@ test("rooms: a ping is answered with the server's time, and a send goes to every
     message: { type: "error", reason: "Not a message this room knows" },
   });
 });
+
+test("rooms: World messages go to the room's World, not to the others", () => {
+  expect(parse('{"type":"world","data":{"kind":"world.join"}}')).toEqual({
+    type: "world",
+    data: { kind: "world.join" },
+  });
+  expect(parse('{"type":"world"}')).toBeNull();
+  expect(respond({ others: [other], now: 1 }, cam, '{"type":"world","data":1}')).toEqual([]);
+});
