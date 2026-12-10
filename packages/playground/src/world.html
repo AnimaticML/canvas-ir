@@ -224,6 +224,13 @@
           <button id="save" type="button" class="primary" disabled>Save .world</button>
         </div>
       </div>
+      <form id="live" class="actions">
+        <label
+          >Room <input id="live-room" type="text" placeholder="room name" maxlength="64"
+        /></label>
+        <button id="live-join" type="submit">Share live</button>
+        <p id="live-status" class="muted" role="status"></p>
+      </form>
       <p id="notice" role="alert" hidden></p>
       <div class="workspace">
         <section class="panel" aria-label="World preview">

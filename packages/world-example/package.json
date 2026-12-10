@@ -20,7 +20,8 @@
     "./sequence": "./src/sequence.ts",
     "./room": "./src/room-components.ts",
     "./room-babylon": "./src/room-babylon.ts",
-    "./character": "./src/character-components.ts"
+    "./character": "./src/character-components.ts",
+    "./live": "./src/live-world.ts"
   },
   "dependencies": {
     "@babylonjs/core": "9.31.3",

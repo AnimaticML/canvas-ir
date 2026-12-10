@@ -1,36 +1,12 @@
+import { moveEntity, setViewCamera, worldToSource } from "@canvas-ir/world-document";
 import { AuthoringDocument } from "@canvas-ir/world-example/authoring";
+import type { ChangeBuilder, Table } from "ml-collab-codec";
+import { LiveShare, wireLiveControls } from "./live-share";
 import { PlacementForm, element, options } from "./controls";
 import { createPreview } from "./preview";
+import { openWorld, previewNotice } from "./opened-world";
+import type { OpenedWorld } from "./opened-world";
 import { saveWorldFile } from "./files";
-
-interface OpenedWorld {
-  readonly authoring: AuthoringDocument;
-  readonly name: string;
-}
-
-function openWorld({ authoring, name }: OpenedWorld) {
-  const preview = createPreview(authoring.world);
-  return { authoring, preview, name, savedSource: authoring.exportSource() };
-}
-
-function previewNotice({ authoring, preview }: ReturnType<typeof openWorld>): string {
-  const missing = preview.unsupported.map(({ id, kind }) => `${id} (${kind})`);
-  const notes: string[] = [];
-  if (missing.length) {
-    notes.push(`Unsupported preview components: ${missing.join(", ")}.`);
-  }
-  const opaque = [...authoring.world.opaque.values()].map(({ id, tag }) => `<${tag}> ${id}`);
-  if (opaque.length) {
-    notes.push(`Kept without editing: ${opaque.join(", ")}.`);
-  }
-  if (authoring.world.resources.size) {
-    notes.push("External resources are kept in the file. The preview shows placeholders.");
-  }
-  if ([...authoring.world.entities.values()].some((entity) => entity.parameters !== undefined)) {
-    notes.push("Component parameters are kept in the file.");
-  }
-  return notes.join(" ");
-}
 
 export class WorldEditor {
   private current: ReturnType<typeof openWorld>;
@@ -67,6 +43,22 @@ export class WorldEditor {
 
   private cameraId: string | undefined;
 
+  private readonly live = new LiveShare({
+    open: () => ({
+      id: this.current.authoring.world.id,
+      source: this.current.authoring.exportSource(),
+    }),
+    shared: (table) => {
+      this.adopt(table);
+    },
+    status: (text) => {
+      element("live-status", HTMLParagraphElement).textContent = text;
+    },
+    ended: () => {
+      element("live-join", HTMLButtonElement).textContent = "Share live";
+    },
+  });
+
   constructor(private readonly template: string) {
     this.current = openWorld({
       authoring: new AuthoringDocument(template),
@@ -75,6 +67,9 @@ export class WorldEditor {
     this.viewport.replaceChildren(this.current.preview.element);
     this.wireFiles();
     this.wireEditor();
+    wireLiveControls(this.live, (message) => {
+      this.showNotice(message);
+    });
     this.showDocument();
   }
 
@@ -111,9 +106,15 @@ export class WorldEditor {
       this.showView();
     });
     this.cameras.addEventListener("change", () => {
-      this.edit((authoring) => {
-        authoring.camera(this.viewId, this.cameras.value || undefined);
-      });
+      const cameraId = this.cameras.value || undefined;
+      this.change(
+        (authoring) => {
+          authoring.camera(this.viewId, cameraId);
+        },
+        (builder) => {
+          setViewCamera(builder, this.viewId, cameraId);
+        },
+      );
     });
     this.entities.addEventListener("change", () => {
       this.select(this.entities.value);
@@ -121,17 +122,65 @@ export class WorldEditor {
     this.viewport.addEventListener("click", (event) => {
       this.pick(event);
     });
+    this.wireEdits();
+  }
+
+  private wireEdits(): void {
     this.undo.addEventListener("click", () => {
+      if (this.live.active) {
+        this.attempt(() => {
+          this.live.undo();
+        });
+        return;
+      }
       this.edit((authoring) => {
         authoring.undo();
       });
     });
     this.placement.form.addEventListener("submit", (event) => {
       event.preventDefault();
-      this.edit((authoring) => {
-        authoring.move(this.selectedId, this.placement.read());
-      });
+      const position = this.placement.read();
+      this.change(
+        (authoring) => {
+          authoring.move(this.selectedId, position);
+        },
+        (builder) => {
+          moveEntity(builder, this.selectedId, position);
+        },
+      );
     });
+  }
+
+  /** An edit: to the room when sharing live, otherwise to the open document. */
+  private change(
+    local: (authoring: AuthoringDocument) => void,
+    shared: (builder: ChangeBuilder) => void,
+  ): void {
+    if (!this.live.active) {
+      this.edit(local);
+      return;
+    }
+    this.attempt(() => {
+      this.live.edit(shared);
+    });
+  }
+
+  /** The shared World changed: show it, keeping the view and selection where they still exist. */
+  private adopt(table: Table): void {
+    const { viewId, selectedId } = this;
+    const authoring = new AuthoringDocument(worldToSource(table));
+    const savedSource = this.current.savedSource;
+    this.current.preview.dispose();
+    this.current = { ...openWorld({ authoring, name: "Shared live" }), savedSource };
+    this.viewport.replaceChildren(this.current.preview.element);
+    this.showDocument();
+    const world = authoring.world;
+    this.viewId = world.views.has(viewId) ? viewId : this.viewId;
+    this.views.value = this.viewId;
+    this.selectedId = world.entities.has(selectedId) ? selectedId : "";
+    this.showEntity();
+    this.showView();
+    this.undo.disabled = false;
   }
 
   private async readFile(): Promise<void> {
@@ -238,6 +287,7 @@ export class WorldEditor {
 
   private select(id: string): void {
     this.selectedId = id;
+    this.live.select(id);
     this.showEntity();
     this.draw();
   }

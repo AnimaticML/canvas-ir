@@ -72,6 +72,9 @@ Run the browser regression with
 `bun run --cwd packages/playground scripts/check-world.ts` after installing the
 repository's Playwright Chromium.
 
+Share live, with a room name, edits the open World together with whoever joins the same room: see
+[Editing a World together](rooms.md#editing-a-world-together).
+
 ## Run the interview example
 
 From the workspace root, with Bun and Git installed:

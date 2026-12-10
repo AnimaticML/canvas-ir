@@ -30,6 +30,24 @@ main. It needs the repository secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts ed
 skips with a notice without them. `bunx wrangler@4.169.0 dev` in `packages/rooms` runs the same worker locally, after a
 playground build.
 
+## Editing a World together
+
+The [World editor](https://animaticml.github.io/canvas-ir/world/) has a Room field. Share live joins that room: the
+first person there hosts the World they have open, and whoever joins later edits the host's World. The host holds it as
+the Codec authority (`LiveWorldHost` in `@canvas-ir/world-example/live`, over `WorldRoom`) and orders every edit, its own
+included. A guest (`LiveWorldGuest`) asks the host for a snapshot, joins it with a Codec client, sends each edit as a
+request, and takes in the transitions the host accepted and the receipt for its own. Edits show at once and settle when
+the host's answer arrives; edits made at the same time by several people end the same for everyone, and undo goes
+through the host too. The host names who made an edit by the room's own sender ID, never by what a message claims, and a
+guest hears the World only from the host; what arrives is read fail-closed (`live-wire.ts`) before a client sees it.
+Rooms carry these as ordinary `send` messages, so the worker needs nothing new.
+
+What is live but not saved goes beside the document (`LiveState`): each person's own values, such as what they have
+selected, newest first, gone when they leave. The editor shows who is in the room and what each has selected.
+
+When the host leaves, the others keep the World as it was and can share it again to host it; edits not yet answered
+then stay local. Only full participants join; private regions (restricted views) are not shared live yet.
+
 ## Recording with two cameras
 
 The motion lab has a Room field. Each device opens the lab, starts its camera and joins the same room name; the status
