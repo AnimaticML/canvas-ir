@@ -1,10 +1,11 @@
 # World documents
 
 `@canvas-ir/world-document` is an optional TypeScript authoring library backed by
-ML Collab Codec. It stores the world and its initial placement as a versioned
-Codec tree. Applications turn the authored data into engine objects and own
-resource loading, component behavior, and simulation. The drawing IR in
-`packages/core` has no dependency on this package.
+ML Collab Codec. A World stores authored scene and component state, resource
+references, views and timing as a versioned Codec tree. Applications turn
+authored data into engine objects and own resource loading, component behavior
+and simulation. The drawing IR in `packages/core` has no dependency on this
+package. See the [product design](design.md) for the workflows this format supports.
 
 ## Build the isolated Animanta editor
 

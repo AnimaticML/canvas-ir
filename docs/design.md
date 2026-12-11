@@ -1,6 +1,71 @@
-# CanvasIR: design intent
+# Canvas IR product design
 
-## Purpose
+Canvas IR contributes the spatial desk and interactive World documents to [Animanta](https://animanta.com/).
+Animanta is one published workspace. The Shell owns navigation, identity, sharing and access. Each format
+owns how people experience and edit its works. Canvas IR supplies the spatial and World experiences and
+their reusable rendering, editing and simulation foundations.
+
+## What people can do with the finished product
+
+### Organize and revisit my work on a spatial desk
+
+I arrange my actual articles, animatics, scores and worlds by association, group related ideas and connect
+them. I zoom out to see how projects relate and zoom in to compare individual works. I open a work in its
+native viewer to read, watch, listen or enter it, then return to the same point on my desk. I can leave and
+resume the saved desk on a computer or phone. Placements follow current works through moves and renames
+and respect their access. The desk supports spatial thinking alongside the attention feed and the folder
+hierarchy. Viewing the desk through a moving phone in AR is an experiment.
+
+### Create a 3D world that someone else can enter
+
+I open or create a World in Animanta. Using my own assets or realistic materials, I arrange objects, lights
+and views, make the scene interactive and see the effects in the same document. I can edit it myself,
+collaborate, or ask an authorized agent to make a change and see the result at the same address. I can
+reopen the scene, take a portable copy and share it so someone else can enter and interact with the world
+under the intended access rules. A world can include a screen playing a saved work on its own timeline.
+
+### Stage and shoot a scene for my film
+
+I stage two characters in a World, record two performances and save them with the scene. I can ask an
+agent to set cameras, or use my phone as an AR viewfinder and record the motion of a virtual camera.
+I can watch the resulting shot in my animatic, then try another performance or camera move without
+recreating the other source or changing what an existing shot uses. Physical capture synchronization is a
+recording concern. Virtual cameras, shot occurrences and their clocks can be authored and timed independently.
+
+### Build and share a playable physics game
+
+I use a World and the Playground tools to make an interactive game or playable challenge. I can add,
+change and remove pieces with an agent, save and reopen the world, and play and share the resulting game.
+The environment participates in the rules. For example, breaking a barrier changes what I can hit or reach.
+I can use baked and live lighting together and play on modest hardware. Half-Life 2 is the visual
+quality reference. The same game can offer overhead, third-person, fixed and tabletop AR views as
+appropriate, with independent camera and input.
+The tools support tabletop and arcade-style play with reusable physics, input and observation, while each
+game supplies its own rules and timing. Physical objects or marked pieces can be game objects or input
+where the game calls for them. Add trajectories, water and fire where they matter to play.
+
+### Create a private tabletop game, play with friends and share the public round
+
+I give an agent artwork and rules and get a playable card game. I invite friends by link and we play the
+same table from desktop, phone and phone AR, including picking up, fanning and publicly playing a card.
+Each player sees their own hand. An observer sees the shared table and only approved reveals. I can reopen
+the room or transfer the portable game and public history without exposing private hands or checkpoints.
+I can change rules or presentation with the agent and play again. I can record and share a public view of
+a real round. The value is making and trying our own game with friends.
+
+## Supporting design and delivery
+
+- [What works today and remaining outcomes](roadmap.md) is the product status and entry point to GitHub Issues.
+- [World documents](world-document.md) defines saved state, component versions, resources and portability.
+  [Playground World](playground-world.md) covers the authoring surface and spatial desk integration.
+- [World runtime](world-runtime.md) defines clocks, simulation, observation and scoped state.
+  [Rooms](rooms.md) describes edit authority and physical camera capture.
+- [Motion](motion.md), [face rigs](face-rig.md) and [AR tabletop](ar-table.md) define the capture and physical interaction paths.
+- [Toolkit](toolkit.md), [lighting](playground-lighting.md), [destruction](playground-breakable.md) and
+  [game rules](playground-rules.md) describe reusable tools and experiments used to verify them.
+- [Quality](quality.md) defines engineering checks and how agents verify product outcomes.
+
+## Canvas IR library
 
 CanvasIR is a drop-in replacement for `CanvasRenderingContext2D` that records drawing instead of painting it. Any code that draws to a canvas (an SVG-to-canvas renderer, a chart library, our own shapes, a rich-text layout) can draw into it unchanged, and the result is a structured, JSON-safe intermediate representation.
 
@@ -48,7 +113,7 @@ The text layout layer also reads container outlines from the geometry engine, an
 
 ## IR data model
 
-A document is an ordered list of typed ops. Each op keeps the Canvas state it was drawn with, including its own transform, so geometry and replay are both exact. The phase 1 types live in [`packages/core/src/types.ts`](../packages/core/src/types.ts); the target shape is:
+A document is an ordered list of typed ops. Each op keeps the Canvas state it was drawn with, including its own transform, so geometry and replay are both exact. The operation types live in [`packages/core/src/types.ts`](../packages/core/src/types.ts); the target shape is:
 
 ```ts
 type Op = FillOp | StrokeOp | ClearOp | TextOp | ImageOp;
@@ -160,20 +225,3 @@ Only recording and layout touch the environment, and both go through injected se
 - **Layout fingerprint.** A laid-out text block stores the font list, engine profile and Pretext version it was measured with. A host can see that a stored layout came from another environment and decide whether to lay it out again; nothing re-lays out implicitly.
 - **Measurement fixtures.** Every `measureText` call made while laying out the text fixtures is captured from Chromium into JSON (`bun run --cwd packages/pixel capture-text`), keyed by the text and the context state that changes widths (font as assigned, letter and word spacing, kerning), together with the resulting layouts. Tests install an `OffscreenCanvas` shim that answers from that table, so Pretext and our block layout run in Bun and must reproduce the browser's layouts.
 - **Three test tiers.** Unit tests in Bun for math and queries (including property tests: transform then query equals query then transform). Golden IR and SVG snapshots for the renderer corpus and text fixtures. A browser job that replays the corpus onto real canvases and compares pixels, and checks Pretext layouts against DOM layout.
-
-## Milestones
-
-The order puts Canvas fidelity and correct geometry first, because everything else, text included, is built on them. Each gate is an automated test in CI; a phase is done when its gate passes, not when its feature list is written.
-
-| Phase             | Scope                                                                                             | Gate to next phase             |
-| ----------------- | ------------------------------------------------------------------------------------------------- | ------------------------------ |
-| 1. Core recording | Paths, transforms, state, typed IR, replay; versioned schemas, stable JSON                        | Pixel-equal replay             |
-| 2. Geometry       | Cached world shapes, stroke outlines, spatial index; bounds, hit test, rect query, closest point  | Fast on 10k ops                |
-| 3. Full Canvas    | Paints, clip, `drawImage`, `fillText`, `isPointInPath`; SVG renderer corpus recorded and replayed | Corpus passes                  |
-| 4. Text layout    | Block layout + Pretext, measurement fixtures; path containers, bidi runs, layout fingerprint      | Matches DOM wraps              |
-| 5. Interaction    | Event router, groups, SVG export; playground as a separate package                                | SVG export renders like replay |
-
-## Open questions
-
-- Should `drawImage` ops carry intrinsic size only, or an optional alpha mask so transparent image pixels don't register hits?
-- Should interaction move ahead of text layout, right after geometry?

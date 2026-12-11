@@ -6,18 +6,18 @@ Design principles are in [code-style.md](code-style.md); commands are in the [RE
 
 ## Modules
 
-| Module                   | State        | Notes                                                                                                                |
-| ------------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Core quality             | adopted      | Limits, analyzers, gate and report below.                                                                            |
-| Bun/TypeScript           | adopted      | Bun 1.4.4 (`.bun-version`), TypeScript 5.8.3, Node 22 for Knip.                                                      |
-| React                    | adopted      | Only `@canvas-ir/toolkit/react` and its example: hooks and strict JSX accessibility rules.                           |
-| Vite                     | inapplicable | Pages are bundled by `Bun.build` (`packages/playground/build.ts`).                                                   |
-| CSS/design tokens        | deferred     | Styles are small inline `<style>` blocks in the demo pages; canvas drawing is not CSS.                               |
-| Localization             | inapplicable | English-only demos and developer tools; no product language requirement.                                             |
-| Browser verification     | adopted      | Chromium only: the toolkit examples' check and the pixel harness. Firefox and WebKit are not yet a support decision. |
-| Real-service integration | inapplicable | No services yet; the Cloudflare room will adopt it with Miniflare.                                                   |
-| Workspaces/publication   | adopted      | Ten workspace packages with layer rules; nothing is published to a registry.                                         |
-| Independent CI           | adopted      | `.github/workflows/ci.yml`, budget in its header.                                                                    |
+| Module                   | State        | Notes                                                                                                  |
+| ------------------------ | ------------ | ------------------------------------------------------------------------------------------------------ |
+| Core quality             | adopted      | Limits, analyzers, gate and report below.                                                              |
+| Bun/TypeScript           | adopted      | Bun 1.4.4 (`.bun-version`), TypeScript 5.8.3, Node 22 for Knip.                                        |
+| React                    | adopted      | Only `@canvas-ir/toolkit/react` and its example: hooks and strict JSX accessibility rules.             |
+| Vite                     | inapplicable | Pages are bundled by `Bun.build` (`packages/playground/build.ts`).                                     |
+| CSS/design tokens        | deferred     | Styles are small inline `<style>` blocks in the demo pages; canvas drawing is not CSS.                 |
+| Localization             | inapplicable | English-only developer tools. Product interfaces follow the host's language support.                   |
+| Browser verification     | adopted      | Automated browser checks use Chromium. Verify the browsers and devices needed by each product journey. |
+| Real-service integration | scenario     | Use local room tests during development and verify published services through the user journey.        |
+| Workspaces/publication   | adopted      | Workspace packages follow layer rules. The World format is published through the Animanta catalog.     |
+| Independent CI           | adopted      | `.github/workflows/ci.yml`, budget in its header.                                                      |
 
 ## Static checks
 
@@ -84,7 +84,15 @@ its API and the real CLI, the spacing rule, the architecture rules on a clean an
 short-circuit, exit codes, spawn failures and report. During development, `bun test` (or one file) and the affected
 browser check are enough; the full gate runs before pushing to main and in CI.
 
-For review of browser demos, provide a direct public HTTPS URL for each new
-scenario and link it from the relevant guide. Check the deployed route in
-Chromium, including assets under the project base path and the controls that
-change the result. Record the deployed revision with the review links.
+## Product verification
+
+Use the full journey in the corresponding [product scenario](design.md#what-people-can-do-with-the-finished-product).
+Start in the intended published interface with realistic materials, the required access and the intended devices.
+Finish with the saved, shareable, playable or viewable result promised by the scenario. Exercise reopen, access
+boundaries and device handoffs when they are part of the journey. The agent verifies and fixes the known gaps
+before inviting the user to try the result.
+
+Record the direct product URL and verified journey in the outcome issue and update [product status](roadmap.md).
+Keep reproducible tests and deployment evidence in GitHub Issues. Public browser demos can also have direct HTTPS
+links in their technical guides. Check those routes and deployed assets in Chromium. Use them as engineering
+evidence for the contract they cover.
