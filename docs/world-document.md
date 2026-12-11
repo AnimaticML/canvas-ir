@@ -19,11 +19,16 @@ bun packages/playground/scripts/build-shell-world.ts "$shell_checkout" \
 
 Build the second release with version `1.0.1` and a separate output directory.
 Supply `release.json` and each exact asset listed in its manifest to Shell.
-The editor uses the Playground preview and saves entity or camera position
-changes through the Shell document authority. It retains authored World IDs,
-view assignments and resource references. The preview uses supported geometry
-and placeholders for external models. Shell owns import, sharing, revision
-history and renderer selection.
+The editor saves every change through the Shell document authority and keeps
+authored World IDs, view assignments and resource references. A World with
+room components (`canvas-ir.mesh`, `canvas-ir.light`, `canvas-ir.surface`) is
+shown in 3D: drag to orbit, scroll to zoom, click a piece to select it. A writer
+can add a box, ball, column or lamp (the World pins the components it needs),
+move and turn the selected entity or camera, recolor it and remove it. Until a
+room has a light of its own, the view lights it, and its floor grid is only in
+the view. Other Worlds use the Playground preview, with placeholders for
+external models. Shell owns import, sharing, revision history and renderer
+selection.
 
 ## Edit a local world in the Playground
 

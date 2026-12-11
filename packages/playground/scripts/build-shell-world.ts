@@ -62,7 +62,7 @@ function asset(path: string, mediaType: string, value: string | Uint8Array) {
 const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="shell-origin" content="${input.origin}"><meta name="viewport" content="width=device-width"><title>Canvas IR World</title><link rel="stylesheet" href="editor.css"><script type="module" src="editor.js"></script><body><header>Canvas IR World · ${input.version}</header></body></html>`;
 
 const css =
-  ":root{color-scheme:light dark;font:16px/1.5 system-ui}body{margin:1rem}svg,canvas{display:block;max-width:100%;height:auto}label{display:inline-block;margin:0 .75rem .75rem 0}input,button,select{font:inherit;max-width:10rem}";
+  ":root{color-scheme:light dark;font:16px/1.5 system-ui}body{margin:1rem}svg,canvas{display:block;max-width:100%;height:auto}canvas{width:100%;max-width:960px;touch-action:none}label{display:inline-block;margin:0 .75rem .75rem 0}input,button,select{font:inherit;max-width:10rem}";
 
 const assets = [
   asset("index.html", "text/html", html),

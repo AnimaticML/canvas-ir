@@ -57,6 +57,7 @@ export type {
   WorldOpaque,
   WorldPosition,
   WorldResource,
+  WorldRotation,
   WorldSnapshot,
   WorldView,
 } from "./projection";
@@ -191,6 +192,10 @@ function requireTag(builder: ChangeBuilder, id: string, tag: string): void {
 }
 
 export { digestOf, ResourceLoader, resolveDocument } from "./resources";
+
+export { insertEntity, removeEntity, setEntityParameters, turnEntity } from "./entity-edits";
+
+export type { NewEntity } from "./entity-edits";
 
 export type {
   DocumentReadiness,

@@ -53,11 +53,21 @@ export class ShellWorldAuthoring {
   }
 
   async save(command: WorldCommand): Promise<void> {
+    await this.edit((builder) => {
+      applyCommand(builder, command);
+    });
+  }
+
+  /** Makes an edit and saves it through Shell; it must leave a valid World. */
+  async edit(write: (builder: ChangeBuilder) => void): Promise<void> {
     if (!this.writable) {
       throw new Error("This World is read-only");
     }
     this.replica.transact((builder) => {
-      applyCommand(builder, command);
+      write(builder);
+      if (!projectWorld(builder.current()).ok) {
+        throw new Error("The edit would produce an invalid World");
+      }
     });
     const request = this.replica.nextRequest();
     if (!request) {
@@ -76,8 +86,5 @@ function applyCommand(builder: ChangeBuilder, command: WorldCommand): void {
     moveEntity(builder, command.id, command.position);
   } else {
     moveCamera(builder, command.id, command.position);
-  }
-  if (!projectWorld(builder.current()).ok) {
-    throw new Error("The edit would produce an invalid World");
   }
 }
