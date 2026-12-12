@@ -375,6 +375,8 @@ The worked example is `packages/world-example/test/references.test.ts`: a
 tablet World shows a board at a pinned revision and another view of it at
 the latest, and loads an SVG sample by digest.
 
+To show a referenced document as a live space that people edit in place, with items the host can drag, see [Mounting other documents in a World](mounts.md).
+
 ### Native drawings
 
 ```html

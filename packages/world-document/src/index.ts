@@ -204,3 +204,27 @@ export type {
   ResourceFetch,
   ResourceReadiness,
 } from "./resources";
+
+export {
+  insideSpace,
+  mountsOf,
+  moveItem,
+  placedNodes,
+  placeItem,
+  PLACEMENT_KIND,
+  releaseItem,
+} from "./mounts";
+
+export type {
+  EditOutcome,
+  ElementEdit,
+  ElementFrame,
+  ElementMode,
+  ElementNode,
+  ElementPackage,
+  ItemFrame,
+  ItemPlacement,
+  MountContext,
+  Mount,
+  MountedElement,
+} from "./mounts";

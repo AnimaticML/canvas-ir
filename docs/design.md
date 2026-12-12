@@ -60,6 +60,7 @@ a real round. The value is making and trying our own game with friends.
   [Playground World](playground-world.md) covers the authoring surface and spatial desk integration.
 - [World runtime](world-runtime.md) defines clocks, simulation, observation and scoped state.
   [Rooms](rooms.md) describes edit authority and physical camera capture.
+- [Mounting other documents](mounts.md) defines how another format's document appears and is edited as a live space inside a World.
 - [Motion](motion.md), [face rigs](face-rig.md) and [AR tabletop](ar-table.md) define the capture and physical interaction paths.
 - [Toolkit](toolkit.md), [lighting](playground-lighting.md), [destruction](playground-breakable.md) and
   [game rules](playground-rules.md) describe reusable tools and experiments used to verify them.
